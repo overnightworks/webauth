@@ -22,6 +22,7 @@ from pydantic import SecretStr
 from starlette.responses import Response
 
 from webauth._own_policy import OWN_POLICY_HEADER, OWN_POLICY_HEADER_VALUE
+from webauth.policies import _NO_STORE
 
 __all__ = ["EndSessionForm", "end_session_page"]
 
@@ -55,7 +56,7 @@ def end_session_page(form: EndSessionForm, *, language: str, button_label: str) 
         _markup(form, language, button_label),
         media_type="text/html",
         headers={
-            "Cache-Control": "no-store",
+            "Cache-Control": _NO_STORE,
             "Content-Security-Policy": _content_security_policy(form),
             OWN_POLICY_HEADER: OWN_POLICY_HEADER_VALUE,
         },

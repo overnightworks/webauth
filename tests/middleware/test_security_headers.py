@@ -14,10 +14,7 @@ from starlette.datastructures import Headers
 from starlette.responses import JSONResponse, StreamingResponse
 
 from tests.support.account_arrangement import UsersInMemory, WriteLockInMemory
-from tests.support.client_address_arrangement import (
-    add_the_client_address_writer,
-    behind_the_client_address_writer,
-)
+from tests.support.client_address_arrangement import add_the_client_address_writer
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.oidc_arrangement import LogoutPage
 from tests.support.security_headers_arrangement import (
@@ -263,7 +260,7 @@ async def test_a_start_without_headers_gains_them_and_keeps_its_other_fields() -
         await send({"type": "http.response.trailers", "headers": [(b"x-trailer", b"1")]})
 
     sent, raised = await drive(
-        behind_the_client_address_writer(_SecurityHeadersMiddleware(bare_app, POLICY)),
+        _SecurityHeadersMiddleware(bare_app, POLICY),
         an_http_scope(app),
     )
 
@@ -280,43 +277,6 @@ async def test_a_start_without_headers_gains_them_and_keeps_its_other_fields() -
 
 
 @pytest.mark.anyio
-async def test_an_http_request_without_a_client_answers_500_with_the_policy_headers() -> None:
-    app = an_app()
-    reached: list[str] = []
-
-    async def reached_app(scope: Scope, _receive: Receive, _send: Send) -> None:
-        reached.append(scope["type"])
-
-    sent, raised = await drive(_SecurityHeadersMiddleware(reached_app, POLICY), an_http_scope(app))
-
-    (start,) = starts(sent)
-    assert (start["status"], reached) == (500, [])
-    assert_carries_policy_headers(Headers(raw=start["headers"]), POLICY, hsts=True)
-    assert isinstance(raised, RuntimeError)
-    assert "web_auth_front" in str(raised)
-
-
-@pytest.mark.anyio
-async def test_a_websocket_without_a_client_raises_and_reaches_no_app() -> None:
-    reached: list[str] = []
-
-    async def reached_app(scope: Scope, _receive: Receive, _send: Send) -> None:
-        reached.append(scope["type"])
-
-    async def refusing_send(_message: Message) -> None:
-        raise AssertionError("nothing is sent")
-
-    scope: Scope = {"type": "websocket", "headers": [], "query_string": b"", "app": an_app()}
-
-    middleware = _SecurityHeadersMiddleware(reached_app, POLICY)
-
-    with pytest.raises(RuntimeError, match="web_auth_front"):
-        await middleware(scope, no_receive, refusing_send)
-
-    assert reached == []
-
-
-@pytest.mark.anyio
 async def test_a_downstream_send_that_fails_on_the_start_is_tried_once_and_propagates() -> None:
     app = an_app()
     failure = ConnectionResetError()
@@ -329,9 +289,7 @@ async def test_a_downstream_send_that_fails_on_the_start_is_tried_once_and_propa
         attempts.append(message)
         raise failure
 
-    middleware = behind_the_client_address_writer(
-        _SecurityHeadersMiddleware(responding_app, POLICY)
-    )
+    middleware = _SecurityHeadersMiddleware(responding_app, POLICY)
     scope = an_http_scope(app)
 
     with pytest.raises(ConnectionResetError) as raised:
@@ -357,7 +315,7 @@ async def test_a_500_that_cannot_be_sent_still_raises_the_route_exception_with_a
         if message["type"] == failing_message_type:
             raise send_failure
 
-    middleware = behind_the_client_address_writer(_SecurityHeadersMiddleware(failing_app, POLICY))
+    middleware = _SecurityHeadersMiddleware(failing_app, POLICY)
     scope = an_http_scope(app)
 
     with pytest.raises(RouteFailure) as raised:
@@ -402,7 +360,7 @@ async def test_a_websocket_passes_through_without_a_response() -> None:
         raise AssertionError("the middleware sent on a websocket")
 
     scope: Scope = {"type": "websocket", "path": "/ws", "headers": []}
-    middleware = behind_the_client_address_writer(_SecurityHeadersMiddleware(websocket_app, POLICY))
+    middleware = _SecurityHeadersMiddleware(websocket_app, POLICY)
 
     await middleware(scope, no_receive, no_send)
 

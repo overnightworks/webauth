@@ -24,6 +24,7 @@ from logline import set_sub
 from webauth.config import _installed_web_auth
 from webauth.cookies import _clear_session_cookies, issue_session_cookies
 from webauth.dependencies import _renewed_expiry, _whole_second_now, session_id_from_request
+from webauth.policies import _NO_STORE
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -38,7 +39,6 @@ if TYPE_CHECKING:
 __all__ = ["end_session", "new_session_id", "open_session"]
 
 _SESSION_ID_BYTES: Final = 32
-_NO_STORE: Final = "no-store"
 
 
 def new_session_id() -> str:
