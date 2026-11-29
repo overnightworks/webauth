@@ -1,0 +1,8 @@
+claim_id = "7a40367479f643b2ba3eeb440d03cb24"
+agent = "Claude 19ac25cc-6e34-4f5e-867b-729bad1bb84a"
+role = "builder"
+base = "450b1415f1ef0b763dfa93b3a8baddbc52179d51"
+branch = "claude/issue-969-what-964-left"
+scope = [".importlinter", "docs/ARCHITECTURE.md", "src/webauth/ports.py", "tests/support/web_auth_host_arrangement.py"]
+opened_commit = "05572cbef605e65656837df5faea222552664596"
+whole_reason = "Four one-place residues of one landing (#964), each a few lines; apart they would be four lanes."
