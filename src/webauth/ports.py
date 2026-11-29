@@ -151,8 +151,8 @@ class SessionRecord(Protocol):
     @property
     def refresh_token(self) -> SecretStr | None:
         """The refresh token the login's code exchange issued, or ``None`` when
-        the issuer gave none or the row was stored before the host held refresh
-        tokens."""
+        the issuer gave none, the row was stored before the host held refresh
+        tokens, or the session is one ``open_session`` opened, which holds none."""
         ...
 
     @property
@@ -171,7 +171,8 @@ class SessionRecord(Protocol):
     def account_language(self) -> str | None:
         """The account's language tag as the issuer gave it at this session's sign-in, in at
         most ``MAX_ACCOUNT_LANGUAGE_CHARS`` printable characters, uninterpreted. No secret.
-        ``None`` when the issuer gave none or the row was stored before the host held it."""
+        ``None`` when the issuer gave none, the row was stored before the host held it, or the
+        session is one ``open_session`` opened, which holds none."""
         ...
 
 

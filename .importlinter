@@ -131,6 +131,19 @@ forbidden_modules =
     webauth.oidc_login
     webauth.sign_in_routes
 
+# webauth.sessions is the session opener the sign-in steps call, so it reaches neither of them:
+# the steps depend on the opener and never the reverse. webauth.oidc stays out of the list on
+# purpose: webauth.dependencies, which sessions imports, reaches it through the type-only import
+# in webauth._bearer_admission, and import-linter counts that edge.
+[importlinter:contract:sessions-imports-no-sign-in-step]
+name = webauth.sessions imports neither webauth.oidc_login nor webauth.sign_in_routes
+type = forbidden
+source_modules =
+    webauth.sessions
+forbidden_modules =
+    webauth.oidc_login
+    webauth.sign_in_routes
+
 # The single-process stores are a host's choice for one worker. No webauth
 # module imports them, so the library never falls back to them.
 [importlinter:contract:no-webauth-module-imports-the-single-process-stores]
