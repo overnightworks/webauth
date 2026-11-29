@@ -61,7 +61,7 @@ def test_parsing_rejects_a_zone_scoped_entry() -> None:
         TrustedProxies.parse("fe80::1%eth0")
 
 
-# -- _client_behind_trusted_peer -----------------------------------------------------------
+# -- _client_behind_trusted_peer ----------------------------------------------
 
 _PROXY_NETWORK = "172.16.0.0/12"
 _TRUSTED_PEER = "172.18.0.1"
