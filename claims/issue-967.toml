@@ -1,0 +1,8 @@
+claim_id = "4b9a7ecbe8cf4bd1a0a79789cc1b7ad7"
+agent = "Claude 19ac25cc-6e34-4f5e-867b-729bad1bb84a"
+role = "builder"
+base = "40201d8cc9ee972a7e0647678e4273d9e60ecdfb"
+branch = "claude/issue-967-front-refusal-and-trust-once"
+scope = ["src/webauth/_end_session_page.py", "src/webauth/middleware/client_address.py", "src/webauth/middleware/security_headers.py", "src/webauth/middleware/stack.py", "src/webauth/policies.py", "src/webauth/proxies.py", "src/webauth/sessions.py", "tests/middleware/test_security_headers.py", "tests/test_proxies.py"]
+opened_commit = "fa71f3f4a99a39422fd16468ad4468b4684eac49"
+whole_reason = "The first two moves sit in the same front modules and the third is one constant; apart they would be three lanes of a few lines each."
