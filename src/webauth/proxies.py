@@ -226,17 +226,6 @@ def _client_behind_trusted_peer(
     return _canonical_host(peer) if client is None else str(client)
 
 
-def _get_client_ip(
-    peer: str,
-    forwarded_for_fields: Sequence[str],
-    trusted_proxies: TrustedProxies,
-) -> str:
-    """The identity of a TCP ``peer``: only a trusted one may name another client."""
-    if peer not in trusted_proxies:
-        return _canonical_host(peer)
-    return _client_behind_trusted_peer(peer, forwarded_for_fields, trusted_proxies)
-
-
 def _peer_host(connection: HTTPConnection) -> str:
     return connection.client.host if connection.client else _UNKNOWN_CLIENT_IP
 
@@ -272,12 +261,14 @@ def _record_client(connection: HTTPConnection, trusted_proxies: TrustedProxies) 
     """
     forwarded_for = connection.headers.getlist(_FORWARDED_FOR_HEADER)
     if trusted_proxies.unix_socket_peer and _server_is_a_unix_socket(connection):
-        peer_is_trusted = True
-        address = _client_behind_trusted_peer(_UNKNOWN_CLIENT_IP, forwarded_for, trusted_proxies)
+        peer, peer_is_trusted = _UNKNOWN_CLIENT_IP, True
     else:
         peer = _peer_host(connection)
         peer_is_trusted = peer in trusted_proxies
-        address = _get_client_ip(peer, forwarded_for, trusted_proxies)
+    if peer_is_trusted:
+        address = _client_behind_trusted_peer(peer, forwarded_for, trusted_proxies)
+    else:
+        address = _canonical_host(peer)
     https = connection.scope.get("scheme") in _HTTPS_SCHEMES
     if not https and peer_is_trusted:
         newest = next(_forwarded_entries(connection.headers.getlist(_FORWARDED_PROTO_HEADER)), "")

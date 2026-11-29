@@ -267,6 +267,9 @@ class BodySizePolicy:
         return self.default_max_bytes
 
 
+_NO_STORE: Final = "no-store"
+
+
 @dataclass(frozen=True)
 class CacheControlRule:
     """The ``Cache-Control`` value the paths it names are answered with."""

@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from logline import RequestLineMiddleware, set_client_ip
 from starlette.middleware import Middleware
 from starlette.requests import HTTPConnection
 
-from webauth.middleware.security_headers import _CLIENT_SCOPES, _refuse_unless_recorded
-from webauth.proxies import _record_client
+from webauth.middleware.security_headers import _answer_under_policy
+from webauth.proxies import _client_is_recorded, _no_client_recorded, _record_client
 
 if TYPE_CHECKING:
     from starlette.types import ASGIApp, Receive, Scope, Send
@@ -18,6 +18,8 @@ if TYPE_CHECKING:
     from webauth.proxies import TrustedProxies
 
 __all__: list[str] = []
+
+_CLIENT_SCOPES: Final = frozenset({"http", "websocket"})
 
 
 class _ClientAddressMiddleware:
@@ -51,6 +53,10 @@ def _front_entries(trusted_proxies: TrustedProxies) -> list[Middleware]:
     ]
 
 
+async def _raise_no_client_recorded(scope: Scope, receive: Receive, send: Send) -> None:
+    raise _no_client_recorded()
+
+
 class _FrontRequiredMiddleware:
     """Refuse a request no client-address writer stood in front of, before anything answers it.
 
@@ -66,5 +72,10 @@ class _FrontRequiredMiddleware:
         self._policy = policy
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        await _refuse_unless_recorded(scope, receive, send, self._policy)
+        if scope["type"] in _CLIENT_SCOPES and not _client_is_recorded(HTTPConnection(scope)):
+            if scope["type"] == "http":
+                await _answer_under_policy(
+                    _raise_no_client_recorded, self._policy, scope, receive, send
+                )
+            raise _no_client_recorded()
         await self._app(scope, receive, send)

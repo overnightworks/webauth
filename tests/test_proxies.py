@@ -20,7 +20,7 @@ from webauth import proxies
 from webauth.proxies import (
     TrustedProxies,
     _budget_address,
-    _get_client_ip,
+    _client_behind_trusted_peer,
 )
 
 # -- Trusted proxies ---------------------------------------------------------
@@ -61,7 +61,7 @@ def test_parsing_rejects_a_zone_scoped_entry() -> None:
         TrustedProxies.parse("fe80::1%eth0")
 
 
-# -- _get_client_ip -----------------------------------------------------------
+# -- _client_behind_trusted_peer -----------------------------------------------------------
 
 _PROXY_NETWORK = "172.16.0.0/12"
 _TRUSTED_PEER = "172.18.0.1"
@@ -81,7 +81,10 @@ def _trusted_hops_still_resolving_the_client() -> int:
     found by outcome: the library's bound is not restated."""
     trusted = TrustedProxies.parse(_PROXY_NETWORK)
     for trusted_hops in range(_HOPS_BEYOND_ANY_DEPLOYMENT):
-        if _get_client_ip(_TRUSTED_PEER, [_chain_of(trusted_hops)], trusted) != _CLIENT:
+        if (
+            _client_behind_trusted_peer(_TRUSTED_PEER, [_chain_of(trusted_hops)], trusted)
+            != _CLIENT
+        ):
             return trusted_hops - 1
     raise AssertionError("no hop bound: a chain of any length still resolves the client")
 
@@ -162,7 +165,7 @@ def test_client_ip_behind_a_trusted_proxy(
     rate-limit budget.
     """
     trusted = TrustedProxies.parse(_PROXY_NETWORK)
-    assert _get_client_ip(_TRUSTED_PEER, forwarded_for, trusted) == expected
+    assert _client_behind_trusted_peer(_TRUSTED_PEER, forwarded_for, trusted) == expected
 
 
 def test_a_poisoned_prefix_cannot_move_a_client_onto_the_gateway_identity() -> None:
@@ -175,8 +178,11 @@ def test_a_poisoned_prefix_cannot_move_a_client_onto_the_gateway_identity() -> N
     request keys on the peer.
     """
     trusted = TrustedProxies.parse(_PROXY_NETWORK)
-    assert _get_client_ip(_TRUSTED_PEER, [f"garbage, {_CLIENT}"], trusted) == _CLIENT
-    assert _get_client_ip(_TRUSTED_PEER, [f"{_CLIENT}, garbage"], trusted) == _TRUSTED_PEER
+    assert _client_behind_trusted_peer(_TRUSTED_PEER, [f"garbage, {_CLIENT}"], trusted) == _CLIENT
+    assert (
+        _client_behind_trusted_peer(_TRUSTED_PEER, [f"{_CLIENT}, garbage"], trusted)
+        == _TRUSTED_PEER
+    )
 
 
 class _CountedEntry(str):
@@ -253,7 +259,7 @@ def test_a_huge_chain_costs_only_the_entries_it_reads(
     left of the answer are never cut out of the field at all."""
     header_field = _CountedChain(", ".join(chain))
     trusted = TrustedProxies.parse(_PROXY_NETWORK)
-    assert _get_client_ip(_TRUSTED_PEER, [header_field], trusted) == expected
+    assert _client_behind_trusted_peer(_TRUSTED_PEER, [header_field], trusted) == expected
     assert len(header_field.pieces) <= _TRUSTED_HOPS_AT_THE_BOUND + 2
 
 
@@ -265,7 +271,7 @@ def test_an_entry_too_long_to_be_an_address_is_refused_without_being_cut_into_pi
     header_field = _CountedChain("1." * _HOPS_BEYOND_ANY_DEPLOYMENT)
     trusted = TrustedProxies.parse(_PROXY_NETWORK)
 
-    assert _get_client_ip(_TRUSTED_PEER, [header_field], trusted) == _TRUSTED_PEER
+    assert _client_behind_trusted_peer(_TRUSTED_PEER, [header_field], trusted) == _TRUSTED_PEER
     assert header_field.entry_pieces == []
 
 
@@ -294,7 +300,7 @@ def test_a_chain_that_names_nobody_is_logged(
     the proxy should have written correctly is a fault to see, not a default."""
     trusted = TrustedProxies.parse(_PROXY_NETWORK)
     with caplog.at_level(logging.WARNING, logger="webauth.proxies"):
-        assert _get_client_ip(_TRUSTED_PEER, forwarded_for, trusted) == _TRUSTED_PEER
+        assert _client_behind_trusted_peer(_TRUSTED_PEER, forwarded_for, trusted) == _TRUSTED_PEER
     [record] = caplog.records
     assert (record.levelno, record.getMessage()) == (logging.WARNING, "forwarded_for.ignored")
     assert fields_of(record) == {"reason": reason}
@@ -306,7 +312,7 @@ def test_the_warning_for_a_nearest_entry_that_is_not_an_address_quotes_none_of_i
     """Header contents are never logged, however recognisable."""
     trusted = TrustedProxies.parse(_PROXY_NETWORK)
     with caplog.at_level(logging.WARNING, logger="webauth.proxies"):
-        _get_client_ip(_TRUSTED_PEER, ["not-an-ip-SENTINEL"], trusted)
+        _client_behind_trusted_peer(_TRUSTED_PEER, ["not-an-ip-SENTINEL"], trusted)
     assert caplog.records
     for record in caplog.records:
         logged = str(vars(record))
@@ -314,25 +320,23 @@ def test_the_warning_for_a_nearest_entry_that_is_not_an_address_quotes_none_of_i
         assert "not-an-ip" not in logged
 
 
-def test_client_ip_ignores_a_chain_from_an_untrusted_peer() -> None:
-    """PROXY-01: a peer that is not trusted keeps its own address whatever its chain says."""
-    trusted = TrustedProxies.parse(_PROXY_NETWORK)
-    assert _get_client_ip("203.0.113.50", ["10.9.9.9"], trusted) == "203.0.113.50"
-
-
 def test_client_ip_ignores_a_chain_when_no_proxy_is_configured() -> None:
-    assert _get_client_ip("1.2.3.4", ["5.6.7.8", "9.10.11.12"], TrustedProxies()) == "1.2.3.4"
+    scope = a_connection_scope(client=("1.2.3.4", 55000), headers=_forwarded("5.6.7.8, 9.10.11.12"))
+    assert recorded_by_the_writer(TrustedProxies(), scope).address == "1.2.3.4"
 
 
-def test_client_ip_canonicalizes_an_ipv4_mapped_peer() -> None:
+@pytest.mark.parametrize(
+    ("peer", "expected"),
+    [
+        pytest.param("::ffff:203.0.113.50", "203.0.113.50", id="an IPv4-mapped peer is canonical"),
+        pytest.param("testclient", "testclient", id="a peer that is not an address"),
+    ],
+)
+def test_client_ip_of_an_untrusted_peer_is_its_canonical_host(peer: str, expected: str) -> None:
     """Same client, one identity — otherwise a form switch doubles the budget."""
     trusted = TrustedProxies.parse(_PROXY_NETWORK)
-    assert _get_client_ip("::ffff:203.0.113.50", [], trusted) == "203.0.113.50"
-
-
-def test_client_ip_of_a_peer_that_is_not_an_address() -> None:
-    trusted = TrustedProxies.parse(_PROXY_NETWORK)
-    assert _get_client_ip("testclient", ["203.0.113.7"], trusted) == "testclient"
+    scope = a_connection_scope(client=(peer, 55000), headers=_forwarded(_CLIENT))
+    assert recorded_by_the_writer(trusted, scope).address == expected
 
 
 def _client_ip_app(*, with_writer: bool = True) -> FastAPI:
@@ -420,7 +424,10 @@ def test_visitors_behind_an_unlisted_proxy_share_its_rate_limit_budget() -> None
         f"{visitor}, {_UNLISTED_PROXY}, {_TRUSTED_HOP}" for visitor in (_CLIENT, other_visitor)
     ]
 
-    budgets = {_budget_address(_get_client_ip(_TRUSTED_PEER, [chain], trusted)) for chain in chains}
+    budgets = {
+        _budget_address(_client_behind_trusted_peer(_TRUSTED_PEER, [chain], trusted))
+        for chain in chains
+    }
 
     assert budgets == {_UNLISTED_PROXY}
 

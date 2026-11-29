@@ -21,6 +21,7 @@ from webauth.middleware.security_headers import _SecurityHeadersMiddleware
 from webauth.middleware.session_gate import SessionGate, _SessionGateMiddleware
 from webauth.middleware.store_outage import _StoreOutageMiddleware
 from webauth.policies import (
+    _NO_STORE,
     BodySizePolicy,
     BodySizeRule,
     CacheControlRule,
@@ -148,7 +149,7 @@ def _effective_security_headers(
     return copy.replace(
         security_headers,
         cache_control_rules=(
-            *(CacheControlRule(rules, "no-store") for rules in no_store_paths),
+            *(CacheControlRule(rules, _NO_STORE) for rules in no_store_paths),
             *security_headers.cache_control_rules,
         ),
     )

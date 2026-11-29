@@ -6,13 +6,11 @@ import re
 from typing import TYPE_CHECKING, Final
 
 from starlette.datastructures import MutableHeaders
-from starlette.requests import HTTPConnection
 from starlette.responses import PlainTextResponse
 
 from webauth._own_policy import OWN_POLICY_HEADER
 from webauth.config import installed_web_auth_config
 from webauth.middleware._route_path import route_path
-from webauth.proxies import _client_is_recorded, _no_client_recorded
 
 if TYPE_CHECKING:
     from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -61,11 +59,6 @@ class _SecurityHeadersMiddleware:
     With ``cookie_secure`` off no HSTS leaves, not even one a route set: a
     browser that pinned https could no longer reach the plain-http host.
 
-    The stack's first middleware, it also refuses a connection the client-address writer did not
-    record a client for (an app built with ``SHARED_FRONT`` and served without
-    ``web_auth_front``) through ``_refuse_unless_recorded``, so a missing writer shows on the
-    first request.
-
     An exception before the response started is answered with a plain 500
     that carries the policy headers, and the exception still reaches the
     server: a host's 500 handler runs, but the response it returns is not
@@ -93,34 +86,10 @@ class _SecurityHeadersMiddleware:
         self._policy = policy
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        await _refuse_unless_recorded(scope, receive, send, self._policy)
         if scope["type"] != "http":
             await self._app(scope, receive, send)
             return
         await _answer_under_policy(self._app, self._policy, scope, receive, send)
-
-
-_CLIENT_SCOPES: Final = frozenset({"http", "websocket"})
-
-
-async def _refuse_unless_recorded(
-    scope: Scope, receive: Receive, send: Send, policy: SecurityHeadersPolicy
-) -> None:
-    """Refuse an http or websocket connection no client-address writer stood in front of.
-
-    An http request answers the library 500 with the policy's headers and the error still
-    reaches the server; a WebSocket raises before the handshake is accepted. A recorded
-    connection and any other scope return, and the caller goes on.
-    """
-    if scope["type"] not in _CLIENT_SCOPES or _client_is_recorded(HTTPConnection(scope)):
-        return
-    if scope["type"] == "http":
-        await _answer_under_policy(_raise_no_client_recorded, policy, scope, receive, send)
-    raise _no_client_recorded()
-
-
-async def _raise_no_client_recorded(scope: Scope, receive: Receive, send: Send) -> None:
-    raise _no_client_recorded()
 
 
 async def _answer_under_policy(
