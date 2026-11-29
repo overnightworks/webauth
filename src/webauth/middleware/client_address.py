@@ -62,9 +62,8 @@ class _FrontRequiredMiddleware:
 
     The composition call places it outermost for an app built with ``SHARED_FRONT``, outside the
     host's ``outside`` entries, so a CORS layer that answers a preflight itself cannot answer for
-    an app served without ``web_auth_front``. An http request answers the
-    library 500 with the headers, a WebSocket raises before the app runs, and the app below is
-    never reached.
+    an app served without ``web_auth_front``. An http request answers the library 500 with the
+    headers, a WebSocket raises before the app runs, and the app below is never reached.
     """
 
     def __init__(self, app: ASGIApp, *, policy: SecurityHeadersPolicy) -> None:
