@@ -268,6 +268,7 @@ def test_shell_08_the_style_source_is_the_hash_of_the_announcers_decoded_style(
     assert a_page_shell(build).style_sources == ("'unsafe-hashes'", hash_of_style)
 
 
+@pytest.mark.parametrize("method", ["GET", "HEAD"])
 @pytest.mark.parametrize(
     ("path", "status", "cache_control"),
     [
@@ -283,34 +284,15 @@ def test_shell_08_the_style_source_is_the_hash_of_the_announcers_decoded_style(
     ],
 )
 def test_shell_09_the_mount_serves_only_below_app_and_caches_by_what_a_file_is(
-    tmp_path: Path, path: str, status: int, cache_control: str | None
-) -> None:
-    """SHELL-09, SHELL-21"""
-    client = a_client_of_the_shell(a_page_shell(a_page_build(tmp_path)))
-
-    response = client.get(path)
-
-    assert (response.status_code, response.headers.get("cache-control")) == (status, cache_control)
-    assert BOOT_SCRIPT not in response.text
-
-
-@pytest.mark.parametrize("method", ["GET", "HEAD"])
-@pytest.mark.parametrize(
-    "path",
-    [
-        pytest.param("/_app/immutable/missing.js", id="a-missing-immutable-file"),
-        pytest.param("/_app/missing.json", id="a-missing-file"),
-    ],
-)
-def test_shell_09_a_missing_file_answers_404_no_store_to_get_and_head(
-    tmp_path: Path, path: str, method: str
+    tmp_path: Path, method: str, path: str, status: int, cache_control: str | None
 ) -> None:
     """SHELL-09, SHELL-21"""
     client = a_client_of_the_shell(a_page_shell(a_page_build(tmp_path)))
 
     response = client.request(method, path)
 
-    assert (response.status_code, response.headers["cache-control"]) == (404, "no-store")
+    assert (response.status_code, response.headers.get("cache-control")) == (status, cache_control)
+    assert BOOT_SCRIPT not in response.text
 
 
 @pytest.mark.parametrize(
