@@ -29,7 +29,8 @@ _KEY_ID = "webauth-testing-key"
 _ID_TOKEN_LIFETIME_SECONDS = 300
 _ACCESS_TOKEN_LIFETIME_SECONDS = 300
 _LOGOUT_TOKEN_LIFETIME_SECONDS = 60
-_BACKCHANNEL_LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout"
+# An identifier fixed by OpenID Connect Back-Channel Logout 1.0 section 2.4, never fetched.
+_BACKCHANNEL_LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout"  # NOSONAR(S5332)
 
 
 @dataclass(frozen=True)
