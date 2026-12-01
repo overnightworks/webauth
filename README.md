@@ -135,6 +135,15 @@ A host's Dependabot entry for uv ignores `overnightworks-*`, because Dependabot 
 
 Two extras are optional: `redis` shares rate-limit windows across processes, and `postgres` stores the sessions in the host's Postgres over its SQLAlchemy 2 connection ([the host contract](docs/host-contract.md#the-postgres-session-store)); the host brings its own driver. Name one the same way, with `overnightworks-webauth[postgres] @ git+https://github.com/overnightworks/webauth@vX.Y.Z`.
 
+The fake issuer for a host's tests is the distribution `overnightworks-webauth-testing`, from the same repository. A host pins it in its dev group only, at the same tag as `overnightworks-webauth` (pins at two tags fail the lock), and builds its image without that group ([the host contract](docs/host-contract.md#the-fake-issuer)):
+
+```toml
+[dependency-groups]
+dev = [
+    "overnightworks-webauth-testing @ git+https://github.com/overnightworks/webauth@vX.Y.Z#subdirectory=packages/testing",
+]
+```
+
 Tags are never moved; a broken release gets the next patch tag.
 
 ## Versioning

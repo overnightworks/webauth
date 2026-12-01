@@ -27,7 +27,6 @@ from tests.support.full_stack_arrangement import HEADERS_POLICY, install_full_st
 from tests.support.gate_arrangement import HAL_ONLY, a_resource, bearing
 from tests.support.oidc_arrangement import (
     LogoutPage,
-    a_logout_token,
 )
 from tests.support.oidc_login_host import (
     ADMIN_GROUP,
@@ -35,11 +34,9 @@ from tests.support.oidc_login_host import (
     BACKCHANNEL_LOGOUT_PATH,
     BOUND_ISSUER,
     CALLBACK_PATH,
-    CLIENT_ID,
     LOGIN_GROUP,
     LOGOUT_PATH,
     NO_ADMINS,
-    NOW,
     SAME_ORIGIN_FORM,
     SIGN_IN_PATHS,
     START_PATH,
@@ -217,14 +214,7 @@ def test_compose_05_the_install_serves_the_four_sign_in_routes(
     """COMPOSE-05"""
     world = a_host_world()
     host = a_composed_host(world)
-    token = a_logout_token(
-        issuer=BOUND_ISSUER,
-        audience=CLIENT_ID,
-        subject=SUBJECT,
-        now=NOW,
-        key_id="issuer-key",
-        key_name="issuer",
-    )
+    token = world.issuer.logout_token(SUBJECT)
 
     started = host.client.get(START_PATH, headers=forwarded_by_the_proxy())
     with request_lines_written(capsys) as lines:
@@ -254,11 +244,11 @@ def test_compose_06_build_and_install_make_no_outbound_call_and_the_login_uses_t
         patch.setattr(os, "environ", ForbiddenEnvironment(only_from=Path(webauth.__file__).parent))
         composition.build().install(app, bearer=None)
 
-    assert (world.issuer.requests, world.key_set.fetched_urls) == ([], [])
+    assert (world.issuer.requests, world.issuer.key_set_fetches) == ([], [])
     host = a_composed_host(world)
     host.sign_in(forwarded_by_the_proxy())
     assert world.issuer.requests
-    assert world.key_set.fetched_urls
+    assert world.issuer.key_set_fetches
 
 
 def test_the_handle_gives_a_host_route_the_config_and_admission_it_was_built_with() -> None:
@@ -439,7 +429,7 @@ def test_compose_11_a_bearer_given_after_the_routes_is_served_and_admitted() -> 
         bearer_of=a_resource_and_person_paths(),
     )
     resource = a_resource()
-    token = a_member_token()
+    token = a_member_token(world)
 
     metadata = host.client.get(
         f"/.well-known/oauth-protected-resource{resource.entry_point}",
@@ -478,7 +468,7 @@ def test_compose_19_the_stores_given_once_serve_the_gate_and_the_person_paths() 
     entries_before_the_token = world.sign_in.entries
     by_token = host.client.get(
         "/api/me",
-        headers={**forwarded_by_the_proxy(), "authorization": bearing(a_member_token())[0]},
+        headers={**forwarded_by_the_proxy(), "authorization": bearing(a_member_token(world))[0]},
     )
 
     assert (by_session.status_code, by_session.json()) == (200, {"username": "lena"})

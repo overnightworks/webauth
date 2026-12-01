@@ -44,6 +44,7 @@ Module owners in `webauth`: `oidc_login` coordinates the sign-in decision, logou
 - `languages` resolves a person's language from the account's tag, the `Accept-Language` header and the app's languages with no I/O, and owns the shape of a language tag ([host contract](host-contract.md#a-persons-language)).
 - `page_shell` serves a SvelteKit static build and its sign-in pages in the person's language and names the sources the host's content policy and session gate take from them ([host contract](host-contract.md#the-page-shell)). It lives in webauth because it changes in the same commit as `default_content_security_policy`, `PublicRule` and `SignInPages.refused`, which its outputs feed; no other module imports it.
 - `https_client` owns outbound HTTPS, the key-set and provider-metadata fetches among it; `oidc_transport.post_token_request_over_https` implements the injected `TokenRequestPost`.
+- `webauth_testing`, the distribution `overnightworks-webauth-testing` under `packages/testing`, is the fake issuer for hosts' tests; it takes only webauth's public names and no webauth module imports it.
 
 The host owns users; webauth owns the role names (`AppRole`), writes the group-derived role and authorizes only the admin check.
 The host owns transactions: rollback removes auth writes, per-call persistence keeps them; rate limits count attempts either way.
@@ -163,10 +164,10 @@ A host store, or a transaction's entry or exit, that cannot reach its backing st
 
 ### Proof strategy
 
-CI's `checks` job runs `scripts/run_static_checks.sh` (ruff, format, deptry, pyright, the typing hosts against the built wheel), `pytest tests` with branch coverage and the hash-pinned build;
+CI's `checks` job runs `scripts/run_static_checks.sh` (ruff, format, deptry, pyright, the typing hosts against the built wheel), `pytest tests packages/testing/tests` with branch coverage over `webauth` and `webauth_testing` and the hash-pinned build;
 both jobs run against a Postgres service, so the tests of the `postgres` extra, the store contract kit among them, run on a real database; `lowest-direct` runs the tests at the lowest declared versions with the `redis` and `postgres` extras; `quality / verdict` takes the coverage artifact, SonarCloud and the import contracts.
 The browser proof (Chromium, Firefox and WebKit against a real Keycloak) and the OIDF conformance suite run by hand through `scripts/run_oidc_proof.sh` and the [runbooks](runbooks/run-the-browser-proof.md); CI only lints `tests/e2e/`.
-Each test names the rule it proves by its ID at the start of its docstring, and quality's `spec-citation` rule holds that every rule of the host contract is cited by a test.
+The fake issuer's own tests live in `packages/testing/tests`. Each test names the rule it proves by its ID at the start of its docstring, and quality's `spec-citation` rule holds that every rule of the host contract is cited by a test.
 
 ### Trust
 
@@ -198,6 +199,7 @@ To report a vulnerability, see [SECURITY.md](../.github/SECURITY.md).
 - ASGI owns HTTP framing (h11 and httptools may legally differ), so the body-size limit counts streamed bytes and never re-parses framing.
 - Outbound calls are https only, bounded and without redirects, because the issuer is trusted only over TLS ([Trust](#trust)).
 - A host without the `redis` or `postgres` extra imports every module but `webauth.postgres`, so each extra stays optional ([`AGENTS.md`](../AGENTS.md)).
+- The fake issuer ships as its own distribution: an extra selects dependencies and never files, and a host image built without its dev group lacks the module, so a fake wired into production fails at import ([host contract](host-contract.md#the-fake-issuer)).
 - The port contract ships in the wheel as `webauth.store_contract`: the library trusts the store and cannot detect a broken one ([Trust](#trust), boundary 4), a database adapter can be exercised only by its host, and each host that wrote the checks itself would let them drift apart. The module adds no dependency beyond webauth's own (the ports take pydantic's `SecretStr`), so a production install gains none, and it is versioned with the port it proves ([host contract](host-contract.md#proving-a-store-adapter)).
 
 ## 7. Not chosen
@@ -208,7 +210,6 @@ To report a vulnerability, see [SECURITY.md](../.github/SECURITY.md).
 - A local flag that locks an account: disabling a person happens at the issuer, and a flag no one writes after the cutover decides nothing. It reopens when the issuer can no longer disable a person.
 - A relying party built from dummy provider settings for an app without a provider: it would make the library call an issuer nobody runs and mount sign-in routes no one uses. `oidc=None` builds none. It reopens when a second app needs both a provider and its own proof.
 - A passkey or other proof run by webauth for an app ruled off the provider: the library would own a second way to sign in beside the provider, with its own storage duty for the host. The host proves who someone is and webauth gives the session. It reopens when a second app is ruled off the provider and needs the same proof.
-- A fake issuer shipped for hosts' tests: one that mints tokens does not belong in every production install ([Testing a host](host-contract.md#testing-a-host)). It reopens when one can ship apart from the production install. The store contract kit ships ([Constraints](#6-constraints-and-reasons)) because it mints no token and adds no dependency.
 - A CSRF token layer, or reading `Referer`: the token protects only script calls, and every supported browser sends `Origin` and, to an HTTPS app, `Sec-Fetch-Site` on a state-changing request ([CSRF origin](host-contract.md#csrf-origin)). It reopens when a supported browser sends neither on such a request.
 - A constructor that derives the endpoints from Keycloak's path layout (`{issuer}/protocol/openid-connect/...`): it ties the library to one vendor's URL scheme that the issuer's own document already states, and a realm behind a front-end hostname or a path change would break it silently. It reopens when an issuer must be supported that publishes no discovery document.
 - Lazy or refreshing discovery (reading the document at the first login, or re-reading it on a schedule): it puts a network call and a decision about where credentials go inside the login, and needs a cache with a failure policy. It reopens when a host must start or serve while its issuer is down.

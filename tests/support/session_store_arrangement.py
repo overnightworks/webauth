@@ -183,6 +183,10 @@ class SessionsRecordingTheirTransaction(SessionRecordsInMemory):
         super().__init__(*args, **kwargs)
         self.events: list[tuple[str, int]] = []
 
+    def a_grant_is_made(self, _request: object) -> None:
+        """The hook of an issuer's `before_exchange`: record the grant between the transactions."""
+        self.events.append(("grant", get_ident()))
+
     @property
     def event_names(self) -> list[str]:
         return [name for name, _thread in self.events]

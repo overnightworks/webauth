@@ -29,7 +29,13 @@ WEBAUTH_MODULES = [
     *(module.name for module in pkgutil.walk_packages(webauth.__path__, "webauth.")),
 ]
 TYPING_HOSTS = sorted((TESTS / "fixtures" / "typing_hosts").glob("*.py"))
-OTHER_CONSUMERS = sorted(path for path in TESTS.rglob("*.py") if path not in TYPING_HOSTS)
+TESTING_DISTRIBUTION = REPOSITORY / "packages" / "testing"
+TESTING_MODULES = sorted((TESTING_DISTRIBUTION / "src").rglob("*.py"))
+OTHER_CONSUMERS = sorted(
+    path
+    for path in (*TESTS.rglob("*.py"), *(TESTING_DISTRIBUTION / "tests").rglob("*.py"))
+    if path not in TYPING_HOSTS
+)
 
 
 def _relative_id(path: Path) -> str:
@@ -517,6 +523,8 @@ def _names_taken_from_webauth(path: Path) -> list[NameTaken]:
 
 
 def _rule_broken_by(taken: NameTaken, *, only_public: bool) -> str | None:
+    if only_public and _is_private_module(taken.module):
+        return "from a private module"
     surface = _surface_of(taken.module)
     if taken.name in surface.public or (taken.name.startswith("__") and taken.name.endswith("__")):
         return None
@@ -550,6 +558,56 @@ def test_a_test_takes_only_public_names_and_functions_or_classes_a_module_define
 def test_a_typing_host_takes_only_public_names(host: Path) -> None:
     assert _names_taken_from_webauth(host)
     assert _offences_of(host, only_public=True) == []
+
+
+@pytest.mark.parametrize("module", TESTING_MODULES, ids=_relative_id)
+def test_the_test_distribution_takes_only_public_names(module: Path) -> None:
+    assert _offences_of(module, only_public=True) == []
+
+
+@pytest.mark.parametrize(
+    ("source", "refused"),
+    [
+        (
+            "from webauth.oidc._relying_party import OidcRelyingParty",
+            [("webauth.oidc._relying_party", "OidcRelyingParty", "from a private module")],
+        ),
+        (
+            "import webauth._validation as v\nv.is_whole_number",
+            [("webauth._validation", "is_whole_number", "from a private module")],
+        ),
+        (
+            "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n"
+            "    from webauth.jwt_verification import _JwtVerifier",
+            [("webauth.jwt_verification", "_JwtVerifier", "not in __all__")],
+        ),
+        (
+            "import webauth\nwebauth._validation.is_whole_number",
+            [("webauth._validation", "is_whole_number", "from a private module")],
+        ),
+        ("from webauth.oidc import TokenRequest", []),
+    ],
+    ids=[
+        "a name from a private module path",
+        "a name reached through a module alias of a private module",
+        "an annotation-only private name",
+        "a private module reached through import webauth",
+        "a public name",
+    ],
+)
+def test_the_public_names_rule_refuses_a_private_name_and_a_private_module_path(
+    source: str, refused: list[tuple[str, str, str]], tmp_path: Path
+) -> None:
+    probe = tmp_path / "probe.py"
+    probe.write_text(source)
+
+    offences = [
+        (taken.module, taken.name, rule)
+        for taken in _names_taken_from_webauth(probe)
+        if (rule := _rule_broken_by(taken, only_public=True))
+    ]
+
+    assert offences == refused
 
 
 OPTIONAL_EXTRAS = {"redis", "sqlalchemy"}

@@ -90,12 +90,12 @@ class ExchangeIssuer(FakeTokenEndpoint):
 
     threads: list[int] = field(default_factory=list)
     events: list[str] = field(default_factory=list)
-    before_answer: Callable[[], None] = lambda: None
+    before_answer: Callable[[TokenRequest], object] = lambda _request: None
 
     def __call__(self, request: TokenRequest) -> TokenEndpointAnswer:
         self.threads.append(get_ident())
         try:
-            self.before_answer()
+            self.before_answer(request)
             return super().__call__(request)
         finally:
             self.events.append("post-ended")
@@ -142,7 +142,7 @@ class ExchangeApp:
         )
 
     def moving_the_clock_during_the_post(self, seconds: float) -> None:
-        def move() -> None:
+        def move(_request: TokenRequest) -> None:
             self.app.clock.now += seconds
 
         self.issuer.before_answer = move

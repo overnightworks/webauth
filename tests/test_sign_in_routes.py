@@ -542,7 +542,8 @@ def test_two_concurrent_callbacks_exchange_outside_the_transaction_and_keep_the_
     host = an_oidc_host(max_sessions=1)
     first, second = host.sign_in_at_issuer(), host.sign_in_at_issuer()
     cookies = [host.pending_cookie(query) for query in (first, second)]
-    host.issuer.before_exchange = threading.Barrier(2, timeout=10).wait
+    barrier = threading.Barrier(2, timeout=10)
+    host.issuer.before_exchange = lambda _request: barrier.wait()
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         responses = list(

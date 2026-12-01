@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from jwt.algorithms import ECAlgorithm, RSAAlgorithm
+from webauth_testing import ABSENT
 
 from tests.support.jwt_issuer import (
     KEY_SET_TTL_SECONDS,
@@ -23,7 +24,6 @@ from tests.support.jwt_issuer import (
 )
 from tests.support.log_records import fields_of
 from tests.support.oidc_arrangement import (
-    ABSENT,
     key_set_document,
     public_jwk,
     rs256,

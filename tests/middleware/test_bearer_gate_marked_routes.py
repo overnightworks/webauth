@@ -15,6 +15,7 @@ from dataclasses import replace
 import pytest
 from fastapi import FastAPI
 from starlette.middleware import Middleware
+from webauth_testing import ABSENT
 
 from tests.support.account_arrangement import MEMBER_ROLE
 from tests.support.gate_arrangement import (
@@ -50,7 +51,6 @@ from tests.support.gate_arrangement import (
     the_transaction,
 )
 from tests.support.oidc_arrangement import (
-    ABSENT,
     ACCESS_TOKEN_NOW,
     APP_CLIENT_ID,
     OPERATOR_SUBJECT,

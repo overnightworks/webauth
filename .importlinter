@@ -154,6 +154,16 @@ protected_modules =
 allowed_importers =
     webauth.single_process_stores
 
+# webauth_testing ships only in overnightworks-webauth-testing, which no production install holds,
+# so a webauth module that imported it would fail there at import.
+[importlinter:contract:no-webauth-module-imports-the-test-distribution]
+name = no webauth module imports webauth_testing
+type = forbidden
+source_modules =
+    webauth
+forbidden_modules =
+    webauth_testing
+
 # The page shell is a leaf the host imports: its outputs feed the host's content policy and
 # session gate, and no webauth module reaches back into it.
 [importlinter:contract:no-webauth-module-imports-the-page-shell]

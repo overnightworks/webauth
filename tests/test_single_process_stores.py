@@ -19,17 +19,12 @@ from pydantic import SecretStr
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.oidc_arrangement import (
     FakeClock,
-    FakeIssuer,
-    a_key_set_endpoint,
-    a_logout_token,
     an_issuer_called_through,
 )
 from tests.support.oidc_login_host import (
     ADMISSION,
     BACKCHANNEL_LOGOUT_PATH,
-    BOUND_ISSUER,
     CALLBACK_PATH,
-    CLIENT_ID,
     LOGIN_GROUP,
     NOW,
     SAME_ORIGIN_FORM,
@@ -38,7 +33,7 @@ from tests.support.oidc_login_host import (
     SUBJECT,
     StoreDown,
     a_client_config,
-    an_id_token,
+    an_issuer_for_a_host,
     failing,
 )
 from tests.support.webauth_arrangement import (
@@ -563,9 +558,7 @@ class Browser:
         self.stores = stores
         self.config = a_web_auth_config()
         clock = FakeClock(float(NOW))
-        self.issuer = FakeIssuer(
-            mint_id_token=lambda nonce: an_id_token(nonce, clock, (str(LOGIN_GROUP),))
-        )
+        self.issuer = an_issuer_for_a_host(clock, (str(LOGIN_GROUP),))
         app = FastAPI()
 
         @app.get("/me")
@@ -587,7 +580,9 @@ class Browser:
                 ui_language=lambda _request: None,
             ),
             body_size=BodySizePolicy(default_max_bytes=1024),
-            issuer_calls=an_issuer_called_through(self.issuer, a_key_set_endpoint("issuer")),
+            issuer_calls=an_issuer_called_through(
+                self.issuer.post_token_request, self.issuer.fetch_key_set
+            ),
         )
         self.client = TestClient(
             app,
@@ -598,20 +593,14 @@ class Browser:
 
     def sign_in(self) -> int:
         start = self.client.get(START_PATH).headers["location"]
-        return self.client.get(f"{CALLBACK_PATH}?{self.issuer.authorize(start)}").status_code
+        query = self.issuer.authorize(start, subject=SUBJECT)
+        return self.client.get(f"{CALLBACK_PATH}?{query}").status_code
 
     def logout(self) -> int:
         return self.client.post("/logout", headers=SAME_ORIGIN_FORM).status_code
 
     def issuer_logs_out(self) -> int:
-        token = a_logout_token(
-            issuer=BOUND_ISSUER,
-            audience=CLIENT_ID,
-            subject=SUBJECT,
-            now=NOW,
-            key_id="issuer-key",
-            key_name="issuer",
-        )
+        token = self.issuer.logout_token(SUBJECT)
         return self.client.post(
             BACKCHANNEL_LOGOUT_PATH,
             content=urllib.parse.urlencode({"logout_token": token}).encode(),

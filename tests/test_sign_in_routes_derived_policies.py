@@ -10,9 +10,10 @@ from dataclasses import dataclass
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from webauth_testing import FakeIssuer
 
 from tests.support.gated_stack_arrangement import install_the_gated_stack
-from tests.support.oidc_arrangement import FakeIssuer, a_key_set_endpoint, a_realm_client_config
+from tests.support.oidc_arrangement import a_fake_issuer, a_realm_client_config
 from tests.support.oidc_login_host import (
     ADMISSION,
     BACKCHANNEL_LOGOUT_MAX_BODY_BYTES,
@@ -71,7 +72,7 @@ def _a_gated_host(
         a_web_auth_config() if rate_limits is None else a_web_auth_config(rate_limits=rate_limits)
     )
     sessions = SessionRecordsInMemory()
-    issuer = FakeIssuer(mint_id_token=lambda _nonce: "unused")
+    issuer = a_fake_issuer()
     app = FastAPI()
 
     @app.get("/albums/{album_id}")
@@ -94,7 +95,7 @@ def _a_gated_host(
         if gated
         else None,
         issuer_calls=IssuerCalls(
-            post_token_request=issuer, fetch_key_set=a_key_set_endpoint("issuer")
+            post_token_request=issuer.post_token_request, fetch_key_set=issuer.fetch_key_set
         ),
     )
     return GatedHost(

@@ -8,9 +8,9 @@ from typing import Any
 
 from cryptography.hazmat.primitives.asymmetric import ec
 from jwt.algorithms import ECAlgorithm
+from webauth_testing import ABSENT
 
 from tests.support.oidc_arrangement import (
-    ABSENT,
     ACCESS_TOKEN_LEEWAY_SECONDS,
     APP_CLIENT_ID,
     REALM_ISSUER,

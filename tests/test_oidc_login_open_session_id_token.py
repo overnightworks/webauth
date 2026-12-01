@@ -12,7 +12,6 @@ from tests.support.oidc_arrangement import (
     ISSUED_REFRESH_TOKEN,
     FakeClock,
     LogoutPage,
-    a_fake_id_token,
 )
 from tests.support.oidc_login_host import (
     SAME_ORIGIN_FORM,
@@ -66,7 +65,6 @@ def test_rotation_and_renewal_keep_no_id_token_for_a_host_that_keeps_none() -> N
     """SIGNIN-63: renewal and rotation keep no ID token for a host that keeps none."""
     host, session, clock = signed_in(keeps_id_token=False)
     expiry_before_renewal = session.expires_at
-    host.issuer.refresh_answer_members = {"id_token": a_fake_id_token("issued-by-the-refresh")}
     clock.now += SESSION_IDLE_SECONDS / 2
 
     renewed = admit_session(session.id, sessions=host.sessions, config=host.config)
@@ -79,6 +77,7 @@ def test_rotation_and_renewal_keep_no_id_token_for_a_host_that_keeps_none() -> N
 
     assert isinstance(renewed, AuthenticatedUser)
     assert isinstance(rotated, SecretStr)
+    assert len(host.issued_id_tokens) == 2
     [after] = host.sessions.list_active()
     assert (after.id, after.id_token) == (session.id, None)
     assert after.expires_at > expiry_before_renewal

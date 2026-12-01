@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 from httpx import Response as HttpxResponse
 from pydantic import SecretStr
+from webauth_testing import ABSENT, FakeIssuer
 
 from tests.support.account_arrangement import (
     FakeUser,
@@ -25,19 +26,12 @@ from tests.support.account_arrangement import (
 )
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.oidc_arrangement import (
-    ABSENT,
     ISSUED_REFRESH_TOKEN,
     FakeClock,
-    FakeIssuer,
-    FakeKeySetEndpoint,
     LogoutPage,
-    a_key_set_endpoint,
+    a_fake_issuer,
     a_realm_client_config,
-    an_id_token_claims,
     an_issuer_called_through,
-    jws,
-    rs256,
-    rsa_key,
 )
 from tests.support.session_store_arrangement import FakeSessionRecord, SessionRecordsInMemory
 from tests.support.webauth_arrangement import (
@@ -55,6 +49,7 @@ from webauth.cookies import (
     _pending_login_cookie_prefix,
 )
 from webauth.dependencies import account_language_of_session, admin_user, current_user
+from webauth.jwt_verification import KeySetFetch
 from webauth.oidc import (
     OidcClientConfig,
     OidcRefusal,
@@ -76,7 +71,7 @@ from webauth.sign_in_routes import (
     SignInPaths,
     SignInRefusal,
 )
-from webauth.web_auth import IssuerCalls, SignInPages, WebAuth
+from webauth.web_auth import SignInPages
 
 BOUND_ISSUER = "https://id.example/realms/lab"
 LOGIN_GROUP = GroupPath("/apps/lab")
@@ -323,7 +318,6 @@ class OidcHost:
 
     client: TestClient
     issuer: FakeIssuer
-    key_set: FakeKeySetEndpoint
     wall_clock: FakeClock
     accounts: UsersWithSnapshots
     sessions: SessionRecordsInMemory
@@ -332,7 +326,6 @@ class OidcHost:
     lock: WriteLockInMemory
     relying_party: OidcRelyingParty
     transaction: RecordingSignInTransaction
-    issued_id_tokens: list[str]
     refusals: list[SignInRefusal]
     answer_refusals: Callable[[Request, SignInRefusal], Response] = _the_refusal_as_json
     """What the host's refusal hook answers; a test replaces it."""
@@ -341,6 +334,10 @@ class OidcHost:
     def app(self) -> FastAPI:
         """The host application behind `client`."""
         return cast("FastAPI", self.client.app)
+
+    @property
+    def issued_id_tokens(self) -> list[str]:
+        return self.issuer.issued_id_tokens
 
     def start(self, *, return_to: str | None = None) -> str:
         """Visit the start route; answer the authorization URL it redirects the browser to."""
@@ -355,8 +352,9 @@ class OidcHost:
         return [dict(message) for message in messages], raised
 
     def sign_in_at_issuer(self, *, return_to: str | None = None) -> str:
-        """Start a login and sign in at the issuer; answer the callback query."""
-        return self.issuer.authorize(self.start(return_to=return_to))
+        """Start a login and sign in at the issuer as `SUBJECT`, who holds the host's claims
+        as they stand in the issuer; answer the callback query."""
+        return self.issuer.authorize(self.start(return_to=return_to), subject=SUBJECT)
 
     def callback(self, query: str, *, cookie: str | None = None) -> HttpxResponse:
         """Return to the callback route, with the browser's cookies or only ``cookie``."""
@@ -383,29 +381,18 @@ class OidcHost:
         return f"{name}={self.client.cookies[name]}"
 
 
-def an_id_token(
-    nonce: str,
-    wall_clock: Callable[[], float],
-    groups_claim: object,
-    padding: str = "",
-    *,
-    locale_claim: object = ABSENT,
-) -> str:
-    claims = an_id_token_claims(
-        int(wall_clock()),
-        issuer=BOUND_ISSUER,
-        audience=CLIENT_ID,
-        subject=SUBJECT,
-        nonce=nonce,
-        preferred_username="lena",
-        groups=groups_claim,
-        locale=locale_claim,
-    )
-    claims = {name: value for name, value in claims.items() if value is not ABSENT}
-    header = {"alg": "RS256", "kid": "issuer-key", "typ": "JWT"}
-    if padding:
-        header["padding"] = padding
-    return jws(header, claims, rs256(rsa_key("issuer")))
+def an_issuer_for_a_host(
+    clock: Callable[[], float], groups_claim: object, locale_claim: object = ABSENT
+) -> FakeIssuer:
+    """The fake issuer of a host bound to `BOUND_ISSUER`, where `SUBJECT` signs in holding the
+    claims of a person: a username, `groups_claim` and `locale_claim`."""
+    issuer = a_fake_issuer(subject=SUBJECT, issuer=BOUND_ISSUER, client_id=CLIENT_ID, clock=clock)
+    issuer.subject_claims[SUBJECT] = {
+        "preferred_username": "lena",
+        "groups": groups_claim,
+        "locale": locale_claim,
+    }
+    return issuer
 
 
 def _add_the_signed_in_routes(app: FastAPI, sessions: SessionRecordsInMemory) -> None:
@@ -424,22 +411,6 @@ def _add_the_signed_in_routes(app: FastAPI, sessions: SessionRecordsInMemory) ->
                 request, sessions=sessions, config=web_auth_config(request)
             )
         }
-
-
-def _an_issuer_side(
-    wall_clock: Callable[[], float],
-    groups_claim: object,
-    locale_claim: object,
-) -> tuple[FakeIssuer, FakeKeySetEndpoint, list[str]]:
-    issued_id_tokens: list[str] = []
-
-    def mint_id_token(nonce: str) -> str:
-        issued_id_tokens.append(
-            an_id_token(nonce, wall_clock, groups_claim, locale_claim=locale_claim)
-        )
-        return issued_id_tokens[-1]
-
-    return FakeIssuer(mint_id_token=mint_id_token), a_key_set_endpoint("issuer"), issued_id_tokens
 
 
 @dataclass(frozen=True)
@@ -500,32 +471,6 @@ def _the_rate_limit_of_a_host(address_budget: int | None) -> RateLimitPolicy | N
     )
 
 
-def _an_oidc_host_over(
-    client: TestClient,
-    auth: WebAuth,
-    stores: _HostStores,
-    config: WebAuthConfig,
-    wall_clock: FakeClock,
-    issuer_side: tuple[FakeIssuer, FakeKeySetEndpoint, list[str]],
-) -> OidcHost:
-    issuer, key_set, issued_id_tokens = issuer_side
-    return OidcHost(
-        client=client,
-        issuer=issuer,
-        key_set=key_set,
-        wall_clock=wall_clock,
-        accounts=stores.accounts,
-        sessions=stores.sessions,
-        audit=stores.audit,
-        config=config,
-        lock=stores.lock,
-        relying_party=auth.relying_party,
-        transaction=stores.transaction,
-        issued_id_tokens=issued_id_tokens,
-        refusals=[],
-    )
-
-
 def _pages_recording_refusals(
     holder: list[OidcHost],
     logout_page_text: Callable[[Request], LogoutPageText],
@@ -538,8 +483,27 @@ def _pages_recording_refusals(
     return SignInPages(refused=refused, logout_page_text=logout_page_text, ui_language=ui_language)
 
 
-def _the_issuer_calls_of(issuer: FakeIssuer, key_set: FakeKeySetEndpoint) -> IssuerCalls:
-    return an_issuer_called_through(issuer, key_set)
+def _the_host_over(
+    stores: _HostStores,
+    client: TestClient,
+    issuer: FakeIssuer,
+    wall_clock: FakeClock,
+    config: WebAuthConfig,
+    relying_party: OidcRelyingParty,
+) -> OidcHost:
+    return OidcHost(
+        client=client,
+        issuer=issuer,
+        wall_clock=wall_clock,
+        config=config,
+        relying_party=relying_party,
+        refusals=[],
+        lock=stores.lock,
+        accounts=stores.accounts,
+        sessions=stores.sessions,
+        audit=stores.audit,
+        transaction=stores.transaction,
+    )
 
 
 def an_oidc_host(
@@ -558,6 +522,7 @@ def an_oidc_host(
     account_store: type[UsersWithSnapshots] = UsersWithSnapshots,
     logout_page_text: Callable[[Request], LogoutPageText] = lambda _request: LOGOUT_PAGE_TEXT,
     ui_language: Callable[[Request], str | None] = lambda _request: None,
+    fetch_key_set: KeySetFetch | None = None,
     **config_overrides: object,
 ) -> OidcHost:
     wall_clock = FakeClock(float(NOW))
@@ -565,9 +530,7 @@ def an_oidc_host(
     stores = _the_stores_of_a_host(
         users, stored_session, transaction_kind, strict_records, account_store
     )
-    issuer, key_set, issued_id_tokens = _an_issuer_side(
-        config.wall_clock, groups_claim, locale_claim
-    )
+    issuer = an_issuer_for_a_host(config.wall_clock, groups_claim, locale_claim)
     app = _a_host_app(stores.sessions)
     holder: list[OidcHost] = []
     auth = install_the_gated_stack(
@@ -583,18 +546,15 @@ def an_oidc_host(
         pages=_pages_recording_refusals(holder, logout_page_text, ui_language),
         body_size=BodySizePolicy(default_max_bytes=DEFAULT_MAX_BODY_BYTES),
         rate_limit=_the_rate_limit_of_a_host(address_budget),
-        issuer_calls=_the_issuer_calls_of(issuer, key_set),
+        issuer_calls=an_issuer_called_through(
+            issuer.post_token_request, fetch_key_set or issuer.fetch_key_set
+        ),
     )
     if behind_base_http_middleware:
         app.middleware("http")(_pass_through)
     holder.append(
-        _an_oidc_host_over(
-            _a_client_of(app, root_path),
-            auth,
-            stores,
-            config,
-            wall_clock,
-            (issuer, key_set, issued_id_tokens),
+        _the_host_over(
+            stores, _a_client_of(app, root_path), issuer, wall_clock, config, auth.relying_party
         )
     )
     return holder[0]

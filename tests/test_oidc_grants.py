@@ -13,19 +13,19 @@ from typing import Any
 
 import pytest
 from pydantic import SecretStr
+from webauth_testing import ABSENT, FakeIssuer
 
 from tests.support.oidc_arrangement import (
-    ABSENT,
     ACCESS_TOKEN_NOW,
     CLIENT_SECRET,
     GRANT_DEADLINE_SECONDS,
     ISSUED_REFRESH_TOKEN,
+    ISSUED_SUBJECT,
     TOKEN_ENDPOINT,
     FakeClock,
-    FakeIssuer,
     FakeTokenEndpoint,
     GrantHeldUntilReleased,
-    a_fake_id_token,
+    a_fake_issuer,
     a_realm_client_config,
     a_relying_party,
     changed,
@@ -45,6 +45,7 @@ from webauth.oidc import (
     RenewedAccess,
     TokenEndpointAnswer,
     TokenEndpointError,
+    TokenRequest,
     TokenRequestPost,
 )
 
@@ -73,19 +74,24 @@ def _granting(endpoint: TokenRequestPost) -> OidcRelyingParty:
     )
 
 
+def _granted_by(issuer: FakeIssuer) -> OidcRelyingParty:
+    return a_relying_party_for(
+        issuer.post_token_request,
+        a_realm_client_config(),
+        FakeClock(float(ACCESS_TOKEN_NOW)),
+        fetch_key_set=issuer.fetch_key_set,
+    )
+
+
 def _grant_answer(status: int = 200, **changes: Any) -> FakeTokenEndpoint:
     document = changed({"access_token": "granted-token", "token_type": "Bearer"}, changes)
     return FakeTokenEndpoint(answer=token_endpoint_answer(status, document))
 
 
-def _an_issuer() -> FakeIssuer:
-    return FakeIssuer(mint_id_token=a_fake_id_token)
-
-
 def test_renewing_access_posts_the_refresh_grant_and_yields_the_rotated_tokens() -> None:
-    issuer = _an_issuer()
+    issuer = a_fake_issuer()
 
-    outcome = _granting(issuer).renew_access(SecretStr(ISSUED_REFRESH_TOKEN))
+    outcome = _granted_by(issuer).renew_access(SecretStr(ISSUED_REFRESH_TOKEN))
 
     [request] = issuer.requests
     assert request.url == TOKEN_ENDPOINT
@@ -97,14 +103,14 @@ def test_renewing_access_posts_the_refresh_grant_and_yields_the_rotated_tokens()
     assert isinstance(outcome, RenewedAccess)
     assert outcome.refresh_token is not None
     assert outcome.refresh_token.get_secret_value() != ISSUED_REFRESH_TOKEN
-    assert isinstance(_granting(issuer).renew_access(outcome.refresh_token), RenewedAccess)
+    assert isinstance(_granted_by(issuer).renew_access(outcome.refresh_token), RenewedAccess)
 
 
 def test_a_refresh_answer_without_a_refresh_token_yields_none() -> None:
-    issuer = _an_issuer()
+    issuer = a_fake_issuer()
     issuer.refresh_answer_members = {"refresh_token": ABSENT}
 
-    outcome = _granting(issuer).renew_access(SecretStr(ISSUED_REFRESH_TOKEN))
+    outcome = _granted_by(issuer).renew_access(SecretStr(ISSUED_REFRESH_TOKEN))
 
     assert isinstance(outcome, RenewedAccess)
     assert outcome.refresh_token is None
@@ -183,11 +189,11 @@ def test_a_refresh_token_outside_the_grammar_is_refused_without_a_request(
 
 
 def test_a_refresh_token_at_both_ends_of_the_grammar_is_sent_and_received_exactly() -> None:
-    issuer = _an_issuer()
-    issuer.refresh_tokens.add(TOKEN_AT_BOTH_ENDS)
+    issuer = a_fake_issuer()
+    issuer.refresh_tokens[TOKEN_AT_BOTH_ENDS] = ISSUED_SUBJECT
     issuer.refresh_answer_members = {"refresh_token": TOKEN_AT_BOTH_ENDS}
 
-    outcome = _granting(issuer).renew_access(SecretStr(TOKEN_AT_BOTH_ENDS))
+    outcome = _granted_by(issuer).renew_access(SecretStr(TOKEN_AT_BOTH_ENDS))
 
     [request] = issuer.requests
     assert request.form["refresh_token"] == TOKEN_AT_BOTH_ENDS
@@ -228,8 +234,8 @@ def test_a_grant_the_issuer_refuses_or_fails_is_refused_with_its_reason(
 
 
 def test_a_refresh_token_the_issuer_never_issued_or_ended_is_invalid_grant() -> None:
-    issuer = _an_issuer()
-    relying_party = _granting(issuer)
+    issuer = a_fake_issuer()
+    relying_party = _granted_by(issuer)
     invalid_grant = OidcRefusal(
         OidcRefusalReason.TOKEN_REQUEST_REFUSED, idp_error=IdpErrorCode.INVALID_GRANT
     )
@@ -240,10 +246,10 @@ def test_a_refresh_token_the_issuer_never_issued_or_ended_is_invalid_grant() -> 
 
 
 def test_a_workload_token_is_refused_while_the_client_has_no_service_account() -> None:
-    issuer = _an_issuer()
+    issuer = a_fake_issuer()
     issuer.service_accounts_enabled = False
 
-    assert _granting(issuer).workload_access_token(scopes=("svc-audience",)) == OidcRefusal(
+    assert _granted_by(issuer).workload_access_token(scopes=("svc-audience",)) == OidcRefusal(
         OidcRefusalReason.TOKEN_REQUEST_REFUSED, idp_error=IdpErrorCode.UNAUTHORIZED_CLIENT
     )
 
@@ -259,9 +265,9 @@ def test_a_workload_token_is_refused_while_the_client_has_no_service_account() -
 def test_the_workload_grant_posts_the_grant_type_and_the_scopes_with_the_clients_authorization(
     scopes: tuple[str, ...], posted_scope: str
 ) -> None:
-    issuer = _an_issuer()
+    issuer = a_fake_issuer()
 
-    outcome = _granting(issuer).workload_access_token(scopes=scopes)
+    outcome = _granted_by(issuer).workload_access_token(scopes=scopes)
 
     [request] = issuer.requests
     assert request.url == TOKEN_ENDPOINT
@@ -291,8 +297,8 @@ def test_the_workload_grant_posts_the_grant_type_and_the_scopes_with_the_clients
 def test_the_workload_grant_refuses_scopes_outside_the_scope_token_grammar_and_posts_nothing(
     scopes: object,
 ) -> None:
-    issuer = _an_issuer()
-    grant = _granting(issuer).workload_access_token
+    issuer = a_fake_issuer()
+    grant = _granted_by(issuer).workload_access_token
 
     with pytest.raises(ValueError, match="scopes"):
         grant(scopes=scopes)  # type: ignore[arg-type]
@@ -310,8 +316,8 @@ def test_the_workload_grant_refuses_scopes_outside_the_scope_token_grammar_and_p
 def test_the_workload_grant_takes_scopes_only_by_keyword_and_posts_nothing(
     call: Callable[[Callable[..., object]], object],
 ) -> None:
-    issuer = _an_issuer()
-    grant = _granting(issuer).workload_access_token
+    issuer = a_fake_issuer()
+    grant = _granted_by(issuer).workload_access_token
 
     with pytest.raises(TypeError, match="scopes|positional"):
         call(grant)
@@ -319,22 +325,9 @@ def test_the_workload_grant_takes_scopes_only_by_keyword_and_posts_nothing(
     assert issuer.requests == []
 
 
-def test_two_workload_calls_post_twice_when_the_answer_carries_no_lifetime() -> None:
-    issuer = _an_issuer()
-    relying_party = _granting(issuer)
-
-    first = relying_party.workload_access_token(scopes=("svc-audience",))
-    second = relying_party.workload_access_token(scopes=("svc-audience",))
-
-    assert len(issuer.requests) == 2
-    assert isinstance(first, SecretStr)
-    assert isinstance(second, SecretStr)
-    assert first != second
-
-
 def test_no_repr_shows_a_token_a_grant_sent_or_received() -> None:
-    issuer = _an_issuer()
-    relying_party = _granting(issuer)
+    issuer = a_fake_issuer()
+    relying_party = _granted_by(issuer)
     renewed = relying_party.renew_access(SecretStr(ISSUED_REFRESH_TOKEN))
     workload = relying_party.workload_access_token(scopes=("svc-audience",))
     assert isinstance(renewed, RenewedAccess)
@@ -355,19 +348,22 @@ def test_no_repr_shows_a_token_a_grant_sent_or_received() -> None:
 
 
 def _a_reusing_issuer(**members: Any) -> FakeIssuer:
-    issuer = _an_issuer()
+    issuer = a_fake_issuer()
     issuer.workload_answer_members = {"expires_in": 300, **members}
     return issuer
 
 
 def _a_relying_party_at(
-    issuer: TokenRequestPost,
+    issuer: FakeIssuer,
     *,
     monotonic_clock: FakeClock | None = None,
     wall_clock: FakeClock | None = None,
 ) -> OidcRelyingParty:
     return a_relying_party(
-        post_token_request=issuer, monotonic_clock=monotonic_clock, wall_clock=wall_clock
+        post_token_request=issuer.post_token_request,
+        fetch_key_set=issuer.fetch_key_set,
+        monotonic_clock=monotonic_clock,
+        wall_clock=wall_clock,
     )
 
 
@@ -403,7 +399,7 @@ def test_a_workload_token_lives_from_the_clock_read_before_the_post() -> None:
 
     clock = FakeClock(5_000.0)
     issuer = _a_reusing_issuer()
-    issuer.before_exchange = lambda: setattr(clock, "now", clock.now + 299)
+    issuer.before_exchange = lambda _request: setattr(clock, "now", clock.now + 299)
     relying_party = _a_relying_party_at(issuer, monotonic_clock=clock)
 
     _workload_access_token(relying_party)
@@ -545,7 +541,9 @@ def _concurrent_workload_calls(
             lambda issuer: setattr(issuer, "service_accounts_enabled", False), False, id="refusal"
         ),
         pytest.param(
-            lambda issuer: issuer.workload_answer_members.pop("expires_in"), False, id="no-lifetime"
+            lambda issuer: issuer.workload_answer_members.update(expires_in=ABSENT),
+            False,
+            id="no-lifetime",
         ),
         pytest.param(lambda _issuer: None, True, id="token-with-a-lifetime"),
     ],
@@ -579,8 +577,8 @@ def test_concurrent_workload_calls_share_a_raised_error_and_the_next_call_posts_
     error = RuntimeError("the transport broke")
     issuer = _a_reusing_issuer()
 
-    def hold_and_break_the_first_post() -> None:
-        held()
+    def hold_and_break_the_first_post(request: TokenRequest) -> None:
+        held(request)
         if len(issuer.requests) == 1:
             raise error
 

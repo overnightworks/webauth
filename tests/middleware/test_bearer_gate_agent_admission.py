@@ -14,6 +14,7 @@ from copy import deepcopy
 import pytest
 from fastapi import FastAPI
 from starlette.middleware import Middleware
+from webauth_testing import ABSENT
 
 from tests.support.account_arrangement import MEMBER_ROLE, FakeUser
 from tests.support.agent_arrangement import (
@@ -50,7 +51,6 @@ from tests.support.gate_arrangement import (
     the_transaction,
 )
 from tests.support.oidc_arrangement import (
-    ABSENT,
     ACCESS_TOKEN_NOW,
     OPERATOR_SUBJECT,
     an_access_token,

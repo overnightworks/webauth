@@ -726,7 +726,7 @@ def test_a_rotated_refresh_token_is_stored_under_the_original_stored_key(
 
     read(reads, reads.stored_key)
 
-    assert rotated in reads.groups.issuer.refresh_tokens - {ISSUED_REFRESH_TOKEN}
+    assert rotated in reads.groups.issuer.refresh_tokens.keys() - {ISSUED_REFRESH_TOKEN}
     assert reads.groups.issuer.requests[-1].form["refresh_token"] == rotated
     assert reads.host.count_rows(reads.host.tables.sessions) == 1
 
@@ -736,7 +736,7 @@ def test_a_session_deleted_during_the_grant_is_session_ended_and_never_recreated
     reads: StoredKeyReads, read: Callable[[StoredKeyReads, str], object]
 ) -> None:
     """PGSTORE-11."""
-    reads.groups.issuer.before_exchange = lambda: reads.host.sessions.delete(SESSION_ID)
+    reads.groups.issuer.before_exchange = lambda _request: reads.host.sessions.delete(SESSION_ID)
 
     assert read(reads, reads.stored_key) == SESSION_ENDED
     assert reads.host.count_rows(reads.host.tables.sessions) == 0
@@ -748,7 +748,7 @@ def test_no_connection_of_the_host_is_out_while_the_issuer_is_asked(
 ) -> None:
     """PGSTORE-11: the two host transactions are separate, with none open during the grant."""
     checked_out_during_grant: list[int] = []
-    reads.groups.issuer.before_exchange = lambda: checked_out_during_grant.append(
+    reads.groups.issuer.before_exchange = lambda _request: checked_out_during_grant.append(
         reads.connections_checked_out
     )
 

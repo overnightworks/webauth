@@ -12,6 +12,7 @@ from collections.abc import Callable
 
 import pytest
 from starlette.requests import Request
+from webauth_testing import ABSENT
 
 from tests.support.gate_arrangement import (
     A_TOKEN,
@@ -19,7 +20,7 @@ from tests.support.gate_arrangement import (
     a_bearer_app,
     bearing,
 )
-from tests.support.oidc_arrangement import ABSENT, FakeClock
+from tests.support.oidc_arrangement import FakeClock
 from tests.support.oidc_login_host import (
     LANGUAGE_PATH,
     SUBJECT,

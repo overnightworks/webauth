@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 from fastapi import Depends, FastAPI, Request
 from httpx import Response
+from webauth_testing import ABSENT
 
 from tests.support.account_arrangement import MEMBER_ROLE, FakeUser
 from tests.support.gate_arrangement import (
@@ -40,7 +41,7 @@ from tests.support.gate_arrangement import (
     bearing,
     relayed,
 )
-from tests.support.oidc_arrangement import ABSENT, APP_CLIENT_ID, OPERATOR_SUBJECT
+from tests.support.oidc_arrangement import APP_CLIENT_ID, OPERATOR_SUBJECT
 from tests.support.oidc_login_host import (
     RecordingSignInTransaction,
     StoreDown,

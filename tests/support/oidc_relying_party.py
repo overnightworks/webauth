@@ -29,6 +29,7 @@ from tests.support.oidc_arrangement import (
     token_endpoint_answer,
 )
 from webauth.cookies import PendingLogin
+from webauth.jwt_verification import KeySetFetch
 from webauth.oidc import (
     OidcClientConfig,
     OidcIdentity,
@@ -92,9 +93,18 @@ class Attempt:
 
 
 def a_relying_party_for(
-    token_endpoint: TokenRequestPost, config: OidcClientConfig, wall_clock: FakeClock
+    token_endpoint: TokenRequestPost,
+    config: OidcClientConfig,
+    wall_clock: FakeClock,
+    *,
+    fetch_key_set: KeySetFetch | None = None,
 ) -> OidcRelyingParty:
-    return a_relying_party(config=config, post_token_request=token_endpoint, wall_clock=wall_clock)
+    return a_relying_party(
+        config=config,
+        post_token_request=token_endpoint,
+        fetch_key_set=fetch_key_set,
+        wall_clock=wall_clock,
+    )
 
 
 @dataclass
