@@ -343,7 +343,7 @@ The operator ruled CSRF-01, CSRF-03, CSRF-04, CSRF-05, CSRF-06, CSRF-07, CSRF-08
 
 ## Signed out and refused
 
-The operator ruled the opening paragraph and the host duty after it, REFUSE-01, REFUSE-02, REFUSE-03, REFUSE-04 and the host duty after it, REFUSE-05, REFUSE-06, REFUSE-07, REFUSE-08, the lead-in of the machine table, REFUSE-09, REFUSE-10, REFUSE-11, REFUSE-12, REFUSE-22 and the host duty after it, REFUSE-23 and the host duty after it, REFUSE-24, REFUSE-25, REFUSE-26, REFUSE-27, REFUSE-28, the host duty after it that names page choice and presentation, and the paragraph that closes the section; no other sentence of this section is ruled.
+The operator ruled the opening paragraph and the host duty after it, REFUSE-01, REFUSE-02, REFUSE-03, the first sentence of the ruled deviation after REFUSE-03, REFUSE-04 and the host duty after it, REFUSE-05, REFUSE-06, REFUSE-07, REFUSE-08, the lead-in of the machine table, REFUSE-09, REFUSE-10, REFUSE-11, REFUSE-12, REFUSE-22 and the host duty after it, REFUSE-23 and the host duty after it, REFUSE-24, REFUSE-25, REFUSE-26, REFUSE-27, REFUSE-28, the host duty after it that names page choice and presentation, and the paragraph that closes the section; no other sentence of this section is ruled.
 
 Every app shows signed-out and refused people the same way. This is the rule
 every app follows; [the session gate](ARCHITECTURE.md#the-session-gate) enforces it.
@@ -356,6 +356,7 @@ every app follows; [the session gate](ARCHITECTURE.md#the-session-gate) enforces
   sends the browser to it when it is a same-origin path of the app, otherwise to the
   app root. See [The sign-in routes](#the-sign-in-routes) and, for the rule the return
   path must pass, [The return path](ARCHITECTURE.md#the-return-path).
+- **Ruled deviation:** a call-mode framed table page whose session check answers 401 never navigates to the start route; it reloads, the gate leads the frame to skat's call sign-in page, and one tap on Log in there signs in again through a separate window and brings the frame back to the table, and the frame is never left blank. skat's head owns it; it holds while the issuer refuses to be framed, which is why that page signs in through a separate window; a second app framed the same way makes it a case of REFUSE-01. The same gate path also leads a first framed load there.
 - REFUSE-04: An API call without a session gets 401.
 - **Host duty:** the app's UI navigates to its start route when an API call gets 401.
 - REFUSE-05: For a server-rendered host, `SessionGate.login_redirect` makes the
@@ -1060,7 +1061,7 @@ No sentence of this section is ruled by the operator.
 
 The operator ruled the host duty that a single-page app logs out by a top-level form POST; SIGNIN-58; the host duty that a host serving no logout route passes `False`; SIGNIN-60; SIGNIN-61; no other sentence of this section is ruled.
 
-`webauth.page_shell` answers a build's signed-out, no-access and login-failed pages and a `refused` hook (`load_sign_in_pages`, SHELL-10, SHELL-11); a host's own sign-in pages are page-shell behaviour, and its copy does not grow.
+`webauth.page_shell` answers a build's signed-out, no-access and login-failed pages and a `refused` hook (`load_sign_in_pages`, SHELL-10, SHELL-11), and a framed sign-in page (`load_framed_sign_in_page`, SHELL-28); a host's own sign-in pages are page-shell behaviour, and its copy does not grow.
 
 The routes `auth.install` registers (COMPOSE-05) all read the one `auth.relying_party`, which `WebAuth.build` makes once from the host's `OidcSignIn`.
 
@@ -1192,7 +1193,7 @@ The standard covers every fleet app that serves a SvelteKit static build from it
 
 The trigger has two halves. A covered app adds no page-shell behaviour to its own copy. It adopts the shell at the first webauth release whose shell covers its copy, in an item webauth's head opens on the app's board, naming that copy as predecessor and its exit.
 
-The shell covers the copies of board, hopin and songmaker. It does not cover skat's, whose call sign-in page runs a script and whose signed-out page carries `next`, nor presentator's, which also writes the theme. When a release first covers an app's copy, its release page names that copy, and webauth's head opens the app's exit item on its board, naming that release: the app's head learns it from that item. Until the item exists, the app keeps its copy as it is, and the host duties of "A person's language" and "The sign-in routes" stand as written.
+The shell covers the copies of board, hopin, songmaker and skat. It does not cover presentator's, which also writes the theme. When a release first covers an app's copy, its release page names that copy, and webauth's head opens the app's exit item on its board, naming that release: the app's head learns it from that item. Until the item exists, the app keeps its copy as it is, and the host duties of "A person's language" and "The sign-in routes" stand as written.
 
 Only the operator rules a deviation from the standard, and a ruled one is recorded in this section. A covered app's head asks for one as "How a standard works" in [marketplace's `docs/standards.md`](https://github.com/overnightworks/marketplace/blob/main/docs/standards.md) says: a request that names enduring harm, which webauth's head reviews. None is recorded.
 
@@ -1204,16 +1205,19 @@ Only the operator rules a deviation from the standard, and a ruled one is record
 
 A host whose build holds sign-in pages then calls `shell.load_sign_in_pages(SignInPageAddresses(signed_out=..., no_access=...))`, naming where it serves its signed-out and no-access pages; `sign_in_pages` below is the `BuiltSignInPages` it answers. A host without sign-in pages does not call it.
 
-The build is `index.html` (the shell) and `_app/` (its assets). Its sign-in pages are `<tag>/login.html`, `<tag>/login-failed.html` and `<tag>/no-access.html` for each offered tag as spelled, as SvelteKit's static adapter writes a prerendered route `/<tag>/login`. The signed-out page is the page after signing out (REFUSE-23); a page without a session still sends the browser to the start route with `next` (REFUSE-01), so the signed-out page carries no `next`. The shell answers pages and names sources. The host registers every route, composes its policy and its gate, and chooses which page answers where. The shell serves an app at its origin's root: the addresses are paths of the session gate's public rule and the browser-absolute `Location` of SHELL-11, and the build names its assets under `/_app/`, so a host below a `root_path` is not covered.
+A host that another origin frames, where the issuer refuses to be framed, also calls `shell.load_framed_sign_in_page(address)`, naming where it serves its framed sign-in page; `framed_page` below is the `FramedSignInPage` it answers. The framed sign-in page is the one sign-in page that may run a script, since a framed page cannot show the issuer and reaches it through a window of its own (the ruled deviation after REFUSE-03).
 
-- SHELL-01: `load` and `load_sign_in_pages` raise `PageBuildError`, a `WebAuthError` whose message names the file below `build` and the cause and never repeats a page, for:
+The build is `index.html` (the shell) and `_app/` (its assets). Its sign-in pages are `<tag>/login.html`, `<tag>/login-failed.html` and `<tag>/no-access.html` for each offered tag as spelled, as SvelteKit's static adapter writes a prerendered route `/<tag>/login`. Its framed sign-in page is `<tag>/login/framed.html` for each offered tag, a prerendered route that runs SvelteKit's client. The signed-out page is the page after signing out (REFUSE-23); a page without a session still sends the browser to the start route with `next` (REFUSE-01), so the signed-out page carries no `next`. The shell answers pages and names sources. The host registers every route, composes its policy and its gate, and chooses which page answers where. The shell serves an app at its origin's root: the addresses are paths of the session gate's public rule and the browser-absolute `Location` of SHELL-11, and the build names its assets under `/_app/`, so a host below a `root_path` is not covered.
+
+- SHELL-01: `load`, `load_sign_in_pages` and `load_framed_sign_in_page` raise `PageBuildError`, a `WebAuthError` whose message names the file below `build` and the cause and never repeats a page, for:
   - SHELL-15: a build without `index.html` or `_app/`, or a sign-in page missing for an offered tag;
   - SHELL-16: a page that is not UTF-8 or has no single `<html>` start tag with a double-quoted `lang`;
   - SHELL-17: no route-announcer style, or more than one, in `_app/immutable/**/*.js`;
   - SHELL-18: a sign-in page that holds a `<script>` element, a `<style>` element or a `style` attribute;
   - SHELL-19: a sign-in page that names a `_app/` file in a `srcset`, or in an `href` or `src` that is not an absolute `/_app/` path;
-  - SHELL-20: a `/_app/` file that a sign-in page or its stylesheet names and the build lacks, or a stylesheet's `@import` of a `/_app/` file.
-- SHELL-02: `load` and `load_sign_in_pages` read each page once and hold it in each offered language. No request reads a page from disk, so a build rewritten while the host runs changes no answer before the next start.
+  - SHELL-20: a `/_app/` file that a sign-in page or its stylesheet names and the build lacks, or a stylesheet's `@import` of a `/_app/` file;
+  - SHELL-27: a framed sign-in page missing for an offered tag; SHELL-16, SHELL-19 and SHELL-20 hold for it as for a sign-in page, and SHELL-18 holds for its `<style>` elements and `style` attributes but not for its scripts.
+- SHELL-02: `load`, `load_sign_in_pages` and `load_framed_sign_in_page` read each page once and hold it in each offered language. No request reads a page from disk, so a build rewritten while the host runs changes no answer before the next start.
 - SHELL-03: A page's language is the value of its `<html>` tag's one `lang` attribute; every other byte stays as built, so a build may carry `lang="en"` or a placeholder.
 - SHELL-04: Every page answer carries:
   - `Content-Type: text/html; charset=utf-8`;
@@ -1238,11 +1242,17 @@ The build is `index.html` (the shell) and `_app/` (its assets). Its sign-in page
   - SHELL-25: Each `/_app/` path that a stylesheet, which a sign-in page links from `/_app/`, names in `url()`, a relative one resolved against the stylesheet.
 - SHELL-13: `SignInPageAddresses` raises `ValueError` naming the field and the address when an address breaks the rule `SignInPaths` applies to its paths, and naming both fields when the two are equal.
   - SHELL-26: That rule: an absolute path that reads as no other host and holds no `?`, `#` or dot segment; a browser reads `/\x` and `/<tab>/x` as `//x`.
+- SHELL-28: `framed_page.page(request)` answers the framed sign-in page in `language_of(request)` with 200.
+- SHELL-29: `framed_page.script_hashes` holds the bare hash of each inline `<script>` of the framed sign-in page, in the order of `languages.offered` and then of the document, each once, for the host to add to `shell.script_hashes`.
+- SHELL-30: `framed_page.public_rule` is a `PublicRule` for `GET` and `HEAD` on the address, on the `/_app/` paths that SHELL-24 and SHELL-25 name for the page, on every path below `/_app/immutable/` whose segments each start with a letter, a digit, `_` or `-` and hold only these and `.`, and on `/_app/version.json`. SvelteKit's client, which the page runs, imports modules the page names nowhere, such as a language's words, and fetches the build's version, so a host with a framed sign-in page shows its whole immutable bundle to a signed-out browser.
+- SHELL-31: `load_framed_sign_in_page` raises `ValueError` naming the address when it breaks the rule of SHELL-26.
 - SHELL-14: `webauth.page_shell` registers no route, installs no middleware and composes no policy; no other webauth module imports it.
-- **Host duty:** compose the policy as `default_content_security_policy(shell.script_hashes, added_sources={CspDirective.STYLE_SRC: shell.style_sources, ...})`. A host that keeps `'unsafe-inline'` in `style-src` leaves `style_sources` out: a hash beside `'unsafe-inline'` switches it off in every browser that knows hashes.
+- **Host duty:** compose the policy as `default_content_security_policy(shell.script_hashes, added_sources={CspDirective.STYLE_SRC: shell.style_sources, ...})`. A host that keeps `'unsafe-inline'` in `style-src` leaves `style_sources` out: a hash beside `'unsafe-inline'` switches it off in every browser that knows hashes. A host with a framed sign-in page passes `(*shell.script_hashes, *framed_page.script_hashes)` in place of `shell.script_hashes`.
 - **Host duty:** before `auth.install`:
   - add `shell.asset_mount` to the app's routes and register its page routes;
-  - with sign-in pages, register `GET` routes at the two addresses that answer `sign_in_pages.signed_out` and `sign_in_pages.no_access`, pass `refused=sign_in_pages.refused` in `SignInPages`, and put `sign_in_pages.public_rule` into `SessionGate.public`.
+  - with sign-in pages, register `GET` routes at the two addresses that answer `sign_in_pages.signed_out` and `sign_in_pages.no_access`, pass `refused=sign_in_pages.refused` in `SignInPages`, and put `sign_in_pages.public_rule` into `SessionGate.public`;
+  - with a framed sign-in page, register a `GET` route at its address that answers `framed_page.page`, and put `framed_page.public_rule` into `SessionGate.public`.
+- **Host duty:** a host with a framed sign-in page keeps nothing below `_app/immutable/`, any source maps it ships included, that a signed-out browser may not see (SHELL-30).
 - **Host duty:** `language_of` is the decider the host also hands `SignInPages.ui_language` and `logout_page_text`, so the page, the issuer's sign-in and the logout page speak one language.
 
 ## A session after the host's own proof
