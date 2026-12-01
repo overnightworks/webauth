@@ -81,7 +81,7 @@ def a_shell(
 
 def a_sign_in_page(tag: str, stem: str, *, head: str = "", body: str | None = None) -> str:
     links = (
-        f'<link rel="stylesheet" href="{STYLESHEET}"><link rel="icon" href="{ICON}">'
+        f'<link rel="stylesheet" href="{STYLESHEET}?v=2"><link rel="icon" href="{ICON}?v=1#x">'
         '<link rel="stylesheet" href="/theme.css">'
     )
     return (
