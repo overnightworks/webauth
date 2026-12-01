@@ -1,0 +1,7 @@
+claim_id = "5b3c8a3b7e2443658fe75b716e1f152a"
+agent = "Claude fc425e13-06db-4eb6-8477-1dcd4d74bfa8"
+role = "builder"
+base = "fafd10a0ea999fab9b55c033ba6df9bd92512aa0"
+branch = "claude/issue-996-a-404-below-app-answers-no-store"
+scope = ["docs/host-contract.md", "src/webauth/page_shell.py", "tests/test_page_shell.py"]
+opened_commit = "0df7ae4df95e5254ec5be530012840df4e54995b"
