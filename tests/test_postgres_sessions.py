@@ -30,6 +30,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import ProgrammingError
+from webauth_testing.store_contract import STORE_CHECKS, StoreAdapter, StoreCheck
 
 from tests.support.current_groups_arrangement import GROUPS, SESSION_ENDED, SESSION_ID
 from tests.support.oidc_arrangement import ISSUED_REFRESH_TOKEN
@@ -64,7 +65,6 @@ from webauth.postgres import (
     delete_expired,
     stored_key,
 )
-from webauth.store_contract import STORE_CHECKS, StoreAdapter, StoreCheck
 
 # SHA-256 of "abc", the published test vector of FIPS 180-2.
 ABC_DIGEST = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
