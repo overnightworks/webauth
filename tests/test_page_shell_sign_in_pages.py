@@ -38,6 +38,7 @@ from tests.support.page_build_arrangement import (
     write_in,
 )
 from tests.support.web_auth_host_arrangement import a_host_world, a_signed_in_world
+from tests.support.webauth_arrangement import SAME_ORIGIN_REQUEST
 from webauth.page_shell import PageBuildError, SignInPageAddresses
 from webauth.policies import CacheControlRule, PathRules, SecurityHeadersPolicy
 
@@ -308,8 +309,8 @@ SIGNED_OUT_ANSWERS = [
     pytest.param("GET", ANOTHER_CHUNK, 401, id="another-immutable-chunk"),
     pytest.param("GET", VERSION_FILE, 401, id="the-version-file"),
     pytest.param("GET", "/", 401, id="the-shell"),
-    pytest.param("POST", SIGNED_OUT_ADDRESS, 403, id="a-post-to-the-signed-out-page"),
-    pytest.param("PUT", SIGNED_OUT_ADDRESS, 403, id="a-put-to-the-signed-out-page"),
+    pytest.param("POST", SIGNED_OUT_ADDRESS, 401, id="a-post-to-the-signed-out-page"),
+    pytest.param("PUT", SIGNED_OUT_ADDRESS, 401, id="a-put-to-the-signed-out-page"),
 ]
 
 
@@ -320,7 +321,9 @@ def test_shell_12_a_signed_out_browser_reaches_exactly_what_the_sign_in_pages_na
     """SHELL-12, SHELL-24, SHELL-25"""
     host = a_shell_host(a_host_world(), a_page_build(tmp_path)).host
 
-    assert host.client.request(method, path).status_code == status
+    answer = host.client.request(method, path, headers=SAME_ORIGIN_REQUEST)
+
+    assert answer.status_code == status
 
 
 def test_shell_12_a_url_that_leaves_app_names_nothing_of_the_build(tmp_path: Path) -> None:
