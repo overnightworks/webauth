@@ -369,7 +369,7 @@ def _summaries_for_user_keep_equal_instants_in_one_order(adapter: StoreAdapter) 
     first = adapter.sessions.summaries_for_user(subject)
     _require(len(first) == len(session_of), "summaries_for_user did not answer every session")
 
-    oldest_language = first[0].account_language
+    oldest_language = first[0].account_language or ""
     _require(oldest_language in session_of, "summaries_for_user lost the account language")
 
     # A later expiry rewrites an indexed column, which moves the row in a table's storage order.
