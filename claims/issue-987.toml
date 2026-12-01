@@ -1,0 +1,8 @@
+claim_id = "e7eb67a20b9b4caf9bb21fe51d021eb4"
+agent = "Claude 3a425f0f-795b-4925-9ee8-d2cc55cfb2ca"
+role = "builder"
+base = "9561954e3dd4fcad1dbb122f169b9997704ed9dc"
+branch = "claude/issue-987-release-both-distributions"
+scope = [".github/workflows/ci.yml", ".github/workflows/release.yml", "AGENTS.md", "docs/ARCHITECTURE.md", "scripts/build_distributions.sh", "scripts/check_distributions.sh", "tests/workflows/test_release_workflow.py"]
+opened_commit = "1402afe6faaa5b3a602481d5afb1624eb55f111e"
+whole_reason = "One release path: the shared build script, its check, both workflows that call it, their test and the two documents that name the command do not land apart."
