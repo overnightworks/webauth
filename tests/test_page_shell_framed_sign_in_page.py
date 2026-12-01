@@ -302,7 +302,7 @@ def test_shell_30_a_host_without_a_framed_page_keeps_the_bundle_gated(
 def test_shell_30_the_public_rule_admits_no_path_that_is_no_immutable_file(
     tmp_path: Path, path: str
 ) -> None:
-    """SHELL-30: a newline ends a path and is no segment character."""
+    """SHELL-30"""
     _, framed_page = _a_framed_page(_a_framed_build(tmp_path))
 
     assert not framed_page.public_rule.applies_to(path, "GET")
