@@ -163,10 +163,9 @@ def test_a_token_of_a_second_issuer_names_the_published_key_and_does_not_verify(
     """FAKEISSUER-13: every issuer signs under one key id; only the key set's own key verifies."""
     token = signer(scenario).logout_token(SUBJECT)
 
-    published = [key["kid"] for key in json.loads(scenario.issuer.fetch_key_set(""))["keys"]]
     outcome = scenario.relying_party.verify_logout_token(token)
 
-    assert jwt.get_unverified_header(token)["kid"] in published
+    assert jwt.get_unverified_header(token)["kid"] == published_key_id(scenario.issuer)
 
     if holds:
         assert outcome == VerifiedLogout(SUBJECT)
@@ -217,9 +216,6 @@ def test_a_subject_holds_no_claims_at_first(scenario: Scenario) -> None:
 @pytest.mark.parametrize(
     ("claims", "expected"),
     [
-        pytest.param(
-            {}, {"iss": REALM_ISSUER, "aud": APP_CLIENT_ID, "sub": SUBJECT}, id="protocol-members"
-        ),
         pytest.param({"locale": "de"}, {"locale": "de"}, id="a-claim-is-added"),
         pytest.param(
             {"aud": "elsewhere"}, {"aud": "elsewhere"}, id="a-protocol-member-is-replaced"
@@ -227,7 +223,7 @@ def test_a_subject_holds_no_claims_at_first(scenario: Scenario) -> None:
         pytest.param({"nonce": "mine"}, {"nonce": "mine"}, id="the-nonce-is-replaced"),
     ],
 )
-def test_the_id_token_carries_the_protocol_members_and_the_subjects_claims(
+def test_the_subjects_claims_add_members_to_the_id_token_or_replace_its_own(
     scenario: Scenario, claims: dict[str, object], expected: dict[str, object]
 ) -> None:
     """FAKEISSUER-19: the subject's claims add members to the ID token or replace its own."""
@@ -235,11 +231,6 @@ def test_the_id_token_carries_the_protocol_members_and_the_subjects_claims(
 
     carried = claims_of(members_of(answer)["id_token"])
     assert {name: carried[name] for name in expected} == expected
-    assert (carried["iat"], carried["exp"]) == (
-        ACCESS_TOKEN_NOW,
-        ACCESS_TOKEN_NOW + LIFETIME_SECONDS,
-    )
-    assert "nonce" in carried
 
 
 def test_the_id_token_carries_the_login_nonce_the_clock_and_the_issuers_header(
