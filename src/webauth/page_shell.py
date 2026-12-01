@@ -14,7 +14,7 @@ from __future__ import annotations
 import hashlib
 import posixpath
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from html.parser import HTMLParser
@@ -364,8 +364,22 @@ def _public_app_paths(build: Path, name: str, markup: _Markup) -> set[str]:
 @dataclass(frozen=True)
 class _ReadSignInPage:
     variant: _Variant
-    app_paths: set[str]
-    inline_scripts: list[str]
+    app_paths: frozenset[str]
+    inline_scripts: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class _ReadSignInPages:
+    """What one page stem holds in every offered language."""
+
+    page: _ServedPage
+    app_paths: frozenset[str]
+    inline_scripts: tuple[str, ...]
+
+
+def _script_hashes(scripts: Iterable[str]) -> tuple[str, ...]:
+    """The bare hash of each inline script, in the order given and each once."""
+    return tuple(dict.fromkeys(_inline_text_hash(script) for script in scripts))
 
 
 def _read_sign_in_page(
@@ -379,7 +393,11 @@ def _read_sign_in_page(
     markup = _read_markup(text)
     _refuse_what_the_page_may_not_hold(name, markup, admit_scripts=admit_scripts)
     variant = _variant(_language_template(name, text, markup), tag)
-    return _ReadSignInPage(variant, _public_app_paths(build, name, markup), markup.inline_scripts)
+    return _ReadSignInPage(
+        variant,
+        frozenset(_public_app_paths(build, name, markup)),
+        tuple(markup.inline_scripts),
+    )
 
 
 class BuiltSignInPages:
@@ -447,8 +465,9 @@ class FramedSignInPage:
     def public_rule(self) -> PublicRule:
         """``GET`` and ``HEAD`` on the address, on the ``/_app/`` paths the page and its
         stylesheets name, on every file below ``/_app/immutable/`` whose segments start with a
-        letter, a digit, ``_`` or ``-``, and on ``/_app/version.json``: SvelteKit's client imports
-        modules the page names nowhere and fetches the build's version."""
+        letter, a digit, ``_`` or ``-`` and hold only these and ``.``, and on
+        ``/_app/version.json``: SvelteKit's client imports modules the page names nowhere and
+        fetches the build's version."""
         return self._public_rule
 
     def page(self, request: Request) -> Response:
@@ -495,7 +514,7 @@ class PageShell:
             languages=languages,
             language_of=language_of,
             shell=_ServedPage(shell, language_of),
-            script_hashes=tuple(dict.fromkeys(_inline_text_hash(s) for s in markup.inline_scripts)),
+            script_hashes=_script_hashes(markup.inline_scripts),
             style_sources=_announcer_style_sources(build),
         )
 
@@ -518,9 +537,7 @@ class PageShell:
         """The shell in the request's language, at whichever address the host chooses."""
         return self._shell.answer(request, status_code)
 
-    def _read_in_each_language(
-        self, stem: str, *, admit_scripts: bool = False
-    ) -> tuple[_ServedPage, set[str], list[str]]:
+    def _read_in_each_language(self, stem: str, *, admit_scripts: bool = False) -> _ReadSignInPages:
         variants: dict[str, _Variant] = {}
         public_paths: set[str] = set()
         inline_scripts: list[str] = []
@@ -529,15 +546,20 @@ class PageShell:
             variants[tag] = read.variant
             public_paths |= read.app_paths
             inline_scripts += read.inline_scripts
-        return _ServedPage(variants, self._language_of), public_paths, inline_scripts
+        return _ReadSignInPages(
+            _ServedPage(variants, self._language_of),
+            frozenset(public_paths),
+            tuple(inline_scripts),
+        )
 
     def load_sign_in_pages(self, addresses: SignInPageAddresses) -> BuiltSignInPages:
         """Read the three sign-in pages of each offered language, or raise ``PageBuildError``."""
         pages: dict[_SignInPage, _ServedPage] = {}
         public_paths: set[str] = set()
         for kind in _SignInPage:
-            pages[kind], paths, _ = self._read_in_each_language(kind)
-            public_paths |= paths
+            read = self._read_in_each_language(kind)
+            pages[kind] = read.page
+            public_paths |= read.app_paths
         return BuiltSignInPages(pages, addresses, frozenset(public_paths))
 
     def load_framed_sign_in_page(self, address: str) -> FramedSignInPage:
@@ -546,8 +568,7 @@ class PageShell:
         problem = route_path_problem(address)
         if problem is not None:
             raise ValueError(f"load_framed_sign_in_page address {problem}: {address!r}")
-        page, public_paths, inline_scripts = self._read_in_each_language(
-            _FRAMED_SIGN_IN_PAGE_STEM, admit_scripts=True
+        read = self._read_in_each_language(_FRAMED_SIGN_IN_PAGE_STEM, admit_scripts=True)
+        return FramedSignInPage(
+            read.page, address, read.app_paths, _script_hashes(read.inline_scripts)
         )
-        script_hashes = tuple(dict.fromkeys(_inline_text_hash(script) for script in inline_scripts))
-        return FramedSignInPage(page, address, frozenset(public_paths), script_hashes)
