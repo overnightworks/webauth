@@ -2,21 +2,22 @@
 
 ## Commands
 
-- `scripts/run_static_checks.sh`: every static check of CI's `checks` job, from any directory; it stops at the first failure.
+- `scripts/run_static_checks.sh`: every static check of CI's `checks` job, from any directory, stopping at the first failure.
 - `uvx --from "git+https://github.com/overnightworks/quality@<sha>" quality check`, with the sha `.github/workflows/ci.yml` pins: the quality gate's local check.
-- `uv run pytest <test module>`: a targeted run of the tests that prove a change.
-- `scripts/regenerate_build_constraints.sh`: regenerates `.github/requirements-build.txt` after a change to the setuptools floor in `[build-system]` of `pyproject.toml`.
-- `gh workflow run release.yml -R overnightworks/webauth -f version=X.Y.Z`: the release dispatch, an agent's step once the version pull request has landed with its review and CI green. `main` must carry X.Y.Z in `webauth.__version__` and a green CI run.
+- `uv run pytest <test module>`: the tests that prove a change.
+- `scripts/build_distributions.sh <version>`: builds both wheels, refusing unless they are the two at that version, each with only its own package; testing wheel requires `overnightworks-webauth` at exactly that version.
+- `scripts/regenerate_build_constraints.sh`: regenerates `.github/requirements-build.txt` after a change to the setuptools floor in `pyproject.toml`.
+- `gh workflow run release.yml -R overnightworks/webauth -f version=X.Y.Z`: the release dispatch, an agent's step once the version pull request has landed with its review and CI green.
 - `scripts/run_oidc_proof.sh`: the real-browser proofs and the conformance suite in `tests/e2e/oidc/`, run only by hand as `docs/runbooks/` says.
 
 ## Rules
 
 - Durable state reaches the library only through a Protocol in `webauth.ports`, which the host implements. A new host obligation is a new Protocol there.
-- The library never commits. Durability is the host's: its adapter persists at each store call, or at the exit of a transaction port (`SessionTransaction`, `SignInTransaction`).
+- The library never commits. Durability is the host's: its adapter persists at each store call, or at the exit of a transaction port.
 - Deployment facts reach the library as values the host passes in: `WebAuthConfig`, and the `TrustedProxies` it passes to the composition call or to `web_auth_front`. Nothing reads an environment variable or a global.
 - `redis` is imported only under `TYPE_CHECKING`, so a host without the `redis` extra imports every module.
-- `sqlalchemy` is imported only by `webauth.postgres`, and no module imports that, so a host without the `postgres` extra imports every other module; `.importlinter` and the import tests hold it.
-- Tests of `webauth.postgres` run against a real Postgres: `WEBAUTH_TEST_POSTGRES_URL` names it, CI provides one, and a local run without it skips them.
+- `sqlalchemy` is imported only by `webauth.postgres`, and no module imports that, so a host without the `postgres` extra imports every other module.
+- Tests of `webauth.postgres` run against a real Postgres: `WEBAUTH_TEST_POSTGRES_URL` names it, and a local run without it skips them.
 - A name is private when it, or a module on its path, starts with `_`. Tests take public names, or the functions and classes a module defines, never its private values or the names it only imports.
 - Tests arrange through the builders in `tests/support/` and `webauth_testing.FakeIssuer`, never through a second set of fakes: no class in `tests/support/` stands in for the issuer's token endpoint and key set together (`LoopbackHttpsServer`, `FakeTokenEndpoint` and `FakeKeySetEndpoint` serve canned answers).
 - `webauth_testing` takes only public names, never from a `_` module (`tests/test_webauth_public_api.py`); no `webauth` module imports it (`.importlinter`).
