@@ -3,6 +3,6 @@ agent = "Claude fc425e13-06db-4eb6-8477-1dcd4d74bfa8"
 role = "builder"
 base = "9749f3cd8cd1cca4bf648e1ea97866c8c1e6f89a"
 branch = "claude/issue-998-page-shell-framed-sign-in-page"
-scope = ["docs/ARCHITECTURE.md", "docs/host-contract.md", "src/webauth/page_shell.py", "tests/fixtures/typing_hosts/oidc_host.py", "tests/support/page_build_arrangement.py", "tests/test_page_shell_framed_sign_in_page.py", "tests/test_webauth_public_api.py"]
+scope = ["docs/ARCHITECTURE.md", "docs/host-contract.md", "src/webauth/page_shell.py", "tests/fixtures/typing_hosts/oidc_host.py", "tests/support/page_build_arrangement.py", "tests/test_page_shell_framed_sign_in_page.py", "tests/test_page_shell_sign_in_pages.py", "tests/test_webauth_public_api.py"]
 opened_commit = "6e5d09e32b480130bc71e5c3a14769d67971ab5c"
 whole_reason = "One production file and its contract text: the new method, its rules and the documents that state them land together or the contract lies."
