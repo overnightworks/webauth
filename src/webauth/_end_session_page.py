@@ -11,8 +11,6 @@ written into the page.
 
 from __future__ import annotations
 
-import base64
-import hashlib
 import html
 import urllib.parse
 from dataclasses import dataclass
@@ -22,12 +20,12 @@ from pydantic import SecretStr
 from starlette.responses import Response
 
 from webauth._own_policy import OWN_POLICY_HEADER, OWN_POLICY_HEADER_VALUE
-from webauth.policies import _NO_STORE
+from webauth.policies import _NO_STORE, _inline_text_hash
 
 __all__ = ["EndSessionForm", "end_session_page"]
 
 _SUBMIT_SCRIPT: Final = "document.forms[0].submit()"
-_SCRIPT_HASH: Final = base64.b64encode(hashlib.sha256(_SUBMIT_SCRIPT.encode()).digest()).decode()
+_SCRIPT_HASH: Final = _inline_text_hash(_SUBMIT_SCRIPT)
 
 
 @dataclass(frozen=True)
@@ -86,7 +84,7 @@ def _content_security_policy(form: EndSessionForm) -> str:
     return "; ".join(
         (
             "default-src 'none'",
-            f"script-src 'sha256-{_SCRIPT_HASH}'",
+            f"script-src '{_SCRIPT_HASH}'",
             f"form-action {' '.join(form_targets)}",
             "base-uri 'none'",
             "frame-ancestors 'none'",

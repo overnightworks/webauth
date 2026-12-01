@@ -10,7 +10,6 @@ mount to compose from, and decides none of them for it.
 
 from __future__ import annotations
 
-import base64
 import hashlib
 import posixpath
 import re
@@ -33,7 +32,7 @@ from starlette.staticfiles import StaticFiles
 from webauth import WebAuthError
 from webauth._paths import carries_control_character, has_dot_segment, route_path_problem
 from webauth.languages import AppLanguages
-from webauth.policies import PathRules, PublicRule
+from webauth.policies import PathRules, PublicRule, _inline_text_hash
 from webauth.sign_in_routes import RefusalPage, SignInRefusal
 
 if TYPE_CHECKING:
@@ -236,11 +235,6 @@ def _read_markup(text: str) -> _Markup:
     return markup
 
 
-def _quoted_hash(text: str) -> str:
-    digest = hashlib.sha256(text.encode()).digest()
-    return f"sha256-{base64.b64encode(digest).decode('ascii')}"
-
-
 def _language_template(name: str, text: str, markup: _Markup) -> _Template:
     cause = "needs one <html> start tag with a double-quoted lang"
     if len(markup.html_tags) != 1:
@@ -272,7 +266,7 @@ def _announcer_style_sources(build: Path) -> tuple[str, str]:
             f"{_APP_DIRECTORY}/{_IMMUTABLE_DIRECTORY}",
             f"holds {len(styles)} route-announcer styles in its JavaScript, not one",
         )
-    return ("'unsafe-hashes'", f"'{_quoted_hash(styles.pop())}'")
+    return ("'unsafe-hashes'", f"'{_inline_text_hash(styles.pop())}'")
 
 
 def _without_query_and_fragment(reference: str) -> str:
@@ -423,7 +417,7 @@ class PageShell:
             languages=languages,
             language_of=language_of,
             shell=_ServedPage(shell, language_of),
-            script_hashes=tuple(dict.fromkeys(_quoted_hash(s) for s in markup.inline_scripts)),
+            script_hashes=tuple(dict.fromkeys(_inline_text_hash(s) for s in markup.inline_scripts)),
             style_sources=_announcer_style_sources(build),
         )
 
