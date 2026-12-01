@@ -1,0 +1,448 @@
+"""A SvelteKit static build served to the person in their language, and what a host's content
+policy and session gate take from it.
+
+``PageShell.load`` reads the build once at the host's start: its shell, the one style SvelteKit's
+route announcer writes, and the inline scripts of the shell. ``PageShell.load_sign_in_pages`` reads
+its sign-in pages the same way. The host registers every route, composes its policy and its gate
+and chooses which page answers where; this module hands it responses and the sources, paths and
+mount to compose from, and decides none of them for it.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import posixpath
+import re
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from enum import StrEnum
+from html.parser import HTMLParser
+from pathlib import Path
+from typing import TYPE_CHECKING, Final
+from urllib.parse import unquote
+
+from logline import set_route
+from starlette.responses import RedirectResponse, Response
+from starlette.routing import Mount
+from starlette.staticfiles import StaticFiles
+
+from webauth import WebAuthError
+from webauth._paths import carries_control_character, has_dot_segment, route_path_problem
+from webauth.languages import AppLanguages
+from webauth.policies import PathRules, PublicRule
+from webauth.sign_in_routes import RefusalPage, SignInRefusal
+
+if TYPE_CHECKING:
+    from starlette.requests import Request
+    from starlette.types import Receive, Scope, Send
+
+__all__ = ["BuiltSignInPages", "PageBuildError", "PageShell", "SignInPageAddresses"]
+
+_SHELL_FILE: Final = "index.html"
+_APP_DIRECTORY: Final = "_app"
+_APP_PATH_PREFIX: Final = f"/{_APP_DIRECTORY}/"
+_ASSET_ROUTE: Final = f"/{_APP_DIRECTORY}"
+_IMMUTABLE_DIRECTORY: Final = "immutable"
+_ANNOUNCER_ID: Final = "svelte-announcer"
+_PAGE_CACHE_CONTROL: Final = "no-cache"
+_IMMUTABLE_CACHE_CONTROL: Final = "private, max-age=31536000, immutable"
+_PAGE_VARY: Final = "Accept-Language, Cookie"
+_SEE_OTHER: Final = 303
+_FORBIDDEN: Final = 403
+_PUBLIC_METHODS: Final = frozenset({"GET", "HEAD"})
+_LANGUAGE_ATTRIBUTE: Final = re.compile(r'\slang="([^"]*)"', re.IGNORECASE)
+_NAMES_APP_DIRECTORY: Final = re.compile(rf"(?:^|[\s,/]){_APP_DIRECTORY}/")
+_CSS_COMMENT: Final = re.compile(r"/\*.*?\*/", re.DOTALL)
+_CSS_IMPORT: Final = re.compile(r"@import\b", re.IGNORECASE)
+_CSS_URL: Final = re.compile(r"""url\(\s*['"]?([^'")\s]*)""", re.IGNORECASE)
+_ANOTHER_ORIGIN: Final = re.compile(r"(?:[A-Za-z][A-Za-z0-9+.\-]*:|//)")
+
+
+class PageBuildError(WebAuthError):
+    """A build the host named cannot be served; the message names the file below the build and
+    the cause, and never repeats a page."""
+
+
+class _SignInPage(StrEnum):
+    """The three sign-in pages a build holds for each offered language, by file stem."""
+
+    SIGNED_OUT = "login"
+    LOGIN_FAILED = "login-failed"
+    NO_ACCESS = "no-access"
+
+
+@dataclass(frozen=True, kw_only=True)
+class SignInPageAddresses:
+    """Where the host serves its signed-out and no-access pages.
+
+    Each is a route path of the session gate's public rule and, for the no-access page, the
+    browser-absolute ``Location`` of a refusal; ``ValueError`` at construction names the field
+    that is not one, by the rule ``SignInPaths`` applies to its paths.
+    """
+
+    signed_out: str
+    no_access: str
+
+    def __post_init__(self) -> None:
+        for name, address in (("signed_out", self.signed_out), ("no_access", self.no_access)):
+            problem = route_path_problem(address)
+            if problem is not None:
+                raise ValueError(f"SignInPageAddresses.{name} {problem}: {address!r}")
+        if self.signed_out == self.no_access:
+            raise ValueError("SignInPageAddresses.signed_out and no_access must differ")
+
+
+@dataclass(frozen=True)
+class _StartTag:
+    offset: int
+    text: str
+    attributes: tuple[tuple[str, str | None], ...]
+
+
+class _Markup(HTMLParser):
+    """What the page shell reads of a document: its ``<html>`` start tags, its scripts, and every
+    reference, style and announcer style it holds."""
+
+    def __init__(self, text: str) -> None:
+        super().__init__()
+        self._line_starts = [0, *(index + 1 for index, mark in enumerate(text) if mark == "\n")]
+        self.html_tags: list[_StartTag] = []
+        self.has_script = False
+        self.inline_scripts: list[str] = []
+        self.has_style = False
+        self.references: list[str] = []
+        self.stylesheets: list[str] = []
+        self.srcsets: list[str] = []
+        self.announcer_styles: list[str] = []
+        self._script_chunks: list[str] | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = dict(attrs)
+        if tag == "html":
+            line, column = self.getpos()
+            offset = self._line_starts[line - 1] + column
+            self.html_tags.append(_StartTag(offset, self.get_starttag_text() or "", tuple(attrs)))
+        if tag == "script":
+            self.has_script = True
+            self._script_chunks = [] if "src" not in values else None
+        if tag == "style" or "style" in values:
+            self.has_style = True
+        if values.get("id") == _ANNOUNCER_ID and values.get("style") is not None:
+            self.announcer_styles.append(values["style"] or "")
+        self.references += [value for name in ("href", "src") if (value := values.get(name))]
+        self.srcsets += [value for name in ("srcset", "imagesrcset") if (value := values.get(name))]
+        if tag == "link" and "stylesheet" in (values.get("rel") or "").lower().split():
+            self.stylesheets += [value for value in (values.get("href"),) if value]
+
+    def handle_data(self, data: str) -> None:
+        if self._script_chunks is not None:
+            self._script_chunks.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "script" and self._script_chunks is not None:
+            self.inline_scripts.append("".join(self._script_chunks))
+            self._script_chunks = None
+
+
+@dataclass(frozen=True)
+class _Template:
+    """A page's text around its ``<html lang>`` value, so each language is written once."""
+
+    before: str
+    after: str
+
+    def in_language(self, tag: str) -> bytes:
+        return f"{self.before}{tag}{self.after}".encode()
+
+
+@dataclass(frozen=True)
+class _Variant:
+    content: bytes
+    etag: str
+
+
+@dataclass(frozen=True)
+class _ServedPage:
+    """One page held in each offered language, answered in the language the host's decider names."""
+
+    variants: Mapping[str, _Variant]
+    language_of: Callable[[Request], str]
+
+    def answer(self, request: Request, status_code: int = 200) -> Response:
+        tag = self.language_of(request)
+        variant = self.variants.get(tag)
+        if variant is None:
+            raise ValueError(
+                f"language_of answered {tag!r}, which is none of the offered languages "
+                f"{sorted(self.variants)}"
+            )
+        headers = {
+            "Content-Type": "text/html; charset=utf-8",
+            "Content-Language": tag,
+            "ETag": variant.etag,
+            "Vary": _PAGE_VARY,
+            "Cache-Control": _PAGE_CACHE_CONTROL,
+        }
+        return Response(variant.content, status_code=status_code, headers=headers)
+
+
+class _AppAssets(StaticFiles):
+    """``StaticFiles`` over the build's ``_app/``, caching by what a file is and naming one route
+    on the request line."""
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        set_route(scope, _ASSET_ROUTE)
+        await super().__call__(scope, receive, send)
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        response = await super().get_response(path, scope)
+        immutable = Path(path).parts[:1] == (_IMMUTABLE_DIRECTORY,)
+        response.headers["Cache-Control"] = (
+            _IMMUTABLE_CACHE_CONTROL if immutable else _PAGE_CACHE_CONTROL
+        )
+        return response
+
+
+def _refusal(file: str, cause: str) -> PageBuildError:
+    return PageBuildError(f"{file}: {cause}")
+
+
+def _read_text(build: Path, file: Path) -> str:
+    name = file.relative_to(build).as_posix()
+    try:
+        return file.read_bytes().decode("utf-8")
+    except OSError as failure:
+        raise _refusal(name, f"cannot be read: {failure.strerror}") from failure
+    except UnicodeDecodeError as failure:
+        raise _refusal(name, "is not UTF-8") from failure
+
+
+def _read_markup(text: str) -> _Markup:
+    markup = _Markup(text)
+    markup.feed(text)
+    markup.close()
+    return markup
+
+
+def _quoted_hash(text: str) -> str:
+    digest = hashlib.sha256(text.encode()).digest()
+    return f"sha256-{base64.b64encode(digest).decode('ascii')}"
+
+
+def _language_template(name: str, text: str, markup: _Markup) -> _Template:
+    cause = "needs one <html> start tag with a double-quoted lang"
+    if len(markup.html_tags) != 1:
+        raise _refusal(name, cause)
+    tag = markup.html_tags[0]
+    written = list(_LANGUAGE_ATTRIBUTE.finditer(tag.text))
+    if len(written) != 1 or sum(attribute == "lang" for attribute, _ in tag.attributes) != 1:
+        raise _refusal(name, cause)
+    value = written[0].span(1)
+    return _Template(text[: tag.offset + value[0]], text[tag.offset + value[1] :])
+
+
+def _variant(template: _Template, tag: str) -> _Variant:
+    content = template.in_language(tag)
+    return _Variant(content, f'"{hashlib.sha256(content).hexdigest()}"')
+
+
+def _announcer_style_sources(build: Path) -> tuple[str, str]:
+    """``'unsafe-hashes'`` and the hash of the one style the build's immutable JavaScript writes
+    on SvelteKit's route announcer, which the browser hashes after decoding its character
+    references. The bundle is the one place that style can be read: SvelteKit writes it in the
+    browser, from a template inside a string."""
+    styles: set[str] = set()
+    for chunk in sorted((build / _APP_DIRECTORY / _IMMUTABLE_DIRECTORY).rglob("*.js")):
+        if _ANNOUNCER_ID.encode() in chunk.read_bytes():
+            styles.update(_read_markup(_read_text(build, chunk)).announcer_styles)
+    if len(styles) != 1:
+        raise _refusal(
+            f"{_APP_DIRECTORY}/{_IMMUTABLE_DIRECTORY}",
+            f"holds {len(styles)} route-announcer styles in its JavaScript, not one",
+        )
+    return ("'unsafe-hashes'", f"'{_quoted_hash(styles.pop())}'")
+
+
+def _without_query_and_fragment(reference: str) -> str:
+    return reference.partition("#")[0].partition("?")[0]
+
+
+def _app_file(build: Path, referrer: str, path: str) -> Path:
+    """The file of ``build`` that ``path`` names, an absolute decoded path below ``/_app/``."""
+    file = build / path.removeprefix("/")
+    if has_dot_segment(path) or carries_control_character(path) or not file.is_file():
+        raise _refusal(referrer, f"names {path!r}, which is not a file of the build's _app/")
+    return file
+
+
+def _stylesheet_paths(build: Path, referrer: str, stylesheet: str) -> set[str]:
+    """The ``/_app/`` paths the stylesheet at the decoded path ``stylesheet`` names in ``url()``."""
+    file = _app_file(build, referrer, stylesheet)
+    name = file.relative_to(build).as_posix()
+    css = _CSS_COMMENT.sub("", _read_text(build, file))
+    if _CSS_IMPORT.search(css):
+        raise _refusal(name, "holds an @import, which the public paths cannot follow")
+    paths: set[str] = set()
+    for reference in _CSS_URL.findall(css):
+        path = _without_query_and_fragment(reference)
+        if not path or _ANOTHER_ORIGIN.match(path):
+            continue
+        resolved = posixpath.normpath(posixpath.join(posixpath.dirname(stylesheet), unquote(path)))
+        if resolved.startswith(_APP_PATH_PREFIX):
+            _app_file(build, name, resolved)
+            paths.add(resolved)
+    return paths
+
+
+def _refuse_what_the_page_may_not_hold(name: str, markup: _Markup) -> None:
+    if markup.has_script:
+        raise _refusal(name, "holds a <script> element")
+    if markup.has_style:
+        raise _refusal(name, "holds a <style> element or a style attribute")
+
+
+def _public_app_paths(build: Path, name: str, markup: _Markup) -> set[str]:
+    """Every ``/_app/`` path the sign-in page names in an ``href`` or ``src``, and each such
+    stylesheet names in ``url()``; a form this cannot read is refused rather than left gated."""
+    if any(_NAMES_APP_DIRECTORY.search(srcset) for srcset in markup.srcsets):
+        raise _refusal(name, "names a _app/ file in a srcset")
+    paths: set[str] = set()
+    for reference in markup.references:
+        path = _without_query_and_fragment(reference)
+        if path.startswith(_APP_PATH_PREFIX):
+            decoded = unquote(path)
+            _app_file(build, name, decoded)
+            paths.add(decoded)
+        elif _NAMES_APP_DIRECTORY.search(path):
+            raise _refusal(name, f"names {reference!r}, a _app/ file that is no absolute path")
+    for stylesheet in markup.stylesheets:
+        path = unquote(_without_query_and_fragment(stylesheet))
+        if path.startswith(_APP_PATH_PREFIX):
+            paths |= _stylesheet_paths(build, name, path)
+    return paths
+
+
+def _read_sign_in_page(build: Path, tag: str, kind: _SignInPage) -> tuple[_Variant, set[str]]:
+    """The page ``kind`` of language ``tag`` with its ``lang`` written, and the ``/_app/`` paths it
+    and its stylesheets name."""
+    file = build / tag / f"{kind}.html"
+    name = file.relative_to(build).as_posix()
+    text = _read_text(build, file)
+    markup = _read_markup(text)
+    _refuse_what_the_page_may_not_hold(name, markup)
+    variant = _variant(_language_template(name, text, markup), tag)
+    return variant, _public_app_paths(build, name, markup)
+
+
+class BuiltSignInPages:
+    """A build's sign-in pages in each offered language, as ``PageShell.load_sign_in_pages``
+    reads them, and the public rule that lets a signed-out browser fetch exactly what they name."""
+
+    def __init__(
+        self,
+        pages: Mapping[_SignInPage, _ServedPage],
+        addresses: SignInPageAddresses,
+        public_paths: frozenset[str],
+    ) -> None:
+        self._pages = pages
+        self._no_access_address = addresses.no_access
+        self._public_rule = PublicRule(
+            PathRules(exact=public_paths | {addresses.signed_out, addresses.no_access}),
+            methods=_PUBLIC_METHODS,
+        )
+
+    @property
+    def public_rule(self) -> PublicRule:
+        """``GET`` and ``HEAD`` on the two addresses and on each ``/_app/`` path the pages and
+        their stylesheets name, and on nothing else of the build."""
+        return self._public_rule
+
+    def signed_out(self, request: Request) -> Response:
+        return self._pages[_SignInPage.SIGNED_OUT].answer(request)
+
+    def no_access(self, request: Request) -> Response:
+        return self._pages[_SignInPage.NO_ACCESS].answer(request)
+
+    def refused(self, request: Request, refusal: SignInRefusal) -> Response:
+        """The answer of a callback that ended without a session: a person who is no member is
+        sent to the no-access address, every other refusal gets the login-failed page."""
+        if refusal.page is RefusalPage.NO_ACCESS:
+            return RedirectResponse(self._no_access_address, status_code=_SEE_OTHER)
+        return self._pages[_SignInPage.LOGIN_FAILED].answer(request, _FORBIDDEN)
+
+
+class PageShell:
+    """A SvelteKit static build read once and served in the person's language."""
+
+    def __init__(
+        self,
+        *,
+        build: Path,
+        languages: AppLanguages,
+        language_of: Callable[[Request], str],
+        shell: _ServedPage,
+        script_hashes: tuple[str, ...],
+        style_sources: tuple[str, ...],
+    ) -> None:
+        self._build = build
+        self._languages = languages
+        self._language_of = language_of
+        self._shell = shell
+        self._script_hashes = script_hashes
+        self._style_sources = style_sources
+        self._asset_mount = Mount(
+            _ASSET_ROUTE, app=_AppAssets(directory=build / _APP_DIRECTORY, check_dir=False)
+        )
+
+    @classmethod
+    def load(
+        cls, build: Path, languages: AppLanguages, *, language_of: Callable[[Request], str]
+    ) -> PageShell:
+        """Read the build at ``build``, which holds ``index.html`` and ``_app/``, or raise
+        ``PageBuildError``. ``language_of`` answers one of ``languages.offered``, as spelled."""
+        text = _read_text(build, build / _SHELL_FILE)
+        markup = _read_markup(text)
+        template = _language_template(_SHELL_FILE, text, markup)
+        shell = {tag: _variant(template, tag) for tag in languages.offered}
+        if not (build / _APP_DIRECTORY).is_dir():
+            raise _refusal(_APP_DIRECTORY, "is missing")
+        return cls(
+            build=build,
+            languages=languages,
+            language_of=language_of,
+            shell=_ServedPage(shell, language_of),
+            script_hashes=tuple(dict.fromkeys(_quoted_hash(s) for s in markup.inline_scripts)),
+            style_sources=_announcer_style_sources(build),
+        )
+
+    @property
+    def script_hashes(self) -> tuple[str, ...]:
+        """The bare hash of each inline script of the shell, for the default content policy."""
+        return self._script_hashes
+
+    @property
+    def style_sources(self) -> tuple[str, ...]:
+        """The ``style-src`` sources that admit the route announcer's one inline style."""
+        return self._style_sources
+
+    @property
+    def asset_mount(self) -> Mount:
+        """``_app/`` at ``/_app``, which immutable files cache and every other file revalidates."""
+        return self._asset_mount
+
+    def page(self, request: Request, *, status_code: int = 200) -> Response:
+        """The shell in the request's language, at whichever address the host chooses."""
+        return self._shell.answer(request, status_code)
+
+    def load_sign_in_pages(self, addresses: SignInPageAddresses) -> BuiltSignInPages:
+        """Read the three sign-in pages of each offered language, or raise ``PageBuildError``."""
+        pages: dict[_SignInPage, _ServedPage] = {}
+        public_paths: set[str] = set()
+        for kind in _SignInPage:
+            variants: dict[str, _Variant] = {}
+            for tag in self._languages.offered:
+                variants[tag], paths = _read_sign_in_page(self._build, tag, kind)
+                public_paths |= paths
+            pages[kind] = _ServedPage(variants, self._language_of)
+        return BuiltSignInPages(pages, addresses, frozenset(public_paths))

@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from starlette.requests import Request
 
 from tests.support.webauth_arrangement import an_http_scope
-from webauth._paths import reads_as_another_host, same_app_path
+from webauth._paths import reads_as_another_host, route_path_problem, same_app_path
 
 _A_LONG_PATH = "/" + "a" * 511
 _RETURN_PATH_CASES = [
@@ -102,3 +102,20 @@ def test_a_browser_reads_a_path_as_another_host_when_it_starts_like_a_scheme_rel
     reads_as_another: bool,
 ) -> None:
     assert reads_as_another_host(path) is reads_as_another
+
+
+@pytest.mark.parametrize(
+    ("path", "problem"),
+    [
+        pytest.param("/login", None, id="an absolute path"),
+        pytest.param("/a.b/c", None, id="dots inside segments"),
+        pytest.param("login", "must be an absolute path", id="a relative path"),
+        pytest.param(None, "must be an absolute path", id="not a string"),
+        pytest.param("//x", "must not read as another host", id="another host"),
+        pytest.param("/x?y", "must not hold a query or a fragment", id="a query"),
+        pytest.param("/x#y", "must not hold a query or a fragment", id="a fragment"),
+        pytest.param("/a/../x", "must not hold a dot segment", id="a dot segment"),
+    ],
+)
+def test_a_route_path_names_the_first_rule_it_breaks(path: object, problem: str | None) -> None:
+    assert route_path_problem(path) == problem
