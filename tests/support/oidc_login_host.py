@@ -483,6 +483,29 @@ def _pages_recording_refusals(
     return SignInPages(refused=refused, logout_page_text=logout_page_text, ui_language=ui_language)
 
 
+def _the_host_over(
+    stores: _HostStores,
+    client: TestClient,
+    issuer: FakeIssuer,
+    wall_clock: FakeClock,
+    config: WebAuthConfig,
+    relying_party: OidcRelyingParty,
+) -> OidcHost:
+    return OidcHost(
+        client=client,
+        issuer=issuer,
+        wall_clock=wall_clock,
+        config=config,
+        relying_party=relying_party,
+        refusals=[],
+        lock=stores.lock,
+        accounts=stores.accounts,
+        sessions=stores.sessions,
+        audit=stores.audit,
+        transaction=stores.transaction,
+    )
+
+
 def an_oidc_host(
     *users: FakeUser,
     groups_claim: object = (str(LOGIN_GROUP),),
@@ -530,18 +553,8 @@ def an_oidc_host(
     if behind_base_http_middleware:
         app.middleware("http")(_pass_through)
     holder.append(
-        OidcHost(
-            client=_a_client_of(app, root_path),
-            issuer=issuer,
-            wall_clock=wall_clock,
-            config=config,
-            relying_party=auth.relying_party,
-            refusals=[],
-            lock=stores.lock,
-            accounts=stores.accounts,
-            sessions=stores.sessions,
-            audit=stores.audit,
-            transaction=stores.transaction,
+        _the_host_over(
+            stores, _a_client_of(app, root_path), issuer, wall_clock, config, auth.relying_party
         )
     )
     return holder[0]
