@@ -11,7 +11,7 @@ host="$(mktemp -d "$hosts/host.XXXXXX")"
 trap 'rm -rf "$host"' EXIT
 uv build "$repo" --out-dir "$host/dist" \
   --build-constraint "$repo/.github/requirements-build.txt" --require-hashes --quiet
-uv export --project "$repo" --locked --no-emit-project --no-hashes \
+uv export --project "$repo" --locked --no-emit-project --no-emit-workspace --no-hashes \
   --quiet --output-file "$host/constraints.txt"
 uv venv --quiet --python 3.14 "$host/.venv"
 wheels=("$host"/dist/*.whl)

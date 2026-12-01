@@ -189,11 +189,14 @@ class FakeIssuer:
             },
             answer_members,
         )
-        id_token, refresh_token = members.get("id_token"), members.get("refresh_token")
-        if isinstance(id_token, str):
-            self.issued_id_tokens.append(id_token)
-        if isinstance(refresh_token, str):
-            self.refresh_tokens[refresh_token] = subject
+        answered_id_token, answered_refresh_token = (
+            members.get("id_token"),
+            members.get("refresh_token"),
+        )
+        if isinstance(answered_id_token, str):
+            self.issued_id_tokens.append(answered_id_token)
+        if isinstance(answered_refresh_token, str):
+            self.refresh_tokens[answered_refresh_token] = subject
         return _answer(200, members)
 
     def _exchanged_code(self, request: TokenRequest) -> TokenEndpointAnswer:

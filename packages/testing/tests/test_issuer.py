@@ -81,10 +81,10 @@ class Scenario:
         assert isinstance(identity, OidcIdentity)
         return identity
 
-    def code_request(self, subject: str = SUBJECT, **claims: object) -> TokenRequest:
+    def code_request(self, claims: dict[str, object] | None = None) -> TokenRequest:
         """The code exchange of a login that signed in at the issuer and not yet exchanged."""
         pending, url = self.start_login()
-        query = self.issuer.authorize(url, subject=subject, claims=claims or None)
+        query = self.issuer.authorize(url, subject=SUBJECT, claims=claims)
         [code] = urllib.parse.parse_qs(query)["code"]
         return a_request(
             grant_type="authorization_code", code=code, code_verifier=pending.code_verifier
@@ -208,7 +208,7 @@ def test_the_id_token_carries_the_protocol_members_and_the_subjects_claims(
     scenario: Scenario, claims: dict[str, object], expected: dict[str, object]
 ) -> None:
     """FAKEISSUER-02: the subject's claims add members to the ID token or replace its own."""
-    answer = scenario.issuer.post_token_request(scenario.code_request(**claims))
+    answer = scenario.issuer.post_token_request(scenario.code_request(claims))
 
     carried = claims_of(members_of(answer)["id_token"])
     assert {name: carried[name] for name in expected} == expected
@@ -234,7 +234,7 @@ def test_the_id_token_header_names_the_algorithm_the_key_and_the_type(scenario: 
 
 def test_an_absent_claim_removes_the_member_from_the_id_token(scenario: Scenario) -> None:
     """FAKEISSUER-02: `ABSENT` removes a member."""
-    answer = scenario.issuer.post_token_request(scenario.code_request(sub=ABSENT))
+    answer = scenario.issuer.post_token_request(scenario.code_request({"sub": ABSENT}))
 
     assert "sub" not in claims_of(members_of(answer)["id_token"])
 
@@ -527,12 +527,11 @@ def test_answer_members_add_replace_or_remove_a_members_of_each_grants_answer(
     """FAKEISSUER-05: the members of each grant's 200 answer, and `ABSENT` removes one."""
     signed_in = scenario.signed_in()
     assert signed_in.refresh_token is not None
+    sent = signed_in.refresh_token.get_secret_value()
     setattr(scenario.issuer, f"{grant}_answer_members", members)
     requests = {
         "code": lambda: scenario.code_request(),
-        "refresh": lambda: a_request(
-            grant_type="refresh_token", refresh_token=signed_in.refresh_token.get_secret_value()
-        ),
+        "refresh": lambda: a_request(grant_type="refresh_token", refresh_token=sent),
         "workload": lambda: a_request(grant_type="client_credentials"),
     }
 

@@ -114,6 +114,8 @@ include = [
     "packages/testing/tests",
 ]
 pythonVersion = "3.14"
+# The member's editable install is an import hook, which pyright cannot follow.
+extraPaths = ["packages/testing/src"]
 
 [tool.uv]
 cache-keys = [{ file = "pyproject.toml" }, { file = "src/webauth/__init__.py" }]
