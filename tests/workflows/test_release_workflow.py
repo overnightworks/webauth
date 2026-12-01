@@ -227,7 +227,7 @@ _ANOTHER_REQUIREMENT = f"{_REQUIRED_NAME}=={_ANOTHER_VERSION}"
         "an extra wheel",
     ],
 )
-def test_the_build_must_be_the_two_wheels_at_the_version_each_holding_only_its_own_package(
+def test_the_build_is_two_wheels_at_the_version_with_own_packages_and_testing_pinning_production(
     tmp_path, build, dispatched_version, passes
 ):
     result = _check_distributions(dispatched_version, _fabricate(tmp_path, build))
