@@ -653,6 +653,8 @@ header lines joins them with commas. `account_language_of_session(connection, *,
 from `webauth.dependencies` answers the account's tag for the request, from the session row.
 `SignInPages.ui_language` names the resolved language to the issuer.
 
+The host's own write of `<html lang>` is page-shell behaviour: its copy does not grow (see "The page shell").
+
 - LANGUAGE-01: `AppLanguages` raises `ValueError` when built if an offered tag or the default is not a
   language tag in shape, the shape `SIGNIN-14` gives.
 
@@ -1057,6 +1059,8 @@ No sentence of this section is ruled by the operator.
 
 The operator ruled the host duty that a single-page app logs out by a top-level form POST; SIGNIN-58; the host duty that a host serving no logout route passes `False`; SIGNIN-60; SIGNIN-61; no other sentence of this section is ruled.
 
+The host's own sign-in pages are page-shell behaviour: its copy does not grow (see "The page shell").
+
 The routes `auth.install` registers (COMPOSE-05) all read the one `auth.relying_party`, which `WebAuth.build` makes once from the host's `OidcSignIn`.
 
 `auth.install` takes the host's `oidc.sign_in_paths` and applies the policies for exactly those paths:
@@ -1178,6 +1182,18 @@ The back-channel route is open to anyone who can reach it, and the token is its 
 - SIGNIN-61: With `True`, the row keeps the login's ID token for logout.
 - SIGNIN-62: Renewal and refresh-token rotation preserve the original token of a row that keeps it,
 - SIGNIN-63: and the choice of a row that keeps none.
+
+## The page shell
+
+The operator ruled that the page shell is a fleet standard that webauth owns, the apps it covers and its trigger; no other sentence of this section is ruled. The standard is no rule webauth promises and no host duty its code relies on, so the section carries no ID and no **Host duty:** label.
+
+The standard covers every fleet app that serves a SvelteKit static build from its own server. Page-shell behaviour is serving the build, the `<html lang>` write, the sign-in pages and their CSP sources. Today it covers skat, hopin, board, songmaker and presentator.
+
+The trigger has two halves. A covered app adds no page-shell behaviour to its own copy. It adopts the shell at the first webauth release whose shell covers its copy, in an item webauth's head opens on the app's board, naming that copy as predecessor and its exit.
+
+No release of webauth exports the shell. Until one covers an app's copy, the app keeps its copy as it is, and the host duties of "A person's language" and "The sign-in routes" stand as written.
+
+Only the operator rules a deviation from the standard, and a ruled one is recorded in this section. A covered app's head asks for one as "How a standard works" in [marketplace's `docs/standards.md`](https://github.com/overnightworks/marketplace/blob/main/docs/standards.md) says: a request that names enduring harm, which webauth's head reviews. None is recorded.
 
 ## A session after the host's own proof
 
