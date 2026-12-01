@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.14"
 
 [manifest]
@@ -756,6 +756,7 @@ source = { editable = "packages/testing" }
 dependencies = [
     { name = "cryptography" },
     { name = "overnightworks-webauth" },
+    { name = "pydantic" },
     { name = "pyjwt", extra = ["crypto"] },
 ]
 
@@ -763,6 +764,7 @@ dependencies = [
 requires-dist = [
     { name = "cryptography" },
     { name = "overnightworks-webauth", editable = "." },
+    { name = "pydantic", specifier = ">=2.12,<3" },
     { name = "pyjwt", extras = ["crypto"] },
 ]
 

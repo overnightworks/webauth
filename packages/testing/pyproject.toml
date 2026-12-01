@@ -9,6 +9,7 @@ dependencies = [
     "overnightworks-webauth==0.47.0",
     "cryptography",
     "pyjwt[crypto]",
+    "pydantic>=2.12,<3",
 ]
 
 [build-system]

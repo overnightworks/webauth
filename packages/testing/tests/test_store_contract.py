@@ -8,6 +8,7 @@ from operator import attrgetter
 from pathlib import Path
 
 import pytest
+from webauth_testing.store_contract import STORE_CHECKS, StoreAdapter, StoreCheck
 
 from tests.support.store_contract_arrangement import (
     BROKEN_ADAPTERS,
@@ -24,7 +25,6 @@ from tests.support.store_contract_arrangement import (
     an_adapter_with_unique_usernames,
 )
 from webauth.ports import SignInTransaction
-from webauth.store_contract import STORE_CHECKS, StoreAdapter, StoreCheck
 
 CROSS_PROCESS_CHECKS = [check for check in STORE_CHECKS if check.crosses_processes]
 IN_PROCESS_CHECKS = [check for check in STORE_CHECKS if not check.crosses_processes]

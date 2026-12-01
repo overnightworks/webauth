@@ -1329,7 +1329,7 @@ webauth runs the store contract kit against the extra over a real Postgres, the 
 
 ## Proving a store adapter
 
-`webauth.store_contract` holds the duties of the account, session and sign-in transaction ports as checks, for a host that implements them over its database. It adds no dependency beyond webauth's own (the ports take pydantic's `SecretStr`) and needs no test framework.
+`webauth_testing.store_contract` holds the duties of the account, session and sign-in transaction ports as checks, for a host that implements them over its database. It ships in `overnightworks-webauth-testing`, which the host pins in its dev group as [Install](../README.md#install) says, and needs no test framework.
 
 - **Host duty:** a store, or a transaction's entry or exit, raises `webauth.ports.StoreUnavailableError` when it cannot reach its backing store, with a text that names no statement, parameter, id, token or subject, and every other failure stays as it is (STACK-16). No check covers it: a host proves it by stopping its database.
 - **Host duty:** the host builds one `StoreAdapter` in its own fixture, from its `accounts`, `sessions` and `transaction` over its database, and runs every check of `STORE_CHECKS` against it, for example by parametrizing its database test over the tuple. No check covers `SessionTransaction`: the host proves it itself.

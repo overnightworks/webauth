@@ -33,7 +33,6 @@ from typing import TYPE_CHECKING, Final
 
 from pydantic import SecretStr
 
-from webauth._validation import is_whole_number
 from webauth.ports import (
     AccountKind,
     SessionRecordStore,
@@ -258,7 +257,7 @@ def _delete_for_user_returns_how_many_ended(adapter: StoreAdapter) -> None:
     ended = adapter.sessions.delete_for_user(subject)
 
     _require(
-        is_whole_number(ended) and ended == len(sessions),
+        isinstance(ended, int) and not isinstance(ended, bool) and ended == len(sessions),
         "delete_for_user did not return how many sessions ended",
     )
     _require(_stored_ids(adapter, sessions) == [], "delete_for_user left a session")

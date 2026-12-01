@@ -200,7 +200,7 @@ To report a vulnerability, see [SECURITY.md](../.github/SECURITY.md).
 - Outbound calls are https only, bounded and without redirects, because the issuer is trusted only over TLS ([Trust](#trust)).
 - A host without the `redis` or `postgres` extra imports every module but `webauth.postgres`, so each extra stays optional ([`AGENTS.md`](../AGENTS.md)).
 - The fake issuer ships as its own distribution: an extra selects dependencies and never files, and a host image built without its dev group lacks the module, so a fake wired into production fails at import ([host contract](host-contract.md#the-fake-issuer)).
-- The port contract ships in the wheel as `webauth.store_contract`: the library trusts the store and cannot detect a broken one ([Trust](#trust), boundary 4), a database adapter can be exercised only by its host, and each host that wrote the checks itself would let them drift apart. The module adds no dependency beyond webauth's own (the ports take pydantic's `SecretStr`), so a production install gains none, and it is versioned with the port it proves ([host contract](host-contract.md#proving-a-store-adapter)).
+- The port contract ships as `webauth_testing.store_contract` in the testing distribution, which a host pins in its dev group: the library trusts the store and cannot detect a broken one ([Trust](#trust), boundary 4), a database adapter can be exercised only by its host, and each host that wrote the checks itself would let them drift apart. Only tests reach the kit, so no production wheel carries it, and it is versioned at the same tag as the port it proves ([host contract](host-contract.md#proving-a-store-adapter)).
 
 ## 7. Not chosen
 
