@@ -1,0 +1,8 @@
+claim_id = "2bc819ed9bd84bae906745fa540bc495"
+agent = "Claude 3a425f0f-795b-4925-9ee8-d2cc55cfb2ca"
+role = "builder"
+base = "599e8058743ff0df7e83686f15daedd6abeb88bf"
+branch = "claude/issue-980-page-shell-module"
+scope = [".importlinter", "README.md", "docs/ARCHITECTURE.md", "docs/VISION.md", "docs/host-contract.md", "src/webauth/__init__.py", "src/webauth/_paths.py", "src/webauth/_sign_in_paths.py", "src/webauth/page_shell.py", "tests/fixtures/typing_hosts/oidc_host.py", "tests/support/page_build_arrangement.py", "tests/test_page_shell.py", "tests/test_page_shell_sign_in_pages.py", "tests/test_paths.py"]
+opened_commit = "fd55fa9cbfcb1d2e602c2feaf7e9173e5dca2029"
+whole_reason = "One module and its contract: the sign-in half is read against the same build parsing, and one security review judges the content-policy and gate effects of both halves together."
