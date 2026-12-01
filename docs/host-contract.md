@@ -1253,7 +1253,7 @@ The build is `index.html` (the shell) and `_app/` (its assets). Its sign-in page
   - add `shell.asset_mount` to the app's routes and register its page routes;
   - with sign-in pages, register `GET` routes at the two addresses that answer `sign_in_pages.signed_out` and `sign_in_pages.no_access`, pass `refused=sign_in_pages.refused` in `SignInPages`, and put `sign_in_pages.public_rule` into `SessionGate.public`;
   - with a framed sign-in page, register a `GET` route at its address that answers `framed_page.page`, and put `framed_page.public_rule` into `SessionGate.public`.
-- **Host duty:** a host with a framed sign-in page keeps nothing below `_app/immutable/`, any source maps it ships included, that a signed-out browser may not see (SHELL-32): SvelteKit's client, which the page runs, imports modules the page names nowhere, such as a language's words, so the whole immutable bundle is public to a signed-out browser.
+- **Host duty:** a host with a framed sign-in page keeps nothing below `_app/immutable/`, any source maps it ships included, that a signed-out browser may not see (SHELL-32): SvelteKit's client, which the page runs, imports modules the page names nowhere, such as a language's words, and fetches the build's version, so the whole immutable bundle is public to a signed-out browser.
 - **Host duty:** `language_of` is the decider the host also hands `SignInPages.ui_language` and `logout_page_text`, so the page, the issuer's sign-in and the logout page speak one language.
 
 ## A session after the host's own proof
