@@ -11,7 +11,6 @@ from __future__ import annotations
 from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from threading import get_ident
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -158,9 +157,7 @@ class TestTheTwoTransactions:
         arrangement = an_arrangement(SessionsRecordingTheirTransaction)
         sessions = arrangement.sessions
         assert isinstance(sessions, SessionsRecordingTheirTransaction)
-        arrangement.issuer.before_exchange = lambda _request: sessions.events.append(
-            ("grant", get_ident())
-        )
+        arrangement.issuer.before_exchange = sessions.a_grant_is_made
 
         outcome = arrangement.fresh_access_token(sessions.in_transaction)
 

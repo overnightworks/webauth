@@ -6,7 +6,7 @@ import enum
 import urllib.parse
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 from typing import Any, cast
 
 import anyio
@@ -71,7 +71,7 @@ from webauth.sign_in_routes import (
     SignInPaths,
     SignInRefusal,
 )
-from webauth.web_auth import SignInPages, WebAuth
+from webauth.web_auth import SignInPages
 
 BOUND_ISSUER = "https://id.example/realms/lab"
 LOGIN_GROUP = GroupPath("/apps/lab")
@@ -318,8 +318,6 @@ class OidcHost:
 
     client: TestClient
     issuer: FakeIssuer
-    groups_claim: object
-    locale_claim: object
     wall_clock: FakeClock
     accounts: UsersWithSnapshots
     sessions: SessionRecordsInMemory
@@ -354,13 +352,9 @@ class OidcHost:
         return [dict(message) for message in messages], raised
 
     def sign_in_at_issuer(self, *, return_to: str | None = None) -> str:
-        """Start a login and sign in at the issuer as `SUBJECT`, with the host's claim values
-        as they stand now; answer the callback query."""
-        return self.issuer.authorize(
-            self.start(return_to=return_to),
-            subject=SUBJECT,
-            claims=the_claims_of_a_sign_in(self.groups_claim, self.locale_claim),
-        )
+        """Start a login and sign in at the issuer as `SUBJECT`, who holds the host's claims
+        as they stand in the issuer; answer the callback query."""
+        return self.issuer.authorize(self.start(return_to=return_to), subject=SUBJECT)
 
     def callback(self, query: str, *, cookie: str | None = None) -> HttpxResponse:
         """Return to the callback route, with the browser's cookies or only ``cookie``."""
@@ -420,6 +414,9 @@ class _HostStores:
     audit: RecordingAuditSink
     transaction: RecordingSignInTransaction
 
+    def as_fields(self) -> dict[str, Any]:
+        return {each.name: getattr(self, each.name) for each in fields(self)}
+
 
 def _the_stores_of_a_host(
     users: tuple[FakeUser, ...],
@@ -468,31 +465,14 @@ def _the_rate_limit_of_a_host(address_budget: int | None) -> RateLimitPolicy | N
     )
 
 
-def _an_oidc_host_over(
-    client: TestClient,
-    auth: WebAuth,
-    stores: _HostStores,
-    config: WebAuthConfig,
-    wall_clock: FakeClock,
-    issuer: FakeIssuer,
-    groups_claim: object,
-    locale_claim: object,
-) -> OidcHost:
-    return OidcHost(
-        client=client,
-        issuer=issuer,
-        groups_claim=groups_claim,
-        locale_claim=locale_claim,
-        wall_clock=wall_clock,
-        accounts=stores.accounts,
-        sessions=stores.sessions,
-        audit=stores.audit,
-        config=config,
-        lock=stores.lock,
-        relying_party=auth.relying_party,
-        transaction=stores.transaction,
-        refusals=[],
+def _an_issuer_for_a_host(
+    config: WebAuthConfig, groups_claim: object, locale_claim: object
+) -> FakeIssuer:
+    issuer = a_fake_issuer(
+        subject=SUBJECT, issuer=BOUND_ISSUER, client_id=CLIENT_ID, clock=config.wall_clock
     )
+    issuer.subject_claims[SUBJECT] = the_claims_of_a_sign_in(groups_claim, locale_claim)
+    return issuer
 
 
 def _pages_recording_refusals(
@@ -531,9 +511,7 @@ def an_oidc_host(
     stores = _the_stores_of_a_host(
         users, stored_session, transaction_kind, strict_records, account_store
     )
-    issuer = a_fake_issuer(
-        subject=SUBJECT, issuer=BOUND_ISSUER, client_id=CLIENT_ID, clock=config.wall_clock
-    )
+    issuer = _an_issuer_for_a_host(config, groups_claim, locale_claim)
     app = _a_host_app(stores.sessions)
     holder: list[OidcHost] = []
     auth = install_the_gated_stack(
@@ -556,15 +534,14 @@ def an_oidc_host(
     if behind_base_http_middleware:
         app.middleware("http")(_pass_through)
     holder.append(
-        _an_oidc_host_over(
-            _a_client_of(app, root_path),
-            auth,
-            stores,
-            config,
-            wall_clock,
-            issuer,
-            groups_claim,
-            locale_claim,
+        OidcHost(
+            client=_a_client_of(app, root_path),
+            issuer=issuer,
+            wall_clock=wall_clock,
+            config=config,
+            relying_party=auth.relying_party,
+            refusals=[],
+            **stores.as_fields(),
         )
     )
     return holder[0]

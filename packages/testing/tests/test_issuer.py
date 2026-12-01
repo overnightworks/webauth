@@ -110,7 +110,7 @@ def scenario() -> Scenario:
 def test_a_sign_in_completes_through_the_relying_party_with_no_https_call(
     scenario: Scenario,
 ) -> None:
-    """FAKEISSUER-01, FAKEISSUER-02: the two calls of `IssuerCalls` complete a sign-in."""
+    """FAKEISSUER-01, FAKEISSUER-12, FAKEISSUER-02: the two calls of `IssuerCalls` complete a sign-in."""
     identity = scenario.signed_in(claims={"groups": ["/apps/notes"], "preferred_username": "lena"})
 
     assert (identity.subject, identity.groups, identity.preferred_username) == (
@@ -140,7 +140,7 @@ def test_a_sign_in_completes_through_the_relying_party_with_no_https_call(
 def test_a_token_of_a_second_issuer_names_the_published_key_and_does_not_verify(
     scenario: Scenario, signer: Callable[[Scenario], FakeIssuer], holds: bool
 ) -> None:
-    """FAKEISSUER-01: every issuer signs under one key id; only the key set's own key verifies."""
+    """FAKEISSUER-13: every issuer signs under one key id; only the key set's own key verifies."""
     token = signer(scenario).logout_token(SUBJECT)
 
     outcome = scenario.relying_party.verify_logout_token(token)
@@ -154,7 +154,7 @@ def test_a_token_of_a_second_issuer_names_the_published_key_and_does_not_verify(
 def test_the_key_set_is_answered_whatever_the_url_and_publishes_the_key_the_tokens_name(
     scenario: Scenario,
 ) -> None:
-    """FAKEISSUER-01: the key set that publishes the public half answers every URL."""
+    """FAKEISSUER-12: the key set that publishes the public half answers every URL."""
     first = scenario.issuer.fetch_key_set("https://one.example/certs")
     second = scenario.issuer.fetch_key_set("https://two.example/certs")
     token = scenario.issuer.sign({"sub": SUBJECT})
@@ -175,7 +175,7 @@ def test_the_key_set_is_answered_whatever_the_url_and_publishes_the_key_the_toke
 def test_the_claims_of_a_sign_in_replace_the_subjects_or_are_kept(
     scenario: Scenario, second_claims: dict[str, object] | None, groups: tuple[str, ...]
 ) -> None:
-    """FAKEISSUER-02: `claims` replace the ones a subject holds; without them it keeps them."""
+    """FAKEISSUER-15: `claims` replace the ones a subject holds; without them it keeps them."""
     scenario.signed_in(claims={"groups": ["/a"]})
 
     identity = scenario.signed_in(claims=second_claims)
@@ -184,7 +184,7 @@ def test_the_claims_of_a_sign_in_replace_the_subjects_or_are_kept(
 
 
 def test_a_subject_holds_no_claims_at_first(scenario: Scenario) -> None:
-    """FAKEISSUER-02: a subject who signs in without claims holds none."""
+    """FAKEISSUER-15: a subject who signs in without claims holds none."""
     identity = scenario.signed_in()
 
     assert (identity.groups, identity.preferred_username) == ((), None)
@@ -207,7 +207,7 @@ def test_a_subject_holds_no_claims_at_first(scenario: Scenario) -> None:
 def test_the_id_token_carries_the_protocol_members_and_the_subjects_claims(
     scenario: Scenario, claims: dict[str, object], expected: dict[str, object]
 ) -> None:
-    """FAKEISSUER-02: the subject's claims add members to the ID token or replace its own."""
+    """FAKEISSUER-19: the subject's claims add members to the ID token or replace its own."""
     answer = scenario.issuer.post_token_request(scenario.code_request(claims))
 
     carried = claims_of(members_of(answer)["id_token"])
@@ -220,7 +220,7 @@ def test_the_id_token_carries_the_protocol_members_and_the_subjects_claims(
 
 
 def test_the_id_token_header_names_the_algorithm_the_key_and_the_type(scenario: Scenario) -> None:
-    """FAKEISSUER-02: the header holds `alg` RS256, the issuer's key id and `typ` JWT."""
+    """FAKEISSUER-18: the header holds `alg` RS256, the issuer's key id and `typ` JWT."""
     answer = scenario.issuer.post_token_request(scenario.code_request())
 
     header = jwt.get_unverified_header(members_of(answer)["id_token"])
@@ -233,7 +233,7 @@ def test_the_id_token_header_names_the_algorithm_the_key_and_the_type(scenario: 
 
 
 def test_an_absent_claim_removes_the_member_from_the_id_token(scenario: Scenario) -> None:
-    """FAKEISSUER-02: `ABSENT` removes a member."""
+    """FAKEISSUER-19: `ABSENT` removes a member."""
     answer = scenario.issuer.post_token_request(scenario.code_request({"sub": ABSENT}))
 
     assert "sub" not in claims_of(members_of(answer)["id_token"])
@@ -242,7 +242,7 @@ def test_an_absent_claim_removes_the_member_from_the_id_token(scenario: Scenario
 def test_the_code_exchange_answers_the_members_of_a_sign_in_and_no_other(
     scenario: Scenario,
 ) -> None:
-    """FAKEISSUER-02: `id_token`, `access_token`, `token_type` and `refresh_token`, the tokens
+    """FAKEISSUER-17: `id_token`, `access_token`, `token_type` and `refresh_token`, the tokens
     opaque."""
     members = members_of(scenario.issuer.post_token_request(scenario.code_request()))
 
@@ -252,7 +252,7 @@ def test_the_code_exchange_answers_the_members_of_a_sign_in_and_no_other(
 
 
 def test_every_token_the_issuer_answers_is_distinct_from_the_others(scenario: Scenario) -> None:
-    """FAKEISSUER-02: an access or refresh token differs from every other one issued."""
+    """FAKEISSUER-21: an access or refresh token differs from every other one issued."""
     identity = scenario.signed_in()
     assert identity.refresh_token is not None
     refreshed = members_of(scenario.refresh(identity.refresh_token.get_secret_value()))
@@ -298,14 +298,14 @@ def _an_unproven_code(_scenario: Scenario, request: TokenRequest) -> TokenReques
 def test_a_code_is_answered_once_and_only_to_its_verifier(
     scenario: Scenario, spoil: Callable[[Scenario, TokenRequest], TokenRequest]
 ) -> None:
-    """FAKEISSUER-02: an unknown, used or unproven code is 400 `invalid_grant`."""
+    """FAKEISSUER-16: an unknown, used or unproven code is 400 `invalid_grant`."""
     answer = scenario.issuer.post_token_request(spoil(scenario, scenario.code_request()))
 
     assert (answer.status, members_of(answer)) == (400, {"error": "invalid_grant"})
 
 
 def test_issued_id_tokens_lists_the_id_token_of_every_answer_in_order(scenario: Scenario) -> None:
-    """FAKEISSUER-02: a code answer's and a refresh answer's ID tokens, in order."""
+    """FAKEISSUER-20: a code answer's and a refresh answer's ID tokens, in order."""
     identity = scenario.signed_in()
     assert identity.refresh_token is not None
     refreshed = members_of(scenario.refresh(identity.refresh_token.get_secret_value()))
@@ -314,7 +314,7 @@ def test_issued_id_tokens_lists_the_id_token_of_every_answer_in_order(scenario: 
 
 
 def test_the_default_refresh_id_token_holds_in_the_relying_partys_current_groups() -> None:
-    """FAKEISSUER-03: the refresh answer's ID token is one `current_groups` accepts, and answers
+    """FAKEISSUER-23: the refresh answer's ID token is one `current_groups` accepts, and answers
     the subject's groups."""
     arrangement = an_arrangement()
 
@@ -326,7 +326,7 @@ def test_the_default_refresh_id_token_holds_in_the_relying_partys_current_groups
 def test_a_refresh_answers_an_id_token_for_the_subject_of_the_token_it_presents(
     scenario: Scenario,
 ) -> None:
-    """FAKEISSUER-03: two subjects with distinct refresh tokens are each answered their own."""
+    """FAKEISSUER-22: two subjects with distinct refresh tokens are each answered their own."""
     first = scenario.signed_in(SUBJECT, {"groups": ["/a"]})
     second = scenario.signed_in(OTHER_SUBJECT, {"groups": ["/b"]})
 
@@ -341,7 +341,7 @@ def test_a_refresh_answers_an_id_token_for_the_subject_of_the_token_it_presents(
 def test_the_refreshed_id_token_holds_the_claims_as_they_stand_at_the_grant(
     scenario: Scenario,
 ) -> None:
-    """FAKEISSUER-03: a test changes a subject's claims between two grants."""
+    """FAKEISSUER-24: a test changes a subject's claims between two grants."""
     identity = scenario.signed_in(claims={"groups": ["/a"]})
 
     before = scenario.refreshed_id_token_of(identity)
@@ -354,7 +354,7 @@ def test_the_refreshed_id_token_holds_the_claims_as_they_stand_at_the_grant(
 def test_the_refreshed_id_token_has_no_nonce_and_is_signed_after_the_hook_at_the_clock(
     scenario: Scenario,
 ) -> None:
-    """FAKEISSUER-03: `iss`, `aud`, `sub`, `iat` at the clock's reading after `before_exchange`
+    """FAKEISSUER-23: `iss`, `aud`, `sub`, `iat` at the clock's reading after `before_exchange`
     and `exp` 300 seconds later, with no `nonce`."""
     identity = scenario.signed_in()
     scenario.issuer.before_exchange = lambda _request: setattr(scenario.clock, "now", 1_900_000_000)
@@ -373,8 +373,8 @@ def test_the_refreshed_id_token_has_no_nonce_and_is_signed_after_the_hook_at_the
 def test_a_refresh_token_added_without_a_sign_in_answers_its_mapped_subject(
     scenario: Scenario,
 ) -> None:
-    """FAKEISSUER-03: `refresh_tokens` maps a token to its subject, and `subject_claims[subject]`
-    is a mapping to write into for a subject that holds none."""
+    """FAKEISSUER-22, FAKEISSUER-14: a token added to `refresh_tokens` answers its subject, whose
+    `subject_claims` entry a test writes into."""
     scenario.issuer.refresh_tokens["seeded"] = OTHER_SUBJECT
     scenario.issuer.subject_claims[OTHER_SUBJECT]["groups"] = ["/seeded"]
 
@@ -386,7 +386,7 @@ def test_a_refresh_token_added_without_a_sign_in_answers_its_mapped_subject(
 def test_a_refresh_token_belongs_to_the_subject_of_the_grant_not_to_the_answers_sub(
     scenario: Scenario,
 ) -> None:
-    """FAKEISSUER-03: claims that replace `sub` do not move the token to another subject."""
+    """FAKEISSUER-22: claims that replace `sub` do not move the token to another subject."""
     identity = scenario.signed_in(claims={"sub": "another"})
 
     claims = scenario.refreshed_id_token_of(identity)
@@ -412,7 +412,7 @@ def test_the_refresh_grant_answers_the_members_of_a_refresh(scenario: Scenario) 
 def test_the_refresh_grant_accepts_every_issued_token_again_and_refuses_any_other(
     scenario: Scenario,
 ) -> None:
-    """FAKEISSUER-03: reuse is allowed; an unissued token is 400 `invalid_grant`."""
+    """FAKEISSUER-25: reuse is allowed; an unissued token is 400 `invalid_grant`."""
     identity = scenario.signed_in()
     assert identity.refresh_token is not None
     sent = identity.refresh_token.get_secret_value()
@@ -437,7 +437,7 @@ def test_the_relying_party_reads_the_refresh_grants_answer(scenario: Scenario) -
 def test_ending_the_sso_session_forgets_the_refresh_tokens_issued_so_far(
     scenario: Scenario,
 ) -> None:
-    """FAKEISSUER-03: `end_sso_session()` makes every earlier token `invalid_grant`; one issued
+    """FAKEISSUER-26: `end_sso_session()` makes every earlier token `invalid_grant`; one issued
     after it is accepted."""
     identity = scenario.signed_in()
     assert identity.refresh_token is not None
@@ -492,7 +492,7 @@ def test_the_workload_grant_answers_an_access_token_with_its_lifetime_and_no_ref
 def test_the_token_endpoint_refuses_a_grant_it_does_not_serve(
     scenario: Scenario, form: dict[str, str], service_accounts_enabled: bool, error: str
 ) -> None:
-    """FAKEISSUER-04: `unauthorized_client` while service accounts are off, and
+    """FAKEISSUER-27: `unauthorized_client` while service accounts are off, and
     `unsupported_grant_type` for any other grant."""
     scenario.issuer.service_accounts_enabled = service_accounts_enabled
 
@@ -543,7 +543,7 @@ def test_answer_members_add_replace_or_remove_a_members_of_each_grants_answer(
 def test_requests_and_key_set_fetches_are_recorded_as_each_call_arrives_also_while_down(
     scenario: Scenario,
 ) -> None:
-    """FAKEISSUER-05, FAKEISSUER-06: both logs hold every call in order, down or not."""
+    """FAKEISSUER-28, FAKEISSUER-06: both logs hold every call in order, down or not."""
     scenario.issuer.token_endpoint_down = True
     scenario.issuer.key_set_down = True
     request = a_request(grant_type="client_credentials")
@@ -560,7 +560,7 @@ def test_requests_and_key_set_fetches_are_recorded_as_each_call_arrives_also_whi
 
 
 def test_a_hook_holds_one_grant_type_while_another_is_answered(scenario: Scenario) -> None:
-    """FAKEISSUER-05: `before_exchange` receives each `TokenRequest` before its grant answers."""
+    """FAKEISSUER-29: `before_exchange` receives each `TokenRequest` before its grant answers."""
     identity = scenario.signed_in()
     assert identity.refresh_token is not None
     held = GrantHeldUntilReleased(GRANT_DEADLINE_SECONDS)
@@ -664,7 +664,7 @@ def test_every_logout_token_carries_a_fresh_jti(scenario: Scenario) -> None:
 
 
 def test_the_idp_error_of_a_refused_grant_reaches_the_relying_party(scenario: Scenario) -> None:
-    """FAKEISSUER-03: the relying party reads `invalid_grant` from the fake's refusal."""
+    """FAKEISSUER-25: the relying party reads `invalid_grant` from the fake's refusal."""
     refused = scenario.relying_party.renew_access(SecretStr("never-issued"))
 
     assert isinstance(refused, OidcRefusal)

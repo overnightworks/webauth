@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from threading import get_ident
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -161,9 +160,7 @@ class TestTheTransactions:
         arrangement = an_arrangement(SessionsRecordingTheirTransaction)
         sessions = arrangement.sessions
         assert isinstance(sessions, SessionsRecordingTheirTransaction)
-        arrangement.issuer.before_exchange = lambda _request: sessions.events.append(
-            ("grant", get_ident())
-        )
+        arrangement.issuer.before_exchange = sessions.a_grant_is_made
 
         outcome = arrangement.current_groups(sessions.in_transaction)
 

@@ -91,8 +91,13 @@ ISSUED_ACCESS_TOKEN_CANARY = "access-token-canary-never-stored"  # noqa: S105
 
 
 def changed(base: dict[str, Any], changes: dict[str, Any]) -> dict[str, Any]:
-    merged = {**base, **changes}
-    return {name: value for name, value in merged.items() if value is not ABSENT}
+    result = dict(base)
+    for name, value in changes.items():
+        if value is ABSENT:
+            result.pop(name, None)
+        else:
+            result[name] = value
+    return result
 
 
 def public_jwk(key: rsa.RSAPrivateKey, key_id: str, **changes: Any) -> dict[str, Any]:
