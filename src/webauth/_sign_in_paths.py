@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from webauth._paths import has_dot_segment, reads_as_another_host
+from webauth._paths import route_path_problem
 from webauth.dependencies import LoginRedirect
 
 __all__ = ["SignInPaths"]
@@ -57,18 +57,6 @@ class SignInPaths:
 
 
 def _require_sign_in_path(name: str, path: str) -> None:
-    problem = _problem_with(path)
+    problem = route_path_problem(path)
     if problem is not None:
         raise ValueError(f"SignInPaths.{name} {problem}: {path!r}")
-
-
-def _problem_with(path: object) -> str | None:
-    if not isinstance(path, str) or not path.startswith("/"):
-        return "must be an absolute path"
-    if reads_as_another_host(path):
-        return "must not read as another host"
-    if "?" in path or "#" in path:
-        return "must not hold a query or a fragment"
-    if has_dot_segment(path):
-        return "must not hold a dot segment"
-    return None

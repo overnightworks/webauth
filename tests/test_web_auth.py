@@ -71,12 +71,13 @@ from tests.support.webauth_arrangement import (
     API_PATH,
     WEBSOCKET_PATH,
 )
+from webauth.config import WebAuthSettingError
 from webauth.dependencies import ConnectionRefusal, current_user
 from webauth.middleware import BearerGate, MachinePaths, SessionGate
 from webauth.policies import PathRules, RateLimitBudget, RateLimitPolicy
 from webauth.ports import AuthenticatedUser
 from webauth.sign_in_routes import LogoutPageText, RefusalPage, SignInPaths
-from webauth.web_auth import ServedBehind, WebAuth, WebAuthSettingError
+from webauth.web_auth import ServedBehind, WebAuth
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -575,7 +576,7 @@ def _oidc_with(world: HostWorld, **changes: object) -> Composition:
 def test_compose_12_an_early_value_is_refused_at_build_naming_the_field_never_the_value(
     field: str, composition_of: Callable[[HostWorld, object], Composition], value: object
 ) -> None:
-    """COMPOSE-12"""
+    """COMPOSE-12, COMPOSE-23"""
     composition = composition_of(a_host_world(), value)
 
     with pytest.raises(WebAuthSettingError) as refusal:

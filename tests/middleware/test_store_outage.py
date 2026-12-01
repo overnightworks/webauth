@@ -397,6 +397,9 @@ def test_log_08_concurrent_requests_refused_by_the_store_open_one_outage_and_all
     caplog.set_level(logging.INFO)
     workers = 8
     reach_the_store_together = Barrier(workers, timeout=10)
+    # anyio 4.0 imports its asyncio backend on first use without a lock, so concurrent first
+    # requests of a process can see it half imported; one request beforehand loads it.
+    assert host.client.get(ME_PATH, headers=headers).status_code == 200
 
     world.sessions.before_load = reach_the_store_together.wait
     world.sessions.load_failure = a_store_outage()

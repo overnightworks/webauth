@@ -163,3 +163,13 @@ source_modules =
     webauth
 forbidden_modules =
     webauth_testing
+
+# The page shell is a leaf the host imports: its outputs feed the host's content policy and
+# session gate, and no webauth module reaches back into it.
+[importlinter:contract:no-webauth-module-imports-the-page-shell]
+name = webauth.page_shell is imported by no other webauth module
+type = protected
+protected_modules =
+    webauth.page_shell
+allowed_importers =
+    webauth.page_shell

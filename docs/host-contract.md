@@ -117,6 +117,7 @@ The operator ruled the form of the call (build, then install), COMPOSE-05, COMPO
 - COMPOSE-20: `oidc` is a required keyword with no default, so a build that forgets it raises `TypeError`. A build with `oidc=None` constructs no relying party: `auth.relying_party` and `auth.admission` raise `RuntimeError` naming `oidc`.
 - COMPOSE-21: The install of such a handle registers no route and derives no rule: the routes are the host's own, and the session gate's public rules, the rate-limit rules and exemptions, the body-size rules, the CSRF exemptions and the cache-control rules are exactly the host's, so a path that is a sign-in path elsewhere is gated like any other. The stack and the readers behave as with OpenID Connect: security headers, path refusal, body size, rate limit, store outage, CSRF origin rule and session gate, and `current_user`, `admin_user` and `authenticate_websocket` over the installed handle. `admin_user` passes the stored role `admin`, which only the host writes.
 - COMPOSE-22: The install of such a handle refuses a `bearer` before the app changes, with a `WebAuthSettingError` naming `bearer`: a bearer gate verifies with the relying party.
+- COMPOSE-23: `WebAuthSettingError` is `webauth.config.WebAuthSettingError`; `build`, `install` and `web_auth_front` raise it for a value they refuse.
 - **Host duty:** a host without OpenID Connect names its own public paths and its `LoginRedirect` in `gate`, and gives its proof routes their own `RateLimitRule`; the reserved `sign-in` budget stays unused.
 
 ## What every app gets
@@ -653,7 +654,7 @@ header lines joins them with commas. `account_language_of_session(connection, *,
 from `webauth.dependencies` answers the account's tag for the request, from the session row.
 `SignInPages.ui_language` names the resolved language to the issuer.
 
-The host's own write of `<html lang>` is page-shell behaviour: its copy does not grow (see "The page shell").
+A host that serves its build through `webauth.page_shell` leaves the `<html lang>` write to it (SHELL-03); a host's own write is page-shell behaviour, and its copy does not grow (see "The page shell").
 
 - LANGUAGE-01: `AppLanguages` raises `ValueError` when built if an offered tag or the default is not a
   language tag in shape, the shape `SIGNIN-14` gives.
@@ -1059,7 +1060,7 @@ No sentence of this section is ruled by the operator.
 
 The operator ruled the host duty that a single-page app logs out by a top-level form POST; SIGNIN-58; the host duty that a host serving no logout route passes `False`; SIGNIN-60; SIGNIN-61; no other sentence of this section is ruled.
 
-The host's own sign-in pages are page-shell behaviour: its copy does not grow (see "The page shell").
+`webauth.page_shell` answers a build's signed-out, no-access and login-failed pages and a `refused` hook (`load_sign_in_pages`, SHELL-10, SHELL-11); a host's own sign-in pages are page-shell behaviour, and its copy does not grow.
 
 The routes `auth.install` registers (COMPOSE-05) all read the one `auth.relying_party`, which `WebAuth.build` makes once from the host's `OidcSignIn`.
 
@@ -1185,15 +1186,64 @@ The back-channel route is open to anyone who can reach it, and the token is its 
 
 ## The page shell
 
-The operator ruled that the page shell is a fleet standard that webauth owns, the apps it covers and its trigger; no other sentence of this section is ruled. The standard is no rule webauth promises and no host duty its code relies on, so the section carries no ID and no **Host duty:** label.
+The operator ruled that the page shell is a fleet standard that webauth owns, the apps it covers and its trigger; no other sentence of this section is ruled. The standard is no rule webauth promises and no host duty its code relies on; the rules and host duties of `webauth.page_shell` below are.
 
 The standard covers every fleet app that serves a SvelteKit static build from its own server. Page-shell behaviour is serving the build, the `<html lang>` write, the sign-in pages and their CSP sources. Today it covers skat, hopin, board, songmaker and presentator.
 
 The trigger has two halves. A covered app adds no page-shell behaviour to its own copy. It adopts the shell at the first webauth release whose shell covers its copy, in an item webauth's head opens on the app's board, naming that copy as predecessor and its exit.
 
-No release of webauth exports the shell. Until one covers an app's copy, the app keeps its copy as it is, and the host duties of "A person's language" and "The sign-in routes" stand as written.
+The shell covers the copies of board, hopin and songmaker. It does not cover skat's, whose call sign-in page runs a script and whose signed-out page carries `next`, nor presentator's, which also writes the theme. When a release first covers an app's copy, its release page names that copy, and webauth's head opens the app's exit item on its board, naming that release: the app's head learns it from that item. Until the item exists, the app keeps its copy as it is, and the host duties of "A person's language" and "The sign-in routes" stand as written.
 
 Only the operator rules a deviation from the standard, and a ruled one is recorded in this section. A covered app's head asks for one as "How a standard works" in [marketplace's `docs/standards.md`](https://github.com/overnightworks/marketplace/blob/main/docs/standards.md) says: a request that names enduring harm, which webauth's head reviews. None is recorded.
+
+`PageShell.load(build, languages, *, language_of)` from `webauth.page_shell` reads a SvelteKit static build once, at the host's start:
+
+- `build` is the build's root `Path`.
+- `languages` is the app's `AppLanguages`.
+- `language_of` is a `Callable[[Request], str]` that answers the request's language.
+
+A host whose build holds sign-in pages then calls `shell.load_sign_in_pages(SignInPageAddresses(signed_out=..., no_access=...))`, naming where it serves its signed-out and no-access pages; `sign_in_pages` below is the `BuiltSignInPages` it answers. A host without sign-in pages does not call it.
+
+The build is `index.html` (the shell) and `_app/` (its assets). Its sign-in pages are `<tag>/login.html`, `<tag>/login-failed.html` and `<tag>/no-access.html` for each offered tag as spelled, as SvelteKit's static adapter writes a prerendered route `/<tag>/login`. The signed-out page is the page after signing out (REFUSE-23); a page without a session still sends the browser to the start route with `next` (REFUSE-01), so the signed-out page carries no `next`. The shell answers pages and names sources. The host registers every route, composes its policy and its gate, and chooses which page answers where. The shell serves an app at its origin's root: the addresses are paths of the session gate's public rule and the browser-absolute `Location` of SHELL-11, and the build names its assets under `/_app/`, so a host below a `root_path` is not covered.
+
+- SHELL-01: `load` and `load_sign_in_pages` raise `PageBuildError`, a `WebAuthError` whose message names the file below `build` and the cause and never repeats a page, for:
+  - SHELL-15: a build without `index.html` or `_app/`, or a sign-in page missing for an offered tag;
+  - SHELL-16: a page that is not UTF-8 or has no single `<html>` start tag with a double-quoted `lang`;
+  - SHELL-17: no route-announcer style, or more than one, in `_app/immutable/**/*.js`;
+  - SHELL-18: a sign-in page that holds a `<script>` element, a `<style>` element or a `style` attribute;
+  - SHELL-19: a sign-in page that names a `_app/` file in a `srcset`, or in an `href` or `src` that is not an absolute `/_app/` path;
+  - SHELL-20: a `/_app/` file that a sign-in page or its stylesheet names and the build lacks, or a stylesheet's `@import` of a `/_app/` file.
+- SHELL-02: `load` and `load_sign_in_pages` read each page once and hold it in each offered language. No request reads a page from disk, so a build rewritten while the host runs changes no answer before the next start.
+- SHELL-03: A page's language is the value of its `<html>` tag's one `lang` attribute; every other byte stays as built, so a build may carry `lang="en"` or a placeholder.
+- SHELL-04: Every page answer carries:
+  - `Content-Type: text/html; charset=utf-8`;
+  - `Content-Language` with the tag;
+  - a strong `ETag`, the quoted SHA-256 hex digest of the bytes it sends;
+  - `Vary: Accept-Language, Cookie`;
+  - `Cache-Control: no-cache`, which a host `cache_control_rules` entry for the path replaces.
+- SHELL-05: `shell.page(request, *, status_code=200)` answers the shell in `language_of(request)` with that status, at any address the host chooses: its root, its client-routed paths, its 404, its own refusal.
+- SHELL-06: When `language_of` answers a tag that `languages` does not offer exactly as spelled, the shell raises `ValueError` naming `language_of`, the host's error. An exception `language_of` raises passes through unchanged (STACK-16 answers a `StoreUnavailableError`).
+- SHELL-07: `shell.script_hashes` holds the bare hash (`sha256-<base64>`) of each inline `<script>` of `index.html`, in document order and each once, for `default_content_security_policy(script_hashes)`.
+- SHELL-08: `shell.style_sources` is `'unsafe-hashes'` and the quoted SHA-256 hash of the one `style` attribute SvelteKit writes on its route announcer, read from the build's immutable JavaScript at `load` and hashed after decoding its character references, as the browser does, for `added_sources[CspDirective.STYLE_SRC]`.
+- SHELL-09: `shell.asset_mount`, a Starlette `Mount`, serves `build/_app` at `/_app` as Starlette's `StaticFiles` does: GET and HEAD, 304 to a matching validator, no listing, nothing outside `_app/`.
+  - SHELL-21: A file below `_app/immutable/` answers `Cache-Control: private, max-age=31536000, immutable`, its 304 included; every other file answers `no-cache`; a 404 carries neither.
+  - SHELL-22: A host `cache_control_rules` entry for the path replaces the mount's `Cache-Control`.
+  - SHELL-23: The request line names `/_app` as its route, never the file.
+- SHELL-10: `sign_in_pages.signed_out(request)` and `sign_in_pages.no_access(request)` answer their page in `language_of(request)` with 200.
+- SHELL-11: `sign_in_pages.refused(request, refusal)` fits `SignInPages.refused`:
+  - `RefusalPage.NO_ACCESS` answers `303 See Other` to the `no_access` address, with no body;
+  - `RefusalPage.LOGIN_FAILED` answers the login-failed page in `language_of(request)` with 403, under the callback's `no-store` (SIGNIN-08).
+- SHELL-12: `sign_in_pages.public_rule` is a `PublicRule` for `GET` and `HEAD` on the two addresses and on the `/_app/` paths below, each without its query and fragment. No other file of the build is on it.
+  - SHELL-24: Each `/_app/` path a sign-in page names in an `href` or `src`.
+  - SHELL-25: Each `/_app/` path that a stylesheet, which a sign-in page links from `/_app/`, names in `url()`, a relative one resolved against the stylesheet.
+- SHELL-13: `SignInPageAddresses` raises `ValueError` naming the field and the address when an address breaks the rule `SignInPaths` applies to its paths, and naming both fields when the two are equal.
+  - SHELL-26: That rule: an absolute path that reads as no other host and holds no `?`, `#` or dot segment; a browser reads `/\x` and `/<tab>/x` as `//x`.
+- SHELL-14: `webauth.page_shell` registers no route, installs no middleware and composes no policy; no other webauth module imports it.
+- **Host duty:** compose the policy as `default_content_security_policy(shell.script_hashes, added_sources={CspDirective.STYLE_SRC: shell.style_sources, ...})`. A host that keeps `'unsafe-inline'` in `style-src` leaves `style_sources` out: a hash beside `'unsafe-inline'` switches it off in every browser that knows hashes.
+- **Host duty:** before `auth.install`:
+  - add `shell.asset_mount` to the app's routes and register its page routes;
+  - with sign-in pages, register `GET` routes at the two addresses that answer `sign_in_pages.signed_out` and `sign_in_pages.no_access`, pass `refused=sign_in_pages.refused` in `SignInPages`, and put `sign_in_pages.public_rule` into `SessionGate.public`.
+- **Host duty:** `language_of` is the decider the host also hands `SignInPages.ui_language` and `logout_page_text`, so the page, the issuer's sign-in and the logout page speak one language.
 
 ## A session after the host's own proof
 
@@ -1241,8 +1291,9 @@ The operator ruled that webauth offers a public session opener and a public prov
 - MEMSTORE-15: A raise inside an entry restores both stores from a snapshot taken at entry and drops the entry's audit events; a clean entry hands them to the sink as its last step.
 - MEMSTORE-16: A sink that fails at the exit rolls the entry back and its exception reaches the route.
 - MEMSTORE-17: Entering an entry again raises; the transaction hands out a new entry per call.
-- MEMSTORE-18: `sessions.records_of(subject)` returns the account and, for each session oldest first, its start, its expiry and whether it holds a refresh token and an ID token; it returns no session id and no token.
-- MEMSTORE-23: `sessions.erase(subject)` removes the account the subject names and every session of it under the adapter's guard, and returns what it removed in `records_of`'s shape; an unknown subject changes nothing and returns no account and no sessions. Inside a sign-in entry a raise restores both tables, and the next sign-in of the subject creates the account and writes `USER_CREATED`. It is the adapter's offer, no port duty: the port leaves erasure to the host.
+- MEMSTORE-18: `summaries_for_user(subject)` answers `SessionSummary` values oldest first, each with its start, expiry, account language and whether it holds a refresh token and an ID token, and no session id or token; an unknown subject answers `()`. STORECHECK-07's check proves it.
+- MEMSTORE-23: `accounts.delete(subject)` removes the subject's account and every session of it under the adapter's guard and answers `True`; an unknown subject changes nothing and answers `False`. It is an adapter offer, no port duty.
+- MEMSTORE-24: Inside a sign-in entry a raise restores both tables after `accounts.delete`, and the next sign-in of the subject creates the account and writes `USER_CREATED`.
 - MEMSTORE-19: `StoredAccount` and `StoredSession` implement `UserRecord` and `SessionRecord`.
 - MEMSTORE-20: The sign-in routes and the session gate hold over the adapter: callback, gate, logout and back-channel logout.
 - MEMSTORE-21: `create` keeps the account's language it is given on the session, and `load` returns it.
@@ -1272,6 +1323,7 @@ The adapter has no public guard, no write-lock class and no `SessionTransaction`
 - PGSTORE-10: `stored_key(session_id)` is the SHA-256 hex digest of the id (PGSTORE-04), the key the row carries and never the id.
 - PGSTORE-11: `PostgresStoredKeySessions(connection, accounts, sessions_table)` is the store's view by the stored key, for background reads that hold no raw id: it is the `SessionRenewalStore` of a host's `SessionTransaction` that `current_groups` and `fresh_access_token` call with the stored key, and each call finds, touches or rotates the row the raw-keyed store keeps. A record's `id` is the stored key it was given; the view has no `create`, so a hash never becomes a session id, and a raw id finds nothing in the view as a stored key finds nothing in the store. A refresh token the grant rotates is stored in the original row, and a session deleted during the grant gives `SESSION_ENDED`. The two host transactions of those calls are separate, with none open during the grant at the issuer.
 - **Host duty:** a host column that holds the stored key (songmaker's `jobs.session_id`) references `sessions.id_hash` with `ON DELETE SET NULL`, declared in the host's own migration, since the extra owns only the session table; the host's `SessionTransaction` for these reads is `with engine.begin() as connection:` around the view over its accounts store, as for the store.
+- PGSTORE-12: `summaries_for_user(subject)` answers as MEMSTORE-18 says, equal `created_at` instants in one stable order. A database failure raises as PGSTORE-07 says.
 
 webauth runs the store contract kit against the extra over a real Postgres, the cross-process check included; a block that raises, an audit sink that fails and a commit that fails each leave no session row.
 
@@ -1299,6 +1351,7 @@ webauth runs the store contract kit against the extra over a real Postgres, the 
 - **Host duty:** a host that runs one worker leaves it unset and skips the checks whose `crosses_processes` is true.
 - STORECHECK-05: A correct adapter always passes the cross-process check. A broken one is caught unless the child is scheduled later than the window the first entry stays open.
 - STORECHECK-06 (retired).
+- STORECHECK-07: `summaries_for_user` answers the account's sessions oldest first, with no session id or token, and sessions created at one instant in one order even after a `touch`; it answers `()` for an unknown account and after `delete_for_user`.
 
 webauth runs the kit against `SingleProcessStores` for every check but the cross-process one, against a file-lock adapter and its lockless twin for the cross-process one, and against a broken adapter for each check. The kit takes over the proof of MEMSTORE-02 (create and load), MEMSTORE-03, the raising of MEMSTORE-04, MEMSTORE-05 and MEMSTORE-08 for any adapter; `SingleProcessStores` keeps its tests for the rest of its rows.
 

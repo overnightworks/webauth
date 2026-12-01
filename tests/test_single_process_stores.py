@@ -61,7 +61,6 @@ from webauth.single_process_stores import (
     SingleProcessSessionStore,
     SingleProcessSignInTransaction,
     SingleProcessStores,
-    SubjectRecords,
     _Tables,
 )
 from webauth.web_auth import SignInPages
@@ -335,7 +334,7 @@ class TestSessions:
         every_id = list(chain.from_iterable(ids_by_thread))
         assert len(set(every_id)) == 800
         assert held_ids(stores, every_id) == every_id
-        assert len(stores.sessions.records_of(SUBJECT_ONE).sessions) == 800
+        assert len(stores.sessions.summaries_for_user(SUBJECT_ONE)) == 800
 
     @pytest.mark.parametrize("account_language", ["de-CH", None])
     def test_a_session_keeps_the_account_language_it_was_created_with(
@@ -350,85 +349,53 @@ class TestSessions:
         assert loaded.account_language == account_language
 
 
-class TestRecordsOf:
-    def test_records_carry_the_times_and_no_session_id_or_token(
+class TestDelete:
+    def test_delete_removes_the_subjects_account_and_sessions_and_answers_true(
         self, stores: SingleProcessStores
     ) -> None:
-        """MEMSTORE-18: records_of carries no session id and no token."""
-        with_account(stores)
-        session_id = open_session(
-            stores, refresh_token="secret-refresh", id_token="secret-identity"
-        )
-        open_session(stores, now=START + timedelta(minutes=1), refresh_token=None, id_token=None)
-
-        records = stores.sessions.records_of(SUBJECT_ONE)
-
-        assert [
-            (times.started_at, times.holds_refresh_token, times.holds_id_token)
-            for times in records.sessions
-        ] == [(START, True, True), (START + timedelta(minutes=1), False, False)]
-        shown = repr(records) + repr(dataclasses.astuple(records))
-        for secret in (session_id, "secret-refresh", "secret-identity"):
-            assert secret not in shown
-
-    def test_records_of_an_unknown_subject_are_empty(self, stores: SingleProcessStores) -> None:
-        """MEMSTORE-18: records_of an unknown subject holds nothing."""
-        records = stores.sessions.records_of("absent")
-
-        assert (records.account, records.sessions) == (None, ())
-
-
-class TestErase:
-    def test_erase_removes_the_subjects_account_and_sessions_and_returns_what_records_of_did(
-        self, stores: SingleProcessStores
-    ) -> None:
-        """MEMSTORE-23: erase removes the account and every session and returns them."""
+        """MEMSTORE-23: delete removes the account and every session of the subject."""
         with_account(stores)
         with_account(stores, SUBJECT_TWO)
         open_session(stores)
         open_session(stores, now=START + timedelta(minutes=1), refresh_token=None)
         other = open_session(stores, SUBJECT_TWO)
-        before = stores.sessions.records_of(SUBJECT_ONE)
 
-        erased = stores.sessions.erase(SUBJECT_ONE)
+        assert stores.accounts.delete(SUBJECT_ONE) is True
 
-        assert erased == before
-        assert len(erased.sessions) == 2
-        assert stores.sessions.records_of(SUBJECT_ONE) == SubjectRecords(None, ())
+        assert stores.sessions.summaries_for_user(SUBJECT_ONE) == ()
         assert stores.accounts.get(SUBJECT_ONE) is None
         assert stores.accounts.get(SUBJECT_TWO) is not None
         assert stores.sessions.load(other) is not None
 
-    def test_erase_of_an_unknown_subject_returns_nothing_changes_nothing_and_repeats(
+    def test_delete_of_an_unknown_subject_answers_false_changes_nothing_and_repeats(
         self, stores: SingleProcessStores
     ) -> None:
-        """MEMSTORE-23: erase of an unknown subject changes nothing and answers empty again."""
+        """MEMSTORE-23: delete of an unknown subject answers False and changes nothing."""
         with_account(stores, SUBJECT_TWO)
         kept = open_session(stores, SUBJECT_TWO)
 
-        first = stores.sessions.erase(SUBJECT_ONE)
-        second = stores.sessions.erase(SUBJECT_ONE)
+        assert stores.accounts.delete(SUBJECT_ONE) is False
+        assert stores.accounts.delete(SUBJECT_ONE) is False
 
-        assert first == second == SubjectRecords(None, ())
         assert stores.sessions.load(kept) is not None
 
-    def test_erase_inside_an_entry_that_raises_leaves_account_and_sessions_in_place(
+    def test_delete_inside_an_entry_that_raises_leaves_account_and_sessions_in_place(
         self, stores: SingleProcessStores
     ) -> None:
-        """MEMSTORE-23: erase joins the sign-in entry, so a raise restores both tables."""
+        """MEMSTORE-24: delete joins the sign-in entry, so a raise restores both tables."""
         with_account(stores)
         kept = open_session(stores)
 
         with pytest.raises(RuntimeError, match="boom"):
-            erase_and_raise_inside_an_entry(stores)
+            delete_and_raise_inside_an_entry(stores)
 
         assert stores.accounts.get(SUBJECT_ONE) is not None
         assert stores.sessions.load(kept) is not None
 
 
-def erase_and_raise_inside_an_entry(stores: SingleProcessStores) -> None:
+def delete_and_raise_inside_an_entry(stores: SingleProcessStores) -> None:
     with stores.transaction():
-        stores.sessions.erase(SUBJECT_ONE)
+        stores.accounts.delete(SUBJECT_ONE)
         raise RuntimeError("boom")
 
 
@@ -524,7 +491,7 @@ class TestSignInTransaction:
         with pytest.raises(RuntimeError, match="boom"):
             a_block_that_raises()
 
-        assert sessions.records_of(SUBJECT_ONE).sessions == ()
+        assert sessions.summaries_for_user(SUBJECT_ONE) == ()
 
     def test_an_entry_cannot_be_entered_twice(self, stores: SingleProcessStores) -> None:
         """MEMSTORE-17: re-entering an entry raises."""
@@ -665,15 +632,15 @@ class TestSignInRoutesOverTheStores:
 
         assert browser.gate_status() == 200
         assert [event.kind for event in audit.account_events] == [AccountEventKind.USER_CREATED]
-        assert stores.sessions.records_of(SUBJECT).sessions[0].holds_id_token is True
+        assert stores.sessions.summaries_for_user(SUBJECT)[0].holds_id_token is True
 
-    def test_the_sign_in_after_an_erasure_creates_the_account_again(
+    def test_the_sign_in_after_a_delete_creates_the_account_again(
         self, stores: SingleProcessStores, audit: RecordingAuditSink
     ) -> None:
-        """MEMSTORE-23: after erase the next sign-in creates the account and writes USER_CREATED."""
+        """MEMSTORE-24: after delete the next sign-in creates the account, USER_CREATED again."""
         browser = Browser(stores)
         browser.sign_in()
-        stores.sessions.erase(SUBJECT)
+        stores.accounts.delete(SUBJECT)
 
         assert browser.sign_in() == 303
 
@@ -691,7 +658,7 @@ class TestSignInRoutesOverTheStores:
         assert browser.logout() == 200
 
         assert browser.gate_status() == 401
-        assert stores.sessions.records_of(SUBJECT).sessions == ()
+        assert stores.sessions.summaries_for_user(SUBJECT) == ()
 
     def test_back_channel_logout_ends_every_session_and_the_next_sign_in_adds_no_second_account(
         self, stores: SingleProcessStores, audit: RecordingAuditSink

@@ -10,6 +10,8 @@ singleton or an application module of its own.
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import math
 import re
 from collections.abc import Mapping, Sequence
@@ -398,6 +400,11 @@ def _require_source_list(owner: str, sources: object) -> Sequence[str]:
         if not isinstance(source, str):
             raise TypeError(f"{owner}: a source must be a str, not {type(source).__name__}.")
     return sources
+
+
+def _inline_text_hash(text: str) -> str:
+    """The bare hash source (``sha256-<base64>``) that admits ``text`` as inline script or style."""
+    return f"sha256-{base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()}"
 
 
 def _validated_hash(script_hash: str) -> str:

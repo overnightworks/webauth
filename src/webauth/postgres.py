@@ -42,7 +42,7 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from webauth import WebAuthError
 from webauth._deferred_audit import DeferredAudit
-from webauth.ports import SignInStores, StoreUnavailableError
+from webauth.ports import SessionSummary, SignInStores, StoreUnavailableError
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -362,6 +362,33 @@ class PostgresSessionStore(_SessionRows):
         )
         with database_errors_as_store_errors():
             self._connection.execute(delete(self._table).where(self._table.c.id_hash.in_(overflow)))
+
+    def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
+        """The account's sessions oldest first, equal `created_at` in one stable order; the raw
+        ids and tokens never leave the statement's result."""
+        columns = self._table.c
+        with database_errors_as_store_errors():
+            rows = self._connection.execute(
+                select(
+                    columns.created_at,
+                    columns.expires_at,
+                    columns.account_language,
+                    columns.refresh_token.is_not(None).label("holds_refresh_token"),
+                    columns.id_token.is_not(None).label("holds_id_token"),
+                )
+                .where(columns.account_id == user_id)
+                .order_by(columns.created_at, columns.id_hash)
+            ).all()
+        return tuple(
+            SessionSummary(
+                started_at=row.created_at,
+                expires_at=row.expires_at,
+                account_language=row.account_language,
+                holds_refresh_token=row.holds_refresh_token,
+                holds_id_token=row.holds_id_token,
+            )
+            for row in rows
+        )
 
 
 class PostgresStoredKeySessions(_SessionRows):

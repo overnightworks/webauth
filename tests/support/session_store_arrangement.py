@@ -18,7 +18,7 @@ from tests.support.account_arrangement import (
     WriteLockInMemory,
     require_held_lock,
 )
-from webauth.ports import SessionRecordStore
+from webauth.ports import SessionRecordStore, SessionSummary
 
 
 @dataclass
@@ -141,6 +141,18 @@ class SessionRecordsInMemory:
         for record in sessions:
             self._remove_record(record.id)
         return len(sessions)
+
+    def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
+        return tuple(
+            SessionSummary(
+                started_at=record.created_at,
+                expires_at=record.expires_at,
+                account_language=record.account_language,
+                holds_refresh_token=record.refresh_token is not None,
+                holds_id_token=record.id_token is not None,
+            )
+            for record in sorted(self.sessions_of(user_id), key=lambda record: record.created_at)
+        )
 
     def sessions_of(self, user_id: str) -> list[FakeSessionRecord]:
         return [record for record in self._records.values() if record.user.id == user_id]

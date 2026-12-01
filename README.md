@@ -96,6 +96,8 @@ auth.install(app, bearer=None)
 
 A host with one worker and no database keeps its accounts and sessions in memory with `SingleProcessStores(audit=the_hosts_audit_sink)` from `webauth.single_process_stores`: pass its `transaction` as `stores.sign_in` and `lambda: nullcontext(stores.sessions)` as `stores.sessions`. A restart forgets every account and session ([the single-process stores](docs/host-contract.md#the-single-process-stores)).
 
+A host whose copy a release covers serves its SvelteKit static build through `webauth.page_shell`: `PageShell.load` reads it at start, `load_sign_in_pages` its sign-in pages, and the host composes its content policy from the sources the shell names ([the page shell](docs/host-contract.md#the-page-shell) names the covered copies).
+
 An app the operator ruled off the OpenID Connect provider builds with `oidc=None`: no relying party is made and `install` mounts no sign-in route and derives no rule. The host checks who someone is itself and then calls `open_session(request, response, account_id)` and `end_session(request, response)` from `webauth.sessions`, so the session, its cookie, the Origin rule, the WebSocket handshake and the limits per address are webauth's ([a session after the host's own proof](docs/host-contract.md#a-session-after-the-hosts-own-proof)). webauth runs no proof.
 
 `install` derives the policies of the sign-in routes from `oidc.sign_in_paths` and applies them ahead of the host's own, so the host lists them once; it also applies a rate limit and a body limit when the host passes none. The sign-in routes are in the [host contract](docs/host-contract.md#the-sign-in-routes); [`tests/fixtures/typing_hosts/oidc_host.py`](tests/fixtures/typing_hosts/oidc_host.py)
@@ -103,7 +105,7 @@ is a complete host, checked in CI against the built wheel.
 
 ## Documentation
 
-- A host developer: the [host contract](docs/host-contract.md), which holds the trusted-proxy rule, what every app gets, the machine routes, the person paths a token can call, the sign-in and logout routes and how to test a host.
+- A host developer: the [host contract](docs/host-contract.md), which holds the trusted-proxy rule, what every app gets, the machine routes, the person paths a token can call, the sign-in and logout routes, the page shell and how to test a host.
 - An engineer changing the library: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) holds the architecture: the context, the building blocks and what the host owns, how a request and a sign-in run, the deployment, the concepts behind each module, the constraints with their reasons, the alternatives not chosen and the risks.
 - Security: [Trust](docs/ARCHITECTURE.md#trust) says who the library defends against and what it trusts; [SECURITY.md](.github/SECURITY.md) says how to report.
 - The proof harness, by task: [run the browser proof](docs/runbooks/run-the-browser-proof.md), [run the conformance suite](docs/runbooks/run-the-conformance-suite.md), [stop a run](docs/runbooks/stop-a-run.md), [clean up after a killed run](docs/runbooks/clean-up-after-a-killed-run.md) and [refresh the e2e pins](docs/runbooks/refresh-the-e2e-pins.md).
