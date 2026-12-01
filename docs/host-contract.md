@@ -1385,13 +1385,14 @@ webauth ships a fake issuer for hosts' tests as a distribution of its own, `over
 The fake follows one rule: it answers the members Keycloak answers, wherever webauth reads them. A member webauth never reads is a test's to add through the answer members (FAKEISSUER-05). The refresh grant's ID token follows it: Keycloak answers one, with the subject's claims (webauth's hand-run check `CHECK refreshed-id-token-facts` proves it against Keycloak).
 
 - **Host duty:** the host pins `overnightworks-webauth-testing` only in its dev group, at the same tag as `overnightworks-webauth`, and builds its image without that group, so the image holds no code that signs tokens and a fake wired into production fails at import.
-- FAKEISSUER-01: `FakeIssuer(*, issuer, client_id, clock=time.time)` generates an RS256 key of its own. `IssuerCalls(post_token_request=issuer.post_token_request, fetch_key_set=issuer.fetch_key_set)` then completes a sign-in with no HTTPS call.
+- FAKEISSUER-01: `FakeIssuer(*, issuer, client_id, client_secret=None, clock=time.time)` generates an RS256 key of its own. `IssuerCalls(post_token_request=issuer.post_token_request, fetch_key_set=issuer.fetch_key_set)` then completes a sign-in with no HTTPS call.
 - FAKEISSUER-12: `fetch_key_set` (a `KeySetFetch`) answers the key set that publishes the public half, whatever the URL. `post_token_request` (a `TokenRequestPost`) answers the token endpoint.
 - FAKEISSUER-13: Every `FakeIssuer` signs under the same key id, so a token a second `FakeIssuer` signed names a key the first one's key set publishes but does not verify.
 - FAKEISSUER-02: `authorize(authorization_url, *, subject, claims=None)` plays the person who signs in at the issuer. It answers the callback query (`code`, `state` and `iss`) of the login that URL starts.
 - FAKEISSUER-14: `subject_claims` holds each subject's claims, and a subject that holds none reads as an empty mapping a test writes into, for example `subject_claims[subject]["groups"] = [...]`.
 - FAKEISSUER-15: `claims` replace the ones `subject` holds; without `claims` the subject keeps them, and holds none at first. A test changes them at any time, for example a subject's `groups` between two grants.
 - FAKEISSUER-16: The code exchange answers each code once, and only to the PKCE verifier of the URL's `code_challenge`. An unknown, used or unproven code is 400 `invalid_grant`.
+- FAKEISSUER-32: A code whose verifier fails the proof is consumed, as Keycloak's `OAuth2CodeParser.parseCode` removes the code before the PKCE check (26.8.2): the right verifier answers 400 `invalid_grant` after it.
 - FAKEISSUER-17: The code exchange's 200 answer holds `id_token`, `access_token`, `token_type` `Bearer` and `refresh_token`, and nothing else.
 - FAKEISSUER-18: The ID token carries `iss`, `aud` (the client id), `sub`, the URL's `nonce`, `iat` at the clock's reading and `exp` 300 seconds later, under the header `alg` `RS256`, the issuer's key id and `typ` `JWT`.
 - FAKEISSUER-19: The subject's claims, as they stand at the exchange, add members to the ID token or replace its own (for example `groups`, `preferred_username`, `locale`), and `ABSENT` removes one.
@@ -1401,7 +1402,8 @@ The fake follows one rule: it answers the members Keycloak answers, wherever web
 - FAKEISSUER-22: A refresh token belongs to the subject of the grant whose answer carried it, whatever `sub` that answer's ID token names. `refresh_tokens` maps each accepted refresh token to its subject, so a test adds one without a sign-in.
 - FAKEISSUER-23: The refresh grant's ID token is the refresh token's subject's, signed when the grant answers, after `before_exchange`: `iss`, `aud` (the client id), `sub`, `iat` at the clock's reading, `exp` 300 seconds later, no `nonce`, under FAKEISSUER-18's header.
 - FAKEISSUER-24: The subject's claims, as they stand when the refresh grant answers, add members to its ID token or replace its own, as in FAKEISSUER-19.
-- FAKEISSUER-25: The refresh grant accepts every issued refresh token again and again, as Keycloak does unless a realm revokes them, and answers 400 `invalid_grant` for any other.
+- FAKEISSUER-25: The refresh grant accepts every issued refresh token again and again, as Keycloak does unless a realm revokes them (FAKEISSUER-33), and answers 400 `invalid_grant` for any other.
+- FAKEISSUER-33: While `revoke_refresh_tokens` is set (default false, Keycloak's realm setting "Revoke Refresh Token" with reuse count 0), the refresh grant forgets the refresh token it accepts, so a second use is 400 `invalid_grant`.
 - FAKEISSUER-26: `end_sso_session()` forgets every refresh token issued so far; a token issued after it is accepted.
 - FAKEISSUER-04: The `client_credentials` grant answers 200 per request with a new `access_token`, `token_type` `Bearer` and `expires_in` 300, Keycloak's default access-token lifespan, and no refresh token.
 - FAKEISSUER-27: While `service_accounts_enabled` is false the `client_credentials` grant answers 400 `unauthorized_client`. Any other grant type is 400 `unsupported_grant_type`.
@@ -1411,5 +1413,7 @@ The fake follows one rule: it answers the members Keycloak answers, wherever web
 - FAKEISSUER-06: While `token_endpoint_down` is set, `post_token_request` raises `TokenEndpointError`. While `key_set_down` is set, `fetch_key_set` raises `KeySetFetchError`. Both carry `ExchangeFailure.UNREACHABLE`, as the HTTPS calls raise them.
 - FAKEISSUER-07: `sign(claims, *, header=None)` signs any claims with the issuer's key, under the header `alg` `RS256`, the key id and `typ` `JWT`. `header` adds or replaces members, and `ABSENT` removes one.
 - FAKEISSUER-31: A test uses `sign` for an access token, or for a token it shapes itself.
-- FAKEISSUER-10: `logout_token(subject)` is a Back-Channel Logout Token for the client, signed with the issuer's key under `typ` `logout+jwt`.
+- FAKEISSUER-10: `logout_token(subject, *, claims=None)` is a Back-Channel Logout Token for the client, signed with the issuer's key under `typ` `logout+jwt`.
+- FAKEISSUER-34: `claims` of `logout_token` add members to the logout token or replace its own (for example `aud` or `iat`), and `ABSENT` removes one.
+- FAKEISSUER-35: While `client_secret` is set, a token request whose `Authorization` is not HTTP Basic (RFC 6749 section 2.3.1) of the client id and that secret is 401 `invalid_client`, before any grant, after `requests` records it.
 - FAKEISSUER-30: A logout token carries `iss`, `aud` (the client id), `sub`, `iat` at the clock's reading, `exp` 60 seconds later, a fresh `jti` and the logout event, and no `sid` or `nonce`.
