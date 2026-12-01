@@ -1,0 +1,7 @@
+claim_id = "2779b7e755544ad0a7edbe5dd0d48596"
+agent = "Claude 3a425f0f-795b-4925-9ee8-d2cc55cfb2ca"
+role = "builder"
+base = "9561954e3dd4fcad1dbb122f169b9997704ed9dc"
+branch = "claude/issue-988-skat-issuer-knobs"
+scope = ["docs/host-contract.md", "packages/testing/src/webauth_testing/_issuer.py", "packages/testing/tests/test_issuer.py"]
+opened_commit = "73b7c347608e8e7ad6dae2b32992741dc3a50c92"
