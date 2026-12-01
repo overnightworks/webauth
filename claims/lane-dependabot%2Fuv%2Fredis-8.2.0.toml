@@ -1,7 +1,0 @@
-claim_id = "3d6fa43b7c934416b67333645948dc4b"
-agent = "Claude 3a425f0f-795b-4925-9ee8-d2cc55cfb2ca"
-role = "builder"
-base = "3037dcafe7568c075dcf3d2069826cf825085082"
-branch = "dependabot/uv/redis-8.2.0"
-scope = ["uv.lock"]
-opened_commit = "7aa517a61f139b8880ed5d3830afe26a4456278d"
