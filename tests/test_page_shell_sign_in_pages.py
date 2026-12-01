@@ -136,8 +136,13 @@ SIGN_IN_REFUSALS = [
     ),
     pytest.param(
         _stylesheet_with('@import "other.css";'),
-        "login.css: holds an @import",
-        id="stylesheet-import",
+        "login.css: imports '/_app/immutable/assets/other.css'",
+        id="stylesheet-imports-a-file-below-app-by-a-relative-path",
+    ),
+    pytest.param(
+        _stylesheet_with("@import url( '/_app/version.json?v=1' );"),
+        "login.css: imports '/_app/version.json'",
+        id="stylesheet-imports-a-file-below-app-by-url",
     ),
     pytest.param(
         _stylesheet_with("a { background: url(gone.woff2) }"),

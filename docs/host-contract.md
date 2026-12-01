@@ -1211,7 +1211,7 @@ The build is `index.html` (the shell) and `_app/` (its assets). Its sign-in page
   - SHELL-17: no route-announcer style, or more than one, in `_app/immutable/**/*.js`;
   - SHELL-18: a sign-in page that holds a `<script>` element, a `<style>` element or a `style` attribute;
   - SHELL-19: a sign-in page that names a `_app/` file in a `srcset`, or in an `href` or `src` that is not an absolute `/_app/` path;
-  - SHELL-20: a `/_app/` file that a sign-in page or its stylesheet names and the build lacks, or a stylesheet that holds an `@import`.
+  - SHELL-20: a `/_app/` file that a sign-in page or its stylesheet names and the build lacks, or a stylesheet's `@import` of a `/_app/` file.
 - SHELL-02: `load` and `load_sign_in_pages` read each page once and hold it in each offered language. No request reads a page from disk, so a build rewritten while the host runs changes no answer before the next start.
 - SHELL-03: A page's language is the value of its `<html>` tag's one `lang` attribute; every other byte stays as built, so a build may carry `lang="en"` or a placeholder.
 - SHELL-04: Every page answer carries:

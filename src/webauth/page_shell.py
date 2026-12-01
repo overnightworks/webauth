@@ -55,7 +55,7 @@ _PUBLIC_METHODS: Final = frozenset({"GET", "HEAD"})
 _LANGUAGE_ATTRIBUTE: Final = re.compile(r'\slang="([^"]*)"', re.IGNORECASE)
 _NAMES_APP_DIRECTORY: Final = re.compile(rf"(?:^|[\s,/]){_APP_DIRECTORY}/")
 _CSS_COMMENT: Final = re.compile(r"/\*.*?\*/", re.DOTALL)
-_CSS_IMPORT: Final = re.compile(r"@import\b", re.IGNORECASE)
+_CSS_IMPORT: Final = re.compile(r"""@import\s*(?:url\(\s*)?['"]?([^'")\s;]*)""", re.IGNORECASE)
 _CSS_URL: Final = re.compile(r"""url\(\s*['"]?([^'")\s]*)""", re.IGNORECASE)
 _ANOTHER_ORIGIN: Final = re.compile(r"(?:[A-Za-z][A-Za-z0-9+.\-]*:|//)")
 
@@ -281,22 +281,30 @@ def _app_file(build: Path, referrer: str, path: str) -> Path:
     return file
 
 
+def _app_path_named(stylesheet: str, reference: str) -> str | None:
+    """The ``/_app/`` path that ``reference``, written in the stylesheet at the decoded path
+    ``stylesheet``, names, or ``None`` for an empty reference, another origin and any path
+    outside ``/_app/``."""
+    path = _without_query_and_fragment(reference)
+    if not path or _ANOTHER_ORIGIN.match(path):
+        return None
+    resolved = posixpath.normpath(posixpath.join(posixpath.dirname(stylesheet), unquote(path)))
+    return resolved if resolved.startswith(_APP_PATH_PREFIX) else None
+
+
 def _stylesheet_paths(build: Path, referrer: str, stylesheet: str) -> set[str]:
     """The ``/_app/`` paths the stylesheet at the decoded path ``stylesheet`` names in ``url()``."""
     file = _app_file(build, referrer, stylesheet)
     name = file.relative_to(build).as_posix()
     css = _CSS_COMMENT.sub("", _read_text(build, file))
-    if _CSS_IMPORT.search(css):
-        raise _refusal(name, "holds an @import, which the public paths cannot follow")
+    for reference in _CSS_IMPORT.findall(css):
+        if (imported := _app_path_named(stylesheet, reference)) is not None:
+            raise _refusal(name, f"imports {imported!r}, which the public paths cannot follow")
     paths: set[str] = set()
     for reference in _CSS_URL.findall(css):
-        path = _without_query_and_fragment(reference)
-        if not path or _ANOTHER_ORIGIN.match(path):
-            continue
-        resolved = posixpath.normpath(posixpath.join(posixpath.dirname(stylesheet), unquote(path)))
-        if resolved.startswith(_APP_PATH_PREFIX):
-            _app_file(build, name, resolved)
-            paths.add(resolved)
+        if (named := _app_path_named(stylesheet, reference)) is not None:
+            _app_file(build, name, named)
+            paths.add(named)
     return paths
 
 

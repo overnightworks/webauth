@@ -56,6 +56,9 @@ PUBLIC_APP_PATHS = (STYLESHEET, ICON, ABSOLUTE_FONT, RELATIVE_FONT, QUERIED_FONT
 SIGN_IN_PAGE_STEMS = ("login", "login-failed", "no-access")
 
 _STYLESHEET_TEXT = f"""\
+@import url("https://fonts.example/css?family=a");
+@import '/theme.css';
+/* @import "commented-out.css"; */
 @font-face {{ font-family: a; src: url({ABSOLUTE_FONT}); }}
 @font-face {{ font-family: b; src: url("relative.woff2"); }}
 @font-face {{ font-family: c; src: url('./queried.woff2?v=3#x'); }}
