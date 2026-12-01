@@ -46,7 +46,7 @@ _APP_PATH_PREFIX: Final = f"/{_APP_DIRECTORY}/"
 _ASSET_ROUTE: Final = f"/{_APP_DIRECTORY}"
 _IMMUTABLE_DIRECTORY: Final = "immutable"
 _ANNOUNCER_ID: Final = "svelte-announcer"
-_PAGE_CACHE_CONTROL: Final = "no-cache"
+_REVALIDATE: Final = "no-cache"
 _IMMUTABLE_CACHE_CONTROL: Final = "private, max-age=31536000, immutable"
 _PAGE_VARY: Final = "Accept-Language, Cookie"
 _SEE_OTHER: Final = 303
@@ -192,7 +192,7 @@ class _ServedPage:
             "Content-Language": tag,
             "ETag": variant.etag,
             "Vary": _PAGE_VARY,
-            "Cache-Control": _PAGE_CACHE_CONTROL,
+            "Cache-Control": _REVALIDATE,
         }
         return Response(variant.content, status_code=status_code, headers=headers)
 
@@ -209,7 +209,7 @@ class _AppAssets(StaticFiles):
         response = await super().get_response(path, scope)
         immutable = Path(path).parts[:1] == (_IMMUTABLE_DIRECTORY,)
         response.headers["Cache-Control"] = (
-            _IMMUTABLE_CACHE_CONTROL if immutable else _PAGE_CACHE_CONTROL
+            _IMMUTABLE_CACHE_CONTROL if immutable else _REVALIDATE
         )
         return response
 

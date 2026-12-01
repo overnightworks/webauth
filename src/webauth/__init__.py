@@ -5,8 +5,7 @@ checks over the stored roles "admin" and "user", rate limits, and the audit even
 raise, all through the host ports in `webauth.ports`.
 The user model, schema, transaction boundaries and HTTP
 routes stay with the host application, and so does every response but the
-library's own refusals and its 500. A host may take the answers of a SvelteKit static build
-from `webauth.page_shell`.
+library's own refusals and its 500, and the page answers a host takes from `webauth.page_shell`.
 
 The library persists nothing itself: its core holds no schema and no ORM, and the
 `.importlinter` contracts confine SQLAlchemy to the optional `webauth.postgres`.

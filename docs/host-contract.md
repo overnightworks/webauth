@@ -1223,7 +1223,7 @@ The build is `index.html` (the shell) and `_app/` (its assets). Its sign-in page
 - SHELL-05: `shell.page(request, *, status_code=200)` answers the shell in `language_of(request)` with that status, at any address the host chooses: its root, its client-routed paths, its 404, its own refusal.
 - SHELL-06: When `language_of` answers a tag that `languages` does not offer exactly as spelled, the shell raises `ValueError` naming `language_of`, the host's error. An exception `language_of` raises passes through unchanged (STACK-16 answers a `StoreUnavailableError`).
 - SHELL-07: `shell.script_hashes` holds the bare hash (`sha256-<base64>`) of each inline `<script>` of `index.html`, in document order and each once, for `default_content_security_policy(script_hashes)`.
-- SHELL-08: `shell.style_sources` is `'unsafe-hashes'` and the quoted SHA-256 hash of the one `style` attribute SvelteKit writes on its route announcer, read at `load` from the build's immutable JavaScript and hashed after decoding its character references, for `added_sources[CspDirective.STYLE_SRC]`.
+- SHELL-08: `shell.style_sources` is `'unsafe-hashes'` and the quoted SHA-256 hash of the one `style` attribute SvelteKit writes on its route announcer, read from the build's immutable JavaScript at `load` and hashed after its character references are decoded, as the browser hashes it, for `added_sources[CspDirective.STYLE_SRC]`.
 - SHELL-09: `shell.asset_mount`, a Starlette `Mount`, serves `build/_app` at `/_app` as Starlette's `StaticFiles` does: GET and HEAD, 304 to a matching validator, no listing, nothing outside `_app/`.
   - SHELL-21: A file below `_app/immutable/` answers `Cache-Control: private, max-age=31536000, immutable`, its 304 included; every other file answers `no-cache`; a 404 carries neither.
   - SHELL-22: A host `cache_control_rules` entry for the path replaces the mount's `Cache-Control`.
@@ -1234,7 +1234,7 @@ The build is `index.html` (the shell) and `_app/` (its assets). Its sign-in page
   - `RefusalPage.LOGIN_FAILED` answers the login-failed page in `language_of(request)` with 403, under the callback's `no-store` (SIGNIN-08).
 - SHELL-12: `sign_in_pages.public_rule` is a `PublicRule` for `GET` and `HEAD` on the two addresses and on the `/_app/` paths below, each without its query and fragment. No other file of the build is on it.
   - SHELL-24: Each `/_app/` path a sign-in page names in an `href` or `src`.
-  - SHELL-25: Each `/_app/` path such a stylesheet names in `url()`, a relative one resolved against the stylesheet.
+  - SHELL-25: Each `/_app/` path that a stylesheet, which a sign-in page links from `/_app/`, names in `url()`, a relative one resolved against the stylesheet.
 - SHELL-13: `SignInPageAddresses` raises `ValueError` naming the field and the address when an address breaks the rule `SignInPaths` applies to its paths, and naming both fields when the two are equal.
   - SHELL-26: That rule: an absolute path that reads as no other host and holds no `?`, `#` or dot segment; a browser reads `/\x` and `/<tab>/x` as `//x`.
 - SHELL-14: `webauth.page_shell` registers no route, installs no middleware and composes no policy; no other webauth module imports it.

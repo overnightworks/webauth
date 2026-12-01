@@ -22,7 +22,6 @@ from tests.support.page_build_arrangement import (
     LANGUAGES,
     LOGIN_FAILED_PATH,
     NO_ACCESS_ADDRESS,
-    PUBLIC_APP_PATHS,
     QUERIED_FONT,
     RELATIVE_FONT,
     SIGN_IN_PAGE_STEMS,
@@ -310,6 +309,7 @@ SIGNED_OUT_ANSWERS = [
     pytest.param("GET", VERSION_FILE, 401, id="the-version-file"),
     pytest.param("GET", "/", 401, id="the-shell"),
     pytest.param("POST", SIGNED_OUT_ADDRESS, 403, id="a-post-to-the-signed-out-page"),
+    pytest.param("PUT", SIGNED_OUT_ADDRESS, 403, id="a-put-to-the-signed-out-page"),
 ]
 
 
@@ -321,27 +321,6 @@ def test_shell_12_a_signed_out_browser_reaches_exactly_what_the_sign_in_pages_na
     host = a_shell_host(a_host_world(), a_page_build(tmp_path)).host
 
     assert host.client.request(method, path).status_code == status
-
-
-def test_shell_12_the_public_rule_names_get_and_head_on_the_pages_and_their_assets_only(
-    tmp_path: Path,
-) -> None:
-    """SHELL-12"""
-    shell = a_page_shell(a_page_build(tmp_path))
-    rule = shell.load_sign_in_pages(the_sign_in_addresses()).public_rule
-
-    opened = {
-        path
-        for path in (*PUBLIC_APP_PATHS, SIGNED_OUT_ADDRESS, NO_ACCESS_ADDRESS, ANOTHER_CHUNK, "/")
-        if rule.applies_to(path, "GET")
-    }
-
-    assert opened == {*PUBLIC_APP_PATHS, SIGNED_OUT_ADDRESS, NO_ACCESS_ADDRESS}
-    assert [rule.applies_to(SIGNED_OUT_ADDRESS, method) for method in ("HEAD", "POST", "PUT")] == [
-        True,
-        False,
-        False,
-    ]
 
 
 def test_shell_12_a_url_that_leaves_app_names_nothing_of_the_build(tmp_path: Path) -> None:
