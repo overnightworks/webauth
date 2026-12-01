@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Concatenate
 
+import pytest
 from fastapi import FastAPI, Request, Response
 from fastapi.testclient import TestClient
 
@@ -23,6 +25,7 @@ from webauth.middleware import SessionGate
 from webauth.page_shell import (
     BuiltSignInPages,
     FramedSignInPage,
+    PageBuildError,
     PageShell,
     SignInPageAddresses,
 )
@@ -311,3 +314,18 @@ def removing(relative: str) -> Callable[[Path], None]:
 def writing(relative: str, content: str | bytes) -> Callable[[Path], None]:
     """A break of a build: ``relative`` holds ``content``."""
     return lambda build: write_in(build, relative, content)
+
+
+def assert_loading_refuses(
+    build: Path,
+    break_the_build: Callable[[Path], None],
+    message: str,
+    load: Callable[Concatenate[PageShell, ...], object],
+    *address: object,
+) -> None:
+    """``load`` on a shell of ``build``, broken after load, raises naming ``message``."""
+    shell = a_page_shell(build)
+    break_the_build(build)
+
+    with pytest.raises(PageBuildError, match=re.escape(message)):
+        load(shell, *address)

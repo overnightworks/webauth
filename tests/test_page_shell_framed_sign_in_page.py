@@ -35,6 +35,7 @@ from tests.support.page_build_arrangement import (
     a_shell_host,
     a_sign_in_page,
     add_a_framed_sign_in_page,
+    assert_loading_refuses,
     removing,
     the_sign_in_addresses,
     write_in,
@@ -107,12 +108,13 @@ def test_shell_01_load_framed_sign_in_page_refuses_a_page_it_cannot_serve(
     tmp_path: Path, break_the_build: Callable[[Path], None], message: str
 ) -> None:
     """SHELL-01, SHELL-27, SHELL-16, SHELL-19, SHELL-20, SHELL-18"""
-    build = _a_framed_build(tmp_path)
-    shell = a_page_shell(build)
-    break_the_build(build)
-
-    with pytest.raises(PageBuildError, match=re.escape(message)):
-        shell.load_framed_sign_in_page(FRAMED_ADDRESS)
+    assert_loading_refuses(
+        _a_framed_build(tmp_path),
+        break_the_build,
+        message,
+        PageShell.load_framed_sign_in_page,
+        FRAMED_ADDRESS,
+    )
 
 
 def test_shell_27_a_script_is_admitted_on_the_framed_page_and_refused_on_a_sign_in_page(
