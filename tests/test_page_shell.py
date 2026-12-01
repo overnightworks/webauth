@@ -183,17 +183,23 @@ def test_shell_02_a_build_rewritten_after_load_changes_no_answer(tmp_path: Path)
     assert client.get("/").text == before
 
 
+@pytest.mark.parametrize(
+    "answered",
+    [
+        pytest.param("fr", id="a-tag-the-languages-do-not-offer"),
+        pytest.param("DE", id="the-wrong-case-of-an-offered-tag"),
+        pytest.param("", id="an-empty-answer"),
+    ],
+)
 def test_shell_06_a_tag_the_languages_do_not_offer_as_spelled_is_the_hosts_error(
-    tmp_path: Path,
+    tmp_path: Path, answered: str
 ) -> None:
     """SHELL-06"""
-    build = a_page_build(tmp_path)
-    for answered in ("fr", "DE", ""):
-        shell = a_page_shell(build, language_of=lambda _request, tag=answered: tag)
-        client = a_client_of_the_shell(shell)
+    shell = a_page_shell(a_page_build(tmp_path), language_of=lambda _request: answered)
+    client = a_client_of_the_shell(shell)
 
-        with pytest.raises(ValueError, match="language_of"):
-            client.get("/")
+    with pytest.raises(ValueError, match="language_of"):
+        client.get("/")
 
 
 def test_shell_06_an_exception_of_the_decider_passes_through_to_the_stack(tmp_path: Path) -> None:
