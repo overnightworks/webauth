@@ -1399,7 +1399,7 @@ The fake follows one rule: it answers the members Keycloak answers, wherever web
 - FAKEISSUER-21: Every access and refresh token the fake issues is an opaque string, never a JWT, distinct from every other token that issuer answered. A test reads it from the answer, or fixes it through the answer members (FAKEISSUER-05).
 - FAKEISSUER-03: The refresh grant answers 200 with a new `access_token`, `token_type` `Bearer`, a new `refresh_token` and an `id_token`, as Keycloak does for the `openid` scope.
 - FAKEISSUER-22: A refresh token belongs to the subject of the grant whose answer carried it, whatever `sub` that answer's ID token names. `refresh_tokens` maps each accepted refresh token to its subject, so a test adds one without a sign-in.
-- FAKEISSUER-23: The refresh grant's ID token is the refresh token's subject's, signed when the grant answers, after `before_exchange`: `iss`, `aud` (the client id), `sub`, `iat` at the clock's reading, `exp` 300 seconds later, no `nonce`.
+- FAKEISSUER-23: The refresh grant's ID token is the refresh token's subject's, signed when the grant answers, after `before_exchange`: `iss`, `aud` (the client id), `sub`, `iat` at the clock's reading, `exp` 300 seconds later, no `nonce`, under FAKEISSUER-18's header.
 - FAKEISSUER-24: The subject's claims, as they stand when the refresh grant answers, add members to its ID token or replace its own, as in FAKEISSUER-19.
 - FAKEISSUER-25: The refresh grant accepts every issued refresh token again and again, as Keycloak does unless a realm revokes them, and answers 400 `invalid_grant` for any other.
 - FAKEISSUER-26: `end_sso_session()` forgets every refresh token issued so far; a token issued after it is accepted.
@@ -1410,4 +1410,6 @@ The fake follows one rule: it answers the members Keycloak answers, wherever web
 - FAKEISSUER-29: `before_exchange` receives each `TokenRequest` before its grant is answered, so a test can hold one grant type, for example only `refresh_token`.
 - FAKEISSUER-06: While `token_endpoint_down` is set, `post_token_request` raises `TokenEndpointError`. While `key_set_down` is set, `fetch_key_set` raises `KeySetFetchError`. Both carry `ExchangeFailure.UNREACHABLE`, as the HTTPS calls raise them.
 - FAKEISSUER-07: `sign(claims, *, header=None)` signs any claims with the issuer's key, under the header `alg` `RS256`, the key id and `typ` `JWT`. `header` adds or replaces members, and `ABSENT` removes one.
-- FAKEISSUER-10: `logout_token(subject)` is a Back-Channel Logout Token for the client, signed under `typ` `logout+jwt`, with `iss`, `aud` (the client id), `sub`, `iat` at the clock's reading, `exp` 60 seconds later, a fresh `jti`, the logout event, and no `sid` or `nonce`.
+- FAKEISSUER-31: A test uses `sign` for an access token, or for a token it shapes itself.
+- FAKEISSUER-10: `logout_token(subject)` is a Back-Channel Logout Token for the client, signed with the issuer's key under `typ` `logout+jwt`.
+- FAKEISSUER-30: A logout token carries `iss`, `aud` (the client id), `sub`, `iat` at the clock's reading, `exp` 60 seconds later, a fresh `jti` and the logout event, and no `sid` or `nonce`.
