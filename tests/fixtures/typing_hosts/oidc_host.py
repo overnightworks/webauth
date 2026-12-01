@@ -100,6 +100,7 @@ from webauth.oidc_login import (
 from webauth.oidc_transport import post_token_request_over_https
 from webauth.page_shell import (
     BuiltSignInPages,
+    FramedSignInPage,
     PageBuildError,
     PageShell,
     SignInPageAddresses,
@@ -386,10 +387,12 @@ def a_host_serves_its_static_build(
     sign_in_pages: BuiltSignInPages = shell.load_sign_in_pages(
         SignInPageAddresses(signed_out="/login", no_access="/no-access")
     )
+    framed_page: FramedSignInPage = shell.load_framed_sign_in_page("/login/call")
     app.router.routes.append(shell.asset_mount)
 
     app.add_api_route("/login", sign_in_pages.signed_out)
     app.add_api_route("/no-access", sign_in_pages.no_access)
+    app.add_api_route("/login/call", framed_page.page)
 
     @app.get("/{client_route:path}")
     def client_routed_page(request: Request, client_route: str) -> Response:
@@ -397,7 +400,8 @@ def a_host_serves_its_static_build(
 
     policy = SecurityHeadersPolicy(
         content_security_policy=default_content_security_policy(
-            shell.script_hashes, added_sources={CspDirective.STYLE_SRC: shell.style_sources}
+            (*shell.script_hashes, *framed_page.script_hashes),
+            added_sources={CspDirective.STYLE_SRC: shell.style_sources},
         )
     )
     pages = SignInPages(
@@ -405,7 +409,9 @@ def a_host_serves_its_static_build(
         logout_page_text=lambda _request: LogoutPageText(language="en", button_label="Sign out"),
         ui_language=a_host_names_the_language_of_a_request,
     )
-    gate = SessionGate(login_redirect=None, public=(sign_in_pages.public_rule,))
+    gate = SessionGate(
+        login_redirect=None, public=(sign_in_pages.public_rule, framed_page.public_rule)
+    )
     return policy, pages, gate
 
 

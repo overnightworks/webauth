@@ -33,13 +33,14 @@ from tests.support.page_build_arrangement import (
     a_page_shell,
     a_shell_host,
     a_sign_in_page,
+    assert_loading_refuses,
     removing,
     the_sign_in_addresses,
     write_in,
 )
 from tests.support.web_auth_host_arrangement import a_host_world, a_signed_in_world
 from tests.support.webauth_arrangement import SAME_ORIGIN_REQUEST
-from webauth.page_shell import PageBuildError, SignInPageAddresses
+from webauth.page_shell import PageShell, SignInPageAddresses
 from webauth.policies import CacheControlRule, PathRules, SecurityHeadersPolicy
 
 if TYPE_CHECKING:
@@ -164,12 +165,13 @@ def test_shell_01_load_sign_in_pages_refuses_a_page_it_cannot_serve_or_read_the_
     tmp_path: Path, break_the_build: Callable[[Path], None], message: str
 ) -> None:
     """SHELL-01, SHELL-15, SHELL-16, SHELL-18, SHELL-19, SHELL-20"""
-    build = a_page_build(tmp_path)
-    shell = a_page_shell(build)
-    break_the_build(build)
-
-    with pytest.raises(PageBuildError, match=re.escape(message)):
-        shell.load_sign_in_pages(the_sign_in_addresses())
+    assert_loading_refuses(
+        a_page_build(tmp_path),
+        break_the_build,
+        message,
+        PageShell.load_sign_in_pages,
+        the_sign_in_addresses(),
+    )
 
 
 def test_shell_01_a_build_with_no_sign_in_pages_still_loads_for_a_host_that_calls_nothing_more(

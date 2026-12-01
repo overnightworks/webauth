@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Concatenate
 
+import pytest
 from fastapi import FastAPI, Request, Response
 from fastapi.testclient import TestClient
 
@@ -20,7 +22,13 @@ from tests.support.web_auth_host_arrangement import (
 from webauth.admission import AdmissionRefusal
 from webauth.languages import AppLanguages, resolve_language
 from webauth.middleware import SessionGate
-from webauth.page_shell import BuiltSignInPages, PageShell, SignInPageAddresses
+from webauth.page_shell import (
+    BuiltSignInPages,
+    FramedSignInPage,
+    PageBuildError,
+    PageShell,
+    SignInPageAddresses,
+)
 from webauth.policies import CspDirective, SecurityHeadersPolicy, default_content_security_policy
 from webauth.sign_in_routes import SignInRefusal
 from webauth.web_auth import SignInPages
@@ -53,6 +61,11 @@ QUERIED_FONT = f"{IMMUTABLE_DIRECTORY}/assets/queried.woff2"
 ANOTHER_CHUNK = f"{IMMUTABLE_DIRECTORY}/chunks/other.js"
 VERSION_FILE = "/_app/version.json"
 SIGN_IN_PAGE_STEMS = ("login", "login-failed", "no-access")
+FRAMED_ADDRESS = "/login/call"
+FRAMED_STEM = "login/framed"
+PRELOADED_CHUNK = f"{IMMUTABLE_DIRECTORY}/chunks/preloaded.js"
+ENVIRONMENT_FILE = "/_app/env.js"
+LAZY_CHUNK = f"{IMMUTABLE_DIRECTORY}/nodes/lazy.js"
 
 _STYLESHEET_TEXT = f"""\
 @import url("https://fonts.example/css?family=a");
@@ -67,13 +80,17 @@ _STYLESHEET_TEXT = f"""\
 """
 
 
+def inline_scripts(scripts: tuple[str, ...]) -> str:
+    return "".join(f"<script>{script}</script>" for script in scripts)
+
+
 def a_shell(
     *,
     html_tag: str = '<html lang="en">',
     scripts: tuple[str, ...] = (BOOT_SCRIPT,),
     head: str = "",
 ) -> str:
-    inline = "".join(f"<script>{script}</script>" for script in scripts)
+    inline = inline_scripts(scripts)
     meta = '<meta charset="utf-8">'
     return f"<!doctype html>\n{html_tag}\n<head>{meta}{inline}{head}</head>\n<body></body>\n"
 
@@ -87,6 +104,28 @@ def a_sign_in_page(tag: str, stem: str, *, head: str = "", body: str | None = No
         f'<!doctype html>\n<html lang="{tag}">\n<head>{links}{head}</head>\n'
         f'<body><p>{stem} in {tag}</p><a href="/">home</a>{body or ""}</body>\n'
     )
+
+
+def a_framed_sign_in_page(
+    tag: str, *, scripts: tuple[str, ...] = (SECOND_SCRIPT,), head: str = ""
+) -> str:
+    """The framed sign-in page of ``tag``: a preloaded chunk, the environment file outside
+    ``immutable/`` and inline scripts, as SvelteKit's client writes it."""
+    preload = (
+        f'<link rel="modulepreload" href="{PRELOADED_CHUNK}">'
+        f'<script type="module" src="{ENVIRONMENT_FILE}"></script>'
+    )
+    return a_sign_in_page(tag, FRAMED_STEM, head=f"{preload}{inline_scripts(scripts)}{head}")
+
+
+def add_a_framed_sign_in_page(build: Path, *, languages: AppLanguages = LANGUAGES) -> None:
+    """Write the framed sign-in page of each language, the files it names and a chunk its client
+    imports lazily, which the page names nowhere."""
+    write_in(build, PRELOADED_CHUNK.removeprefix("/"), "export const preloaded = 1;\n")
+    write_in(build, ENVIRONMENT_FILE.removeprefix("/"), "export const env = {};\n")
+    write_in(build, LAZY_CHUNK.removeprefix("/"), "export const lazy = 1;\n")
+    for tag in languages.offered:
+        write_in(build, f"{tag}/{FRAMED_STEM}.html", a_framed_sign_in_page(tag))
 
 
 def an_announcer_chunk(style: str = ANNOUNCER_STYLE) -> str:
@@ -143,11 +182,14 @@ def the_sign_in_addresses() -> SignInPageAddresses:
 
 
 def a_client_of_the_shell(
-    shell: PageShell, sign_in_pages: BuiltSignInPages | None = None
+    shell: PageShell,
+    sign_in_pages: BuiltSignInPages | None = None,
+    framed_page: FramedSignInPage | None = None,
 ) -> TestClient:
-    """A host with no stack: the shell, its sign-in pages when given, and its assets."""
+    """A host with no stack: the shell, its sign-in pages and framed page when given, and its
+    assets."""
     app = FastAPI()
-    _add_page_routes(app, shell, sign_in_pages)
+    _add_page_routes(app, shell, sign_in_pages, framed_page)
     return TestClient(app, follow_redirects=False)
 
 
@@ -158,6 +200,7 @@ class ShellHost:
     host: ComposedHost
     shell: PageShell
     sign_in_pages: BuiltSignInPages
+    framed_page: FramedSignInPage | None
 
 
 def a_shell_host(
@@ -166,13 +209,21 @@ def a_shell_host(
     *,
     language_of: Callable[[Request], str] = the_language_of_the_header,
     headers_policy: Callable[[str], SecurityHeadersPolicy] | None = None,
+    framed_sign_in_page: bool = False,
 ) -> ShellHost:
     """The host the page shell's contract describes, composed from the shell's own outputs:
-    ``headers_policy`` takes the content policy the shell's sources compose."""
+    ``headers_policy`` takes the content policy the shell's sources compose, and
+    ``framed_sign_in_page`` adds the framed page's files to the build and its route, rule and
+    hashes to the host."""
     shell = a_page_shell(build, language_of=language_of)
     sign_in_pages = shell.load_sign_in_pages(the_sign_in_addresses())
+    framed_page = None
+    if framed_sign_in_page:
+        add_a_framed_sign_in_page(build)
+        framed_page = shell.load_framed_sign_in_page(FRAMED_ADDRESS)
     content_policy = default_content_security_policy(
-        shell.script_hashes, added_sources={CspDirective.STYLE_SRC: shell.style_sources}
+        (*shell.script_hashes, *(framed_page.script_hashes if framed_page else ())),
+        added_sources={CspDirective.STYLE_SRC: shell.style_sources},
     )
     policy = (headers_policy or _the_default_headers)(content_policy)
     composition = a_composition(
@@ -185,15 +236,21 @@ def a_shell_host(
                 ui_language=lambda _request: None,
             ),
         ),
-        gate=SessionGate(login_redirect=None, public=(sign_in_pages.public_rule,)),
+        gate=SessionGate(
+            login_redirect=None,
+            public=(
+                sign_in_pages.public_rule,
+                *((framed_page.public_rule,) if framed_page else ()),
+            ),
+        ),
     )
     composition = replace(
         composition, settings=replace(composition.settings, security_headers=policy)
     )
     host = a_composed_host(
-        world, composition, routes=_the_routes_of_a_shell(world, shell, sign_in_pages)
+        world, composition, routes=_the_routes_of_a_shell(world, shell, sign_in_pages, framed_page)
     )
-    return ShellHost(host, shell, sign_in_pages)
+    return ShellHost(host, shell, sign_in_pages, framed_page)
 
 
 def _the_default_headers(content_policy: str) -> SecurityHeadersPolicy:
@@ -201,11 +258,14 @@ def _the_default_headers(content_policy: str) -> SecurityHeadersPolicy:
 
 
 def _the_routes_of_a_shell(
-    world: HostWorld, shell: PageShell, sign_in_pages: BuiltSignInPages
+    world: HostWorld,
+    shell: PageShell,
+    sign_in_pages: BuiltSignInPages,
+    framed_page: FramedSignInPage | None,
 ) -> Callable[[FastAPI, WebAuth], None]:
     def add(app: FastAPI, auth: WebAuth) -> None:
         the_routes_of(world)(app, auth)
-        _add_page_routes(app, shell, sign_in_pages)
+        _add_page_routes(app, shell, sign_in_pages, framed_page)
 
     return add
 
@@ -214,11 +274,14 @@ LOGIN_FAILED_PATH = "/probe/login-failed"
 
 
 def _add_page_routes(
-    app: FastAPI, shell: PageShell, sign_in_pages: BuiltSignInPages | None
+    app: FastAPI,
+    shell: PageShell,
+    sign_in_pages: BuiltSignInPages | None,
+    framed_page: FramedSignInPage | None,
 ) -> None:
     """The routes a host registers: the shell at ``/``, a 404 shell at ``/missing``, the mount,
-    and with sign-in pages their two addresses, which take the pages' bound methods, and a
-    probe that answers a refusal."""
+    the framed page's address, and with sign-in pages their two addresses, which take the
+    pages' bound methods, and a probe that answers a refusal."""
     app.router.routes.append(shell.asset_mount)
 
     @app.get("/")
@@ -229,9 +292,11 @@ def _add_page_routes(
     def missing_page(request: Request) -> Response:
         return shell.page(request, status_code=404)
 
+    methods = ["GET", "HEAD"]
+    if framed_page is not None:
+        app.add_api_route(FRAMED_ADDRESS, framed_page.page, methods=methods)
     if sign_in_pages is None:
         return
-    methods = ["GET", "HEAD"]
     app.add_api_route(SIGNED_OUT_ADDRESS, sign_in_pages.signed_out, methods=methods)
     app.add_api_route(NO_ACCESS_ADDRESS, sign_in_pages.no_access, methods=methods)
 
@@ -249,3 +314,18 @@ def removing(relative: str) -> Callable[[Path], None]:
 def writing(relative: str, content: str | bytes) -> Callable[[Path], None]:
     """A break of a build: ``relative`` holds ``content``."""
     return lambda build: write_in(build, relative, content)
+
+
+def assert_loading_refuses(
+    build: Path,
+    break_the_build: Callable[[Path], None],
+    message: str,
+    load: Callable[Concatenate[PageShell, ...], object],
+    *address: object,
+) -> None:
+    """``load`` on a shell of ``build``, broken after load, raises naming ``message``."""
+    shell = a_page_shell(build)
+    break_the_build(build)
+
+    with pytest.raises(PageBuildError, match=re.escape(message)):
+        load(shell, *address)
