@@ -31,6 +31,7 @@ from webauth.admission import (
 from webauth.config import (
     SessionLifetime,
     WebAuthConfig,
+    WebAuthSettingError,
 )
 from webauth.cookies import (
     DEFAULT_SESSION_COOKIE_NAME,
@@ -120,6 +121,7 @@ from webauth.ports import (
     SessionRecord,
     SessionRecordStore,
     SessionRenewalStore,
+    SessionSummary,
     SessionTransaction,
     SignInStores,
     SignInTransaction,
@@ -142,7 +144,6 @@ from webauth.web_auth import (
     ServedBehind,
     SignInPages,
     WebAuth,
-    WebAuthSettingError,
     WebAuthSettings,
     WebAuthStores,
     web_auth_front,
@@ -221,6 +222,9 @@ class HostSessions:
 
     def prune_overflow(self, user_id: str, keep_newest: int) -> None:
         return None
+
+    def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
+        return ()
 
 
 class HostRenewals:

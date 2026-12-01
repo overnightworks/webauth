@@ -47,6 +47,7 @@ __all__ = [
     "SessionRecord",
     "SessionRecordStore",
     "SessionRenewalStore",
+    "SessionSummary",
     "SessionTransaction",
     "SignInStores",
     "SignInTransaction",
@@ -296,6 +297,19 @@ class SessionRenewalStore(Protocol):
         ...
 
 
+@dataclass(frozen=True)
+class SessionSummary:
+    """What one stored session says about itself, with no session id and no token: the two
+    instants, the account language it was created with, and whether the row holds a refresh
+    token and an ID token."""
+
+    started_at: datetime
+    expires_at: datetime
+    account_language: str | None
+    holds_refresh_token: bool
+    holds_id_token: bool
+
+
 class SessionRecordStore(SessionRenewalStore, Protocol):
     """The host's sessions, which the library creates and ends as well as renews.
 
@@ -348,6 +362,16 @@ class SessionRecordStore(SessionRenewalStore, Protocol):
         """End all but the user's ``keep_newest`` newest sessions by ``created_at``.
 
         ``0`` keeps none.
+        """
+        ...
+
+    def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
+        """The account's stored sessions, oldest first by ``created_at``, as summaries.
+
+        Sessions created at the same instant come in one stable order, the same on every call
+        while the rows stand. An expired row still stored is listed: the gate decides expiry,
+        as it does for ``load``. ``()`` for an account without sessions, an unknown one, and
+        right after ``delete_for_user``. The call reads and changes nothing.
         """
         ...
 

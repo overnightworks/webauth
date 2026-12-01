@@ -33,11 +33,12 @@ from tests.support.webauth_arrangement import (
     API_PATH,
     WEBSOCKET_PATH,
 )
+from webauth.config import WebAuthSettingError
 from webauth.dependencies import LoginRedirect
 from webauth.middleware import SessionGate
 from webauth.policies import RateLimitBudget, RateLimitPolicy
 from webauth.ports import AuthenticatedUser, StoreUnavailableError
-from webauth.web_auth import WebAuth, WebAuthSettingError
+from webauth.web_auth import WebAuth
 
 if TYPE_CHECKING:
     from tests.support.web_auth_host_arrangement import ComposedHost, HostWorld
@@ -98,7 +99,7 @@ def test_compose_21_a_path_that_is_a_sign_in_path_elsewhere_is_gated_like_any_ot
 
 
 def test_compose_22_a_bearer_is_refused_before_the_app_changes_naming_bearer() -> None:
-    """COMPOSE-22"""
+    """COMPOSE-22, COMPOSE-23"""
     world = a_host_world()
     host = a_composed_host(world, a_composition(world, oidc=None), installed=False)
     before = the_app_as_it_stands(host.app)

@@ -52,10 +52,11 @@ def test_every_check_is_paired_with_one_broken_adapter() -> None:
 def test_a_correct_adapter_passes_every_in_process_check(
     check: StoreCheck, build_adapter: Callable[[], StoreAdapter]
 ) -> None:
-    """STORECHECK-01, STORECHECK-02, STORECHECK-03, MEMSTORE-02, MEMSTORE-03, MEMSTORE-05,
-    MEMSTORE-08: whatever a correct adapter arranges differently, a check gives each account
-    a unique username and a role webauth writes, mints subjects of a uuid's length and
-    session ids of sign-in's."""
+    """STORECHECK-01, STORECHECK-02, STORECHECK-03, STORECHECK-07, MEMSTORE-02, MEMSTORE-03,
+    MEMSTORE-05, MEMSTORE-08, MEMSTORE-18: whatever a correct adapter arranges differently, a
+    check gives each account a unique username and a role webauth writes, mints subjects of a
+    uuid's length and session ids of sign-in's, and reads the sessions of an account oldest first
+    in one order."""
     check.run(build_adapter())
 
 
@@ -68,7 +69,7 @@ def test_the_file_lock_adapter_passes_the_cross_process_check(tmp_path: Path) ->
 
 @pytest.mark.parametrize("check", STORE_CHECKS, ids=attrgetter("name"))
 def test_each_check_refuses_its_broken_adapter(check: StoreCheck) -> None:
-    """STORECHECK-01, STORECHECK-03, STORECHECK-04: a broken adapter fails its check."""
+    """STORECHECK-01, STORECHECK-03, STORECHECK-04, STORECHECK-07: a broken adapter fails it."""
     broken_adapter = BROKEN_ADAPTERS[check.name]()
 
     with pytest.raises(AssertionError):
