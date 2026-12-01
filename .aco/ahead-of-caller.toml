@@ -17,3 +17,8 @@ reason = "SingleProcessSessionStore.summaries_for_user has no webauth caller unt
 path = "src/webauth/store_contract.py"
 item = "#975"
 reason = "The store kit's two summaries_for_user checks prove a port method that has no webauth caller until the people routes read a subject's sessions through it."
+
+[[code]]
+path = "src/webauth/page_shell.py"
+item = "overnightworks/board#10"
+reason = "webauth.page_shell has no host caller until board's sign-in pages are served through it."
