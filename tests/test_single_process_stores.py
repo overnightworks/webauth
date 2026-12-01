@@ -383,7 +383,7 @@ class TestDelete:
     def test_delete_inside_an_entry_that_raises_leaves_account_and_sessions_in_place(
         self, stores: SingleProcessStores
     ) -> None:
-        """MEMSTORE-23: delete joins the sign-in entry, so a raise restores both tables."""
+        """MEMSTORE-24: delete joins the sign-in entry, so a raise restores both tables."""
         with_account(stores)
         kept = open_session(stores)
 
@@ -638,7 +638,7 @@ class TestSignInRoutesOverTheStores:
     def test_the_sign_in_after_a_delete_creates_the_account_again(
         self, stores: SingleProcessStores, audit: RecordingAuditSink
     ) -> None:
-        """MEMSTORE-23: after delete the next sign-in creates the account, USER_CREATED again."""
+        """MEMSTORE-24: after delete the next sign-in creates the account, USER_CREATED again."""
         browser = Browser(stores)
         browser.sign_in()
         stores.accounts.delete(SUBJECT)

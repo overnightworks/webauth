@@ -568,7 +568,8 @@ def read_the_summaries_of_a_subject(store: PostgresSessionStore) -> object:
 def test_a_connection_ended_by_the_server_mid_transaction_is_an_outage(
     read: Callable[[PostgresSessionStore], object], host: PostgresHost
 ) -> None:
-    """PGSTORE-07: `pg_terminate_backend` on the host's connection is `StoreUnavailableError`."""
+    """PGSTORE-07, PGSTORE-12: `pg_terminate_backend` on the host's connection is
+    `StoreUnavailableError`, for a session read and for the summaries of a subject."""
     with host.engine.connect() as connection:
         store = PostgresSessionStore(
             connection, PostgresAccountStore(connection, host.tables.accounts), host.tables.sessions

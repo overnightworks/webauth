@@ -586,7 +586,7 @@ def _oidc_with(world: HostWorld, **changes: object) -> Composition:
 def test_compose_12_an_early_value_is_refused_at_build_naming_the_field_never_the_value(
     field: str, composition_of: Callable[[HostWorld, object], Composition], value: object
 ) -> None:
-    """COMPOSE-12"""
+    """COMPOSE-12, COMPOSE-23"""
     composition = composition_of(a_host_world(), value)
 
     with pytest.raises(WebAuthSettingError) as refusal:
