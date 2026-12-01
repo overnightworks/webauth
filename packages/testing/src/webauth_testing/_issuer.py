@@ -75,10 +75,12 @@ class FakeIssuer:
         *,
         issuer: str,
         client_id: str,
+        client_secret: str | None = None,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self._issuer = issuer
         self._client_id = client_id
+        self._client_secret = client_secret
         self._clock = clock
         self._key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         self._key_set = json.dumps({"keys": [self._public_jwk()]}).encode()
@@ -96,6 +98,7 @@ class FakeIssuer:
         self.service_accounts_enabled = True
         self.token_endpoint_down = False
         self.key_set_down = False
+        self.revoke_refresh_tokens = False
         self.before_exchange: Callable[[TokenRequest], object] = lambda _request: None
 
     def _public_jwk(self) -> dict[str, object]:
@@ -139,9 +142,9 @@ class FakeIssuer:
     def end_sso_session(self) -> None:
         self.refresh_tokens.clear()
 
-    def logout_token(self, subject: str) -> str:
+    def logout_token(self, subject: str, *, claims: Mapping[str, object] | None = None) -> str:
         issued_at = int(self._clock())
-        claims = {
+        protocol_claims = {
             "iss": self._issuer,
             "aud": self._client_id,
             "sub": subject,
@@ -150,12 +153,14 @@ class FakeIssuer:
             "jti": secrets.token_urlsafe(12),
             "events": {_BACKCHANNEL_LOGOUT_EVENT: {}},
         }
-        return self.sign(claims, header={"typ": "logout+jwt"})
+        return self.sign(_changed(protocol_claims, claims or {}), header={"typ": "logout+jwt"})
 
     def post_token_request(self, request: TokenRequest) -> TokenEndpointAnswer:
         self.requests.append(request)
         if self.token_endpoint_down:
             raise TokenEndpointError(ExchangeFailure.UNREACHABLE.value, ExchangeFailure.UNREACHABLE)
+        if not self._client_authenticated(request):
+            return _answer(401, {"error": "invalid_client"})
         self.before_exchange(request)
         match request.form["grant_type"]:
             case "authorization_code":
@@ -165,6 +170,22 @@ class FakeIssuer:
             case "client_credentials":
                 return self._workload()
         return _refusal("unsupported_grant_type")
+
+    def _client_authenticated(self, request: TokenRequest) -> bool:
+        if self._client_secret is None:
+            return True
+        scheme, _, credentials = request.authorization.get_secret_value().partition(" ")
+        if scheme != "Basic":
+            return False
+        try:
+            decoded = base64.b64decode(credentials, validate=True).decode()
+        except ValueError:
+            return False
+        sent_id, _, sent_secret = decoded.partition(":")
+        return (urllib.parse.unquote_plus(sent_id), urllib.parse.unquote_plus(sent_secret)) == (
+            self._client_id,
+            self._client_secret,
+        )
 
     def _id_token(self, subject: str, **protocol_members: object) -> str:
         issued_at = int(self._clock())
@@ -213,7 +234,12 @@ class FakeIssuer:
         )
 
     def _refreshed(self, request: TokenRequest) -> TokenEndpointAnswer:
-        subject = self.refresh_tokens.get(request.form.get("refresh_token", ""))
+        presented = request.form.get("refresh_token", "")
+        subject = (
+            self.refresh_tokens.pop(presented, None)
+            if self.revoke_refresh_tokens
+            else self.refresh_tokens.get(presented)
+        )
         if subject is None:
             return _refusal("invalid_grant")
         return self._answer_of_a_grant_that_issues_tokens(

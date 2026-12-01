@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import urllib.parse
 from collections.abc import Callable
@@ -317,6 +318,16 @@ def _an_unproven_code(_scenario: Scenario, request: TokenRequest) -> TokenReques
     return a_request(**{**request.form, "code_verifier": "another-verifier"})
 
 
+def test_a_code_whose_verifier_failed_is_consumed(scenario: Scenario) -> None:
+    """FAKEISSUER-32: the right verifier answers 400 `invalid_grant` after a wrong one."""
+    request = scenario.code_request()
+    scenario.issuer.post_token_request(a_request(**{**request.form, "code_verifier": "wrong"}))
+
+    answer = scenario.issuer.post_token_request(request)
+
+    assert (answer.status, members_of(answer)) == (400, {"error": "invalid_grant"})
+
+
 @pytest.mark.parametrize(
     "spoil",
     [
@@ -474,6 +485,22 @@ def test_the_refresh_grant_accepts_every_issued_token_again_and_refuses_any_othe
 
     assert [answer.status for answer in answers] == [200, 200, 400]
     assert members_of(answers[2]) == {"error": "invalid_grant"}
+
+
+def test_a_revoking_issuer_accepts_each_refresh_token_once(scenario: Scenario) -> None:
+    """Revoking refresh tokens: the second use of a token is 400 `invalid_grant`; the token the
+    first use answered is accepted."""
+    scenario.issuer.revoke_refresh_tokens = True
+    identity = scenario.signed_in()
+    assert identity.refresh_token is not None
+    sent = identity.refresh_token.get_secret_value()
+
+    first = scenario.refresh(sent)
+    second = scenario.refresh(sent)
+    renewed = scenario.refresh(members_of(first)["refresh_token"])
+
+    assert [answer.status for answer in (first, second, renewed)] == [200, 400, 200]
+    assert members_of(second) == {"error": "invalid_grant"}
 
 
 def test_ending_the_sso_session_forgets_the_refresh_tokens_issued_so_far(
@@ -749,8 +776,64 @@ def test_the_logout_token_is_a_back_channel_logout_token_for_the_client(
     assert scenario.relying_party.verify_logout_token(token) == VerifiedLogout(SUBJECT)
 
 
+def test_logout_token_claims_add_replace_or_remove_the_tokens_own(scenario: Scenario) -> None:
+    """The logout token's `claims` add members, replace its own or, as `ABSENT`, remove one."""
+    token = scenario.issuer.logout_token(
+        SUBJECT, claims={"sid": "session-1", "aud": "another-client", "iat": 7, "jti": ABSENT}
+    )
+
+    claims = claims_of(token)
+    assert (claims["sid"], claims["aud"], claims["iat"]) == ("session-1", "another-client", 7)
+    assert "jti" not in claims
+    assert claims["sub"] == SUBJECT
+
+
 def test_every_logout_token_carries_a_fresh_jti(scenario: Scenario) -> None:
     """FAKEISSUER-30: a fresh `jti`."""
     tokens = [scenario.issuer.logout_token(SUBJECT) for _ in range(2)]
 
     assert claims_of(tokens[0])["jti"] != claims_of(tokens[1])["jti"]
+
+
+def _basic(credentials: str) -> SecretStr:
+    return SecretStr(f"Basic {base64.b64encode(credentials.encode()).decode()}")
+
+
+@pytest.mark.parametrize(
+    ("authorization", "status"),
+    [
+        pytest.param(_basic(f"{APP_CLIENT_ID}:the-secret"), 200, id="the-clients-secret"),
+        pytest.param(_basic(f"{APP_CLIENT_ID}:another-secret"), 401, id="another-secret"),
+        pytest.param(_basic("another-client:the-secret"), 401, id="another-client"),
+        pytest.param(SecretStr("Bearer the-secret"), 401, id="another-scheme"),
+        pytest.param(SecretStr("Basic not base64!"), 401, id="a-malformed-header"),
+    ],
+)
+def test_a_client_secret_is_checked_before_any_grant_and_after_the_request_is_recorded(
+    authorization: SecretStr, status: int
+) -> None:
+    """A set `client_secret` makes any other HTTP Basic credential 401 `invalid_client`."""
+    issuer = FakeIssuer(issuer=REALM_ISSUER, client_id=APP_CLIENT_ID, client_secret="the-secret")
+    request = TokenRequest(
+        url=TOKEN_ENDPOINT, form={"grant_type": "client_credentials"}, authorization=authorization
+    )
+
+    answer = issuer.post_token_request(request)
+
+    assert issuer.requests == [request]
+    assert answer.status == status
+    if status == 401:
+        assert members_of(answer) == {"error": "invalid_client"}
+
+
+def test_without_a_client_secret_no_credentials_are_checked(scenario: Scenario) -> None:
+    """With `client_secret` `None` the fake checks no credentials."""
+    answer = scenario.issuer.post_token_request(
+        TokenRequest(
+            url=TOKEN_ENDPOINT,
+            form={"grant_type": "client_credentials"},
+            authorization=SecretStr("anything"),
+        )
+    )
+
+    assert answer.status == 200
