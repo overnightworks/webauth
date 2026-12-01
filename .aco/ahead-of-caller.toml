@@ -1,0 +1,4 @@
+[[code]]
+path = "src/webauth/ports.py"
+item = "#975"
+reason = "SessionRecordStore.summaries_for_user, with its two adapters and the store kit's check, has no webauth caller until the people routes read a subject's sessions through it."

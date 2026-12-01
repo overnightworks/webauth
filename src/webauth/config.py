@@ -39,6 +39,7 @@ if TYPE_CHECKING:
 __all__ = [
     "SessionLifetime",
     "WebAuthConfig",
+    "WebAuthSettingError",
     "installed_web_auth_config",
     "web_auth_config",
 ]
@@ -50,6 +51,14 @@ _WEB_AUTH_STATE_ATTRIBUTE: Final = "webauth"
 
 _MAX_SESSION_LIFETIME_SECONDS: Final = 400 * 24 * 60 * 60
 """Browsers cap a cookie's lifetime at 400 days, so no session may be configured longer."""
+
+
+class WebAuthSettingError(ValueError):
+    """A value the host handed to a composition call is refused.
+
+    ``WebAuth.build``, ``WebAuth.install`` and ``web_auth_front`` raise it. The message names the
+    field and never the value.
+    """
 
 
 @dataclass(frozen=True)

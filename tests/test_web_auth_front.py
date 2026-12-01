@@ -37,7 +37,8 @@ from tests.support.web_auth_host_arrangement import (
     two_signed_in_worlds,
 )
 from tests.support.webauth_arrangement import ALLOWED_ORIGIN, API_PATH, WEBSOCKET_PATH
-from webauth.web_auth import ServedBehind, WebAuthSettingError, web_auth_front
+from webauth.config import WebAuthSettingError
+from webauth.web_auth import ServedBehind, web_auth_front
 
 
 @pytest.mark.parametrize(

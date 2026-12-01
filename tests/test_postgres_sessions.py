@@ -114,7 +114,7 @@ def an_account(host: PostgresHost) -> str:
 
 @pytest.mark.parametrize("check", STORE_CHECKS, ids=attrgetter("name"))
 def test_the_extra_passes_every_store_check(check: StoreCheck, host: PostgresHost) -> None:
-    """PGSTORE-02, PGSTORE-04, PGSTORE-06: the extra keeps every duty of the ports."""
+    """PGSTORE-02, PGSTORE-04, PGSTORE-06, PGSTORE-12: the extra keeps every duty of the ports."""
     check.run(
         StoreAdapter(
             accounts=host.accounts,
@@ -554,17 +554,30 @@ def test_a_failed_account_read_raises_the_store_error(
     assert "secret" not in what_a_log_shows_of(raised.value)
 
 
-def test_a_connection_ended_by_the_server_mid_transaction_is_an_outage(host: PostgresHost) -> None:
+def read_a_session(store: PostgresSessionStore) -> object:
+    return store.load("abc")
+
+
+def read_the_summaries_of_a_subject(store: PostgresSessionStore) -> object:
+    return store.summaries_for_user("abc")
+
+
+@pytest.mark.parametrize(
+    "read", [read_a_session, read_the_summaries_of_a_subject], ids=attrgetter("__name__")
+)
+def test_a_connection_ended_by_the_server_mid_transaction_is_an_outage(
+    read: Callable[[PostgresSessionStore], object], host: PostgresHost
+) -> None:
     """PGSTORE-07: `pg_terminate_backend` on the host's connection is `StoreUnavailableError`."""
     with host.engine.connect() as connection:
         store = PostgresSessionStore(
             connection, PostgresAccountStore(connection, host.tables.accounts), host.tables.sessions
         )
-        store.load("abc")
+        read(store)
         host.terminate_the_backend_of(connection)
 
         with pytest.raises(StoreUnavailableError):
-            store.load("abc")
+            read(store)
 
 
 @pytest.mark.parametrize("error", [UsernameTakenError("taken"), BlockFailed()])

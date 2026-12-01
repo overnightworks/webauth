@@ -18,7 +18,13 @@ from pydantic import SecretStr
 from tests.support.account_arrangement import UsersInMemory
 from tests.support.session_store_arrangement import SessionRecordsInMemory
 from tests.support.webauth_arrangement import RecordingAuditSink
-from webauth.ports import AccountKind, SignInStores, SignInTransaction, UsernameTakenError
+from webauth.ports import (
+    AccountKind,
+    SessionSummary,
+    SignInStores,
+    SignInTransaction,
+    UsernameTakenError,
+)
 from webauth.single_process_stores import (
     SingleProcessAccountStore,
     SingleProcessSessionStore,
@@ -203,6 +209,23 @@ class RemovesTheAccountOnDeleteForUser(SingleProcessSessionStore):
         ended = super().delete_for_user(user_id)
         self._tables.accounts.pop(user_id, None)
         return ended
+
+
+class SummarisesNewestFirst(SingleProcessSessionStore):
+    def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
+        return super().summaries_for_user(user_id)[::-1]
+
+
+class RotatesEqualInstantsOnEveryCall(SingleProcessSessionStore):
+    def __init__(self, accounts: SingleProcessAccountStore) -> None:
+        super().__init__(accounts)
+        self._calls = 0
+
+    def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
+        summaries = super().summaries_for_user(user_id)
+        self._calls += 1
+        turn = self._calls % (len(summaries) or 1)
+        return summaries[turn:] + summaries[:turn]
 
 
 class AnswersWithRowCounts(SingleProcessSessionStore):
@@ -465,6 +488,12 @@ BROKEN_ADAPTERS: dict[str, Callable[[], StoreAdapter]] = {
     "prune_overflow_keeps_the_newest": _with_sessions(PrunesTheNewest),
     "delete_for_user_returns_how_many_ended": _with_sessions(CountsOneSessionTooMany),
     "delete_for_user_keeps_the_account": _with_sessions(RemovesTheAccountOnDeleteForUser),
+    "summaries_for_user_answer_oldest_first_without_id_or_token": _with_sessions(
+        SummarisesNewestFirst
+    ),
+    "summaries_for_user_keep_equal_instants_in_one_order": _with_sessions(
+        RotatesEqualInstantsOnEveryCall
+    ),
     "touch_and_replace_refresh_token_answer_a_bool": _with_sessions(AnswersWithRowCounts),
     "get_compares_the_subject_exactly": _with_accounts(FoldsSubjects),
     "a_write_on_a_missing_account_raises": _with_accounts(CreatesAMissingAccountOnWrite),

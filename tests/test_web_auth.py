@@ -74,12 +74,13 @@ from tests.support.webauth_arrangement import (
     API_PATH,
     WEBSOCKET_PATH,
 )
+from webauth.config import WebAuthSettingError
 from webauth.dependencies import ConnectionRefusal, current_user
 from webauth.middleware import BearerGate, MachinePaths, SessionGate
 from webauth.policies import PathRules, RateLimitBudget, RateLimitPolicy
 from webauth.ports import AuthenticatedUser
 from webauth.sign_in_routes import LogoutPageText, RefusalPage, SignInPaths
-from webauth.web_auth import ServedBehind, WebAuth, WebAuthSettingError
+from webauth.web_auth import ServedBehind, WebAuth
 
 if TYPE_CHECKING:
     from collections.abc import Callable

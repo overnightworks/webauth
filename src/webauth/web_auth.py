@@ -21,7 +21,7 @@ from starlette.middleware import Middleware
 from webauth._outage import _tracked_transactions
 from webauth._validation import require_positive_whole_number
 from webauth.admission import NoAdmins
-from webauth.config import _install_web_auth, _InstalledWebAuth
+from webauth.config import WebAuthSettingError, _install_web_auth, _InstalledWebAuth
 from webauth.https_client import fetch_key_set_over_https
 from webauth.middleware.bearer_gate import BearerGate, _install_resource_metadata
 from webauth.middleware.client_address import _front_entries
@@ -54,18 +54,10 @@ __all__ = [
     "ServedBehind",
     "SignInPages",
     "WebAuth",
-    "WebAuthSettingError",
     "WebAuthSettings",
     "WebAuthStores",
     "web_auth_front",
 ]
-
-
-class WebAuthSettingError(ValueError):
-    """A value the host handed to the composition call is refused.
-
-    The message names the field and never the value.
-    """
 
 
 def _refuse(field: str, problem: str) -> WebAuthSettingError:

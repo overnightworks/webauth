@@ -158,7 +158,7 @@ A host store, or a transaction's entry or exit, that cannot reach its backing st
 
 ### Sessions in Postgres, the optional Postgres extra
 
-`webauth.postgres` implements `SessionRecordStore` and the session half of `SignInTransaction` over a SQLAlchemy `Connection` the host has opened inside its own transaction. It opens no engine, pool or transaction and never begins, commits or rolls back, so the library still never commits and the host's `engine.begin()` decides what a failure keeps. The host keeps its accounts table, its `SubjectUserStore` and its `AuditSink`; the extra owns the session table, which the host's Alembic creates from `session_table`. Session ids are stored as their SHA-256 hex digest, so a copy of the table holds no live cookie. [The host contract](host-contract.md#the-postgres-session-store) owns the duties.
+`webauth.postgres` implements `SessionRecordStore` and the session half of `SignInTransaction` over a SQLAlchemy `Connection` the host has opened inside its own transaction. It opens no engine, pool or transaction and never begins, commits or rolls back, so the library still never commits and the host's `engine.begin()` decides what a failure keeps. The host keeps its accounts table, its `SubjectUserStore` and its `AuditSink`; the extra owns the session table, which the host's Alembic creates from `session_table`. Session ids are stored as their SHA-256 hex digest, so a copy of the table holds no live cookie. `summaries_for_user` reads a subject's sessions as `SessionSummary` values with no id and no token, so a host reads them through the port and keeps no statement of its own over the table. [The host contract](host-contract.md#the-postgres-session-store) owns the duties.
 
 ### Proof strategy
 

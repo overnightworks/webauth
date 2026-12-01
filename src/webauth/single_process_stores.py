@@ -17,7 +17,7 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 from webauth._deferred_audit import DeferredAudit
-from webauth.ports import SignInStores
+from webauth.ports import SessionSummary, SignInStores
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -28,14 +28,12 @@ if TYPE_CHECKING:
     from webauth.ports import AccountKind, AuditSink
 
 __all__ = [
-    "SessionTimes",
     "SingleProcessAccountStore",
     "SingleProcessSessionStore",
     "SingleProcessSignInTransaction",
     "SingleProcessStores",
     "StoredAccount",
     "StoredSession",
-    "SubjectRecords",
 ]
 
 
@@ -56,24 +54,6 @@ class StoredSession:
     refresh_token: SecretStr | None
     id_token: SecretStr | None = field(repr=False)
     account_language: str | None
-
-
-@dataclass(frozen=True)
-class SessionTimes:
-    """One stored session without its id and without any token."""
-
-    started_at: datetime
-    expires_at: datetime
-    holds_refresh_token: bool
-    holds_id_token: bool
-
-
-@dataclass(frozen=True)
-class SubjectRecords:
-    """One subject's account, if any, and its sessions, oldest first."""
-
-    account: StoredAccount | None
-    sessions: tuple[SessionTimes, ...]
 
 
 @dataclass(frozen=True)
@@ -120,6 +100,19 @@ class _Tables:
         for session_id in expired:
             del self.rows[session_id]
         return len(expired)
+
+    def sessions_of(self, subject: str, *, newest_first: bool = False) -> list[_SessionRow]:
+        return sorted(
+            (row for row in self.rows.values() if row.subject == subject),
+            key=lambda row: row.created_at,
+            reverse=newest_first,
+        )
+
+    def remove_sessions_of(self, subject: str) -> int:
+        rows = self.sessions_of(subject)
+        for row in rows:
+            del self.rows[row.id]
+        return len(rows)
 
 
 def _joined(row: _SessionRow, user: StoredAccount) -> StoredSession:
@@ -180,6 +173,16 @@ class SingleProcessAccountStore:
             )
             self._tables.accounts[user_id] = account
         return account
+
+    def delete(self, subject: str) -> bool:
+        """Remove the account the subject names and every session of it, and say whether an
+        account was there. An unknown subject changes nothing. Inside a sign-in entry a raise
+        restores both tables."""
+        with self._tables.guard:
+            if self._tables.accounts.pop(subject, None) is None:
+                return False
+            self._tables.remove_sessions_of(subject)
+            return True
 
 
 class SingleProcessSessionStore:
@@ -253,11 +256,11 @@ class SingleProcessSessionStore:
     def delete_for_user(self, user_id: str) -> int:
         """End every session of the account, keep the account, and return how many ended."""
         with self._tables.guard:
-            return len(self._remove_sessions_of(user_id))
+            return self._tables.remove_sessions_of(user_id)
 
     def prune_overflow(self, user_id: str, keep_newest: int) -> None:
         with self._tables.guard:
-            for row in self._sessions_of(user_id, newest_first=True)[keep_newest:]:
+            for row in self._tables.sessions_of(user_id, newest_first=True)[keep_newest:]:
                 del self._tables.rows[row.id]
 
     def delete_expired(self, now: datetime) -> int:
@@ -265,49 +268,20 @@ class SingleProcessSessionStore:
         with self._tables.guard:
             return self._tables.drop_expired(now)
 
-    def records_of(self, subject: str) -> SubjectRecords:
-        """The account and the sessions of one subject, with no session id and no token."""
+    def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
+        """The account's sessions oldest first; sessions created at one instant keep the order
+        they were stored in."""
         with self._tables.guard:
-            return _subject_records(self._tables.accounts.get(subject), self._sessions_of(subject))
-
-    def erase(self, subject: str) -> SubjectRecords:
-        """Remove the account the subject names and every session of it, and return what went.
-
-        The answer has `records_of`'s shape: the account, and each session's times and token
-        flags with no session id and no token. An unknown subject changes nothing and returns
-        no account and no sessions. Inside a sign-in entry a raise restores both tables.
-        """
-        with self._tables.guard:
-            account = self._tables.accounts.pop(subject, None)
-            return _subject_records(account, self._remove_sessions_of(subject))
-
-    def _sessions_of(self, subject: str, *, newest_first: bool = False) -> list[_SessionRow]:
-        return sorted(
-            (row for row in self._tables.rows.values() if row.subject == subject),
-            key=lambda row: row.created_at,
-            reverse=newest_first,
-        )
-
-    def _remove_sessions_of(self, subject: str) -> list[_SessionRow]:
-        rows = self._sessions_of(subject)
-        for row in rows:
-            del self._tables.rows[row.id]
-        return rows
-
-
-def _subject_records(account: StoredAccount | None, rows: list[_SessionRow]) -> SubjectRecords:
-    return SubjectRecords(
-        account=account,
-        sessions=tuple(
-            SessionTimes(
-                started_at=row.created_at,
-                expires_at=row.expires_at,
-                holds_refresh_token=row.refresh_token is not None,
-                holds_id_token=row.id_token is not None,
+            return tuple(
+                SessionSummary(
+                    started_at=row.created_at,
+                    expires_at=row.expires_at,
+                    account_language=row.account_language,
+                    holds_refresh_token=row.refresh_token is not None,
+                    holds_id_token=row.id_token is not None,
+                )
+                for row in self._tables.sessions_of(user_id)
             )
-            for row in rows
-        ),
-    )
 
 
 class SingleProcessSignInTransaction:

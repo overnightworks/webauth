@@ -27,7 +27,7 @@ import unicodedata
 import uuid
 from collections.abc import Callable
 from contextlib import ExitStack
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Final
 
@@ -37,6 +37,7 @@ from webauth._validation import is_whole_number
 from webauth.ports import (
     AccountKind,
     SessionRecordStore,
+    SessionSummary,
     SignInTransaction,
     SubjectUserStore,
 )
@@ -64,6 +65,7 @@ exited, to finish its own entry; a spawned process imports the host's modules fi
 _ABOUT_TO_ENTER: Final = "about to enter"
 _CALLED_THE_STORE: Final = "called the store"
 _SESSION_LIFETIME: Final = timedelta(hours=1)
+_IDENTITY_TOKEN: Final = SecretStr("identity")
 
 
 @dataclass(frozen=True)
@@ -126,6 +128,8 @@ def _a_session(
     session_id: str | None = None,
     now: datetime | None = None,
     refresh_token: SecretStr | None = None,
+    id_token: SecretStr | None = _IDENTITY_TOKEN,
+    account_language: str | None = "de",
 ) -> str:
     created_at = datetime.now(UTC) if now is None else now
     stored_id = _a_session_id() if session_id is None else session_id
@@ -135,8 +139,8 @@ def _a_session(
         now=created_at,
         expires_at=created_at + _SESSION_LIFETIME,
         refresh_token=refresh_token,
-        id_token=SecretStr("identity"),
-        account_language="de",
+        id_token=id_token,
+        account_language=account_language,
     )
     return stored_id
 
@@ -271,6 +275,91 @@ def _delete_for_user_keeps_the_account(adapter: StoreAdapter) -> None:
     adapter.sessions.delete_for_user(subject)
 
     _require(adapter.accounts.get(subject) is not None, "delete_for_user removed the account")
+
+
+def _summaries_for_user_answer_oldest_first_without_id_or_token(adapter: StoreAdapter) -> None:
+    subject = _an_account(adapter)
+    other_subject = _an_account(adapter)
+    base = datetime.now(UTC)
+    refresh_token = SecretStr(uuid.uuid4().hex)
+    id_token = SecretStr(uuid.uuid4().hex)
+    by_minute = {
+        3: (refresh_token, id_token, "de"),
+        1: (None, None, None),
+        2: (refresh_token, None, "en"),
+    }
+    session_ids = [
+        _a_session(
+            adapter,
+            subject,
+            now=base + timedelta(minutes=minute),
+            refresh_token=refresh,
+            id_token=identity,
+            account_language=language,
+        )
+        for minute, (refresh, identity, language) in by_minute.items()
+    ]
+    _a_session(adapter, other_subject)
+
+    summaries = adapter.sessions.summaries_for_user(subject)
+
+    _require(
+        summaries
+        == tuple(
+            SessionSummary(
+                started_at=base + timedelta(minutes=minute),
+                expires_at=base + timedelta(minutes=minute) + _SESSION_LIFETIME,
+                account_language=language,
+                holds_refresh_token=refresh is not None,
+                holds_id_token=identity is not None,
+            )
+            for minute, (refresh, identity, language) in sorted(by_minute.items())
+        ),
+        "summaries_for_user did not answer the sessions oldest first with their flags and language",
+    )
+    secrets = {*session_ids, refresh_token.get_secret_value(), id_token.get_secret_value()}
+    _require(
+        all(
+            isinstance(summary, SessionSummary)
+            and secrets.isdisjoint(str(field) for field in astuple(summary))
+            for summary in summaries
+        ),
+        "summaries_for_user answered a session id or a token",
+    )
+    _require(
+        len(adapter.sessions.summaries_for_user(other_subject)) == 1,
+        "summaries_for_user answered another account's sessions",
+    )
+    _require(
+        adapter.sessions.summaries_for_user(_a_subject()) == (),
+        "summaries_for_user did not answer () for an unknown account",
+    )
+
+    adapter.sessions.delete_for_user(subject)
+
+    _require(
+        adapter.sessions.summaries_for_user(subject) == (),
+        "summaries_for_user answered a session after delete_for_user",
+    )
+    _require(
+        len(adapter.sessions.summaries_for_user(other_subject)) == 1,
+        "delete_for_user ended another account's session",
+    )
+
+
+def _summaries_for_user_keep_equal_instants_in_one_order(adapter: StoreAdapter) -> None:
+    subject = _an_account(adapter)
+    created_at = datetime.now(UTC)
+    for language in ("de", "en", "fr", "it"):
+        _a_session(adapter, subject, now=created_at, account_language=language)
+
+    first = adapter.sessions.summaries_for_user(subject)
+
+    _require(len(first) == 4, "summaries_for_user did not answer every session")
+    _require(
+        adapter.sessions.summaries_for_user(subject) == first,
+        "summaries_for_user changed the order of sessions created at one instant",
+    )
 
 
 def _touch_and_replace_refresh_token_answer_a_bool(adapter: StoreAdapter) -> None:
@@ -413,6 +502,14 @@ STORE_CHECKS: Final = (
     StoreCheck("prune_overflow_keeps_the_newest", _prune_overflow_keeps_the_newest),
     StoreCheck("delete_for_user_returns_how_many_ended", _delete_for_user_returns_how_many_ended),
     StoreCheck("delete_for_user_keeps_the_account", _delete_for_user_keeps_the_account),
+    StoreCheck(
+        "summaries_for_user_answer_oldest_first_without_id_or_token",
+        _summaries_for_user_answer_oldest_first_without_id_or_token,
+    ),
+    StoreCheck(
+        "summaries_for_user_keep_equal_instants_in_one_order",
+        _summaries_for_user_keep_equal_instants_in_one_order,
+    ),
     StoreCheck(
         "touch_and_replace_refresh_token_answer_a_bool",
         _touch_and_replace_refresh_token_answer_a_bool,

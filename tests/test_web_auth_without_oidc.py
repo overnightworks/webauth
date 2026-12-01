@@ -33,11 +33,12 @@ from tests.support.webauth_arrangement import (
     API_PATH,
     WEBSOCKET_PATH,
 )
+from webauth.config import WebAuthSettingError
 from webauth.dependencies import LoginRedirect
 from webauth.middleware import SessionGate
 from webauth.policies import RateLimitBudget, RateLimitPolicy
 from webauth.ports import AuthenticatedUser, StoreUnavailableError
-from webauth.web_auth import WebAuth, WebAuthSettingError
+from webauth.web_auth import WebAuth
 
 if TYPE_CHECKING:
     from tests.support.web_auth_host_arrangement import ComposedHost, HostWorld
