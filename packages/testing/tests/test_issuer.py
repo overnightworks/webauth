@@ -110,7 +110,7 @@ def scenario() -> Scenario:
 def test_a_sign_in_completes_through_the_relying_party_with_no_https_call(
     scenario: Scenario,
 ) -> None:
-    """FAKEISSUER-01, FAKEISSUER-12, FAKEISSUER-02: the two calls of `IssuerCalls` complete a sign-in."""
+    """FAKEISSUER-01, FAKEISSUER-12, FAKEISSUER-02: `IssuerCalls` completes a sign-in."""
     identity = scenario.signed_in(claims={"groups": ["/apps/notes"], "preferred_username": "lena"})
 
     assert (identity.subject, identity.groups, identity.preferred_username) == (

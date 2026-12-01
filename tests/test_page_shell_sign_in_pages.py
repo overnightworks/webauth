@@ -285,7 +285,7 @@ def test_shell_11_any_other_refusal_answers_the_login_failed_page_under_no_store
     world = a_host_world()
     host = a_shell_host(world, a_page_build(tmp_path)).host
     started = host.client.get(START_PATH)
-    query = world.issuer.authorize(started.headers["location"])
+    query = world.sign_in_at_issuer(started.headers["location"])
 
     callback = host.client.get(
         f"{CALLBACK_PATH}?{query.replace('state=', 'state=x')}", headers={"accept-language": tag}

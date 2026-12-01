@@ -109,6 +109,11 @@ class HostWorld:
         value = sign_session_id(SESSION_ID, self.config.signing_key)
         return {"cookie": session_cookie_header(value)}
 
+    def sign_in_at_issuer(self, authorization_url: str) -> str:
+        """Sign in at the issuer as `SUBJECT`, who holds the claims `a_host_world` set; answer
+        the callback query."""
+        return self.issuer.authorize(authorization_url, subject=SUBJECT)
+
 
 def a_stored_session(user: FakeUser) -> FakeSessionRecord:
     """A live session of `user` at the host's fixed wall clock."""
@@ -324,7 +329,7 @@ class ComposedHost:
     def sign_in(self, headers: dict[str, str] | None = None) -> HttpxResponse:
         """Sign in at the issuer after a start; the callback's answer."""
         started = self.client.get(START_PATH, headers=headers)
-        query = self.world.issuer.authorize(started.headers["location"], subject=SUBJECT)
+        query = self.world.sign_in_at_issuer(started.headers["location"])
         return self.client.get(f"{CALLBACK_PATH}?{query}", headers=headers)
 
 
