@@ -777,8 +777,8 @@ def test_the_logout_token_is_a_back_channel_logout_token_for_the_client(
 
 
 def test_logout_token_claims_add_replace_or_remove_the_tokens_own(scenario: Scenario) -> None:
-    """FAKEISSUER-34: the logout token's `claims` add members, replace its own or, as `ABSENT`,
-    remove one."""
+    """FAKEISSUER-34, FAKEISSUER-10: the logout token's `claims` add members, replace its own or,
+    as `ABSENT`, remove one."""
     token = scenario.issuer.logout_token(
         SUBJECT, claims={"sid": "session-1", "aud": "another-client", "iat": 7, "jti": ABSENT}
     )
@@ -832,8 +832,8 @@ def _basic(client_id: str, secret: str, *, form_encoded: bool = True) -> SecretS
 def test_a_client_secret_is_checked_before_any_grant_and_after_the_request_is_recorded(
     authorization: SecretStr, status: int, answered_members: dict[str, str] | None
 ) -> None:
-    """FAKEISSUER-35: a set `client_secret` makes any other HTTP Basic credential, form-urlencoded
-    per RFC 6749 section 2.3.1, 401 `invalid_client`."""
+    """FAKEISSUER-35, FAKEISSUER-01: a set `client_secret` makes any other HTTP Basic credential,
+    form-urlencoded per RFC 6749 section 2.3.1, 401 `invalid_client`."""
     issuer = FakeIssuer(issuer=REALM_ISSUER, client_id=APP_CLIENT_ID, client_secret=_SECRET)
     request = TokenRequest(
         url=TOKEN_ENDPOINT, form={"grant_type": "client_credentials"}, authorization=authorization
