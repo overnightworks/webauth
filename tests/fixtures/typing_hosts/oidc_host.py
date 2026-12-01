@@ -384,17 +384,12 @@ def a_host_serves_its_static_build(
     )
     app.router.routes.append(shell.asset_mount)
 
-    @app.get("/")
-    def start_page(request: Request) -> Response:
+    app.add_api_route("/login", sign_in_pages.signed_out)
+    app.add_api_route("/no-access", sign_in_pages.no_access)
+
+    @app.get("/{client_route:path}")
+    def client_routed_page(request: Request, client_route: str) -> Response:
         return shell.page(request)
-
-    @app.get("/login")
-    def signed_out_page(request: Request) -> Response:
-        return sign_in_pages.signed_out(request)
-
-    @app.get("/no-access")
-    def no_access_page(request: Request) -> Response:
-        return sign_in_pages.no_access(request)
 
     policy = SecurityHeadersPolicy(
         content_security_policy=default_content_security_policy(

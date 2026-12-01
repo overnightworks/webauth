@@ -33,7 +33,9 @@ from tests.support.page_build_arrangement import (
     a_shell,
     a_shell_host,
     an_announcer_chunk,
+    removing,
     write_in,
+    writing,
 )
 from tests.support.request_line_arrangement import request_lines_written
 from tests.support.web_auth_host_arrangement import a_host_world, a_signed_in_world
@@ -89,14 +91,6 @@ def test_shell_05_the_shell_answers_where_the_host_routes_it_in_the_deciders_lan
     assert f'<html lang="{tag}">' in response.text
 
 
-def _remove(relative: str) -> Callable[[Path], None]:
-    return lambda build: (build / relative).unlink()
-
-
-def _write(relative: str, content: str | bytes) -> Callable[[Path], None]:
-    return lambda build: write_in(build, relative, content)
-
-
 def _replace_with_a_directory(relative: str) -> Callable[[Path], None]:
     def replace(build: Path) -> None:
         (build / relative).unlink()
@@ -114,37 +108,39 @@ def _remove_the_announcer(build: Path) -> None:
 
 
 LOAD_REFUSALS = [
-    pytest.param(_remove("index.html"), "index.html: cannot be read", id="no-shell"),
+    pytest.param(removing("index.html"), "index.html: cannot be read", id="no-shell"),
     pytest.param(
         _replace_with_a_directory("index.html"), "index.html: cannot be read", id="shell-directory"
     ),
-    pytest.param(_write("index.html", b"\xff\xfe"), "index.html: is not UTF-8", id="not-utf-8"),
+    pytest.param(writing("index.html", b"\xff\xfe"), "index.html: is not UTF-8", id="not-utf-8"),
     pytest.param(
-        _write("index.html", "<body></body>"), "index.html: needs one <html>", id="no-html-tag"
+        writing("index.html", "<body></body>"), "index.html: needs one <html>", id="no-html-tag"
     ),
     pytest.param(
-        _write("index.html", '<html lang="en"><html lang="en">'),
+        writing("index.html", '<html lang="en"><html lang="en">'),
         "index.html: needs one <html>",
         id="two-html-tags",
     ),
     pytest.param(
-        _write("index.html", "<html lang='en'>"), "index.html: needs one <html>", id="single-quotes"
+        writing("index.html", "<html lang='en'>"),
+        "index.html: needs one <html>",
+        id="single-quotes",
     ),
-    pytest.param(_write("index.html", "<html>"), "index.html: needs one <html>", id="no-lang"),
+    pytest.param(writing("index.html", "<html>"), "index.html: needs one <html>", id="no-lang"),
     pytest.param(
-        _write("index.html", '<html lang="en" lang="de">'),
+        writing("index.html", '<html lang="en" lang="de">'),
         "index.html: needs one <html>",
         id="two-lang-attributes",
     ),
     pytest.param(_remove_the_app_directory, "_app: is missing", id="no-app-directory"),
     pytest.param(_remove_the_announcer, "_app/immutable: holds 0 route-announcer", id="no-style"),
     pytest.param(
-        _write("_app/immutable/chunks/second.js", an_announcer_chunk("left: 1px")),
+        writing("_app/immutable/chunks/second.js", an_announcer_chunk("left: 1px")),
         "_app/immutable: holds 2 route-announcer",
         id="two-different-styles",
     ),
     pytest.param(
-        _write("_app/immutable/chunks/app.js", b"svelte-announcer \xff"),
+        writing("_app/immutable/chunks/app.js", b"svelte-announcer \xff"),
         "_app/immutable/chunks/app.js: is not UTF-8",
         id="chunk-not-utf-8",
     ),
@@ -155,7 +151,7 @@ LOAD_REFUSALS = [
 def test_shell_01_load_refuses_a_build_it_cannot_serve_naming_the_file_and_the_cause(
     tmp_path: Path, break_the_build: Callable[[Path], None], message: str
 ) -> None:
-    """SHELL-01"""
+    """SHELL-01, SHELL-15, SHELL-16, SHELL-17"""
     build = a_page_build(tmp_path)
     break_the_build(build)
 
@@ -281,7 +277,7 @@ def test_shell_08_the_style_source_is_the_hash_of_the_announcers_decoded_style(
 def test_shell_09_the_mount_serves_only_below_app_and_caches_by_what_a_file_is(
     tmp_path: Path, path: str, status: int, cache_control: str | None
 ) -> None:
-    """SHELL-09"""
+    """SHELL-09, SHELL-21"""
     client = a_client_of_the_shell(a_page_shell(a_page_build(tmp_path)))
 
     response = client.get(path)
@@ -296,7 +292,7 @@ def test_shell_09_the_mount_serves_only_below_app_and_caches_by_what_a_file_is(
 def test_shell_09_a_matching_validator_answers_304_with_the_same_cache_control(
     tmp_path: Path, path: str, cache_control: str
 ) -> None:
-    """SHELL-09"""
+    """SHELL-09, SHELL-21"""
     client = a_client_of_the_shell(a_page_shell(a_page_build(tmp_path)))
     validator = client.get(path).headers["etag"]
 
@@ -316,7 +312,7 @@ def test_shell_09_the_mount_answers_head_and_no_other_method(tmp_path: Path) -> 
 
 
 def test_shell_09_a_host_cache_rule_replaces_the_mounts_header(tmp_path: Path) -> None:
-    """SHELL-09"""
+    """SHELL-09, SHELL-22"""
     rule = CacheControlRule(PathRules(prefixes=("/_app/",)), "no-store")
     host = a_shell_host(
         a_host_world(),
@@ -332,7 +328,7 @@ def test_shell_09_a_host_cache_rule_replaces_the_mounts_header(tmp_path: Path) -
 def test_shell_09_the_request_line_names_the_mount_as_its_route_never_the_file(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """SHELL-09"""
+    """SHELL-09, SHELL-23"""
     host = a_shell_host(a_host_world(), a_page_build(tmp_path)).host
 
     with request_lines_written(capsys) as lines:

@@ -143,21 +143,9 @@ def the_sign_in_addresses() -> SignInPageAddresses:
 def a_client_of_the_shell(
     shell: PageShell, sign_in_pages: BuiltSignInPages | None = None
 ) -> TestClient:
-    """A host with no stack: the shell at ``/``, a 404 shell at ``/missing``, its assets and, with
-    ``sign_in_pages``, the signed-out and no-access pages and the two refusals."""
+    """A host with no stack: the shell, its sign-in pages when given, and its assets."""
     app = FastAPI()
-    if sign_in_pages is not None:
-        _add_sign_in_routes(app, sign_in_pages)
-
-    @app.get("/")
-    def shell_page(request: Request) -> Response:
-        return shell.page(request)
-
-    @app.get("/missing")
-    def missing_page(request: Request) -> Response:
-        return shell.page(request, status_code=404)
-
-    app.router.routes.append(shell.asset_mount)
+    _add_page_routes(app, shell, sign_in_pages)
     return TestClient(app, follow_redirects=False)
 
 
@@ -215,13 +203,7 @@ def _the_routes_of_a_shell(
 ) -> Callable[[FastAPI, WebAuth], None]:
     def add(app: FastAPI, auth: WebAuth) -> None:
         the_routes_of(world)(app, auth)
-        app.router.routes.append(shell.asset_mount)
-
-        @app.get("/")
-        def shell_page(request: Request) -> Response:
-            return shell.page(request)
-
-        _add_sign_in_routes(app, sign_in_pages)
+        _add_page_routes(app, shell, sign_in_pages)
 
     return add
 
@@ -230,14 +212,27 @@ LOGIN_FAILED_PATH = "/probe/login-failed"
 NOT_A_MEMBER_PATH = "/probe/not-a-member"
 
 
-def _add_sign_in_routes(app: FastAPI, sign_in_pages: BuiltSignInPages) -> None:
-    @app.api_route(SIGNED_OUT_ADDRESS, methods=["GET", "HEAD"])
-    def signed_out(request: Request) -> Response:
-        return sign_in_pages.signed_out(request)
+def _add_page_routes(
+    app: FastAPI, shell: PageShell, sign_in_pages: BuiltSignInPages | None
+) -> None:
+    """The routes a host registers: the shell at ``/``, a 404 shell at ``/missing``, the mount,
+    and with sign-in pages their two addresses, which take the pages' bound methods, and two
+    probes that answer the refusals."""
+    app.router.routes.append(shell.asset_mount)
 
-    @app.api_route(NO_ACCESS_ADDRESS, methods=["GET", "HEAD"])
-    def no_access(request: Request) -> Response:
-        return sign_in_pages.no_access(request)
+    @app.get("/")
+    def shell_page(request: Request) -> Response:
+        return shell.page(request)
+
+    @app.get("/missing")
+    def missing_page(request: Request) -> Response:
+        return shell.page(request, status_code=404)
+
+    if sign_in_pages is None:
+        return
+    methods = ["GET", "HEAD"]
+    app.add_api_route(SIGNED_OUT_ADDRESS, sign_in_pages.signed_out, methods=methods)
+    app.add_api_route(NO_ACCESS_ADDRESS, sign_in_pages.no_access, methods=methods)
 
     @app.get(LOGIN_FAILED_PATH)
     def login_failed(request: Request) -> Response:
@@ -247,3 +242,13 @@ def _add_sign_in_routes(app: FastAPI, sign_in_pages: BuiltSignInPages) -> None:
     @app.get(NOT_A_MEMBER_PATH)
     def not_a_member(request: Request) -> Response:
         return sign_in_pages.refused(request, SignInRefusal(AdmissionRefusal.NOT_A_MEMBER))
+
+
+def removing(relative: str) -> Callable[[Path], None]:
+    """A break of a build: ``relative`` is gone."""
+    return lambda build: (build / relative).unlink()
+
+
+def writing(relative: str, content: str | bytes) -> Callable[[Path], None]:
+    """A break of a build: ``relative`` holds ``content``."""
+    return lambda build: write_in(build, relative, content)

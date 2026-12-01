@@ -35,6 +35,7 @@ from tests.support.page_build_arrangement import (
     a_page_shell,
     a_shell_host,
     a_sign_in_page,
+    removing,
     the_sign_in_addresses,
     write_in,
 )
@@ -63,14 +64,10 @@ def _stylesheet_with(css: str) -> Callable[[Path], None]:
     return lambda build: write_in(build, STYLESHEET_FILE, css)
 
 
-def _remove(relative: str) -> Callable[[Path], None]:
-    return lambda build: (build / relative).unlink()
-
-
 SIGN_IN_REFUSALS = [
-    pytest.param(_remove("de/login.html"), "de/login.html: cannot be read", id="no-page"),
+    pytest.param(removing("de/login.html"), "de/login.html: cannot be read", id="no-page"),
     pytest.param(
-        _remove("en/no-access.html"),
+        removing("en/no-access.html"),
         "en/no-access.html: cannot be read",
         id="no-page-in-a-language",
     ),
@@ -148,7 +145,7 @@ SIGN_IN_REFUSALS = [
         id="stylesheet-names-a-missing-file",
     ),
     pytest.param(
-        _remove(STYLESHEET_FILE), "/_app/immutable/assets/login.css", id="stylesheet-missing"
+        removing(STYLESHEET_FILE), "/_app/immutable/assets/login.css", id="stylesheet-missing"
     ),
     pytest.param(
         lambda build: write_in(build, STYLESHEET_FILE, b"\xff"),
@@ -162,7 +159,7 @@ SIGN_IN_REFUSALS = [
 def test_shell_01_load_sign_in_pages_refuses_a_page_it_cannot_serve_or_read_the_paths_of(
     tmp_path: Path, break_the_build: Callable[[Path], None], message: str
 ) -> None:
-    """SHELL-01"""
+    """SHELL-01, SHELL-15, SHELL-16, SHELL-18, SHELL-19, SHELL-20"""
     build = a_page_build(tmp_path)
     shell = a_page_shell(build)
     break_the_build(build)
@@ -330,7 +327,7 @@ SIGNED_OUT_ANSWERS = [
 def test_shell_12_a_signed_out_browser_reaches_exactly_what_the_sign_in_pages_name(
     tmp_path: Path, method: str, path: str, status: int
 ) -> None:
-    """SHELL-12"""
+    """SHELL-12, SHELL-24, SHELL-25"""
     host = a_shell_host(a_host_world(), a_page_build(tmp_path)).host
 
     assert host.client.request(method, path).status_code == status
@@ -358,7 +355,7 @@ def test_shell_12_the_public_rule_names_get_and_head_on_the_pages_and_their_asse
 
 
 def test_shell_12_a_url_that_leaves_app_names_nothing_of_the_build(tmp_path: Path) -> None:
-    """SHELL-12"""
+    """SHELL-12, SHELL-25"""
     build = a_page_build(tmp_path)
     write_in(build, STYLESHEET_FILE, "a { background: url(../../../outside.png) }")
 
@@ -390,7 +387,7 @@ def test_composition_the_content_policy_carries_the_scripts_and_the_style_the_sh
     ],
 )
 def test_shell_13_an_address_the_sign_in_paths_rule_accepts_is_accepted(address: str) -> None:
-    """SHELL-13"""
+    """SHELL-13, SHELL-26"""
     addresses = SignInPageAddresses(signed_out=address, no_access="/no-access")
 
     assert addresses.signed_out == address
@@ -413,7 +410,7 @@ def test_shell_13_an_address_the_sign_in_paths_rule_accepts_is_accepted(address:
 def test_shell_13_an_address_that_is_no_route_path_names_the_field_and_the_address(
     field: str, address: str, problem: str
 ) -> None:
-    """SHELL-13"""
+    """SHELL-13, SHELL-26"""
     addresses = {"signed_out": "/login", "no_access": "/no-access", field: address}
 
     with pytest.raises(

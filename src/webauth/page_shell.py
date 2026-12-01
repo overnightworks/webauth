@@ -23,6 +23,9 @@ from typing import TYPE_CHECKING, Final
 from urllib.parse import unquote
 
 from logline import set_route
+from starlette.requests import (
+    Request,  # a host registers bound methods as routes, which FastAPI types at runtime
+)
 from starlette.responses import RedirectResponse, Response
 from starlette.routing import Mount
 from starlette.staticfiles import StaticFiles
@@ -34,7 +37,6 @@ from webauth.policies import PathRules, PublicRule
 from webauth.sign_in_routes import RefusalPage, SignInRefusal
 
 if TYPE_CHECKING:
-    from starlette.requests import Request
     from starlette.types import Receive, Scope, Send
 
 __all__ = ["BuiltSignInPages", "PageBuildError", "PageShell", "SignInPageAddresses"]
@@ -120,16 +122,25 @@ class _Markup(HTMLParser):
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = dict(attrs)
         if tag == "html":
-            line, column = self.getpos()
-            offset = self._line_starts[line - 1] + column
-            self.html_tags.append(_StartTag(offset, self.get_starttag_text() or "", tuple(attrs)))
+            self._note_html_tag(attrs)
         if tag == "script":
             self.has_script = True
             self._script_chunks = [] if "src" not in values else None
+        self._note_styles(tag, values)
+        self._note_references(tag, values)
+
+    def _note_html_tag(self, attrs: list[tuple[str, str | None]]) -> None:
+        line, column = self.getpos()
+        offset = self._line_starts[line - 1] + column
+        self.html_tags.append(_StartTag(offset, self.get_starttag_text() or "", tuple(attrs)))
+
+    def _note_styles(self, tag: str, values: dict[str, str | None]) -> None:
         if tag == "style" or "style" in values:
             self.has_style = True
         if values.get("id") == _ANNOUNCER_ID and values.get("style") is not None:
             self.announcer_styles.append(values["style"] or "")
+
+    def _note_references(self, tag: str, values: dict[str, str | None]) -> None:
         self.references += [value for name in ("href", "src") if (value := values.get(name))]
         self.srcsets += [value for name in ("srcset", "imagesrcset") if (value := values.get(name))]
         if tag == "link" and "stylesheet" in (values.get("rel") or "").lower().split():
