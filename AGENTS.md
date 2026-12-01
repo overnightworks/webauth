@@ -18,10 +18,11 @@
 - `sqlalchemy` is imported only by `webauth.postgres`, and no module imports that, so a host without the `postgres` extra imports every other module; `.importlinter` and the import tests hold it.
 - Tests of `webauth.postgres` run against a real Postgres: `WEBAUTH_TEST_POSTGRES_URL` names it, CI provides one, and a local run without it skips them.
 - A name is private when it, or a module on its path, starts with `_`. Tests take public names, or the functions and classes a module defines, never its private values or the names it only imports.
-- Tests arrange through the builders in `tests/support/`, never through a second set of fakes.
+- Tests arrange through the builders in `tests/support/` and through `webauth_testing.FakeIssuer`, never through a second set of fakes: no class in `tests/support/` stands in for the issuer's token endpoint and key set together. A transport fixture that serves fixed bytes to test the HTTPS client (`LoopbackHttpsServer`) is no issuer fake, nor is a stub that answers one endpoint with a canned document or error (`FakeTokenEndpoint`, `FakeKeySetEndpoint`).
+- `webauth_testing` takes only public names of `webauth`, from modules with no `_` part on their path (`tests/test_webauth_public_api.py`), and no `webauth` module imports it (`.importlinter`).
 - An allowance for a known secret false positive lives only in `quality/config.toml`.
 - A pull request that changes what a host sees states its **Breaking** line when a public contract changes, and the hosts' migration or "No migration".
-- `webauth.__version__` is the one version. It stays a plain string literal and is raised alone, in the pull request before the release.
+- `webauth.__version__` is the one version: `overnightworks-webauth-testing` reads it when it is built, and its requirement `overnightworks-webauth==X.Y.Z` in `packages/testing/pyproject.toml` is the one second place, raised with it. Both stay plain string literals and are raised alone, in the pull request before the release.
 - A tag is never moved or re-created; a broken release gets the next patch tag.
 - A gate refusal leaves no tag, so the release is dispatched again once its cause is gone; after a failed `tag` job, re-run the failed jobs, never all jobs.
 
