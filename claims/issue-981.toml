@@ -1,0 +1,8 @@
+claim_id = "f9e3ac52fd66421198a1c79984ca36af"
+agent = "Claude 3a425f0f-795b-4925-9ee8-d2cc55cfb2ca"
+role = "builder"
+base = "599e8058743ff0df7e83686f15daedd6abeb88bf"
+branch = "claude/issue-981-session-summaries-port"
+scope = [".aco/ahead-of-caller.toml", "docs/ARCHITECTURE.md", "docs/host-contract.md", "src/webauth/config.py", "src/webauth/ports.py", "src/webauth/postgres.py", "src/webauth/single_process_stores.py", "src/webauth/store_contract.py", "src/webauth/web_auth.py", "tests/e2e/oidc/host_app.py", "tests/fixtures/typing_hosts/oidc_host.py", "tests/support/postgres_arrangement.py", "tests/support/session_store_arrangement.py", "tests/support/store_contract_arrangement.py", "tests/test_postgres_outage.py", "tests/test_postgres_sessions.py", "tests/test_rate_limit_redis.py", "tests/test_single_process_stores.py", "tests/test_store_contract.py", "tests/test_web_auth.py", "tests/test_web_auth_front.py", "tests/test_web_auth_without_oidc.py"]
+opened_commit = "87c2a3d2f7445243110572b62674a08da9bcb70f"
+whole_reason = "Two Breaking cuts that hosts should migrate once: the store method, its two adapters, the store kit and the error's move touch the same composition and contract sections."
