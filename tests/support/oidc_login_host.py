@@ -6,7 +6,7 @@ import enum
 import urllib.parse
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
-from dataclasses import dataclass, fields, replace
+from dataclasses import dataclass, replace
 from typing import Any, cast
 
 import anyio
@@ -381,9 +381,18 @@ class OidcHost:
         return f"{name}={self.client.cookies[name]}"
 
 
-def the_claims_of_a_sign_in(groups_claim: object, locale_claim: object) -> dict[str, object]:
-    """What a person signing in at the issuer adds to their ID token."""
-    return {"preferred_username": "lena", "groups": groups_claim, "locale": locale_claim}
+def an_issuer_for_a_host(
+    clock: Callable[[], float], groups_claim: object, locale_claim: object = ABSENT
+) -> FakeIssuer:
+    """The fake issuer of a host bound to `BOUND_ISSUER`, where `SUBJECT` signs in holding the
+    claims of a person: a username, `groups_claim` and `locale_claim`."""
+    issuer = a_fake_issuer(subject=SUBJECT, issuer=BOUND_ISSUER, client_id=CLIENT_ID, clock=clock)
+    issuer.subject_claims[SUBJECT] = {
+        "preferred_username": "lena",
+        "groups": groups_claim,
+        "locale": locale_claim,
+    }
+    return issuer
 
 
 def _add_the_signed_in_routes(app: FastAPI, sessions: SessionRecordsInMemory) -> None:
@@ -413,9 +422,6 @@ class _HostStores:
     sessions: SessionRecordsInMemory
     audit: RecordingAuditSink
     transaction: RecordingSignInTransaction
-
-    def as_fields(self) -> dict[str, Any]:
-        return {each.name: getattr(self, each.name) for each in fields(self)}
 
 
 def _the_stores_of_a_host(
@@ -465,16 +471,6 @@ def _the_rate_limit_of_a_host(address_budget: int | None) -> RateLimitPolicy | N
     )
 
 
-def _an_issuer_for_a_host(
-    config: WebAuthConfig, groups_claim: object, locale_claim: object
-) -> FakeIssuer:
-    issuer = a_fake_issuer(
-        subject=SUBJECT, issuer=BOUND_ISSUER, client_id=CLIENT_ID, clock=config.wall_clock
-    )
-    issuer.subject_claims[SUBJECT] = the_claims_of_a_sign_in(groups_claim, locale_claim)
-    return issuer
-
-
 def _pages_recording_refusals(
     holder: list[OidcHost],
     logout_page_text: Callable[[Request], LogoutPageText],
@@ -511,7 +507,7 @@ def an_oidc_host(
     stores = _the_stores_of_a_host(
         users, stored_session, transaction_kind, strict_records, account_store
     )
-    issuer = _an_issuer_for_a_host(config, groups_claim, locale_claim)
+    issuer = an_issuer_for_a_host(config.wall_clock, groups_claim, locale_claim)
     app = _a_host_app(stores.sessions)
     holder: list[OidcHost] = []
     auth = install_the_gated_stack(
@@ -541,7 +537,11 @@ def an_oidc_host(
             config=config,
             relying_party=auth.relying_party,
             refusals=[],
-            **stores.as_fields(),
+            lock=stores.lock,
+            accounts=stores.accounts,
+            sessions=stores.sessions,
+            audit=stores.audit,
+            transaction=stores.transaction,
         )
     )
     return holder[0]

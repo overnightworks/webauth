@@ -15,20 +15,16 @@ import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from webauth_testing import ABSENT
 
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.oidc_arrangement import (
     FakeClock,
-    a_fake_issuer,
     an_issuer_called_through,
 )
 from tests.support.oidc_login_host import (
     ADMISSION,
     BACKCHANNEL_LOGOUT_PATH,
-    BOUND_ISSUER,
     CALLBACK_PATH,
-    CLIENT_ID,
     LOGIN_GROUP,
     NOW,
     SAME_ORIGIN_FORM,
@@ -37,8 +33,8 @@ from tests.support.oidc_login_host import (
     SUBJECT,
     StoreDown,
     a_client_config,
+    an_issuer_for_a_host,
     failing,
-    the_claims_of_a_sign_in,
 )
 from tests.support.webauth_arrangement import (
     HTTPS_TEST_SERVER,
@@ -562,9 +558,7 @@ class Browser:
         self.stores = stores
         self.config = a_web_auth_config()
         clock = FakeClock(float(NOW))
-        self.issuer = a_fake_issuer(
-            subject=SUBJECT, issuer=BOUND_ISSUER, client_id=CLIENT_ID, clock=clock
-        )
+        self.issuer = an_issuer_for_a_host(clock, (str(LOGIN_GROUP),))
         app = FastAPI()
 
         @app.get("/me")
@@ -599,11 +593,7 @@ class Browser:
 
     def sign_in(self) -> int:
         start = self.client.get(START_PATH).headers["location"]
-        query = self.issuer.authorize(
-            start,
-            subject=SUBJECT,
-            claims=the_claims_of_a_sign_in((str(LOGIN_GROUP),), ABSENT),
-        )
+        query = self.issuer.authorize(start, subject=SUBJECT)
         return self.client.get(f"{CALLBACK_PATH}?{query}").status_code
 
     def logout(self) -> int:

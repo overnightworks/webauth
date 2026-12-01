@@ -384,19 +384,16 @@ def a_fake_issuer(
     issuer: str = REALM_ISSUER,
     client_id: str = APP_CLIENT_ID,
     clock: Callable[[], float] = time.time,
-    **knobs: Any,
 ) -> FakeIssuer:
     """A `FakeIssuer` of webauth's scenario: the code exchange answers the canary access token
     and the refresh token `ISSUED_REFRESH_TOKEN`, which already belongs to `subject`, so an
-    arrangement that seeds a session without a sign-in can refresh it. `knobs` set attributes."""
+    arrangement that seeds a session without a sign-in can refresh it."""
     fake = FakeIssuer(issuer=issuer, client_id=client_id, clock=clock)
     fake.code_answer_members = {
         "refresh_token": ISSUED_REFRESH_TOKEN,
         "access_token": ISSUED_ACCESS_TOKEN_CANARY,
     }
     fake.refresh_tokens[ISSUED_REFRESH_TOKEN] = subject
-    for name, value in knobs.items():
-        setattr(fake, name, value)
     return fake
 
 

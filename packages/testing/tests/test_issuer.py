@@ -610,7 +610,10 @@ def test_requests_and_key_set_fetches_are_recorded_as_each_call_arrives_also_whi
     scenario.issuer.fetch_key_set("https://keys.example/two")
 
     assert scenario.issuer.requests == [refused, answered]
-    assert scenario.issuer.key_set_fetches == ["https://keys.example/one", "https://keys.example/two"]
+    assert scenario.issuer.key_set_fetches == [
+        "https://keys.example/one",
+        "https://keys.example/two",
+    ]
 
 
 def test_a_hook_sees_each_request_before_its_grant_is_answered(scenario: Scenario) -> None:

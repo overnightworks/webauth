@@ -13,7 +13,7 @@ from httpx import Response as HttpxResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import PlainTextResponse
 from starlette.routing import Host, Route, Router
-from webauth_testing import ABSENT, FakeIssuer
+from webauth_testing import FakeIssuer
 
 from tests.support.account_arrangement import FakeUser, WriteLockInMemory
 from tests.support.client_address_arrangement import TRUSTED_PROXIES
@@ -21,7 +21,6 @@ from tests.support.full_stack_arrangement import HEADERS_POLICY
 from tests.support.gate_arrangement import HAL_ONLY, PERSON_PATHS, a_resource
 from tests.support.oidc_arrangement import (
     FakeClock,
-    a_fake_issuer,
     an_access_token_claims,
     an_issuer_called_through,
 )
@@ -40,7 +39,7 @@ from tests.support.oidc_login_host import (
     TransactionKind,
     UsersWithSnapshots,
     a_client_config,
-    the_claims_of_a_sign_in,
+    an_issuer_for_a_host,
 )
 from tests.support.request_line_arrangement import FORWARDED_CLIENT, TRUSTED_PEER
 from tests.support.session_store_arrangement import (
@@ -137,12 +136,8 @@ def a_host_world(
         lock=lock,
         strict=False,
     )
-    issuer = a_fake_issuer(
-        subject=SUBJECT, issuer=BOUND_ISSUER, client_id=CLIENT_ID, clock=wall_clock
-    )
-    issuer.subject_claims[SUBJECT] = the_claims_of_a_sign_in(groups_claim, ABSENT)
     return HostWorld(
-        issuer=issuer,
+        issuer=an_issuer_for_a_host(wall_clock, groups_claim),
         wall_clock=wall_clock,
         config=a_web_auth_config(wall_clock=wall_clock),
         accounts=accounts,
