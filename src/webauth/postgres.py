@@ -364,8 +364,8 @@ class PostgresSessionStore(_SessionRows):
             self._connection.execute(delete(self._table).where(self._table.c.id_hash.in_(overflow)))
 
     def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
-        """The account's sessions oldest first, equal `created_at` ordered by stored key; the
-        raw ids and tokens never leave the statement's result."""
+        """The account's sessions oldest first, equal `created_at` in one stable order; the raw
+        ids and tokens never leave the statement's result."""
         columns = self._table.c
         with database_errors_as_store_errors():
             rows = self._connection.execute(

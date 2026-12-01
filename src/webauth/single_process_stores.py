@@ -269,8 +269,7 @@ class SingleProcessSessionStore:
             return self._tables.drop_expired(now)
 
     def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
-        """The account's sessions oldest first; sessions created at one instant keep the order
-        they were stored in."""
+        """The account's sessions oldest first, equal `created_at` in one stable order."""
         with self._tables.guard:
             return tuple(
                 SessionSummary(
