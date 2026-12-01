@@ -98,6 +98,12 @@ from webauth.oidc_login import (
     fresh_access_token,
 )
 from webauth.oidc_transport import post_token_request_over_https
+from webauth.page_shell import (
+    BuiltSignInPages,
+    PageBuildError,
+    PageShell,
+    SignInPageAddresses,
+)
 from webauth.policies import (
     AuthorizedParties,
     BodySizePolicy,
@@ -150,6 +156,8 @@ from webauth.web_auth import (
 )
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from starlette.types import ASGIApp
 
 
@@ -359,12 +367,46 @@ def a_host_installs_its_auth(app: FastAPI, auth: WebAuth, bearer: BearerGate | N
     auth.install(app, bearer=bearer)
 
 
-def a_host_names_the_language_of_a_request(request: Request) -> str | None:
+def a_host_names_the_language_of_a_request(request: Request) -> str:
     return resolve_language(
         AppLanguages(offered=("en", "de"), default="en"),
         account_tag=None,
         accept_language=request.headers.get("accept-language"),
     )
+
+
+def a_host_serves_its_static_build(
+    app: FastAPI, build: Path
+) -> tuple[SecurityHeadersPolicy, SignInPages, SessionGate]:
+    shell = PageShell.load(
+        build,
+        AppLanguages(offered=("en", "de"), default="en"),
+        language_of=a_host_names_the_language_of_a_request,
+    )
+    sign_in_pages: BuiltSignInPages = shell.load_sign_in_pages(
+        SignInPageAddresses(signed_out="/login", no_access="/no-access")
+    )
+    app.router.routes.append(shell.asset_mount)
+
+    app.add_api_route("/login", sign_in_pages.signed_out)
+    app.add_api_route("/no-access", sign_in_pages.no_access)
+
+    @app.get("/{client_route:path}")
+    def client_routed_page(request: Request, client_route: str) -> Response:
+        return shell.page(request)
+
+    policy = SecurityHeadersPolicy(
+        content_security_policy=default_content_security_policy(
+            shell.script_hashes, added_sources={CspDirective.STYLE_SRC: shell.style_sources}
+        )
+    )
+    pages = SignInPages(
+        refused=sign_in_pages.refused,
+        logout_page_text=lambda _request: LogoutPageText(language="en", button_label="Sign out"),
+        ui_language=a_host_names_the_language_of_a_request,
+    )
+    gate = SessionGate(login_redirect=None, public=(sign_in_pages.public_rule,))
+    return policy, pages, gate
 
 
 def a_host_takes_the_login_redirect_of_its_sign_in_paths(paths: SignInPaths) -> LoginRedirect:
@@ -620,6 +662,7 @@ def a_host_ends_a_session() -> None:
 def _surface_of_the_errors_and_the_verified_records() -> tuple[object, ...]:
     return (
         TokenEndpointError,
+        PageBuildError,
         WebAuthError,
         AccountEventKind.BACKCHANNEL_LOGOUT,
         UsernameTakenError,

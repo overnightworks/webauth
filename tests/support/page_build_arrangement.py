@@ -1,0 +1,251 @@
+"""A SvelteKit-shaped static build in a temporary directory, and hosts that serve it."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING
+
+from fastapi import FastAPI, Request, Response
+from fastapi.testclient import TestClient
+
+from tests.support.oidc_login_host import LOGOUT_PAGE_TEXT
+from tests.support.web_auth_host_arrangement import (
+    ComposedHost,
+    HostWorld,
+    a_composed_host,
+    a_composition,
+    an_oidc_sign_in,
+    the_routes_of,
+)
+from webauth.admission import AdmissionRefusal
+from webauth.languages import AppLanguages, resolve_language
+from webauth.middleware import SessionGate
+from webauth.page_shell import BuiltSignInPages, PageShell, SignInPageAddresses
+from webauth.policies import CspDirective, SecurityHeadersPolicy, default_content_security_policy
+from webauth.sign_in_routes import SignInRefusal
+from webauth.web_auth import SignInPages
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
+
+    from webauth.web_auth import WebAuth
+
+LANGUAGES = AppLanguages(offered=("de", "en"), default="en")
+SIGNED_OUT_ADDRESS = "/login"
+NO_ACCESS_ADDRESS = "/no-access"
+BOOT_SCRIPT = "boot()"
+BOOT_SCRIPT_HASH = "sha256-MeZS89WlF0u+o0hCvHTBt4q1WHU+U+sJKgbdRUc36mY="
+SECOND_SCRIPT = "second()"
+SECOND_SCRIPT_HASH = "sha256-VRcK3v7WYQJL3yHheBe4dsvLYjAYwFTyoPi2odncRio="
+ANNOUNCER_STYLE = "position: absolute; left: 0"
+ANNOUNCER_STYLE_HASH = "'sha256-Tw6+ScIk2RZaueZbOcYpSYU2FEZ3jfhw2pkHd/ufz+I='"
+QUOTED_STYLE = 'font-family: "x"'
+QUOTED_STYLE_HASH = "'sha256-p55q6gWxQq0f3qLQI6KvLMvct/DPxcK0JITiM1tm6Vw='"
+APOSTROPHE_STYLE = "font-family: 'x'"
+APOSTROPHE_STYLE_HASH = "'sha256-PvMVN10+t0yjHAeBfu4+BMKv5adPJgdOMwASIG0dFSI='"
+IMMUTABLE_DIRECTORY = "/_app/immutable"
+STYLESHEET = f"{IMMUTABLE_DIRECTORY}/assets/login.css"
+ICON = f"{IMMUTABLE_DIRECTORY}/assets/icon.png"
+ABSOLUTE_FONT = f"{IMMUTABLE_DIRECTORY}/assets/absolute.woff2"
+RELATIVE_FONT = f"{IMMUTABLE_DIRECTORY}/assets/relative.woff2"
+QUERIED_FONT = f"{IMMUTABLE_DIRECTORY}/assets/queried.woff2"
+ANOTHER_CHUNK = f"{IMMUTABLE_DIRECTORY}/chunks/other.js"
+VERSION_FILE = "/_app/version.json"
+SIGN_IN_PAGE_STEMS = ("login", "login-failed", "no-access")
+
+_STYLESHEET_TEXT = f"""\
+@import url("https://fonts.example/css?family=a");
+@import '/theme.css';
+/* @import "commented-out.css"; */
+@font-face {{ font-family: a; src: url({ABSOLUTE_FONT}); }}
+@font-face {{ font-family: b; src: url("relative.woff2"); }}
+@font-face {{ font-family: c; src: url('./queried.woff2?v=3#x'); }}
+/* url(/_app/immutable/assets/commented-out.woff2) */
+.d {{ background: url(data:image/png;base64,AAAA); }}
+.e {{ background: url(https://cdn.example/_app/e.png); }}
+"""
+
+
+def a_shell(
+    *,
+    html_tag: str = '<html lang="en">',
+    scripts: tuple[str, ...] = (BOOT_SCRIPT,),
+    head: str = "",
+) -> str:
+    inline = "".join(f"<script>{script}</script>" for script in scripts)
+    meta = '<meta charset="utf-8">'
+    return f"<!doctype html>\n{html_tag}\n<head>{meta}{inline}{head}</head>\n<body></body>\n"
+
+
+def a_sign_in_page(tag: str, stem: str, *, head: str = "", body: str | None = None) -> str:
+    links = (
+        f'<link rel="stylesheet" href="{STYLESHEET}?v=2"><link rel="icon" href="{ICON}?v=1#x">'
+        '<link rel="stylesheet" href="/theme.css">'
+    )
+    return (
+        f'<!doctype html>\n<html lang="{tag}">\n<head>{links}{head}</head>\n'
+        f'<body><p>{stem} in {tag}</p><a href="/">home</a>{body or ""}</body>\n'
+    )
+
+
+def an_announcer_chunk(style: str = ANNOUNCER_STYLE) -> str:
+    return f'var t = `<div id="svelte-announcer" aria-live="assertive" style="{style}"></div>`;\n'
+
+
+def a_page_build(root: Path, *, languages: AppLanguages = LANGUAGES) -> Path:
+    """Write a build below ``root`` that serves ``PageShell`` and its sign-in pages as it is."""
+    files = {
+        "index.html": a_shell(),
+        "_app/version.json": '{"version": "1"}',
+        "_app/immutable/chunks/app.js": an_announcer_chunk(),
+        "_app/immutable/chunks/other.js": "export const other = 1;\n",
+        "_app/immutable/assets/login.css": _STYLESHEET_TEXT,
+        "_app/immutable/assets/icon.png": "icon",
+        "_app/immutable/assets/absolute.woff2": "absolute",
+        "_app/immutable/assets/relative.woff2": "relative",
+        "_app/immutable/assets/queried.woff2": "queried",
+        **{
+            f"{tag}/{stem}.html": a_sign_in_page(tag, stem)
+            for tag in languages.offered
+            for stem in SIGN_IN_PAGE_STEMS
+        },
+    }
+    for relative, text in files.items():
+        write_in(root, relative, text)
+    return root
+
+
+def write_in(build: Path, relative: str, content: str | bytes) -> None:
+    file = build / relative
+    file.parent.mkdir(parents=True, exist_ok=True)
+    if isinstance(content, str):
+        file.write_text(content, encoding="utf-8")
+    else:
+        file.write_bytes(content)
+
+
+def the_language_of_the_header(request: Request) -> str:
+    """The decider a host hands every language user: the browser's header, then the default."""
+    return resolve_language(
+        LANGUAGES, account_tag=None, accept_language=request.headers.get("accept-language")
+    )
+
+
+def a_page_shell(
+    build: Path, *, language_of: Callable[[Request], str] = the_language_of_the_header
+) -> PageShell:
+    return PageShell.load(build, LANGUAGES, language_of=language_of)
+
+
+def the_sign_in_addresses() -> SignInPageAddresses:
+    return SignInPageAddresses(signed_out=SIGNED_OUT_ADDRESS, no_access=NO_ACCESS_ADDRESS)
+
+
+def a_client_of_the_shell(
+    shell: PageShell, sign_in_pages: BuiltSignInPages | None = None
+) -> TestClient:
+    """A host with no stack: the shell, its sign-in pages when given, and its assets."""
+    app = FastAPI()
+    _add_page_routes(app, shell, sign_in_pages)
+    return TestClient(app, follow_redirects=False)
+
+
+@dataclass
+class ShellHost:
+    """A composed host that serves a build's shell, its sign-in pages and its assets."""
+
+    host: ComposedHost
+    shell: PageShell
+    sign_in_pages: BuiltSignInPages
+
+
+def a_shell_host(
+    world: HostWorld,
+    build: Path,
+    *,
+    language_of: Callable[[Request], str] = the_language_of_the_header,
+    headers_policy: Callable[[str], SecurityHeadersPolicy] | None = None,
+) -> ShellHost:
+    """The host the page shell's contract describes, composed from the shell's own outputs:
+    ``headers_policy`` takes the content policy the shell's sources compose."""
+    shell = a_page_shell(build, language_of=language_of)
+    sign_in_pages = shell.load_sign_in_pages(the_sign_in_addresses())
+    content_policy = default_content_security_policy(
+        shell.script_hashes, added_sources={CspDirective.STYLE_SRC: shell.style_sources}
+    )
+    policy = (headers_policy or _the_default_headers)(content_policy)
+    composition = a_composition(
+        world,
+        oidc=an_oidc_sign_in(
+            world,
+            pages=SignInPages(
+                refused=sign_in_pages.refused,
+                logout_page_text=lambda _request: LOGOUT_PAGE_TEXT,
+                ui_language=lambda _request: None,
+            ),
+        ),
+        gate=SessionGate(login_redirect=None, public=(sign_in_pages.public_rule,)),
+    )
+    composition = replace(
+        composition, settings=replace(composition.settings, security_headers=policy)
+    )
+    host = a_composed_host(
+        world, composition, routes=_the_routes_of_a_shell(world, shell, sign_in_pages)
+    )
+    return ShellHost(host, shell, sign_in_pages)
+
+
+def _the_default_headers(content_policy: str) -> SecurityHeadersPolicy:
+    return SecurityHeadersPolicy(content_security_policy=content_policy)
+
+
+def _the_routes_of_a_shell(
+    world: HostWorld, shell: PageShell, sign_in_pages: BuiltSignInPages
+) -> Callable[[FastAPI, WebAuth], None]:
+    def add(app: FastAPI, auth: WebAuth) -> None:
+        the_routes_of(world)(app, auth)
+        _add_page_routes(app, shell, sign_in_pages)
+
+    return add
+
+
+LOGIN_FAILED_PATH = "/probe/login-failed"
+
+
+def _add_page_routes(
+    app: FastAPI, shell: PageShell, sign_in_pages: BuiltSignInPages | None
+) -> None:
+    """The routes a host registers: the shell at ``/``, a 404 shell at ``/missing``, the mount,
+    and with sign-in pages their two addresses, which take the pages' bound methods, and a
+    probe that answers a refusal."""
+    app.router.routes.append(shell.asset_mount)
+
+    @app.get("/")
+    def shell_page(request: Request) -> Response:
+        return shell.page(request)
+
+    @app.get("/missing")
+    def missing_page(request: Request) -> Response:
+        return shell.page(request, status_code=404)
+
+    if sign_in_pages is None:
+        return
+    methods = ["GET", "HEAD"]
+    app.add_api_route(SIGNED_OUT_ADDRESS, sign_in_pages.signed_out, methods=methods)
+    app.add_api_route(NO_ACCESS_ADDRESS, sign_in_pages.no_access, methods=methods)
+
+    @app.get(LOGIN_FAILED_PATH)
+    def login_failed(request: Request) -> Response:
+        refusal = SignInRefusal(AdmissionRefusal.FOREIGN_ISSUER)
+        return sign_in_pages.refused(request, refusal)
+
+
+def removing(relative: str) -> Callable[[Path], None]:
+    """A break of a build: ``relative`` is gone."""
+    return lambda build: (build / relative).unlink()
+
+
+def writing(relative: str, content: str | bytes) -> Callable[[Path], None]:
+    """A break of a build: ``relative`` holds ``content``."""
+    return lambda build: write_in(build, relative, content)

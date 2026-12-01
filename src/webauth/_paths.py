@@ -1,9 +1,12 @@
-"""The one decider of which addresses a browser may be sent back to.
+"""The one decider of which addresses a browser may be sent back to, and of which paths a host
+may name as a route of its own.
 
 A return path is a same-origin path of this app, written the way the app saw
 it on the wire: raw, percent-encoded, with ``root_path`` in front. Everything
 else is ``None``, so a caller falls back to its default page and never sends a
-browser to another site.
+browser to another site. A route path is an absolute path that reads as no other
+host and holds no query, fragment or dot segment; ``route_path_problem`` names the
+first rule one breaks.
 """
 
 from __future__ import annotations
@@ -41,6 +44,19 @@ def reads_as_another_host(path: str) -> bool:
     and ``/<tab>/x`` lead off the site exactly as ``//x`` does.
     """
     return path.translate(_BROWSER_STRIPPED_CHARACTERS).startswith(_ANOTHER_HOST_PREFIXES)
+
+
+def route_path_problem(path: object) -> str | None:
+    """What is wrong with ``path`` as a route path, or ``None`` when nothing is."""
+    if not isinstance(path, str) or not path.startswith("/"):
+        return "must be an absolute path"
+    if reads_as_another_host(path):
+        return "must not read as another host"
+    if "?" in path or "#" in path:
+        return "must not hold a query or a fragment"
+    if has_dot_segment(path):
+        return "must not hold a dot segment"
+    return None
 
 
 def same_app_path(connection: HTTPConnection, candidate: str | None) -> str | None:

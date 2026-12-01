@@ -1,0 +1,367 @@
+"""The page shell reads a SvelteKit build at start and serves its shell, its sources and its assets.
+
+Each case writes a build with ``a_page_build`` and drives a FastAPI host that serves it.
+"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+import sys
+from typing import TYPE_CHECKING
+
+import pytest
+from fastapi import Request
+
+from tests.support.page_build_arrangement import (
+    ANNOUNCER_STYLE,
+    ANNOUNCER_STYLE_HASH,
+    APOSTROPHE_STYLE_HASH,
+    BOOT_SCRIPT,
+    BOOT_SCRIPT_HASH,
+    LANGUAGES,
+    QUOTED_STYLE_HASH,
+    SECOND_SCRIPT,
+    SECOND_SCRIPT_HASH,
+    SIGNED_OUT_ADDRESS,
+    STYLESHEET,
+    VERSION_FILE,
+    a_client_of_the_shell,
+    a_page_build,
+    a_page_shell,
+    a_shell,
+    a_shell_host,
+    an_announcer_chunk,
+    removing,
+    write_in,
+    writing,
+)
+from tests.support.request_line_arrangement import request_lines_written
+from tests.support.web_auth_host_arrangement import a_host_world, a_signed_in_world
+from webauth import WebAuthError
+from webauth.page_shell import PageBuildError
+from webauth.policies import CacheControlRule, PathRules, SecurityHeadersPolicy
+from webauth.ports import StoreUnavailableError
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
+
+IMMUTABLE_CACHE = "private, max-age=31536000, immutable"
+
+
+@pytest.mark.parametrize("tag", LANGUAGES.offered)
+@pytest.mark.parametrize("built", ["en", "de", "%page-language%"])
+@pytest.mark.parametrize(
+    "html_tag",
+    [
+        pytest.param('<html lang="{}">', id="only-lang"),
+        pytest.param('<html lang="{}" class="app" data-lang="x">', id="lang-first"),
+        pytest.param('<html class="app" data-lang="x" lang="{}">', id="lang-last"),
+        pytest.param('<HTML LANG="{}">', id="upper-case"),
+    ],
+)
+def test_shell_03_the_lang_value_is_the_tag_and_every_other_byte_stays_as_built(
+    tmp_path: Path, html_tag: str, built: str, tag: str
+) -> None:
+    """SHELL-03"""
+    build = a_page_build(tmp_path)
+    write_in(build, "index.html", a_shell(html_tag=html_tag.format(built)))
+    client = a_client_of_the_shell(a_page_shell(build))
+
+    response = client.get("/", headers={"accept-language": tag})
+
+    assert response.text == a_shell(html_tag=html_tag.format(tag))
+    assert response.headers["content-language"] == tag
+
+
+@pytest.mark.parametrize("tag", LANGUAGES.offered)
+@pytest.mark.parametrize(("path", "status"), [("/", 200), ("/missing", 404)])
+def test_shell_05_the_shell_answers_where_the_host_routes_it_in_the_deciders_language(
+    tmp_path: Path, path: str, status: int, tag: str
+) -> None:
+    """SHELL-05"""
+    shell = a_page_shell(a_page_build(tmp_path), language_of=lambda request: request.url.query)
+    client = a_client_of_the_shell(shell)
+
+    response = client.get(f"{path}?{tag}")
+
+    assert (response.status_code, response.headers["content-language"]) == (status, tag)
+    assert f'<html lang="{tag}">' in response.text
+
+
+def _replace_with_a_directory(relative: str) -> Callable[[Path], None]:
+    def replace(build: Path) -> None:
+        (build / relative).unlink()
+        (build / relative).mkdir()
+
+    return replace
+
+
+def _remove_the_app_directory(build: Path) -> None:
+    shutil.rmtree(build / "_app")
+
+
+def _remove_the_announcer(build: Path) -> None:
+    write_in(build, "_app/immutable/chunks/app.js", "export {};")
+
+
+LOAD_REFUSALS = [
+    pytest.param(removing("index.html"), "index.html: cannot be read", id="no-shell"),
+    pytest.param(
+        _replace_with_a_directory("index.html"), "index.html: cannot be read", id="shell-directory"
+    ),
+    pytest.param(writing("index.html", b"\xff\xfe"), "index.html: is not UTF-8", id="not-utf-8"),
+    pytest.param(
+        writing("index.html", "<body></body>"), "index.html: needs one <html>", id="no-html-tag"
+    ),
+    pytest.param(
+        writing("index.html", '<html lang="en"><html lang="en">'),
+        "index.html: needs one <html>",
+        id="two-html-tags",
+    ),
+    pytest.param(
+        writing("index.html", "<html lang='en'>"),
+        "index.html: needs one <html>",
+        id="single-quotes",
+    ),
+    pytest.param(writing("index.html", "<html>"), "index.html: needs one <html>", id="no-lang"),
+    pytest.param(
+        writing("index.html", '<html lang="en" lang="de">'),
+        "index.html: needs one <html>",
+        id="two-lang-attributes",
+    ),
+    pytest.param(_remove_the_app_directory, "_app: is missing", id="no-app-directory"),
+    pytest.param(_remove_the_announcer, "_app/immutable: holds 0 route-announcer", id="no-style"),
+    pytest.param(
+        writing("_app/immutable/chunks/second.js", an_announcer_chunk("left: 1px")),
+        "_app/immutable: holds 2 route-announcer",
+        id="two-different-styles",
+    ),
+    pytest.param(
+        writing("_app/immutable/chunks/app.js", b"svelte-announcer \xff"),
+        "_app/immutable/chunks/app.js: is not UTF-8",
+        id="chunk-not-utf-8",
+    ),
+]
+
+
+@pytest.mark.parametrize(("break_the_build", "message"), LOAD_REFUSALS)
+def test_shell_01_load_refuses_a_build_it_cannot_serve_naming_the_file_and_the_cause(
+    tmp_path: Path, break_the_build: Callable[[Path], None], message: str
+) -> None:
+    """SHELL-01, SHELL-15, SHELL-16, SHELL-17"""
+    build = a_page_build(tmp_path)
+    break_the_build(build)
+
+    with pytest.raises(PageBuildError, match=re.escape(message)) as refused:
+        a_page_shell(build)
+
+    assert isinstance(refused.value, WebAuthError)
+
+
+def test_shell_01_a_refusal_never_repeats_the_page(tmp_path: Path) -> None:
+    """SHELL-01"""
+    build = a_page_build(tmp_path)
+    write_in(build, "index.html", "<body>a page that must not be repeated</body>")
+
+    with pytest.raises(PageBuildError) as refused:
+        a_page_shell(build)
+
+    assert "must not be repeated" not in str(refused.value)
+
+
+def test_shell_02_a_build_rewritten_after_load_changes_no_answer(tmp_path: Path) -> None:
+    """SHELL-02"""
+    build = a_page_build(tmp_path)
+    client = a_client_of_the_shell(a_page_shell(build))
+    before = client.get("/").text
+
+    write_in(build, "index.html", a_shell(scripts=("rewritten()",)))
+
+    assert client.get("/").text == before
+
+
+@pytest.mark.parametrize(
+    "answered",
+    [
+        pytest.param("fr", id="a-tag-the-languages-do-not-offer"),
+        pytest.param("DE", id="the-wrong-case-of-an-offered-tag"),
+        pytest.param("", id="an-empty-answer"),
+    ],
+)
+def test_shell_06_a_tag_the_languages_do_not_offer_as_spelled_is_the_hosts_error(
+    tmp_path: Path, answered: str
+) -> None:
+    """SHELL-06"""
+    shell = a_page_shell(a_page_build(tmp_path), language_of=lambda _request: answered)
+    client = a_client_of_the_shell(shell)
+
+    with pytest.raises(ValueError, match="language_of"):
+        client.get("/")
+
+
+def test_shell_06_an_exception_of_the_decider_passes_through_to_the_stack(tmp_path: Path) -> None:
+    """SHELL-06: STACK-16 answers a store that cannot be reached with 503."""
+
+    def store_down(_request: Request) -> str:
+        raise StoreUnavailableError("the store is down")
+
+    host = a_shell_host(a_host_world(), a_page_build(tmp_path), language_of=store_down).host
+
+    assert host.client.get(SIGNED_OUT_ADDRESS).status_code == 503
+
+
+@pytest.mark.parametrize(
+    ("scripts", "head", "hashes"),
+    [
+        pytest.param((), "", (), id="no-script"),
+        pytest.param((BOOT_SCRIPT,), "", (BOOT_SCRIPT_HASH,), id="one-script"),
+        pytest.param(
+            (BOOT_SCRIPT, SECOND_SCRIPT),
+            "",
+            (BOOT_SCRIPT_HASH, SECOND_SCRIPT_HASH),
+            id="two-scripts-in-order",
+        ),
+        pytest.param(
+            (SECOND_SCRIPT, BOOT_SCRIPT, SECOND_SCRIPT),
+            "",
+            (SECOND_SCRIPT_HASH, BOOT_SCRIPT_HASH),
+            id="a-duplicate-once",
+        ),
+        pytest.param(
+            (BOOT_SCRIPT,), '<script src="/_app/start.js"></script>', (BOOT_SCRIPT_HASH,), id="src"
+        ),
+    ],
+)
+def test_shell_07_the_script_hashes_are_those_of_the_inline_scripts_in_order_once_each(
+    tmp_path: Path, scripts: tuple[str, ...], head: str, hashes: tuple[str, ...]
+) -> None:
+    """SHELL-07"""
+    build = a_page_build(tmp_path)
+    write_in(build, "index.html", a_shell(scripts=scripts, head=head))
+
+    assert a_page_shell(build).script_hashes == hashes
+
+
+@pytest.mark.parametrize(
+    ("chunks", "hash_of_style"),
+    [
+        pytest.param([ANNOUNCER_STYLE], ANNOUNCER_STYLE_HASH, id="one-chunk"),
+        pytest.param(
+            [ANNOUNCER_STYLE, ANNOUNCER_STYLE], ANNOUNCER_STYLE_HASH, id="the-same-style-twice"
+        ),
+        pytest.param(["font-family: &quot;x&quot;"], QUOTED_STYLE_HASH, id="named-reference"),
+        pytest.param(["font-family: &#39;x&#39;"], APOSTROPHE_STYLE_HASH, id="numeric-reference"),
+    ],
+)
+def test_shell_08_the_style_source_is_the_hash_of_the_announcers_decoded_style(
+    tmp_path: Path, chunks: list[str], hash_of_style: str
+) -> None:
+    """SHELL-08"""
+    build = a_page_build(tmp_path)
+    for position, style in enumerate(chunks):
+        write_in(build, f"_app/immutable/chunks/announcer-{position}.js", an_announcer_chunk(style))
+    (build / "_app/immutable/chunks/app.js").unlink()
+
+    assert a_page_shell(build).style_sources == ("'unsafe-hashes'", hash_of_style)
+
+
+@pytest.mark.parametrize(
+    ("path", "status", "cache_control"),
+    [
+        pytest.param(STYLESHEET, 200, IMMUTABLE_CACHE, id="an-immutable-file"),
+        pytest.param(VERSION_FILE, 200, "no-cache", id="another-file"),
+        pytest.param("/_app/immutable/missing.js", 404, None, id="a-missing-immutable-file"),
+        pytest.param("/_app/missing.json", 404, None, id="a-missing-file"),
+        pytest.param("/_app/immutable", 404, None, id="a-directory"),
+        pytest.param("/_app/%2e%2e/index.html", 404, None, id="the-shell-by-traversal"),
+        pytest.param("/_app/immutable/..%2f..%2findex.html", 404, None, id="encoded-traversal"),
+    ],
+)
+def test_shell_09_the_mount_serves_only_below_app_and_caches_by_what_a_file_is(
+    tmp_path: Path, path: str, status: int, cache_control: str | None
+) -> None:
+    """SHELL-09, SHELL-21"""
+    client = a_client_of_the_shell(a_page_shell(a_page_build(tmp_path)))
+
+    response = client.get(path)
+
+    assert (response.status_code, response.headers.get("cache-control")) == (status, cache_control)
+    assert BOOT_SCRIPT not in response.text
+
+
+@pytest.mark.parametrize(
+    ("path", "cache_control"), [(STYLESHEET, IMMUTABLE_CACHE), (VERSION_FILE, "no-cache")]
+)
+def test_shell_09_a_matching_validator_answers_304_with_the_same_cache_control(
+    tmp_path: Path, path: str, cache_control: str
+) -> None:
+    """SHELL-09, SHELL-21"""
+    client = a_client_of_the_shell(a_page_shell(a_page_build(tmp_path)))
+    validator = client.get(path).headers["etag"]
+
+    response = client.get(path, headers={"if-none-match": validator})
+
+    assert (response.status_code, response.headers["cache-control"]) == (304, cache_control)
+
+
+def test_shell_09_the_mount_answers_head_and_no_other_method(tmp_path: Path) -> None:
+    """SHELL-09"""
+    client = a_client_of_the_shell(a_page_shell(a_page_build(tmp_path)))
+
+    head = client.head(STYLESHEET)
+    post = client.post(STYLESHEET)
+
+    assert (head.status_code, head.content, post.status_code) == (200, b"", 405)
+
+
+def test_shell_09_a_host_cache_rule_replaces_the_mounts_header(tmp_path: Path) -> None:
+    """SHELL-09, SHELL-22"""
+    rule = CacheControlRule(PathRules(prefixes=("/_app/",)), "no-store")
+    host = a_shell_host(
+        a_host_world(),
+        a_page_build(tmp_path),
+        headers_policy=lambda content_policy: SecurityHeadersPolicy(
+            content_security_policy=content_policy, cache_control_rules=(rule,)
+        ),
+    ).host
+
+    assert host.client.get(STYLESHEET).headers["cache-control"] == "no-store"
+
+
+def test_shell_09_the_request_line_names_the_mount_as_its_route_never_the_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """SHELL-09, SHELL-23"""
+    host = a_shell_host(a_host_world(), a_page_build(tmp_path)).host
+
+    with request_lines_written(capsys) as lines:
+        host.client.get(STYLESHEET)
+
+    assert [line["route"] for line in lines] == ["/_app"]
+
+
+def test_shell_14_no_other_webauth_module_imports_the_page_shell() -> None:
+    """SHELL-14"""
+    imports_all_but_the_shell = (
+        "import importlib, pkgutil, sys, webauth\n"
+        "for module in pkgutil.walk_packages(webauth.__path__, 'webauth.'):\n"
+        "    if module.name != 'webauth.page_shell':\n"
+        "        importlib.import_module(module.name)\n"
+        "sys.exit('webauth.page_shell' in sys.modules)\n"
+    )
+
+    subprocess.run([sys.executable, "-I", "-c", imports_all_but_the_shell], check=True)
+
+
+def test_a_signed_in_person_gets_the_shell_through_the_hosts_own_route(tmp_path: Path) -> None:
+    """SHELL-05: the host chooses the address, and the stack gates it like any route."""
+    world = a_signed_in_world()
+    host = a_shell_host(world, a_page_build(tmp_path)).host
+
+    signed_out = host.client.get("/")
+    signed_in = host.client.get("/", headers=world.signed_cookie())
+
+    assert (signed_out.status_code, signed_in.status_code) == (401, 200)
