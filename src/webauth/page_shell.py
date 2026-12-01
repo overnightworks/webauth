@@ -208,9 +208,7 @@ class _AppAssets(StaticFiles):
     async def get_response(self, path: str, scope: Scope) -> Response:
         response = await super().get_response(path, scope)
         immutable = Path(path).parts[:1] == (_IMMUTABLE_DIRECTORY,)
-        response.headers["Cache-Control"] = (
-            _IMMUTABLE_CACHE_CONTROL if immutable else _REVALIDATE
-        )
+        response.headers["Cache-Control"] = _IMMUTABLE_CACHE_CONTROL if immutable else _REVALIDATE
         return response
 
 
