@@ -59,8 +59,8 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-      - name: Build the distribution
-        run: uv build --build-constraint .github/requirements-build.txt --require-hashes
+      - name: Build both distributions and refuse unless they are exactly the two wheels at the version
+        run: scripts/build_distributions.sh "$(uv run --locked python -c 'import webauth; print(webauth.__version__)')"
 
   lowest-direct:
     name: lowest-direct

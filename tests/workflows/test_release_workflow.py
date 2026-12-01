@@ -1,10 +1,11 @@
-"""The release build refuses a checkout or a wheel that is not the gated release."""
+"""The release build refuses a checkout or a wheel set that is not the gated release."""
 
 from __future__ import annotations
 
 import re
 import subprocess
 import tomllib
+import zipfile
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -15,9 +16,11 @@ from webauth import __version__
 _ROOT = Path(__file__).resolve().parents[2]
 _WORKFLOWS = _ROOT / ".github" / "workflows"
 _RELEASE = _WORKFLOWS / "release.yml"
+_ROOT_PYPROJECT = _ROOT / "pyproject.toml"
+_TESTING_PYPROJECT = _ROOT / "packages" / "testing" / "pyproject.toml"
+_CHECK_DISTRIBUTIONS = _ROOT / "scripts" / "check_distributions.sh"
 _WITHIN_STEP = r"(?:(?!      - ).*\n)*?"
 _COMMIT_STEP = "Refuse unless the checkout is the commit the gate judged"
-_WHEEL_STEP = "Refuse unless the build holds exactly the wheel at the version"
 _QUALITY_WORKFLOW = r"overnightworks/quality/\.github/workflows/{}\.yml@(\S+ # v\S+)"
 
 
@@ -34,8 +37,8 @@ def release() -> _Release:
     return _Release()
 
 
-def _distribution() -> str:
-    name = tomllib.loads((_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["name"]
+def _distribution(pyproject: Path) -> str:
+    name = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["name"]
     return name.replace("-", "_")
 
 
@@ -104,43 +107,137 @@ def test_the_build_must_check_out_the_commit_the_gate_judged(tmp_path, release, 
     assert gated_is_head or _refused_once(result)
 
 
+@dataclass(frozen=True)
+class _Build:
+    """The wheels one build left in `dist`; a field differing from the default is the defect."""
+
+    root_version: str = __version__
+    testing_version: str = __version__
+    root_entries: tuple[str, ...] = ()
+    testing_entries: tuple[str, ...] = ()
+    testing_requires: tuple[str, ...] = (f"overnightworks-webauth=={__version__}",)
+    has_root: bool = True
+    has_testing: bool = True
+    extra_wheels: tuple[str, ...] = ()
+    has_dist: bool = True
+
+
+def _write_wheel(
+    directory: Path,
+    pyproject: Path,
+    package: str,
+    version: str,
+    entries: tuple[str, ...],
+    requires: tuple[str, ...] = (),
+) -> None:
+    distribution = _distribution(pyproject)
+    headers = "".join(f"Requires-Dist: {requirement}\n" for requirement in requires)
+    with zipfile.ZipFile(directory / f"{distribution}-{version}-py3-none-any.whl", "w") as wheel:
+        wheel.writestr(f"{package}/__init__.py", "")
+        wheel.writestr(
+            f"{distribution}-{version}.dist-info/METADATA",
+            f"Metadata-Version: 2.4\nName: {distribution}\nVersion: {version}\n{headers}\nbody\n",
+        )
+        for entry in entries:
+            wheel.writestr(entry, "")
+
+
+def _fabricate(directory: Path, build: _Build) -> Path:
+    dist = directory / "dist"
+    if build.has_dist:
+        dist.mkdir()
+    if build.has_root:
+        _write_wheel(dist, _ROOT_PYPROJECT, "webauth", build.root_version, build.root_entries)
+    if build.has_testing:
+        _write_wheel(
+            dist,
+            _TESTING_PYPROJECT,
+            "webauth_testing",
+            build.testing_version,
+            build.testing_entries,
+            build.testing_requires,
+        )
+    for name in build.extra_wheels:
+        (dist / name).touch()
+    return dist
+
+
+def _check_distributions(version: str, dist: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["/bin/bash", str(_CHECK_DISTRIBUTIONS), version, str(dist)],
+        env={"PATH": "/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+_ANOTHER_VERSION = "9999.0.0"
+_ANOTHER_REQUIREMENT = f"overnightworks-webauth=={_ANOTHER_VERSION}"
+
+
 @pytest.mark.parametrize(
-    ("built_wheels", "dispatched_version", "passes"),
+    ("build", "dispatched_version", "passes"),
     [
-        (("{distribution}-{version}-py3-none-any.whl",), __version__, True),
-        (("{distribution}-{version}-py3-none-any.whl",), "9999.0.0", False),
+        (_Build(), __version__, True),
+        (_Build(), _ANOTHER_VERSION, False),
         (
-            (
-                "{distribution}-{version}-py3-none-any.whl",
-                "another-{version}-py3-none-any.whl",
-            ),
+            _Build(root_version=_ANOTHER_VERSION, testing_version=_ANOTHER_VERSION),
             __version__,
             False,
         ),
-        ((), __version__, False),
-        (None, __version__, False),
+        (_Build(testing_version=_ANOTHER_VERSION), __version__, False),
+        (_Build(root_entries=("webauth_testing/x.py",)), __version__, False),
+        (_Build(root_entries=("stray.py",)), __version__, False),
+        (_Build(testing_entries=("webauth/x.py",)), __version__, False),
+        (_Build(testing_requires=(_ANOTHER_REQUIREMENT,)), __version__, False),
+        (
+            _Build(testing_requires=(f"overnightworks-webauth=={__version__}",) * 2),
+            __version__,
+            False,
+        ),
+        (_Build(testing_requires=("overnightworks-webauth>=0",)), __version__, False),
+        (_Build(testing_requires=()), __version__, False),
+        (_Build(has_testing=False), __version__, False),
+        (_Build(has_root=False), __version__, False),
+        (_Build(has_root=False, has_testing=False), __version__, False),
+        (_Build(has_dist=False, has_root=False, has_testing=False), __version__, False),
+        (_Build(extra_wheels=("another-1.0.0-py3-none-any.whl",)), __version__, False),
     ],
     ids=[
-        "the expected wheel",
-        "another version",
-        "a second wheel",
+        "the two wheels at the version",
+        "another dispatched version",
+        "both wheels at another version",
+        "the wheels at different versions",
+        "a testing file in the production wheel",
+        "a stray top-level file in the production wheel",
+        "a production file in the testing wheel",
+        "the testing wheel requires another version",
+        "the testing wheel requires the production wheel twice",
+        "the testing wheel requires a range",
+        "the testing wheel requires nothing",
+        "only the production wheel",
+        "only the testing wheel",
         "no wheel",
         "no dist directory",
+        "an extra wheel",
     ],
 )
-def test_the_build_must_hold_exactly_the_wheel_at_the_dispatched_version(
-    tmp_path, release, built_wheels, dispatched_version, passes
+def test_the_build_must_hold_exactly_the_two_wheels_at_the_dispatched_version(
+    tmp_path, build, dispatched_version, passes
 ):
-    if built_wheels is not None:
-        (tmp_path / "dist").mkdir()
-    for name in built_wheels or ():
-        wheel = name.format(distribution=_distribution(), version=release.version)
-        (tmp_path / "dist" / wheel).touch()
-
-    result = _run_step(_WHEEL_STEP, tmp_path, replace(release, version=dispatched_version))
+    result = _check_distributions(dispatched_version, _fabricate(tmp_path, build))
 
     assert passes is (result.returncode == 0)
     assert passes or _refused_once(result)
+
+
+@pytest.mark.parametrize("workflow", ["ci.yml", "release.yml"])
+def test_ci_and_the_release_build_through_the_one_script(workflow):
+    text = (_WORKFLOWS / workflow).read_text(encoding="utf-8")
+
+    assert re.search(r"^ +run: scripts/build_distributions\.sh ", text, re.MULTILINE)
+    assert "uv build" not in text
 
 
 def _jobs() -> dict[str, str]:
