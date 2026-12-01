@@ -264,7 +264,7 @@ FRAMED_SIGNED_OUT_ANSWERS = [
 def test_shell_30_a_signed_out_frame_reaches_the_framed_page_and_the_immutable_bundle(
     tmp_path: Path, method: str, path: str, status: int
 ) -> None:
-    """SHELL-30"""
+    """SHELL-30, SHELL-32"""
     host = a_shell_host(a_host_world(), a_page_build(tmp_path), framed_sign_in_page=True).host
 
     answer = host.client.request(method, path, headers=SAME_ORIGIN_REQUEST)
@@ -301,10 +301,10 @@ def test_shell_30_a_host_without_a_framed_page_keeps_the_bundle_gated(
         pytest.param("/_app/other/x.js", id="a-sibling-of-immutable"),
     ],
 )
-def test_shell_30_the_public_rule_admits_no_path_that_is_no_immutable_file(
+def test_shell_32_the_public_rule_admits_no_path_that_is_no_immutable_file(
     tmp_path: Path, path: str
 ) -> None:
-    """SHELL-30"""
+    """SHELL-32"""
     _, framed_page = _a_framed_page(_a_framed_build(tmp_path))
 
     assert not framed_page.public_rule.applies_to(path, "GET")

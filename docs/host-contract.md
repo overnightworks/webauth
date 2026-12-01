@@ -1244,7 +1244,8 @@ The build is `index.html` (the shell) and `_app/` (its assets). Its sign-in page
   - SHELL-26: That rule: an absolute path that reads as no other host and holds no `?`, `#` or dot segment; a browser reads `/\x` and `/<tab>/x` as `//x`.
 - SHELL-28: `framed_page.page(request)` answers the framed sign-in page in `language_of(request)` with 200.
 - SHELL-29: `framed_page.script_hashes` holds the bare hash of each inline `<script>` of the framed sign-in page, in the order of `languages.offered` and then of the document, each once, for the host to add to `shell.script_hashes`.
-- SHELL-30: `framed_page.public_rule` is a `PublicRule` for `GET` and `HEAD` on the address, on the `/_app/` paths that SHELL-24 and SHELL-25 name for the page, on every path below `/_app/immutable/` whose segments each start with a letter, a digit, `_` or `-` and hold only these and `.`, and on `/_app/version.json`. SvelteKit's client, which the page runs, imports modules the page names nowhere, such as a language's words, and fetches the build's version, so a host with a framed sign-in page shows its whole immutable bundle to a signed-out browser.
+- SHELL-30: `framed_page.public_rule` is a `PublicRule` for `GET` and `HEAD` on the address, on the `/_app/` paths that SHELL-24 and SHELL-25 name for the page, on `/_app/version.json` and on the paths of SHELL-32.
+  - SHELL-32: Every path below `/_app/immutable/` whose segments each start with a letter, a digit, `_` or `-` and hold only these and `.`.
 - SHELL-31: `load_framed_sign_in_page` raises `ValueError` naming the address when it breaks the rule of SHELL-26.
 - SHELL-14: `webauth.page_shell` registers no route, installs no middleware and composes no policy; no other webauth module imports it.
 - **Host duty:** compose the policy as `default_content_security_policy(shell.script_hashes, added_sources={CspDirective.STYLE_SRC: shell.style_sources, ...})`. A host that keeps `'unsafe-inline'` in `style-src` leaves `style_sources` out: a hash beside `'unsafe-inline'` switches it off in every browser that knows hashes. A host with a framed sign-in page passes `(*shell.script_hashes, *framed_page.script_hashes)` in place of `shell.script_hashes`.
@@ -1252,7 +1253,7 @@ The build is `index.html` (the shell) and `_app/` (its assets). Its sign-in page
   - add `shell.asset_mount` to the app's routes and register its page routes;
   - with sign-in pages, register `GET` routes at the two addresses that answer `sign_in_pages.signed_out` and `sign_in_pages.no_access`, pass `refused=sign_in_pages.refused` in `SignInPages`, and put `sign_in_pages.public_rule` into `SessionGate.public`;
   - with a framed sign-in page, register a `GET` route at its address that answers `framed_page.page`, and put `framed_page.public_rule` into `SessionGate.public`.
-- **Host duty:** a host with a framed sign-in page keeps nothing below `_app/immutable/`, any source maps it ships included, that a signed-out browser may not see (SHELL-30).
+- **Host duty:** a host with a framed sign-in page keeps nothing below `_app/immutable/`, any source maps it ships included, that a signed-out browser may not see (SHELL-32): SvelteKit's client, which the page runs, imports modules the page names nowhere, such as a language's words, so the whole immutable bundle is public to a signed-out browser.
 - **Host duty:** `language_of` is the decider the host also hands `SignInPages.ui_language` and `logout_page_text`, so the page, the issuer's sign-in and the logout page speak one language.
 
 ## A session after the host's own proof
