@@ -216,16 +216,13 @@ class SummarisesNewestFirst(SingleProcessSessionStore):
         return super().summaries_for_user(user_id)[::-1]
 
 
-class RotatesEqualInstantsOnEveryCall(SingleProcessSessionStore):
-    def __init__(self, accounts: SingleProcessAccountStore) -> None:
-        super().__init__(accounts)
-        self._calls = 0
-
-    def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
-        summaries = super().summaries_for_user(user_id)
-        self._calls += 1
-        turn = self._calls % (len(summaries) or 1)
-        return summaries[turn:] + summaries[:turn]
+class MovesATouchedSessionAfterItsPeers(SingleProcessSessionStore):
+    def touch(self, session_id: str, *, expires_at: datetime) -> bool:
+        touched = super().touch(session_id, expires_at=expires_at)
+        if touched:
+            rows = self._tables.rows
+            rows[session_id] = rows.pop(session_id)
+        return touched
 
 
 class AnswersWithRowCounts(SingleProcessSessionStore):
@@ -492,7 +489,7 @@ BROKEN_ADAPTERS: dict[str, Callable[[], StoreAdapter]] = {
         SummarisesNewestFirst
     ),
     "summaries_for_user_keep_equal_instants_in_one_order": _with_sessions(
-        RotatesEqualInstantsOnEveryCall
+        MovesATouchedSessionAfterItsPeers
     ),
     "touch_and_replace_refresh_token_answer_a_bool": _with_sessions(AnswersWithRowCounts),
     "get_compares_the_subject_exactly": _with_accounts(FoldsSubjects),

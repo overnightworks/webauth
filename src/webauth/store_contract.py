@@ -317,7 +317,13 @@ def _summaries_for_user_answer_oldest_first_without_id_or_token(adapter: StoreAd
         ),
         "summaries_for_user did not answer the sessions oldest first with their flags and language",
     )
-    secrets = {*session_ids, refresh_token.get_secret_value(), id_token.get_secret_value()}
+    _require_no_secret_in(
+        summaries, {*session_ids, refresh_token.get_secret_value(), id_token.get_secret_value()}
+    )
+    _require_summaries_stay_with_their_account(adapter, subject, other_subject)
+
+
+def _require_no_secret_in(summaries: tuple[SessionSummary, ...], secrets: set[str]) -> None:
     _require(
         all(
             isinstance(summary, SessionSummary)
@@ -326,6 +332,11 @@ def _summaries_for_user_answer_oldest_first_without_id_or_token(adapter: StoreAd
         ),
         "summaries_for_user answered a session id or a token",
     )
+
+
+def _require_summaries_stay_with_their_account(
+    adapter: StoreAdapter, subject: str, other_subject: str
+) -> None:
     _require(
         len(adapter.sessions.summaries_for_user(other_subject)) == 1,
         "summaries_for_user answered another account's sessions",
@@ -350,15 +361,24 @@ def _summaries_for_user_answer_oldest_first_without_id_or_token(adapter: StoreAd
 def _summaries_for_user_keep_equal_instants_in_one_order(adapter: StoreAdapter) -> None:
     subject = _an_account(adapter)
     created_at = datetime.now(UTC)
-    for language in ("de", "en", "fr", "it"):
-        _a_session(adapter, subject, now=created_at, account_language=language)
+    session_of = {
+        language: _a_session(adapter, subject, now=created_at, account_language=language)
+        for language in ("de", "en", "fr", "it")
+    }
 
     first = adapter.sessions.summaries_for_user(subject)
+    _require(len(first) == len(session_of), "summaries_for_user did not answer every session")
 
-    _require(len(first) == 4, "summaries_for_user did not answer every session")
+    # A later expiry rewrites an indexed column, which moves the row in a table's storage order.
+    adapter.sessions.touch(
+        session_of[first[0].account_language or ""],
+        expires_at=first[0].expires_at + _SESSION_LIFETIME,
+    )
+
     _require(
-        adapter.sessions.summaries_for_user(subject) == first,
-        "summaries_for_user changed the order of sessions created at one instant",
+        [summary.account_language for summary in adapter.sessions.summaries_for_user(subject)]
+        == [summary.account_language for summary in first],
+        "summaries_for_user changed the order of sessions created at one instant after a touch",
     )
 
 
