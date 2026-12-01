@@ -1,8 +1,0 @@
-claim_id = "482eaa10ba114c0ab08f958b69bd2cd4"
-agent = "Claude 3a425f0f-795b-4925-9ee8-d2cc55cfb2ca"
-role = "builder"
-base = "599e8058743ff0df7e83686f15daedd6abeb88bf"
-branch = "claude/issue-982-testing-distribution"
-scope = [".github/workflows/ci.yml", ".importlinter", "AGENTS.md", "README.md", "docs/ARCHITECTURE.md", "docs/VISION.md", "docs/host-contract.md", "packages/testing", "pyproject.toml", "scripts/check_typing_hosts.sh", "scripts/run_static_checks.sh", "sonar-project.properties", "tests", "uv.lock"]
-opened_commit = "b662373396877e5840f83b409bb64eebf397f65e"
-whole_reason = "One distribution and its proof: the member, its guards in code and the switch of webauth's own tests to it cannot land apart without leaving a second fake in tests/support."
