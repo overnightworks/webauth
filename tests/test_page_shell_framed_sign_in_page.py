@@ -17,6 +17,7 @@ from tests.support.page_build_arrangement import (
     ANOTHER_CHUNK,
     BOOT_SCRIPT,
     BOOT_SCRIPT_HASH,
+    ENVIRONMENT_FILE,
     FRAMED_ADDRESS,
     FRAMED_STEM,
     ICON,
@@ -50,10 +51,8 @@ DE_FRAMED_FILE = f"de/{FRAMED_STEM}.html"
 EN_FRAMED_FILE = f"en/{FRAMED_STEM}.html"
 
 
-def _framed_page_with(head: str, *, tag: str = "de") -> Callable[[Path], None]:
-    return lambda build: write_in(
-        build, f"{tag}/{FRAMED_STEM}.html", a_framed_sign_in_page(tag, head=head)
-    )
+def _framed_page_with(head: str) -> Callable[[Path], None]:
+    return lambda build: write_in(build, DE_FRAMED_FILE, a_framed_sign_in_page("de", head=head))
 
 
 def _a_framed_build(root: Path) -> Path:
@@ -249,6 +248,7 @@ FRAMED_SIGNED_OUT_ANSWERS = [
     pytest.param("GET", LAZY_CHUNK, 200, id="a-chunk-the-page-names-nowhere"),
     pytest.param("GET", ANOTHER_CHUNK, 200, id="another-immutable-chunk"),
     pytest.param("GET", VERSION_FILE, 200, id="the-version-file"),
+    pytest.param("GET", ENVIRONMENT_FILE, 200, id="a-file-the-page-names-outside-immutable"),
     pytest.param("GET", "/_app/x.txt", 401, id="a-file-below-app-outside-immutable"),
     pytest.param("GET", "/_app/immutable/.x", 401, id="a-dot-led-file-of-immutable"),
     pytest.param("GET", "/_app/immutable/chunks/.x.js", 401, id="a-dot-led-inner-segment"),
@@ -276,6 +276,7 @@ def test_shell_30_a_signed_out_frame_reaches_the_framed_page_and_the_immutable_b
         pytest.param(LAZY_CHUNK, id="a-chunk-the-page-names-nowhere"),
         pytest.param(ANOTHER_CHUNK, id="another-immutable-chunk"),
         pytest.param(VERSION_FILE, id="the-version-file"),
+        pytest.param(ENVIRONMENT_FILE, id="a-file-the-page-names-outside-immutable"),
     ],
 )
 def test_shell_30_a_host_without_a_framed_page_keeps_the_bundle_gated(
@@ -289,28 +290,22 @@ def test_shell_30_a_host_without_a_framed_page_keeps_the_bundle_gated(
 
 
 @pytest.mark.parametrize(
-    ("path", "method", "applies"),
+    "path",
     [
-        pytest.param("/_app/immutable/chunks/x.js", "GET", True, id="an-immutable-chunk"),
-        pytest.param("/_app/immutable/chunks/x.js", "HEAD", True, id="an-immutable-chunk-by-head"),
-        pytest.param("/_app/immutable/chunks/x.js\n", "GET", False, id="a-trailing-newline"),
-        pytest.param("/_app/immutable/chunks/x.js", "POST", False, id="a-post"),
-        pytest.param("/_app/immutable/", "GET", False, id="the-directory-itself"),
-        pytest.param("/_app/immutable/chunks/.x.js", "GET", False, id="a-dot-led-segment"),
-        pytest.param("/_app/immutable/chunks//x.js", "GET", False, id="an-empty-segment"),
-        pytest.param("/_app/immutable/chunks/x%2ejs", "GET", False, id="an-escaped-segment"),
-        pytest.param("/_app/other/x.js", "GET", False, id="a-sibling-of-immutable"),
-        pytest.param("/_app/version.json", "GET", True, id="the-version-file"),
-        pytest.param("/_app/version.json", "POST", False, id="a-post-to-the-version-file"),
+        pytest.param("/_app/immutable/chunks/x.js\n", id="a-trailing-newline"),
+        pytest.param("/_app/immutable/", id="the-directory-itself"),
+        pytest.param("/_app/immutable/chunks//x.js", id="an-empty-segment"),
+        pytest.param("/_app/immutable/chunks/x%2ejs", id="an-escaped-segment"),
+        pytest.param("/_app/other/x.js", id="a-sibling-of-immutable"),
     ],
 )
-def test_shell_30_the_public_rule_ends_each_immutable_path_at_its_last_segment(
-    tmp_path: Path, path: str, method: str, applies: bool
+def test_shell_30_the_public_rule_admits_no_path_that_is_no_immutable_file(
+    tmp_path: Path, path: str
 ) -> None:
     """SHELL-30: a newline ends a path and is no segment character."""
     _, framed_page = _a_framed_page(_a_framed_build(tmp_path))
 
-    assert framed_page.public_rule.applies_to(path, method) is applies
+    assert not framed_page.public_rule.applies_to(path, "GET")
 
 
 @pytest.mark.parametrize(

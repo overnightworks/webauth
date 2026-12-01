@@ -61,6 +61,7 @@ SIGN_IN_PAGE_STEMS = ("login", "login-failed", "no-access")
 FRAMED_ADDRESS = "/login/call"
 FRAMED_STEM = "login/framed"
 PRELOADED_CHUNK = f"{IMMUTABLE_DIRECTORY}/chunks/preloaded.js"
+ENVIRONMENT_FILE = "/_app/env.js"
 LAZY_CHUNK = f"{IMMUTABLE_DIRECTORY}/nodes/lazy.js"
 
 _STYLESHEET_TEXT = f"""\
@@ -76,13 +77,17 @@ _STYLESHEET_TEXT = f"""\
 """
 
 
+def inline_scripts(scripts: tuple[str, ...]) -> str:
+    return "".join(f"<script>{script}</script>" for script in scripts)
+
+
 def a_shell(
     *,
     html_tag: str = '<html lang="en">',
     scripts: tuple[str, ...] = (BOOT_SCRIPT,),
     head: str = "",
 ) -> str:
-    inline = "".join(f"<script>{script}</script>" for script in scripts)
+    inline = inline_scripts(scripts)
     meta = '<meta charset="utf-8">'
     return f"<!doctype html>\n{html_tag}\n<head>{meta}{inline}{head}</head>\n<body></body>\n"
 
@@ -101,17 +106,20 @@ def a_sign_in_page(tag: str, stem: str, *, head: str = "", body: str | None = No
 def a_framed_sign_in_page(
     tag: str, *, scripts: tuple[str, ...] = (SECOND_SCRIPT,), head: str = ""
 ) -> str:
-    """The framed sign-in page of ``tag``: a preloaded chunk and inline scripts, as SvelteKit's
-    client writes it."""
-    inline = "".join(f"<script>{script}</script>" for script in scripts)
-    preload = f'<link rel="modulepreload" href="{PRELOADED_CHUNK}">'
-    return a_sign_in_page(tag, FRAMED_STEM, head=f"{preload}{inline}{head}")
+    """The framed sign-in page of ``tag``: a preloaded chunk, the environment file outside
+    ``immutable/`` and inline scripts, as SvelteKit's client writes it."""
+    preload = (
+        f'<link rel="modulepreload" href="{PRELOADED_CHUNK}">'
+        f'<script type="module" src="{ENVIRONMENT_FILE}"></script>'
+    )
+    return a_sign_in_page(tag, FRAMED_STEM, head=f"{preload}{inline_scripts(scripts)}{head}")
 
 
 def add_a_framed_sign_in_page(build: Path, *, languages: AppLanguages = LANGUAGES) -> None:
-    """Write the framed sign-in page of each language, the chunk it names and a chunk its client
+    """Write the framed sign-in page of each language, the files it names and a chunk its client
     imports lazily, which the page names nowhere."""
     write_in(build, PRELOADED_CHUNK.removeprefix("/"), "export const preloaded = 1;\n")
+    write_in(build, ENVIRONMENT_FILE.removeprefix("/"), "export const env = {};\n")
     write_in(build, LAZY_CHUNK.removeprefix("/"), "export const lazy = 1;\n")
     for tag in languages.offered:
         write_in(build, f"{tag}/{FRAMED_STEM}.html", a_framed_sign_in_page(tag))
