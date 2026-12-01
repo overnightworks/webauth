@@ -11,11 +11,10 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import itertools
 import json
 import secrets
 import threading
-import urllib.parse
+import time
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field, fields, is_dataclass
 from functools import cache
@@ -26,9 +25,9 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from jwt.algorithms import RSAAlgorithm
 from pydantic import SecretStr
+from webauth_testing import ABSENT, FakeIssuer
 
 from tests.support.provider_metadata import (
-    ABSENT,
     OPENID_CONNECT_PATH,
 )
 from webauth.jwt_verification import KeySetFetch, MonotonicClock
@@ -220,20 +219,17 @@ ACCESS_TOKEN_NOW = 1_800_000_000
 ACCESS_TOKEN_LIFETIME_SECONDS = 300
 
 
-def an_access_token(
+def an_access_token_claims(
     *,
     issuer: str = REALM_ISSUER,
     client_id: str = APP_CLIENT_ID,
     subject: str = OPERATOR_SUBJECT,
     now: int = ACCESS_TOKEN_NOW,
-    key_id: str = "current-key",
-    key_name: str = "current",
     claims: dict[str, Any] | None = None,
-    header: dict[str, Any] | None = None,
-) -> str:
-    """An access token as Keycloak signs it for hal acting on `client_id`'s behalf:
-    an `at+jwt` living 300 seconds whose `azp` is hal and whose groups hold the
-    app's admin group; `claims` and `header` change or, with `ABSENT`, remove members."""
+) -> dict[str, Any]:
+    """The claims of an access token as Keycloak signs it for hal acting on `client_id`'s behalf:
+    living 300 seconds, with `azp` hal and the app's admin group; `claims` change or, with
+    `ABSENT`, remove members."""
     token_claims = {
         "iss": issuer,
         "aud": client_id,
@@ -244,10 +240,22 @@ def an_access_token(
         "jti": "access-token-1",
         "groups": ["/apps/x/admin"],
     }
+    return changed(token_claims, claims or {})
+
+
+def an_access_token(
+    *,
+    key_id: str = "current-key",
+    key_name: str = "current",
+    header: dict[str, Any] | None = None,
+    **claim_arguments: Any,
+) -> str:
+    """An `at+jwt` access token signed by `rsa_key(key_name)`; `header` changes or, with
+    `ABSENT`, removes members of its header. The other arguments are `an_access_token_claims`'s."""
     token_header = {"alg": "RS256", "kid": key_id, "typ": "at+jwt"}
     return jws(
         changed(token_header, header or {}),
-        changed(token_claims, claims or {}),
+        an_access_token_claims(**claim_arguments),
         rs256(rsa_key(key_name)),
     )
 
@@ -339,12 +347,6 @@ def token_endpoint_answer(status: int, document: dict[str, Any] | bytes) -> Toke
     return TokenEndpointAnswer(status, body)
 
 
-@dataclass(frozen=True)
-class _IssuedCode:
-    nonce: str
-    code_challenge: str
-
-
 GRANT_DEADLINE_SECONDS = 10.0
 
 
@@ -357,7 +359,7 @@ class GrantHeldUntilReleased:
         self._reached = threading.Event()
         self._released = threading.Event()
 
-    def __call__(self) -> None:
+    def __call__(self, _request: TokenRequest) -> None:
         self._reached.set()
         if not self._released.wait(self._deadline_seconds):
             raise TimeoutError("the held grant was never released")
@@ -371,105 +373,26 @@ class GrantHeldUntilReleased:
         self._released.set()
 
 
-@dataclass
-class FakeIssuer:
-    """An issuer's authorization and token endpoints that remember what they issued.
-
-    `authorize` plays the person signing in at the issuer: it reads the
-    authorization URL and answers the callback query with a fresh code bound
-    to the login's nonce and PKCE challenge. Called as the token endpoint, it
-    dispatches on `grant_type`; `before_exchange` runs before every grant, so
-    a test can hold two together.
-
-    The code exchange answers each code once, and only to the verifier of
-    that challenge, with the ID token `mint_id_token` makes for the nonce.
-    `code_answer_members` are the members besides `id_token` of its 200
-    answer: a refresh token, and an access token with its type as the canary
-    no store may hold. `ABSENT` removes a member.
-
-    The refresh grant answers a new access token and a new refresh token each
-    time, and keeps accepting every refresh token it issued (reuse allowed, as
-    in hal's realm); any other token, and every token after
-    `end_sso_session()`, is `invalid_grant`. `refresh_tokens` holds the
-    accepted ones, so a test can add a token without a login. The
-    `client_credentials` grant answers a new access token per post, with no
-    `expires_in` unless `workload_answer_members` adds one, or
-    `unauthorized_client` while `service_accounts_enabled` is false. The
-    refresh and workload grants' answers take `refresh_answer_members` and
-    `workload_answer_members` as the code exchange takes `code_answer_members`.
-    """
-
-    mint_id_token: Callable[[str], str]
-    requests: list[TokenRequest] = field(default_factory=list)
-    before_exchange: Callable[[], object] = lambda: None
-    code_answer_members: dict[str, Any] = field(
-        default_factory=lambda: {
-            "refresh_token": ISSUED_REFRESH_TOKEN,
-            "access_token": ISSUED_ACCESS_TOKEN_CANARY,
-            "token_type": "Bearer",
-        }
-    )
-    refresh_answer_members: dict[str, Any] = field(default_factory=dict)
-    workload_answer_members: dict[str, Any] = field(default_factory=dict)
-    service_accounts_enabled: bool = True
-    refresh_tokens: set[str] = field(default_factory=lambda: {ISSUED_REFRESH_TOKEN})
-    _codes: dict[str, _IssuedCode] = field(default_factory=dict)
-    _codes_lock: threading.Lock = field(default_factory=threading.Lock)
-    _minted: Iterator[int] = field(default_factory=lambda: itertools.count(2))
-
-    def authorize(self, authorization_url: str) -> str:
-        query = urllib.parse.parse_qs(urllib.parse.urlsplit(authorization_url).query)
-        code = secrets.token_urlsafe(32)
-        self._codes[code] = _IssuedCode(query["nonce"][0], query["code_challenge"][0])
-        return urllib.parse.urlencode({"state": query["state"][0], "code": code})
-
-    def end_sso_session(self) -> None:
-        self.refresh_tokens.clear()
-
-    def __call__(self, request: TokenRequest) -> TokenEndpointAnswer:
-        self.requests.append(request)
-        self.before_exchange()
-        match request.form["grant_type"]:
-            case "authorization_code":
-                return self._exchanged_code(request)
-            case "refresh_token":
-                return self._refreshed(request)
-            case "client_credentials":
-                return self._workload()
-        return token_endpoint_answer(400, {"error": "unsupported_grant_type"})
-
-    def _exchanged_code(self, request: TokenRequest) -> TokenEndpointAnswer:
-        with self._codes_lock:
-            issued = self._codes.pop(request.form["code"], None)
-        verifier = request.form["code_verifier"]
-        if issued is None or s256_code_challenge(verifier) != issued.code_challenge:
-            return token_endpoint_answer(400, {"error": "invalid_grant"})
-        refresh_token = self.code_answer_members.get("refresh_token")
-        if isinstance(refresh_token, str):
-            self.refresh_tokens.add(refresh_token)
-        return token_endpoint_answer(
-            200,
-            changed({"id_token": self.mint_id_token(issued.nonce)}, self.code_answer_members),
-        )
-
-    def _refreshed(self, request: TokenRequest) -> TokenEndpointAnswer:
-        if request.form["refresh_token"] not in self.refresh_tokens:
-            return token_endpoint_answer(400, {"error": "invalid_grant"})
-        number = next(self._minted)
-        rotated = f"refresh-token-rt-{number}"
-        self.refresh_tokens.add(rotated)
-        members = {
-            "access_token": f"access-token-at-{number}",
-            "token_type": "Bearer",
-            "refresh_token": rotated,
-        }
-        return token_endpoint_answer(200, changed(members, self.refresh_answer_members))
-
-    def _workload(self) -> TokenEndpointAnswer:
-        if not self.service_accounts_enabled:
-            return token_endpoint_answer(400, {"error": "unauthorized_client"})
-        members = {"access_token": f"workload-token-{next(self._minted)}", "token_type": "Bearer"}
-        return token_endpoint_answer(200, changed(members, self.workload_answer_members))
+def a_fake_issuer(
+    *,
+    subject: str = ISSUED_SUBJECT,
+    issuer: str = REALM_ISSUER,
+    client_id: str = APP_CLIENT_ID,
+    clock: Callable[[], float] = time.time,
+    **knobs: Any,
+) -> FakeIssuer:
+    """A `FakeIssuer` of webauth's scenario: the code exchange answers the canary access token
+    and the refresh token `ISSUED_REFRESH_TOKEN`, which already belongs to `subject`, so an
+    arrangement that seeds a session without a sign-in can refresh it. `knobs` set attributes."""
+    fake = FakeIssuer(issuer=issuer, client_id=client_id, clock=clock)
+    fake.code_answer_members = {
+        "refresh_token": ISSUED_REFRESH_TOKEN,
+        "access_token": ISSUED_ACCESS_TOKEN_CANARY,
+    }
+    fake.refresh_tokens[ISSUED_REFRESH_TOKEN] = subject
+    for name, value in knobs.items():
+        setattr(fake, name, value)
+    return fake
 
 
 def s256_code_challenge(code_verifier: str) -> str:

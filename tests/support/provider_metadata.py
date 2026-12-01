@@ -5,8 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-ABSENT = object()
-"""A member change that removes the member instead of setting it."""
+from webauth_testing import ABSENT
 
 OPENID_CONNECT_PATH = "/protocol/openid-connect"
 METADATA_LIMIT_BYTES = 64 * 1024

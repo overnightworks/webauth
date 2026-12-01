@@ -1,0 +1,227 @@
+"""The fake issuer: an OpenID Connect issuer's key set and token endpoint, in process."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import itertools
+import json
+import secrets
+import threading
+import time
+import urllib.parse
+from collections import defaultdict
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import Final
+
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
+from jwt.algorithms import RSAAlgorithm
+
+from webauth.https_client import ExchangeFailure, KeySetFetchError
+from webauth.oidc import TokenEndpointAnswer, TokenEndpointError, TokenRequest
+
+ABSENT: Final = object()
+"""As a member's value it removes that member."""
+
+_KEY_ID = "webauth-testing-key"
+_ID_TOKEN_LIFETIME_SECONDS = 300
+_ACCESS_TOKEN_LIFETIME_SECONDS = 300
+_LOGOUT_TOKEN_LIFETIME_SECONDS = 60
+_BACKCHANNEL_LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout"
+
+
+@dataclass(frozen=True)
+class _IssuedCode:
+    subject: str
+    nonce: str
+    code_challenge: str
+
+
+def _changed(base: Mapping[str, object], changes: Mapping[str, object]) -> dict[str, object]:
+    merged = {**base, **changes}
+    return {name: value for name, value in merged.items() if value is not ABSENT}
+
+
+def _segment(value: Mapping[str, object]) -> str:
+    return base64.urlsafe_b64encode(json.dumps(value).encode()).rstrip(b"=").decode()
+
+
+def _s256_code_challenge(code_verifier: str) -> str:
+    digest = hashlib.sha256(code_verifier.encode()).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
+
+
+def _answer(status: int, members: Mapping[str, object]) -> TokenEndpointAnswer:
+    return TokenEndpointAnswer(status, json.dumps(members).encode())
+
+
+def _refusal(error: str) -> TokenEndpointAnswer:
+    return _answer(400, {"error": error})
+
+
+class FakeIssuer:
+    """An issuer's key set and token endpoint, with the person who signs in at it.
+
+    The issuer has an RS256 key of its own, generated at construction, and signs every
+    token with it. Its answers read the injected `clock`, so a host passes the clock its
+    relying party runs on.
+    """
+
+    def __init__(
+        self,
+        *,
+        issuer: str,
+        client_id: str,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
+        self._issuer = issuer
+        self._client_id = client_id
+        self._clock = clock
+        self._key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        self._key_set = json.dumps({"keys": [self._public_jwk()]}).encode()
+        self._codes: dict[str, _IssuedCode] = {}
+        self._codes_lock = threading.Lock()
+        self._serial = itertools.count(1)
+        self.requests: list[TokenRequest] = []
+        self.key_set_fetches: list[str] = []
+        self.issued_id_tokens: list[str] = []
+        self.refresh_tokens: dict[str, str] = {}
+        self.subject_claims: dict[str, dict[str, object]] = defaultdict(dict)
+        self.code_answer_members: dict[str, object] = {}
+        self.refresh_answer_members: dict[str, object] = {}
+        self.workload_answer_members: dict[str, object] = {}
+        self.service_accounts_enabled = True
+        self.token_endpoint_down = False
+        self.key_set_down = False
+        self.before_exchange: Callable[[TokenRequest], object] = lambda _request: None
+
+    def _public_jwk(self) -> dict[str, object]:
+        jwk = RSAAlgorithm.to_jwk(self._key.public_key(), as_dict=True)
+        return {**jwk, "kid": _KEY_ID, "alg": "RS256", "use": "sig"}
+
+    def _opaque_token(self, kind: str) -> str:
+        return f"{kind}-{next(self._serial)}"
+
+    def fetch_key_set(self, url: str) -> bytes:
+        self.key_set_fetches.append(url)
+        if self.key_set_down:
+            raise KeySetFetchError(ExchangeFailure.UNREACHABLE.value, ExchangeFailure.UNREACHABLE)
+        return self._key_set
+
+    def sign(
+        self, claims: Mapping[str, object], *, header: Mapping[str, object] | None = None
+    ) -> str:
+        token_header = _changed({"alg": "RS256", "kid": _KEY_ID, "typ": "JWT"}, header or {})
+        signing_input = f"{_segment(token_header)}.{_segment(claims)}"
+        signature = self._key.sign(signing_input.encode(), padding.PKCS1v15(), hashes.SHA256())
+        return f"{signing_input}.{base64.urlsafe_b64encode(signature).rstrip(b'=').decode()}"
+
+    def authorize(
+        self,
+        authorization_url: str,
+        *,
+        subject: str,
+        claims: Mapping[str, object] | None = None,
+    ) -> str:
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(authorization_url).query)
+        if claims is not None:
+            self.subject_claims[subject] = dict(claims)
+        code = secrets.token_urlsafe(32)
+        with self._codes_lock:
+            self._codes[code] = _IssuedCode(subject, query["nonce"][0], query["code_challenge"][0])
+        return urllib.parse.urlencode(
+            {"state": query["state"][0], "code": code, "iss": self._issuer}
+        )
+
+    def end_sso_session(self) -> None:
+        self.refresh_tokens.clear()
+
+    def logout_token(self, subject: str) -> str:
+        issued_at = int(self._clock())
+        claims = {
+            "iss": self._issuer,
+            "aud": self._client_id,
+            "sub": subject,
+            "iat": issued_at,
+            "exp": issued_at + _LOGOUT_TOKEN_LIFETIME_SECONDS,
+            "jti": secrets.token_urlsafe(12),
+            "events": {_BACKCHANNEL_LOGOUT_EVENT: {}},
+        }
+        return self.sign(claims, header={"typ": "logout+jwt"})
+
+    def post_token_request(self, request: TokenRequest) -> TokenEndpointAnswer:
+        self.requests.append(request)
+        if self.token_endpoint_down:
+            raise TokenEndpointError(ExchangeFailure.UNREACHABLE.value, ExchangeFailure.UNREACHABLE)
+        self.before_exchange(request)
+        match request.form["grant_type"]:
+            case "authorization_code":
+                return self._exchanged_code(request)
+            case "refresh_token":
+                return self._refreshed(request)
+            case "client_credentials":
+                return self._workload()
+        return _refusal("unsupported_grant_type")
+
+    def _id_token(self, subject: str, **protocol_members: object) -> str:
+        issued_at = int(self._clock())
+        protocol_claims = {
+            "iss": self._issuer,
+            "aud": self._client_id,
+            "sub": subject,
+            **protocol_members,
+            "iat": issued_at,
+            "exp": issued_at + _ID_TOKEN_LIFETIME_SECONDS,
+        }
+        return self.sign(_changed(protocol_claims, self.subject_claims.get(subject, {})))
+
+    def _answer_of_a_grant_that_issues_tokens(
+        self, subject: str, id_token: str, answer_members: Mapping[str, object]
+    ) -> TokenEndpointAnswer:
+        members = _changed(
+            {
+                "id_token": id_token,
+                "access_token": self._opaque_token("access-token"),
+                "token_type": "Bearer",
+                "refresh_token": self._opaque_token("refresh-token"),
+            },
+            answer_members,
+        )
+        id_token, refresh_token = members.get("id_token"), members.get("refresh_token")
+        if isinstance(id_token, str):
+            self.issued_id_tokens.append(id_token)
+        if isinstance(refresh_token, str):
+            self.refresh_tokens[refresh_token] = subject
+        return _answer(200, members)
+
+    def _exchanged_code(self, request: TokenRequest) -> TokenEndpointAnswer:
+        with self._codes_lock:
+            issued = self._codes.pop(request.form.get("code", ""), None)
+        verifier = request.form.get("code_verifier", "")
+        if issued is None or _s256_code_challenge(verifier) != issued.code_challenge:
+            return _refusal("invalid_grant")
+        return self._answer_of_a_grant_that_issues_tokens(
+            issued.subject,
+            self._id_token(issued.subject, nonce=issued.nonce),
+            self.code_answer_members,
+        )
+
+    def _refreshed(self, request: TokenRequest) -> TokenEndpointAnswer:
+        subject = self.refresh_tokens.get(request.form.get("refresh_token", ""))
+        if subject is None:
+            return _refusal("invalid_grant")
+        return self._answer_of_a_grant_that_issues_tokens(
+            subject, self._id_token(subject), self.refresh_answer_members
+        )
+
+    def _workload(self) -> TokenEndpointAnswer:
+        if not self.service_accounts_enabled:
+            return _refusal("unauthorized_client")
+        members = {
+            "access_token": self._opaque_token("access-token"),
+            "token_type": "Bearer",
+            "expires_in": _ACCESS_TOKEN_LIFETIME_SECONDS,
+        }
+        return _answer(200, _changed(members, self.workload_answer_members))

@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 import pytest
 from fastapi import Depends, FastAPI, HTTPException
 from starlette.testclient import TestClient
+from webauth_testing import ABSENT
 
 from tests.support.account_arrangement import FakeUser
 from tests.support.gate_arrangement import (
@@ -41,7 +42,6 @@ from tests.support.gate_arrangement import (
 )
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.oidc_arrangement import (
-    ABSENT,
     ACCESS_TOKEN_NOW,
     APP_CLIENT_ID,
     OPERATOR_SUBJECT,

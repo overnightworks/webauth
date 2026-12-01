@@ -17,18 +17,21 @@ from dataclasses import dataclass, replace
 from datetime import timedelta
 
 import pytest
+from webauth_testing import ABSENT
 
 from tests.support.account_arrangement import FakeUser
 from tests.support.oidc_arrangement import (
-    ABSENT,
     ISSUED_ACCESS_TOKEN_CANARY,
     ISSUED_REFRESH_TOKEN,
     FakeClock,
     a_token_of_length,
+    an_id_token_claims,
     assert_holds_only_the_refresh_token,
 )
 from tests.support.oidc_login_host import (
     ADMIN_GROUP,
+    BOUND_ISSUER,
+    CLIENT_ID,
     LEGACY_ADMIN,
     LOGIN_GROUP,
     NOW,
@@ -40,7 +43,6 @@ from tests.support.oidc_login_host import (
     UsersWithSnapshotsAndNoUniqueUsernames,
     a_client_config,
     after_signing_in,
-    an_id_token,
     an_oidc_host,
     hint_of,
     is_cleared,
@@ -62,10 +64,8 @@ from webauth.cookies import (
     _sign_pending_login,
     _verify_pending_login,
 )
-from webauth.https_client import ExchangeFailure
 from webauth.oidc import (
     PENDING_LOGIN_MAX_AGE_SECONDS,
-    TokenEndpointError,
 )
 from webauth.ports import AccountEventKind
 
@@ -109,19 +109,15 @@ def test_a_start_sets_one_lax_http_only_pending_cookie_and_answers_the_issuer_ur
 def test_a_start_redirects_to_the_issuers_sign_in_page_and_reaches_no_issuer_endpoint() -> None:
     """APP-24, APP-25: the start route redirects to the issuer's page, asking the issuer nothing."""
     host = an_oidc_host()
-
-    def unreachable() -> None:
-        raise OSError("the issuer is down")
-
-    host.issuer.before_exchange = unreachable
-    host.key_set.before_answer = unreachable
+    host.issuer.token_endpoint_down = True
+    host.issuer.key_set_down = True
 
     response = host.client.get(START_PATH)
 
     assert response.status_code == 303
     assert response.headers["location"].startswith(a_client_config().authorization_endpoint + "?")
     assert host.issuer.requests == []
-    assert host.key_set.fetched_urls == []
+    assert host.issuer.key_set_fetches == []
 
 
 def test_an_admitted_callback_signs_the_browser_in_with_the_configured_cookies() -> None:
@@ -245,16 +241,22 @@ def test_the_callback_hands_the_browser_no_id_token_and_each_login_replaces_the_
 
 def test_an_id_token_of_the_verifiers_longest_length_is_stored_and_sent_whole() -> None:
     host = an_oidc_host()
-    host.issuer.mint_id_token = lambda nonce: a_token_of_length(
-        8 * 1024,
-        lambda header_padding, groups_padding: an_id_token(
-            nonce,
-            host.wall_clock,
-            [str(LOGIN_GROUP), groups_padding],
-            header_padding,
-        ),
-    )
-    host.callback(host.sign_in_at_issuer())
+    authorization_url = host.start()
+    [nonce] = urllib.parse.parse_qs(urllib.parse.urlsplit(authorization_url).query)["nonce"]
+
+    def id_token_of(header_padding: str, groups_padding: str) -> str:
+        claims = an_id_token_claims(
+            int(host.wall_clock()),
+            issuer=BOUND_ISSUER,
+            audience=CLIENT_ID,
+            subject=SUBJECT,
+            nonce=nonce,
+            groups=[str(LOGIN_GROUP), groups_padding],
+        )
+        return host.issuer.sign(claims, header={"padding": header_padding or ABSENT})
+
+    host.issuer.code_answer_members["id_token"] = a_token_of_length(8 * 1024, id_token_of)
+    host.callback(host.issuer.authorize(authorization_url, subject=SUBJECT))
     [stored] = stored_id_tokens(host)
 
     response = post_logout(host, SAME_ORIGIN_FORM)
@@ -348,11 +350,7 @@ def test_a_callback_with_an_unreachable_issuer_stops_at_the_refusal() -> None:
     """APP-24: the browser reached the issuer, the app's token exchange cannot."""
     host = an_oidc_host()
     query = host.sign_in_at_issuer()
-
-    def unreachable() -> None:
-        raise TokenEndpointError("the issuer is down", ExchangeFailure.UNREACHABLE)
-
-    host.issuer.before_exchange = unreachable
+    host.issuer.token_endpoint_down = True
 
     response = host.callback(query)
 
@@ -406,20 +404,16 @@ def test_a_callback_signs_in_a_person_whose_stored_account_is_marked_disabled() 
 def test_a_signed_in_person_keeps_working_while_the_issuer_is_unreachable() -> None:
     """APP-23: an open session is admitted from the app's own store, asking the issuer nothing."""
     host = after_signing_in(an_oidc_host())
-
-    def unreachable() -> None:
-        raise OSError("the issuer is down")
-
-    host.issuer.before_exchange = unreachable
-    host.key_set.before_answer = unreachable
+    host.issuer.token_endpoint_down = True
+    host.issuer.key_set_down = True
     exchanges_before = len(host.issuer.requests)
-    fetches_before = len(host.key_set.fetched_urls)
+    fetches_before = len(host.issuer.key_set_fetches)
 
     response = host.client.get("/me")
 
     assert response.status_code == 200
     assert len(host.issuer.requests) == exchanges_before
-    assert len(host.key_set.fetched_urls) == fetches_before
+    assert len(host.issuer.key_set_fetches) == fetches_before
 
 
 def test_a_callback_demotes_a_legacy_admin_without_the_admin_group() -> None:
@@ -710,7 +704,8 @@ def test_a_concurrent_replay_of_one_callback_signs_in_exactly_once() -> None:
     host = an_oidc_host()
     query = host.sign_in_at_issuer()
     cookie = host.pending_cookie(query)
-    host.issuer.before_exchange = threading.Barrier(2, timeout=10).wait
+    barrier = threading.Barrier(2, timeout=10)
+    host.issuer.before_exchange = lambda _request: barrier.wait()
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         responses = list(pool.map(lambda _: host.callback(query, cookie=cookie), range(2)))

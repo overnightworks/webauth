@@ -17,9 +17,9 @@ from typing import Any
 
 import pytest
 from pydantic import SecretStr
+from webauth_testing import ABSENT
 
 from tests.support.oidc_arrangement import (
-    ABSENT,
     ACCESS_TOKEN_LEEWAY_SECONDS,
     ACCESS_TOKEN_NOW,
     APP_CLIENT_ID,

@@ -16,12 +16,12 @@ from typing import Any
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from webauth_testing import ABSENT
 
 from tests.support.jwt_issuer import (
     IssuerScenario,
 )
 from tests.support.oidc_arrangement import (
-    ABSENT,
     ACCESS_TOKEN_LEEWAY_SECONDS,
     APP_CLIENT_ID,
     REALM_ISSUER,

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from webauth_testing import ABSENT
 
 from tests.support.jwt_issuer import (
     KEY_SET_TTL_SECONDS,
@@ -14,7 +15,6 @@ from tests.support.jwt_issuer import (
     token_without_kid,
 )
 from tests.support.oidc_arrangement import (
-    ABSENT,
     key_set_document,
     public_jwk,
     rs256,

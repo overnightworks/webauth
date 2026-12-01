@@ -13,6 +13,7 @@ from httpx import Response as HttpxResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import PlainTextResponse
 from starlette.routing import Host, Route, Router
+from webauth_testing import ABSENT, FakeIssuer
 
 from tests.support.account_arrangement import FakeUser, WriteLockInMemory
 from tests.support.client_address_arrangement import TRUSTED_PROXIES
@@ -20,10 +21,8 @@ from tests.support.full_stack_arrangement import HEADERS_POLICY
 from tests.support.gate_arrangement import HAL_ONLY, PERSON_PATHS, a_resource
 from tests.support.oidc_arrangement import (
     FakeClock,
-    FakeIssuer,
-    FakeKeySetEndpoint,
-    a_key_set_endpoint,
-    an_access_token,
+    a_fake_issuer,
+    an_access_token_claims,
     an_issuer_called_through,
 )
 from tests.support.oidc_login_host import (
@@ -41,7 +40,7 @@ from tests.support.oidc_login_host import (
     TransactionKind,
     UsersWithSnapshots,
     a_client_config,
-    an_id_token,
+    the_claims_of_a_sign_in,
 )
 from tests.support.request_line_arrangement import FORWARDED_CLIENT, TRUSTED_PEER
 from tests.support.session_store_arrangement import (
@@ -95,7 +94,7 @@ class HostWorld:
     """What stands behind a host: its stores, its issuer and what its routes recorded."""
 
     issuer: FakeIssuer
-    key_set: FakeKeySetEndpoint
+    groups_claim: object
     wall_clock: FakeClock
     config: WebAuthConfig
     accounts: UsersWithSnapshots
@@ -105,6 +104,14 @@ class HostWorld:
     routes_ran: list[str] = field(default_factory=list)
     socket_outcomes: list[AuthenticatedUser | ConnectionRefusal] = field(default_factory=list)
     session_ids: list[str | None] = field(default_factory=list)
+
+    def sign_in_at_issuer(self, authorization_url: str) -> str:
+        """Sign in at the issuer as `SUBJECT` with the world's groups claim; the callback query."""
+        return self.issuer.authorize(
+            authorization_url,
+            subject=SUBJECT,
+            claims=the_claims_of_a_sign_in(self.groups_claim, ABSENT),
+        )
 
     def signed_cookie(self) -> dict[str, str]:
         """The Cookie header of the stored session `a_stored_session` seeds."""
@@ -135,10 +142,10 @@ def a_host_world(
         strict=False,
     )
     return HostWorld(
-        issuer=FakeIssuer(
-            mint_id_token=lambda nonce: an_id_token(nonce, wall_clock, groups_claim),
+        issuer=a_fake_issuer(
+            subject=SUBJECT, issuer=BOUND_ISSUER, client_id=CLIENT_ID, clock=wall_clock
         ),
-        key_set=a_key_set_endpoint("issuer"),
+        groups_claim=groups_claim,
         wall_clock=wall_clock,
         config=a_web_auth_config(wall_clock=wall_clock),
         accounts=accounts,
@@ -188,7 +195,9 @@ def an_oidc_sign_in(world: HostWorld, **changes: object) -> OidcSignIn:
             logout_page_text=lambda _request: LOGOUT_PAGE_TEXT,
             ui_language=lambda _request: None,
         ),
-        issuer_calls=an_issuer_called_through(world.issuer, world.key_set),
+        issuer_calls=an_issuer_called_through(
+            world.issuer.post_token_request, world.issuer.fetch_key_set
+        ),
     )
     return replace(oidc, **changes)
 
@@ -289,15 +298,14 @@ def a_resource_and_person_paths() -> Callable[[WebAuth], BearerGate]:
     return bearer_of
 
 
-def a_member_token() -> str:
-    return an_access_token(
+def a_member_token(world: HostWorld) -> str:
+    claims = an_access_token_claims(
         issuer=BOUND_ISSUER,
         client_id=CLIENT_ID,
-        key_id="issuer-key",
-        key_name="issuer",
         subject=SUBJECT,
         claims={"groups": [str(LOGIN_GROUP)]},
     )
+    return world.issuer.sign(claims, header={"typ": "at+jwt"})
 
 
 def a_client_of(
@@ -324,7 +332,7 @@ class ComposedHost:
     def sign_in(self, headers: dict[str, str] | None = None) -> HttpxResponse:
         """Sign in at the issuer after a start; the callback's answer."""
         started = self.client.get(START_PATH, headers=headers)
-        query = self.world.issuer.authorize(started.headers["location"])
+        query = self.world.sign_in_at_issuer(started.headers["location"])
         return self.client.get(f"{CALLBACK_PATH}?{query}", headers=headers)
 
 

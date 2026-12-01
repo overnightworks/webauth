@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from pydantic import SecretStr
+from webauth_testing import ABSENT
 
 from tests.support.current_groups_arrangement import (
     GROUPS,
@@ -14,6 +15,7 @@ from tests.support.current_groups_arrangement import (
     ROTATIONS,
     SESSION_ENDED,
     SESSION_ID,
+    SESSION_SUBJECT,
     SHAPES,
     SIGN_IN_AGAIN,
     STORED_ID_TOKEN,
@@ -23,17 +25,12 @@ from tests.support.current_groups_arrangement import (
     unreadable_id_token_of,
 )
 from tests.support.oidc_arrangement import (
-    ABSENT,
     APP_CLIENT_ID,
     ISSUED_REFRESH_TOKEN,
     REALM_ISSUER,
-    FakeKeySetEndpoint,
     FakeTokenEndpoint,
+    a_fake_issuer,
     a_realm_client_config,
-    a_relying_party,
-    jws,
-    rs256,
-    rsa_key,
     segment,
     token_endpoint_answer,
 )
@@ -44,7 +41,6 @@ from tests.support.webauth_arrangement import (
     SESSION_IDLE_SECONDS,
 )
 from webauth.admission import AppRole, app_role
-from webauth.https_client import KeySetFetchError
 from webauth.oidc import OidcRefusalReason, TokenEndpointError
 from webauth.oidc_login import (
     AccessTokenRefusal,
@@ -66,8 +62,8 @@ class TestTheGroupsReturned:
     def test_a_missing_groups_claim_is_no_membership(self) -> None:
         """GROUPS-05: a missing groups claim answers `()`, which `app_role` does not admit."""
 
-        arrangement = an_arrangement(answer=False)
-        arrangement.answer_with_id_token(groups=ABSENT)
+        arrangement = an_arrangement()
+        arrangement.answer_with_claims(groups=ABSENT)
 
         outcome = arrangement.current_groups(arrangement.sessions.in_transaction)
 
@@ -89,8 +85,8 @@ class TestTheGroupsReturned:
         """GROUPS-12: `app_role` admits a member of the login group or of a subgroup, not a group
         named alike."""
 
-        arrangement = an_arrangement(answer=False)
-        arrangement.answer_with_id_token(groups=[group])
+        arrangement = an_arrangement()
+        arrangement.answer_with_claims(groups=[group])
 
         outcome = arrangement.current_groups(arrangement.sessions.in_transaction)
 
@@ -106,8 +102,8 @@ class TestTheGroupsReturned:
         """GROUPS-08, GROUPS-22: a groups claim that is no list of strings is refused as an issuer
         failure, never `()`."""
 
-        arrangement = an_arrangement(answer=False)
-        arrangement.answer_with_id_token(groups=groups)
+        arrangement = an_arrangement()
+        arrangement.answer_with_claims(groups=groups)
 
         outcome = arrangement.current_groups(arrangement.sessions.in_transaction)
 
@@ -122,7 +118,7 @@ class TestTheGroupsReturned:
         provider = arrangement.sessions.in_transaction
 
         first = arrangement.current_groups(provider)
-        arrangement.answer_with_id_token(groups=["/apps/notes"])
+        arrangement.answer_with_claims(groups=["/apps/notes"])
         second = arrangement.current_groups(provider)
 
         assert (first, second) == (tuple(GROUPS), ("/apps/notes",))
@@ -229,13 +225,13 @@ class TestTheNewIdTokenIsVerified:
         GROUPS-23: each failed claim of the new ID token is refused with its reason, and the
         rotation is stored."""
 
-        arrangement = an_arrangement(answer=False)
-        arrangement.answer_with_id_token(**changes)
+        arrangement = an_arrangement()
+        arrangement.answer_with_claims(**changes)
 
         outcome = arrangement.current_groups(provider_of(arrangement.sessions))
 
         assert an_issuer_reason(outcome) is reason
-        assert arrangement.stored_refresh_token in arrangement.issuer.refresh_tokens - {
+        assert arrangement.stored_refresh_token in arrangement.issuer.refresh_tokens.keys() - {
             ISSUED_REFRESH_TOKEN
         }
 
@@ -243,16 +239,14 @@ class TestTheNewIdTokenIsVerified:
         """GROUPS-08: a new ID token signed by another key is refused."""
 
         arrangement = an_arrangement()
-        forged = jws(
-            {"alg": "RS256", "kid": "current-key", "typ": "JWT"},
+        forged = a_fake_issuer().sign(
             {
                 "iss": REALM_ISSUER,
                 "aud": APP_CLIENT_ID,
-                "sub": "user-1",
+                "sub": SESSION_SUBJECT,
                 "exp": 4_000_000_000,
                 "iat": int(arrangement.clock.now),
-            },
-            rs256(rsa_key("forger")),
+            }
         )
         arrangement.issuer.refresh_answer_members["id_token"] = forged
 
@@ -265,16 +259,15 @@ class TestTheNewIdTokenIsVerified:
 
         arrangement = an_arrangement()
         now = int(arrangement.clock.now)
-        other = jws(
-            {"alg": "HS256", "kid": "current-key", "typ": "JWT"},
+        other = arrangement.issuer.sign(
             {
                 "iss": REALM_ISSUER,
                 "aud": APP_CLIENT_ID,
-                "sub": "user-1",
+                "sub": SESSION_SUBJECT,
                 "exp": now + 300,
                 "iat": now,
             },
-            rs256(rsa_key("current")),
+            header={"alg": "HS256"},
         )
         arrangement.issuer.refresh_answer_members["id_token"] = other
 
@@ -288,11 +281,7 @@ class TestTheNewIdTokenIsVerified:
 
         arrangement = an_arrangement()
 
-        arrangement.relying_party = a_relying_party(
-            post_token_request=arrangement.issuer,
-            fetch_key_set=FakeKeySetEndpoint(KeySetFetchError("the issuer is down")),
-            wall_clock=arrangement.clock,
-        )
+        arrangement.issuer.key_set_down = True
 
         outcome = arrangement.current_groups(arrangement.sessions.in_transaction)
 
@@ -302,8 +291,8 @@ class TestTheNewIdTokenIsVerified:
     def test_a_token_longer_than_the_verifier_reads_is_refused(self) -> None:
         """GROUPS-08: a new ID token longer than the verifier reads is refused."""
 
-        arrangement = an_arrangement(answer=False)
-        arrangement.answer_with_id_token(padding="p" * 9000)
+        arrangement = an_arrangement()
+        arrangement.answer_with_claims(padding="p" * 9000)
 
         outcome = arrangement.current_groups(arrangement.sessions.in_transaction)
 
@@ -322,33 +311,33 @@ class TestFreshness:
     def test_an_iat_within_the_leeway_of_the_grants_start_holds(self, age: int) -> None:
         """GROUPS-20: an `iat` up to the leeway older than the grant's start holds."""
 
-        arrangement = an_arrangement(answer=False)
-        arrangement.answer_with_id_token(iat=int(arrangement.clock.now) - age)
+        arrangement = an_arrangement()
+        arrangement.answer_with_claims(iat=int(arrangement.clock.now) - age)
 
         assert arrangement.current_groups(arrangement.sessions.in_transaction) == tuple(GROUPS)
 
     def test_an_exp_within_the_leeway_still_holds(self) -> None:
         """GROUPS-17, GROUPS-20: an `exp` that passed within the leeway still holds."""
 
-        arrangement = an_arrangement(answer=False)
-        arrangement.answer_with_id_token(exp=int(arrangement.clock.now) - LEEWAY + 1)
+        arrangement = an_arrangement()
+        arrangement.answer_with_claims(exp=int(arrangement.clock.now) - LEEWAY + 1)
 
         assert arrangement.current_groups(arrangement.sessions.in_transaction) == tuple(GROUPS)
 
     def test_a_fractional_start_is_judged_by_its_whole_second(self) -> None:
         """GROUPS-20: the grant's start is judged by its whole second."""
 
-        arrangement = an_arrangement(answer=False, clock_now=FIXED_INSTANT.timestamp() + 0.9)
-        arrangement.answer_with_id_token(iat=int(arrangement.clock.now) - LEEWAY)
+        arrangement = an_arrangement(clock_now=FIXED_INSTANT.timestamp() + 0.9)
+        arrangement.answer_with_claims(iat=int(arrangement.clock.now) - LEEWAY)
 
         assert arrangement.current_groups(arrangement.sessions.in_transaction) == tuple(GROUPS)
 
     def test_a_grant_longer_than_the_leeway_does_not_age_the_token(self) -> None:
         """GROUPS-20: freshness is judged against the grant's start, not its end."""
 
-        arrangement = an_arrangement(answer=False)
-        arrangement.answer_with_id_token()
-        arrangement.issuer.before_exchange = lambda: setattr(
+        arrangement = an_arrangement()
+        arrangement.answer_with_claims(iat=int(arrangement.clock.now))
+        arrangement.issuer.before_exchange = lambda _request: setattr(
             arrangement.clock,
             "now",
             arrangement.clock.now + LEEWAY + 1,
@@ -361,8 +350,8 @@ class TestFreshness:
         """GROUPS-08, GROUPS-20: without leeway the `iat` must be the grant's second, else the
         token is stale."""
 
-        arrangement = an_arrangement(answer=False, leeway_seconds=0)
-        arrangement.answer_with_id_token(iat=int(arrangement.clock.now) - age)
+        arrangement = an_arrangement(leeway_seconds=0)
+        arrangement.answer_with_claims(iat=int(arrangement.clock.now) - age)
 
         outcome = arrangement.current_groups(arrangement.sessions.in_transaction)
 
@@ -385,11 +374,8 @@ class TestTheReply:
         """GROUPS-08, GROUPS-21, GROUPS-23: a reply without an ID token is an issuer failure, never
         `()`, and the rotation is stored."""
 
-        arrangement = an_arrangement(answer=False)
-        arrangement.issuer.refresh_answer_members = {
-            **rotation,
-            **({} if id_token is ABSENT else {"id_token": id_token}),
-        }
+        arrangement = an_arrangement()
+        arrangement.issuer.refresh_answer_members = {**rotation, "id_token": id_token}
 
         outcome = arrangement.current_groups(arrangement.sessions.in_transaction)
 
@@ -397,7 +383,7 @@ class TestTheReply:
         if "refresh_token" in rotation:
             assert arrangement.stored_refresh_token == ISSUED_REFRESH_TOKEN
         else:
-            assert arrangement.stored_refresh_token in arrangement.issuer.refresh_tokens - {
+            assert arrangement.stored_refresh_token in arrangement.issuer.refresh_tokens.keys() - {
                 ISSUED_REFRESH_TOKEN
             }
 

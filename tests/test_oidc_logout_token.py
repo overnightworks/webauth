@@ -8,9 +8,9 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from webauth_testing import ABSENT
 
 from tests.support.oidc_arrangement import (
-    ABSENT,
     ACCESS_TOKEN_LEEWAY_SECONDS,
     ACCESS_TOKEN_NOW,
     APP_CLIENT_ID,

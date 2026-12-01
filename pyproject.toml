@@ -44,6 +44,7 @@ dev = [
     "pyright>=1.1.414,<2",
     "deptry==0.25.1",
     "overnightworks-logline",
+    "overnightworks-webauth-testing",
     "opentelemetry-api>=1.30,<2",
 ]
 ceilings = [
@@ -54,8 +55,12 @@ e2e = [
     "uvicorn[standard]==0.41.0",
 ]
 
+[tool.uv.workspace]
+members = ["packages/testing"]
+
 [tool.uv.sources]
 overnightworks-logline = { git = "https://github.com/overnightworks/logline", tag = "v1.11.0", group = "dev" }
+overnightworks-webauth-testing = { workspace = true }
 
 [project.urls]
 Repository = "https://github.com/overnightworks/webauth"
@@ -71,7 +76,7 @@ version = {attr = "webauth.__version__"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["webauth*"]
+include = ["webauth", "webauth.*"]
 
 [tool.ruff]
 target-version = "py314"
@@ -86,7 +91,7 @@ select = ["E", "F", "W", "I", "B", "UP"]
 extend-immutable-calls = ["fastapi.Depends"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "packages/testing/tests"]
 addopts = "--import-mode=importlib --durations=0 --durations-min=1"
 pythonpath = ["."]
 
@@ -105,6 +110,8 @@ DEP002 = ["redis"]
 include = [
     "src/webauth",
     "tests",
+    "packages/testing/src",
+    "packages/testing/tests",
 ]
 pythonVersion = "3.14"
 

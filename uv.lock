@@ -2,6 +2,12 @@ version = 1
 revision = 5
 requires-python = ">=3.14"
 
+[manifest]
+members = [
+    "overnightworks-webauth",
+    "overnightworks-webauth-testing",
+]
+
 [[package]]
 name = "alembic"
 version = "1.20.1"
@@ -692,6 +698,7 @@ dev = [
     { name = "httpx" },
     { name = "opentelemetry-api" },
     { name = "overnightworks-logline" },
+    { name = "overnightworks-webauth-testing" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pyright" },
     { name = "pytest" },
@@ -729,6 +736,7 @@ dev = [
     { name = "httpx", specifier = ">=0.27,<1" },
     { name = "opentelemetry-api", specifier = ">=1.30,<2" },
     { name = "overnightworks-logline", git = "https://github.com/overnightworks/logline?tag=v1.11.0" },
+    { name = "overnightworks-webauth-testing", editable = "packages/testing" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2,<4" },
     { name = "pyright", specifier = ">=1.1.414,<2" },
     { name = "pytest", specifier = ">=7.4,<10" },
@@ -740,6 +748,22 @@ dev = [
 e2e = [
     { name = "playwright", specifier = "==1.62.0" },
     { name = "uvicorn", extras = ["standard"], specifier = "==0.41.0" },
+]
+
+[[package]]
+name = "overnightworks-webauth-testing"
+source = { editable = "packages/testing" }
+dependencies = [
+    { name = "cryptography" },
+    { name = "overnightworks-webauth" },
+    { name = "pyjwt", extra = ["crypto"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "cryptography" },
+    { name = "overnightworks-webauth", editable = "." },
+    { name = "pyjwt", extras = ["crypto"] },
 ]
 
 [[package]]

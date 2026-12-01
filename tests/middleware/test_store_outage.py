@@ -14,14 +14,10 @@ from starlette.responses import StreamingResponse
 
 from tests.support.gate_arrangement import bearing
 from tests.support.log_records import fields_of
-from tests.support.oidc_arrangement import a_logout_token
 from tests.support.oidc_login_host import (
     BACKCHANNEL_LOGOUT_PATH,
-    BOUND_ISSUER,
     CALLBACK_PATH,
-    CLIENT_ID,
     LOGOUT_PATH,
-    NOW,
     SAME_ORIGIN_FORM,
     START_PATH,
     SUBJECT,
@@ -193,7 +189,7 @@ def a_bearer_person_path(failure: Exception, *, raising: bool) -> tuple[HostWorl
     world = a_signed_in_world()
     host = the_host_driven(a_host(world, gate=the_gate()), raising=raising)
     world.sign_in.entry_failure = failure
-    token = bearing(a_member_token())[0]
+    token = bearing(a_member_token(world))[0]
     return world, host.client.get(
         PERSON_ME_PATH, headers={**forwarded_by_the_proxy(), "authorization": token}
     )
@@ -203,7 +199,7 @@ def a_sign_in_callback(failure: Exception, *, raising: bool) -> tuple[HostWorld,
     world = a_host_world(A_MEMBER)
     host = the_host_driven(a_host(world), raising=raising)
     started = host.client.get(START_PATH, headers=forwarded_by_the_proxy())
-    query = world.issuer.authorize(started.headers["location"])
+    query = world.sign_in_at_issuer(started.headers["location"])
     world.sign_in.entry_failure = failure
     return world, host.client.get(f"{CALLBACK_PATH}?{query}", headers=forwarded_by_the_proxy())
 
@@ -220,14 +216,7 @@ def a_back_channel_logout(failure: Exception, *, raising: bool) -> tuple[HostWor
     world = a_signed_in_world()
     host = the_host_driven(a_host(world), raising=raising)
     world.sign_in.entry_failure = failure
-    token = a_logout_token(
-        issuer=BOUND_ISSUER,
-        audience=CLIENT_ID,
-        subject=SUBJECT,
-        now=NOW,
-        key_id="issuer-key",
-        key_name="issuer",
-    )
+    token = world.issuer.logout_token(SUBJECT)
     return world, host.client.post(
         BACKCHANNEL_LOGOUT_PATH, data={"logout_token": token}, headers=forwarded_by_the_proxy()
     )
@@ -282,7 +271,7 @@ def test_stack_16_the_callback_clears_the_pending_login_cookie_it_consumed() -> 
     host = a_host(world)
     started = host.client.get(START_PATH, headers=forwarded_by_the_proxy())
     [pending_cookie] = host.client.cookies
-    query = world.issuer.authorize(started.headers["location"])
+    query = world.sign_in_at_issuer(started.headers["location"])
     world.sign_in.entry_failure = a_store_outage()
 
     response = host.client.get(f"{CALLBACK_PATH}?{query}", headers=forwarded_by_the_proxy())
@@ -603,7 +592,7 @@ def test_log_08_a_clean_sign_in_transaction_ends_an_outage_the_session_gate_open
     world.sessions.load_failure = None
 
     started = host.client.get(START_PATH, headers=forwarded_by_the_proxy())
-    query = world.issuer.authorize(started.headers["location"])
+    query = world.sign_in_at_issuer(started.headers["location"])
     callback = host.client.get(f"{CALLBACK_PATH}?{query}", headers=forwarded_by_the_proxy())
 
     assert callback.status_code == 303

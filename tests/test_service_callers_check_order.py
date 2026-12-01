@@ -9,8 +9,8 @@ from dataclasses import fields
 from itertools import combinations
 
 import pytest
+from webauth_testing import ABSENT
 
-from tests.support.oidc_arrangement import ABSENT
 from tests.support.service_caller_arrangement import (
     SUBJECT_CANARY,
     UNREGISTERED,

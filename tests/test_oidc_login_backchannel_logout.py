@@ -12,11 +12,14 @@ import pytest
 from fastapi import FastAPI
 from httpx import Response as HttpxResponse
 from pydantic import SecretStr
+from webauth_testing import ABSENT
 
 from tests.support.account_arrangement import FakeUser
 from tests.support.oidc_arrangement import (
-    ABSENT,
+    FakeKeySetEndpoint,
+    a_fake_issuer,
     a_logout_token,
+    an_id_token_claims,
     key_set_document,
     public_jwk,
     rsa_key,
@@ -36,7 +39,6 @@ from tests.support.oidc_login_host import (
     StoreDown,
     TransactionKind,
     after_signing_in,
-    an_id_token,
     an_oidc_host,
     failing,
     post_logout,
@@ -56,6 +58,7 @@ from tests.support.webauth_arrangement import (
 from webauth.cookies import (
     sign_session_id,
 )
+from webauth.jwt_verification import KeySetFetch
 from webauth.ports import (
     AccountEventKind,
 )
@@ -66,22 +69,8 @@ FORM_MEDIA_TYPE = "application/x-www-form-urlencoded"
 FORM = {"content-type": FORM_MEDIA_TYPE}
 
 
-def a_logout_token_of_the_issuer(
-    *,
-    claims: dict[str, object] | None = None,
-    header: dict[str, object] | None = None,
-    key_name: str = "issuer",
-) -> str:
-    return a_logout_token(
-        issuer=BOUND_ISSUER,
-        audience=CLIENT_ID,
-        subject=SUBJECT,
-        now=NOW,
-        key_id="issuer-key",
-        key_name=key_name,
-        claims=claims,
-        header=header,
-    )
+def a_valid_logout_form(host: OidcHost) -> bytes:
+    return a_form_of(host.issuer.logout_token(SUBJECT))
 
 
 def a_form_of(logout_token: str, **other_fields: str) -> bytes:
@@ -106,12 +95,14 @@ def a_host_with_sessions(
     other_sessions: int = 0,
     address_budget: int | None = None,
     max_sessions: int | None = None,
+    fetch_key_set: KeySetFetch | None = None,
 ) -> OidcHost:
     host = an_oidc_host(
         FakeUser(id=SUBJECT, username="lena"),
         FakeUser(id=OTHER_SUBJECT, username="omar"),
         address_budget=address_budget,
         max_sessions=max_sessions,
+        fetch_key_set=fetch_key_set,
     )
     open_sessions(host, SUBJECT, subject_sessions)
     open_sessions(host, OTHER_SUBJECT, other_sessions)
@@ -140,7 +131,7 @@ def test_a_valid_logout_token_ends_every_session_of_its_subject_and_keeps_anothe
     """SIGNIN-52, APP-29: a valid logout token ends every session of its subject."""
     host = a_host_with_sessions(subject_sessions=3, other_sessions=2)
 
-    response = post_logout_token(host, a_logout_token_of_the_issuer())
+    response = post_logout_token(host, host.issuer.logout_token(SUBJECT))
 
     assert response.status_code == 200
     assert (sessions_of(host, SUBJECT), sessions_of(host, OTHER_SUBJECT)) == (0, 2)
@@ -157,7 +148,7 @@ def _logged_out_holding_the_second_session(host: OidcHost, session_ids: list[str
 
 
 def _logged_out_by_the_issuer(host: OidcHost, _session_ids: list[str]) -> None:
-    assert post_logout_token(host, a_logout_token_of_the_issuer()).status_code == 200
+    assert post_logout_token(host, host.issuer.logout_token(SUBJECT)).status_code == 200
 
 
 def _logged_in_again_at_the_cap(host: OidcHost, _session_ids: list[str]) -> None:
@@ -196,7 +187,7 @@ def test_a_logout_for_an_unknown_subject_is_accepted_without_provisioning_an_acc
     host = an_oidc_host(FakeUser(id=OTHER_SUBJECT, username="omar"))
     open_sessions(host, OTHER_SUBJECT, 1)
 
-    response = post_logout_token(host, a_logout_token_of_the_issuer())
+    response = post_logout_token(host, host.issuer.logout_token(SUBJECT))
 
     assert response.status_code == 200
     assert [account.id for account in host.accounts.list()] == [OTHER_SUBJECT]
@@ -208,7 +199,7 @@ def test_a_logout_for_a_subject_without_sessions_is_accepted_and_audits_nothing(
     """SIGNIN-53: no event is recorded when no session ended."""
     host = a_host_with_sessions(subject_sessions=0, other_sessions=1)
 
-    response = post_logout_token(host, a_logout_token_of_the_issuer())
+    response = post_logout_token(host, host.issuer.logout_token(SUBJECT))
 
     assert (response.status_code, sessions_of(host, OTHER_SUBJECT)) == (200, 1)
     assert host.audit.account_events == []
@@ -218,7 +209,7 @@ def test_a_logout_that_ended_sessions_audits_one_event_for_the_account_and_no_ac
     """SIGNIN-53: one `BACKCHANNEL_LOGOUT` event with no actor is recorded when sessions ended."""
     host = a_host_with_sessions(subject_sessions=3)
 
-    post_logout_token(host, a_logout_token_of_the_issuer())
+    post_logout_token(host, host.issuer.logout_token(SUBJECT))
 
     assert [asdict(event) for event in host.audit.account_events] == [
         {
@@ -238,7 +229,7 @@ def test_an_accepted_logout_enters_the_transaction_once_and_calls_no_issuer_endp
     host = a_host_with_sessions(subject_sessions=1)
     exchanges_before = len(host.issuer.requests)
 
-    post_logout_token(host, a_logout_token_of_the_issuer())
+    post_logout_token(host, host.issuer.logout_token(SUBJECT))
 
     assert host.transaction.entries == 1
     assert len(host.issuer.requests) == exchanges_before
@@ -247,17 +238,22 @@ def test_an_accepted_logout_enters_the_transaction_once_and_calls_no_issuer_endp
 @pytest.mark.parametrize(
     "logout_token",
     [
-        pytest.param(a_logout_token_of_the_issuer(key_name="forger"), id="forged-signature"),
-        pytest.param("not-a-token", id="malformed"),
+        pytest.param(
+            lambda host: a_fake_issuer(
+                issuer=BOUND_ISSUER, client_id=CLIENT_ID, clock=host.wall_clock
+            ).logout_token(SUBJECT),
+            id="forged-signature",
+        ),
+        pytest.param(lambda _host: "not-a-token", id="malformed"),
     ],
 )
 def test_a_logout_token_that_does_not_hold_is_refused_before_the_transaction_and_ends_nothing(
-    logout_token: str,
+    logout_token: Callable[[OidcHost], str],
 ) -> None:
     """SIGNIN-48: a token that does not verify gets an empty 400 before any transaction."""
     host = a_host_with_sessions(subject_sessions=2)
 
-    response = post_logout_token(host, logout_token)
+    response = post_logout_token(host, logout_token(host))
 
     assert (response.status_code, response.content) == (400, b"")
     assert sessions_of(host, SUBJECT) == 2
@@ -268,7 +264,16 @@ def test_a_logout_token_that_does_not_hold_is_refused_before_the_transaction_and
 def test_an_id_token_posted_as_a_logout_token_ends_nothing() -> None:
     host = a_host_with_sessions(subject_sessions=1)
 
-    response = post_logout_token(host, an_id_token("nonce", host.wall_clock, [str(LOGIN_GROUP)]))
+    claims = an_id_token_claims(
+        int(host.wall_clock()),
+        issuer=BOUND_ISSUER,
+        audience=CLIENT_ID,
+        subject=SUBJECT,
+        nonce="nonce",
+        groups=[str(LOGIN_GROUP)],
+    )
+
+    response = post_logout_token(host, host.issuer.sign(claims))
 
     assert (response.status_code, sessions_of(host, SUBJECT)) == (400, 1)
 
@@ -284,21 +289,21 @@ def test_an_id_token_posted_as_a_logout_token_ends_nothing() -> None:
         pytest.param(b"logout_token=a&logout_token=b", FORM_MEDIA_TYPE, id="token-twice"),
         pytest.param(b"\xff\xfe", FORM_MEDIA_TYPE, id="body-not-utf-8"),
         pytest.param(
-            a_form_of(a_logout_token_of_the_issuer()),
+            a_valid_logout_form,
             "application/json",
             id="json-media-type",
         ),
-        pytest.param(a_form_of(a_logout_token_of_the_issuer()), "text/plain", id="text-media-type"),
+        pytest.param(a_valid_logout_form, "text/plain", id="text-media-type"),
         pytest.param(
-            a_form_of(a_logout_token_of_the_issuer()),
+            a_valid_logout_form,
             "multipart/form-data",
             id="multipart-media-type",
         ),
-        pytest.param(a_form_of(a_logout_token_of_the_issuer()), None, id="no-media-type"),
+        pytest.param(a_valid_logout_form, None, id="no-media-type"),
     ],
 )
 def test_what_is_not_one_well_formed_logout_token_form_gets_an_empty_400_before_the_transaction(
-    body: bytes,
+    body: bytes | Callable[[OidcHost], bytes],
     content_type: str | None,
 ) -> None:
     """SIGNIN-47: a request that is not one form with one non-empty `logout_token` gets an empty 400
@@ -306,7 +311,7 @@ def test_what_is_not_one_well_formed_logout_token_form_gets_an_empty_400_before_
     host = a_host_with_sessions(subject_sessions=1)
     headers = {} if content_type is None else {"content-type": content_type}
 
-    response = post_backchannel_logout(host, body, headers)
+    response = post_backchannel_logout(host, body(host) if callable(body) else body, headers)
 
     assert (response.status_code, response.content) == (400, b"")
     assert (sessions_of(host, SUBJECT), host.transaction.entries) == (1, 0)
@@ -324,7 +329,7 @@ def test_a_form_media_type_with_a_parameter_or_in_capitals_is_read(content_type:
 
     response = post_backchannel_logout(
         host,
-        a_form_of(a_logout_token_of_the_issuer()),
+        a_valid_logout_form(host),
         {"content-type": content_type},
     )
 
@@ -343,7 +348,7 @@ def test_two_logout_tokens_in_one_form_are_refused_even_when_one_is_valid() -> N
     host = a_host_with_sessions(subject_sessions=1)
     form = urllib.parse.urlencode(
         [
-            ("logout_token", a_logout_token_of_the_issuer()),
+            ("logout_token", host.issuer.logout_token(SUBJECT)),
             ("logout_token", "another"),
         ]
     )
@@ -358,7 +363,7 @@ def test_an_unknown_form_field_beside_a_valid_token_is_ignored_past_the_default_
 
     response = post_logout_token(
         host,
-        a_logout_token_of_the_issuer(),
+        host.issuer.logout_token(SUBJECT),
         unknown="x" * (2 * DEFAULT_MAX_BODY_BYTES),
     )
 
@@ -394,7 +399,7 @@ def test_a_path_next_to_the_back_channel_stays_csrf_protected(path: str) -> None
     response = host.client.post(path, headers=FORM, content=b"logout_token=x")
     sessions_after_the_neighbour = host.sessions.count_active()
     exact = host.client.post(
-        BACKCHANNEL_LOGOUT_PATH, headers=FORM, content=a_form_of(a_logout_token_of_the_issuer())
+        BACKCHANNEL_LOGOUT_PATH, headers=FORM, content=a_valid_logout_form(host)
     )
 
     assert (response.status_code, sessions_after_the_neighbour) == (403, 1)
@@ -436,7 +441,7 @@ def test_a_store_audit_or_exit_failure_answers_400_and_keeps_only_what_the_host_
     open_sessions(host, SUBJECT, 2)
     fail(host, monkeypatch)
 
-    response = post_logout_token(host, a_logout_token_of_the_issuer())
+    response = post_logout_token(host, host.issuer.logout_token(SUBJECT))
 
     rolls_back = kind is TransactionKind.ROLLING_BACK
     assert (response.status_code, response.content, response.headers["cache-control"]) == (
@@ -460,13 +465,27 @@ def test_a_logout_token_without_kid_is_verified_only_against_a_sole_issuer_key(
     status: int,
     sessions_left: int,
 ) -> None:
-    host = a_host_with_sessions(subject_sessions=1)
-    host.key_set.response = key_set_document(
-        public_jwk(rsa_key("issuer"), "issuer-key", kid=ABSENT),
-        *(public_jwk(rsa_key(f"other-{index}"), f"other-{index}") for index in range(other_keys)),
+    key_set = FakeKeySetEndpoint(
+        key_set_document(
+            public_jwk(rsa_key("issuer"), "issuer-key", kid=ABSENT),
+            *(
+                public_jwk(rsa_key(f"other-{index}"), f"other-{index}")
+                for index in range(other_keys)
+            ),
+        )
+    )
+    host = a_host_with_sessions(subject_sessions=1, fetch_key_set=key_set)
+    token = a_logout_token(
+        issuer=BOUND_ISSUER,
+        audience=CLIENT_ID,
+        subject=SUBJECT,
+        now=NOW,
+        key_id="issuer-key",
+        key_name="issuer",
+        header={"kid": ABSENT},
     )
 
-    response = post_logout_token(host, a_logout_token_of_the_issuer(header={"kid": ABSENT}))
+    response = post_logout_token(host, token)
 
     assert (response.status_code, sessions_of(host, SUBJECT)) == (status, sessions_left)
 
@@ -477,7 +496,7 @@ def test_the_back_channel_bypasses_an_exhausted_address_budget() -> None:
     host.client.get("/me")
     assert host.client.get("/me").status_code == 429
 
-    response = post_logout_token(host, a_logout_token_of_the_issuer())
+    response = post_logout_token(host, host.issuer.logout_token(SUBJECT))
 
     assert (response.status_code, sessions_of(host, SUBJECT)) == (200, 0)
 
@@ -492,7 +511,7 @@ def test_the_back_channel_bypasses_an_exhausted_address_budget() -> None:
 )
 def test_every_answer_of_the_back_channel_carries_no_store(body: bytes | None, status: int) -> None:
     host = a_host_with_sessions(subject_sessions=1)
-    content = a_form_of(a_logout_token_of_the_issuer()) if body is None else body
+    content = a_valid_logout_form(host) if body is None else body
 
     response = post_backchannel_logout(host, content)
 
@@ -504,7 +523,7 @@ def test_the_back_channel_needs_neither_an_origin_nor_a_cookie() -> None:
     host = a_host_with_sessions(subject_sessions=1)
     assert not host.client.cookies
 
-    response = post_logout_token(host, a_logout_token_of_the_issuer())
+    response = post_logout_token(host, host.issuer.logout_token(SUBJECT))
 
     assert (response.status_code, "origin" in response.request.headers) == (200, False)
 
@@ -512,7 +531,7 @@ def test_the_back_channel_needs_neither_an_origin_nor_a_cookie() -> None:
 def test_after_back_channel_logout_no_stored_row_holds_the_login_token() -> None:
     host = after_signing_in(an_oidc_host())
 
-    post_logout_token(host, a_logout_token_of_the_issuer())
+    post_logout_token(host, host.issuer.logout_token(SUBJECT))
 
     assert host.issued_id_tokens[-1] not in stored_id_tokens(host)
 
@@ -566,7 +585,7 @@ def test_a_back_channel_failure_is_raised_once_the_400_is_sent(
         method="POST",
         headers=[(b"host", b"testserver"), (b"content-type", FORM_MEDIA_TYPE.encode())],
     )
-    form = a_form_of(a_logout_token_of_the_issuer())
+    form = a_valid_logout_form(host)
 
     messages, raised = anyio.run(lambda: drive(app, scope, body_chunks=[form]))
 
@@ -589,7 +608,7 @@ def test_an_accepted_back_channel_logout_enters_the_transaction_once_and_reads_n
     )
     open_sessions(host, SUBJECT, 2)
 
-    response = post_logout_token(host, a_logout_token_of_the_issuer())
+    response = post_logout_token(host, host.issuer.logout_token(SUBJECT))
 
     assert (response.status_code, host.transaction.entries) == (200, 1)
 
@@ -602,7 +621,7 @@ def test_the_back_channel_answers_200_only_after_the_exit_returned(
     host = a_host_with_sessions(subject_sessions=1)
     host.transaction.exit_failure = exit_failure
 
-    response = post_logout_token(host, a_logout_token_of_the_issuer())
+    response = post_logout_token(host, host.issuer.logout_token(SUBJECT))
 
     assert (response.status_code, response.content) == (200 if exit_failure is None else 400, b"")
     assert host.transaction.entries == 1
@@ -622,7 +641,7 @@ def test_a_path_next_to_the_back_channel_spends_the_address_budget(path: str) ->
     assert host.client.get("/me").status_code == 429
 
     response = host.client.post(path, headers=SAME_ORIGIN_FORM, content=b"logout_token=x")
-    exact = post_logout_token(host, a_logout_token_of_the_issuer())
+    exact = post_logout_token(host, host.issuer.logout_token(SUBJECT))
 
     assert response.status_code == 429
     assert exact.status_code == 200
@@ -642,7 +661,7 @@ def test_no_answer_of_the_back_channel_sets_or_clears_a_cookie(
 ) -> None:
     """SIGNIN-54: no answer of the back-channel sets or clears a cookie."""
     host = after_signing_in(an_oidc_host())
-    content = a_form_of(a_logout_token_of_the_issuer()) if body is None else body
+    content = a_valid_logout_form(host) if body is None else body
 
     response = post_backchannel_logout(host, content)
 
@@ -658,9 +677,9 @@ def test_after_an_audit_failure_a_per_call_host_keeps_the_ended_sessions_and_a_r
     open_sessions(host, SUBJECT, 2)
     with monkeypatch.context() as patch:
         failing(host.audit, "account_event", patch)
-        failed = post_logout_token(host, a_logout_token_of_the_issuer())
+        failed = post_logout_token(host, host.issuer.logout_token(SUBJECT))
 
-    retried = post_logout_token(host, a_logout_token_of_the_issuer())
+    retried = post_logout_token(host, host.issuer.logout_token(SUBJECT))
 
     assert (failed.status_code, retried.status_code) == (400, 200)
     assert sessions_of(host, SUBJECT) == 0

@@ -17,6 +17,7 @@ from fastapi import FastAPI
 from pydantic import SecretStr
 from starlette.middleware import Middleware
 from starlette.requests import HTTPConnection
+from webauth_testing import ABSENT
 
 from tests.support.exchange_arrangement import (
     ACCESS_TOKEN_TYPE,
@@ -27,7 +28,6 @@ from tests.support.exchange_arrangement import (
 )
 from tests.support.gate_arrangement import RewritingTheRequest, a_token
 from tests.support.oidc_arrangement import (
-    ABSENT,
     ACCESS_TOKEN_NOW,
     FakeTokenEndpoint,
     GrantHeldUntilReleased,

@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 from pydantic import SecretStr
+from webauth_testing import ABSENT
 
 from tests.support.loopback_arrangement import LoopbackHttpsServer
 from tests.support.oidc_arrangement import (
@@ -30,7 +31,6 @@ from tests.support.oidc_arrangement import (
     a_realm_client_config,
 )
 from tests.support.provider_metadata import (
-    ABSENT,
     METADATA_LIMIT_BYTES,
     a_provider_metadata,
 )

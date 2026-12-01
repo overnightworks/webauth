@@ -13,21 +13,15 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from pydantic import SecretStr
 from starlette.requests import HTTPConnection
+from webauth_testing import ABSENT, FakeIssuer
 
 from tests.support.account_arrangement import FakeUser
 from tests.support.oidc_arrangement import (
-    ABSENT,
-    APP_CLIENT_ID,
     ISSUED_REFRESH_TOKEN,
-    REALM_ISSUER,
     FakeClock,
-    FakeIssuer,
-    a_fake_id_token,
+    a_fake_issuer,
     a_realm_client_config,
     changed,
-    jws,
-    rs256,
-    rsa_key,
     segment,
 )
 from tests.support.oidc_relying_party import a_relying_party_for
@@ -54,6 +48,7 @@ if TYPE_CHECKING:
     from webauth.ports import SessionTransaction
 
 SESSION_ID = "session-under-test"
+SESSION_SUBJECT = FakeUser().id
 NONCE = "nonce-of-the-login"
 LEEWAY = a_realm_client_config().leeway_seconds
 GROUPS = ["/apps/notes", "/apps/notes/billing"]
@@ -119,7 +114,8 @@ def unreadable_id_token_of(record: FakeSessionRecord) -> SessionRecordsInMemory:
 @dataclass
 class Arrangement:
     """A live session at ``FIXED_INSTANT`` holding ``rt-1`` and a stored ID token, and the
-    issuer whose refresh grant answers a signed ID token."""
+    issuer whose refresh grant answers a signed ID token of the session's subject, holding
+    ``GROUPS``."""
 
     issuer: FakeIssuer
     sessions: SessionRecordsInMemory
@@ -133,27 +129,10 @@ class Arrangement:
         self.issuer.refresh_answer_members["access_token"] = token
         self.answered_tokens.append(token)
 
-    def answer_with_id_token(self, **claim_changes: Any) -> str:
-        now = int(self.clock.now)
-        claims = changed(
-            {
-                "iss": REALM_ISSUER,
-                "aud": APP_CLIENT_ID,
-                "sub": "user-1",
-                "exp": now + 300,
-                "iat": now,
-                "groups": GROUPS,
-            },
-            claim_changes,
-        )
-        token = jws(
-            {"alg": "RS256", "kid": "current-key", "typ": "JWT"},
-            claims,
-            rs256(rsa_key("current")),
-        )
-        self.issuer.refresh_answer_members["id_token"] = token
-        self.answered_tokens.append(token)
-        return token
+    def answer_with_claims(self, **claim_changes: Any) -> None:
+        """Change the claims of the ID tokens the session's subject is answered from now on;
+        `ABSENT` removes a member."""
+        self.issuer.subject_claims[SESSION_SUBJECT] |= claim_changes
 
     def current_groups(
         self,
@@ -195,11 +174,11 @@ def an_arrangement(
     refresh_token: str | None = ISSUED_REFRESH_TOKEN,
     id_token: SecretStr | None = STORED_ID_TOKEN,
     leeway_seconds: int = LEEWAY,
-    answer: bool = True,
     clock_now: float = FIXED_INSTANT.timestamp(),
 ) -> Arrangement:
     clock = FakeClock(clock_now)
-    issuer = FakeIssuer(mint_id_token=a_fake_id_token)
+    issuer = a_fake_issuer(subject=SESSION_SUBJECT, clock=clock)
+    issuer.subject_claims[SESSION_SUBJECT] = {"groups": list(GROUPS)}
     config = a_web_auth_config(wall_clock=clock)
     now = datetime.fromtimestamp(clock.now, UTC)
     record = FakeSessionRecord(
@@ -211,14 +190,12 @@ def an_arrangement(
         id_token=id_token,
     )
     relying_party = a_relying_party_for(
-        issuer,
+        issuer.post_token_request,
         a_realm_client_config(leeway_seconds=leeway_seconds),
         clock,
+        fetch_key_set=issuer.fetch_key_set,
     )
-    arrangement = Arrangement(issuer, sessions_of(record), clock, config, relying_party)
-    if answer:
-        arrangement.answer_with_id_token()
-    return arrangement
+    return Arrangement(issuer, sessions_of(record), clock, config, relying_party)
 
 
 def an_issuer_reason(outcome: object) -> OidcRefusalReason | None:

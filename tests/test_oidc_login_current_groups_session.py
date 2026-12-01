@@ -28,6 +28,7 @@ from tests.support.session_store_arrangement import (
     SessionsRecordingTheirTransaction,
 )
 from tests.support.webauth_arrangement import SESSION_IDLE_SECONDS
+from webauth.oidc import TokenRequest
 from webauth.oidc_login import (
     fresh_access_token,
 )
@@ -51,8 +52,8 @@ class TestTheRotationSurvives:
         """GROUPS-23: a replacement refresh token is stored whether the ID token held or was
         refused."""
 
-        arrangement = an_arrangement(answer=False)
-        arrangement.answer_with_id_token(sub="x" if not id_token_holds else "user-1")
+        arrangement = an_arrangement()
+        arrangement.answer_with_claims(sub="x" if not id_token_holds else "user-1")
         arrangement.issuer.refresh_answer_members |= rotation
 
         arrangement.current_groups(provider_of(arrangement.sessions))
@@ -74,10 +75,12 @@ class TestADeletedSessionIsNeverRecreated:
     ) -> None:
         """GROUPS-06, GROUPS-24: a session deleted during the grant ends and is not recreated."""
 
-        arrangement = an_arrangement(answer=False)
-        arrangement.answer_with_id_token(sub="user-1" if id_token_holds else "x")
+        arrangement = an_arrangement()
+        arrangement.answer_with_claims(sub="user-1" if id_token_holds else "x")
         arrangement.issuer.refresh_answer_members |= rotation
-        arrangement.issuer.before_exchange = lambda: arrangement.sessions.delete(SESSION_ID)
+        arrangement.issuer.before_exchange = lambda _request: arrangement.sessions.delete(
+            SESSION_ID
+        )
 
         outcome = arrangement.current_groups(provider_of(arrangement.sessions))
 
@@ -96,13 +99,13 @@ class TestADeletedSessionIsNeverRecreated:
         """GROUPS-06, GROUPS-24: a session that expired during the grant ends and its row is not
         rewritten."""
 
-        arrangement = an_arrangement(answer=False)
-        arrangement.issuer.before_exchange = lambda: setattr(
+        arrangement = an_arrangement()
+        arrangement.issuer.before_exchange = lambda _request: setattr(
             arrangement.clock,
             "now",
             arrangement.clock.now + SESSION_IDLE_SECONDS + 1,
         )
-        arrangement.answer_with_id_token(
+        arrangement.answer_with_claims(
             exp=4_000_000_000,
             sub="user-1" if id_token_holds else "x",
         )
@@ -131,11 +134,8 @@ class TestADeletedSessionIsNeverRecreated:
     ) -> None:
         """GROUPS-06, GROUPS-24: a replace that stores nothing ends the session."""
 
-        arrangement = an_arrangement(
-            lambda record: SessionsAnsweringReplace(record, False),
-            answer=False,
-        )
-        arrangement.answer_with_id_token(sub="user-1" if id_token_holds else "x")
+        arrangement = an_arrangement(lambda record: SessionsAnsweringReplace(record, False))
+        arrangement.answer_with_claims(sub="user-1" if id_token_holds else "x")
 
         assert arrangement.current_groups(arrangement.sessions.in_transaction) == SESSION_ENDED
 
@@ -161,7 +161,9 @@ class TestTheTransactions:
         arrangement = an_arrangement(SessionsRecordingTheirTransaction)
         sessions = arrangement.sessions
         assert isinstance(sessions, SessionsRecordingTheirTransaction)
-        arrangement.issuer.before_exchange = lambda: sessions.events.append(("grant", get_ident()))
+        arrangement.issuer.before_exchange = lambda _request: sessions.events.append(
+            ("grant", get_ident())
+        )
 
         outcome = arrangement.current_groups(sessions.in_transaction)
 
@@ -204,7 +206,7 @@ class TestTheTransactions:
 
         arrangement = an_arrangement()
         sessions = arrangement.sessions
-        arrangement.issuer.before_exchange = lambda: setattr(
+        arrangement.issuer.before_exchange = lambda _request: setattr(
             sessions, "load_failure", ConnectionError("session store down")
         )
 
@@ -217,7 +219,7 @@ class TestTheTransactions:
         """GROUPS-11: a failing exit raises and hands out no groups."""
 
         arrangement = an_arrangement()
-        arrangement.issuer.before_exchange = lambda: setattr(
+        arrangement.issuer.before_exchange = lambda _request: setattr(
             arrangement.sessions,
             "commit_failure",
             RuntimeError("commit failed"),
@@ -259,8 +261,8 @@ class TestTheTokenNeverLeaves:
     ) -> None:
         """GROUPS-03: no token is in the outcome, its text or the log."""
 
-        arrangement = an_arrangement(answer=False)
-        arrangement.answer_with_id_token(sub="user-1" if id_token_holds else "someone-else")
+        arrangement = an_arrangement()
+        arrangement.answer_with_claims(sub="user-1" if id_token_holds else "someone-else")
         arrangement.answer_with_access_token()
         caplog.set_level(0)
 
@@ -289,6 +291,7 @@ class TestTheTokenNeverLeaves:
 def _secrets_of(arrangement: Arrangement) -> list[str]:
     return [
         *arrangement.answered_tokens,
+        *arrangement.issuer.issued_id_tokens,
         *arrangement.issuer.refresh_tokens,
         STORED_ID_TOKEN.get_secret_value(),
     ]
@@ -331,8 +334,8 @@ class TestOverlap:
         inner: list[bool] = []
         stored_by_inner: list[str | None] = []
 
-        def overlapping_call() -> None:
-            arrangement.issuer.before_exchange = lambda: None
+        def overlapping_call(_request: TokenRequest) -> None:
+            arrangement.issuer.before_exchange = lambda _request: None
             inner.append(partner(arrangement, provider))
             stored_by_inner.append(arrangement.stored_refresh_token)
 
@@ -357,8 +360,8 @@ class TestOverlap:
         replaced: list[bool] = []
         stored_by_other: list[str | None] = []
 
-        def beside_the_echoing_call() -> None:
-            arrangement.issuer.before_exchange = lambda: None
+        def beside_the_echoing_call(_request: TokenRequest) -> None:
+            arrangement.issuer.before_exchange = lambda _request: None
             echoed = arrangement.issuer.refresh_answer_members.pop("refresh_token")
             replaced.append(partner(arrangement, provider))
             stored_by_other.append(arrangement.stored_refresh_token)

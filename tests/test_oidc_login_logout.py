@@ -113,7 +113,6 @@ def test_rotation_and_renewal_keep_the_logins_id_token_for_the_logout() -> None:
     session_clock = FakeClock(float(NOW))
     host = after_signing_in(an_oidc_host(wall_clock=session_clock))
     login_token = host.issued_id_tokens[-1]
-    host.issuer.refresh_answer_members = {"id_token": a_fake_id_token("issued-by-the-refresh")}
     [session] = host.sessions.list_active()
     expiry_before_renewal = session.expires_at
     session_clock.now += SESSION_IDLE_SECONDS / 2
@@ -129,6 +128,8 @@ def test_rotation_and_renewal_keep_the_logins_id_token_for_the_logout() -> None:
     response = post_logout(host, SAME_ORIGIN_FORM)
 
     assert (renewed.status_code, isinstance(rotated, SecretStr)) == (200, True)
+    assert len(host.issued_id_tokens) == 2
+    assert host.issued_id_tokens[-1] != login_token
     assert session.expires_at > expiry_before_renewal
     assert held_after_rotation == [login_token]
     assert hint_of(response) == login_token
@@ -266,20 +267,16 @@ def test_a_logout_reaches_no_issuer_endpoint() -> None:
     """APP-33: a logout with the issuer down still ends the session and answers the page."""
     host = after_signing_in(an_oidc_host())
     exchanges_before = len(host.issuer.requests)
-    fetches_before = len(host.key_set.fetched_urls)
-
-    def unreachable() -> None:
-        raise OSError("the issuer is down")
-
-    host.issuer.before_exchange = unreachable
-    host.key_set.before_answer = unreachable
+    fetches_before = len(host.issuer.key_set_fetches)
+    host.issuer.token_endpoint_down = True
+    host.issuer.key_set_down = True
 
     response = post_logout(host, SAME_ORIGIN_FORM)
 
     assert hint_of(response) == host.issued_id_tokens[-1]
     assert host.sessions.count_active() == 0
     assert len(host.issuer.requests) == exchanges_before
-    assert len(host.key_set.fetched_urls) == fetches_before
+    assert len(host.issuer.key_set_fetches) == fetches_before
 
 
 def test_the_logout_form_carries_the_configured_values_whatever_the_request_names() -> None:

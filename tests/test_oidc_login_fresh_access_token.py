@@ -16,15 +16,14 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from pydantic import SecretStr
+from webauth_testing import ABSENT, FakeIssuer
 
 from tests.support.account_arrangement import FakeUser
 from tests.support.oidc_arrangement import (
-    ABSENT,
     ISSUED_REFRESH_TOKEN,
     FakeClock,
-    FakeIssuer,
     FakeTokenEndpoint,
-    a_fake_id_token,
+    a_fake_issuer,
     a_relying_party,
     token_endpoint_answer,
 )
@@ -48,6 +47,7 @@ from webauth.oidc import (
     OidcRefusalReason,
     OidcRelyingParty,
     TokenEndpointError,
+    TokenRequest,
 )
 from webauth.oidc_login import (
     AccessTokenRefusal,
@@ -115,7 +115,7 @@ def an_arrangement(
     token_endpoint: FakeTokenEndpoint | None = None,
 ) -> Arrangement:
     clock = FakeClock(FIXED_INSTANT.timestamp())
-    issuer = FakeIssuer(mint_id_token=a_fake_id_token)
+    issuer = a_fake_issuer(clock=clock)
     config = a_web_auth_config(wall_clock=clock)
     now = datetime.fromtimestamp(clock.now, UTC)
     record = FakeSessionRecord(
@@ -126,7 +126,8 @@ def an_arrangement(
         refresh_token=None if refresh_token is None else SecretStr(refresh_token),
     )
     relying_party = a_relying_party(
-        post_token_request=issuer if token_endpoint is None else token_endpoint,
+        post_token_request=issuer.post_token_request if token_endpoint is None else token_endpoint,
+        fetch_key_set=issuer.fetch_key_set,
         wall_clock=clock,
     )
     return Arrangement(
@@ -157,7 +158,9 @@ class TestTheTwoTransactions:
         arrangement = an_arrangement(SessionsRecordingTheirTransaction)
         sessions = arrangement.sessions
         assert isinstance(sessions, SessionsRecordingTheirTransaction)
-        arrangement.issuer.before_exchange = lambda: sessions.events.append(("grant", get_ident()))
+        arrangement.issuer.before_exchange = lambda _request: sessions.events.append(
+            ("grant", get_ident())
+        )
 
         outcome = arrangement.fresh_access_token(sessions.in_transaction)
 
@@ -182,7 +185,9 @@ class TestTheTwoTransactions:
     ) -> None:
         arrangement = an_arrangement()
         arrangement.issuer.refresh_answer_members = refresh_answer_members
-        arrangement.issuer.before_exchange = lambda: arrangement.sessions.delete(_SESSION_ID)
+        arrangement.issuer.before_exchange = lambda _request: arrangement.sessions.delete(
+            _SESSION_ID
+        )
 
         outcome = arrangement.fresh_access_token(provider_of(arrangement.sessions))
 
@@ -199,7 +204,7 @@ class TestTheTwoTransactions:
         arrangement = an_arrangement()
         arrangement.issuer.refresh_answer_members = refresh_answer_members
 
-        def let_the_session_expire() -> None:
+        def let_the_session_expire(_request: TokenRequest) -> None:
             arrangement.clock.now += SESSION_IDLE_SECONDS + 1
 
         arrangement.issuer.before_exchange = let_the_session_expire
@@ -229,8 +234,8 @@ class TestTheTwoTransactions:
         inner: list[SecretStr | AccessTokenRefusal] = []
         stored_by_second_call: list[str | None] = []
 
-        def run_the_second_call_inside_the_first_grant() -> None:
-            arrangement.issuer.before_exchange = lambda: None
+        def run_the_second_call_inside_the_first_grant(_request: TokenRequest) -> None:
+            arrangement.issuer.before_exchange = lambda _request: None
             inner.append(arrangement.fresh_access_token(provider))
             stored_by_second_call.append(arrangement.stored_refresh_token)
 
@@ -260,8 +265,8 @@ class TestTheTwoTransactions:
         provider = provider_of(arrangement.sessions)
         stored_by_second_call: list[str | None] = []
 
-        def run_the_second_call_then_echo_the_sent_token() -> None:
-            arrangement.issuer.before_exchange = lambda: None
+        def run_the_second_call_then_echo_the_sent_token(_request: TokenRequest) -> None:
+            arrangement.issuer.before_exchange = lambda _request: None
             arrangement.fresh_access_token(provider)
             stored_by_second_call.append(arrangement.stored_refresh_token)
             arrangement.issuer.refresh_answer_members = {"refresh_token": ISSUED_REFRESH_TOKEN}
@@ -489,7 +494,9 @@ class TestAFailingStore:
         if fails_in_transaction == 1:
             sessions.load_failure = failure
         else:
-            arrangement.issuer.before_exchange = lambda: setattr(sessions, "load_failure", failure)
+            arrangement.issuer.before_exchange = lambda _request: setattr(
+                sessions, "load_failure", failure
+            )
 
         provider = provider_of(sessions)
 
@@ -499,7 +506,7 @@ class TestAFailingStore:
     def test_a_commit_of_the_second_transaction_that_fails_reaches_the_caller(self) -> None:
         arrangement = an_arrangement()
         failure = RuntimeError("commit failed")
-        arrangement.issuer.before_exchange = lambda: setattr(
+        arrangement.issuer.before_exchange = lambda _request: setattr(
             arrangement.sessions,
             "commit_failure",
             failure,

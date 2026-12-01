@@ -18,6 +18,7 @@ from typing import Any
 import httpx
 import pytest
 from httpx import Response
+from webauth_testing import ABSENT
 
 from tests.support.gate_arrangement import (
     A_TOKEN,
@@ -43,7 +44,6 @@ from tests.support.gate_arrangement import (
 )
 from tests.support.log_records import fields_of
 from tests.support.oidc_arrangement import (
-    ABSENT,
     OPERATOR_SUBJECT,
     an_access_token,
 )
