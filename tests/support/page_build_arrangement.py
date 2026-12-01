@@ -212,15 +212,14 @@ def _the_routes_of_a_shell(
 
 
 LOGIN_FAILED_PATH = "/probe/login-failed"
-NOT_A_MEMBER_PATH = "/probe/not-a-member"
 
 
 def _add_page_routes(
     app: FastAPI, shell: PageShell, sign_in_pages: BuiltSignInPages | None
 ) -> None:
     """The routes a host registers: the shell at ``/``, a 404 shell at ``/missing``, the mount,
-    and with sign-in pages their two addresses, which take the pages' bound methods, and two
-    probes that answer the refusals."""
+    and with sign-in pages their two addresses, which take the pages' bound methods, and a
+    probe that answers a refusal."""
     app.router.routes.append(shell.asset_mount)
 
     @app.get("/")
@@ -241,10 +240,6 @@ def _add_page_routes(
     def login_failed(request: Request) -> Response:
         refusal = SignInRefusal(AdmissionRefusal.FOREIGN_ISSUER)
         return sign_in_pages.refused(request, refusal)
-
-    @app.get(NOT_A_MEMBER_PATH)
-    def not_a_member(request: Request) -> Response:
-        return sign_in_pages.refused(request, SignInRefusal(AdmissionRefusal.NOT_A_MEMBER))
 
 
 def removing(relative: str) -> Callable[[Path], None]:

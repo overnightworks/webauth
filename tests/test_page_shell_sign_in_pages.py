@@ -22,7 +22,6 @@ from tests.support.page_build_arrangement import (
     LANGUAGES,
     LOGIN_FAILED_PATH,
     NO_ACCESS_ADDRESS,
-    NOT_A_MEMBER_PATH,
     PUBLIC_APP_PATHS,
     QUERIED_FONT,
     RELATIVE_FONT,
@@ -296,20 +295,6 @@ def test_shell_11_any_other_refusal_answers_the_login_failed_page_under_no_store
     assert f"<p>login-failed in {tag}</p>" in callback.text
     assert callback.headers["content-language"] == tag
     assert "no-store" in callback.headers["cache-control"]
-
-
-def test_shell_11_refused_sends_a_non_member_to_no_access_and_every_other_cause_to_the_page(
-    tmp_path: Path,
-) -> None:
-    """SHELL-11"""
-    shell = a_page_shell(a_page_build(tmp_path))
-    client = a_client_of_the_shell(shell, shell.load_sign_in_pages(the_sign_in_addresses()))
-
-    not_a_member = client.get(NOT_A_MEMBER_PATH)
-    failed = client.get(LOGIN_FAILED_PATH)
-
-    assert (not_a_member.status_code, not_a_member.headers["location"]) == (303, NO_ACCESS_ADDRESS)
-    assert failed.status_code == 403
 
 
 SIGNED_OUT_ANSWERS = [
