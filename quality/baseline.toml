@@ -7,3 +7,36 @@
 [clones]
 
 [spec_citations]
+
+[test_twins]
+"tests/e2e/oidc/bearer_run.py" = { helpers = 1 }
+"tests/e2e/oidc/host_app.py" = { helpers = 4 }
+"tests/e2e/oidc/proof.py" = { helpers = 1 }
+"tests/e2e/oidc/shim.py" = { helpers = 1 }
+"tests/middleware/test_bearer_gate_admission.py" = { helpers = 2 }
+"tests/middleware/test_bearer_gate_agent_admission.py" = { helpers = 2 }
+"tests/middleware/test_bearer_gate_marked_routes.py" = { helpers = 1 }
+"tests/middleware/test_bearer_gate_person_paths.py" = { helpers = 1 }
+"tests/middleware/test_bearer_gate_person_paths_challenges_and_neighbours.py" = { helpers = 1 }
+"tests/middleware/test_bearer_gate_resource_admission.py" = { helpers = 1 }
+"tests/middleware/test_body_size.py" = { helpers = 1 }
+"tests/middleware/test_security_headers.py" = { helpers = 1 }
+"tests/middleware/test_stack.py" = { helpers = 1 }
+"tests/middleware/test_store_outage.py" = { helpers = 1 }
+"tests/support/full_stack_arrangement.py" = { helpers = 1 }
+"tests/support/gated_stack_arrangement.py" = { helpers = 1 }
+"tests/support/oidc_arrangement.py" = { helpers = 1 }
+"tests/support/oidc_login_host.py" = { helpers = 2 }
+"tests/support/webauth_arrangement.py" = { helpers = 1 }
+"tests/test_config.py" = { twins = 1 }
+"tests/test_dependencies.py" = { helpers = 2 }
+"tests/test_dependencies_websocket_auth.py" = { helpers = 1 }
+"tests/test_languages.py" = { twins = 5 }
+"tests/test_oidc_client_config.py" = { twins = 1 }
+"tests/test_oidc_discovery.py" = { twins = 1 }
+"tests/test_oidc_login_callback.py" = { helpers = 1 }
+"tests/test_policies.py" = { twins = 1 }
+"tests/test_sign_in_routes.py" = { helpers = 1 }
+"tests/test_sign_in_routes_log.py" = { helpers = 2 }
+"tests/test_single_process_stores.py" = { helpers = 1 }
+"tests/test_web_auth.py" = { helpers = 1 }

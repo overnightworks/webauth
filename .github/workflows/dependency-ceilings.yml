@@ -24,7 +24,7 @@ jobs:
 
       - name: Fail when a runtime dependency's newest release lies above its declared range
         run: |
-          uv run --no-project --with packaging python - <<'PY'
+          uv run --locked --no-default-groups --group ceilings python - <<'PY'
           import json
           import subprocess
           import sys
