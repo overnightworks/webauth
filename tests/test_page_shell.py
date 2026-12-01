@@ -268,25 +268,28 @@ def test_shell_08_the_style_source_is_the_hash_of_the_announcers_decoded_style(
     assert a_page_shell(build).style_sources == ("'unsafe-hashes'", hash_of_style)
 
 
+@pytest.mark.parametrize("method", ["GET", "HEAD"])
 @pytest.mark.parametrize(
     ("path", "status", "cache_control"),
     [
         pytest.param(STYLESHEET, 200, IMMUTABLE_CACHE, id="an-immutable-file"),
         pytest.param(VERSION_FILE, 200, "no-cache", id="another-file"),
-        pytest.param("/_app/immutable/missing.js", 404, None, id="a-missing-immutable-file"),
-        pytest.param("/_app/missing.json", 404, None, id="a-missing-file"),
-        pytest.param("/_app/immutable", 404, None, id="a-directory"),
-        pytest.param("/_app/%2e%2e/index.html", 404, None, id="the-shell-by-traversal"),
-        pytest.param("/_app/immutable/..%2f..%2findex.html", 404, None, id="encoded-traversal"),
+        pytest.param("/_app/immutable/missing.js", 404, "no-store", id="a-missing-immutable-file"),
+        pytest.param("/_app/missing.json", 404, "no-store", id="a-missing-file"),
+        pytest.param("/_app/immutable", 404, "no-store", id="a-directory"),
+        pytest.param("/_app/%2e%2e/index.html", 404, "no-store", id="the-shell-by-traversal"),
+        pytest.param(
+            "/_app/immutable/..%2f..%2findex.html", 404, "no-store", id="encoded-traversal"
+        ),
     ],
 )
 def test_shell_09_the_mount_serves_only_below_app_and_caches_by_what_a_file_is(
-    tmp_path: Path, path: str, status: int, cache_control: str | None
+    tmp_path: Path, method: str, path: str, status: int, cache_control: str | None
 ) -> None:
     """SHELL-09, SHELL-21"""
     client = a_client_of_the_shell(a_page_shell(a_page_build(tmp_path)))
 
-    response = client.get(path)
+    response = client.request(method, path)
 
     assert (response.status_code, response.headers.get("cache-control")) == (status, cache_control)
     assert BOOT_SCRIPT not in response.text
