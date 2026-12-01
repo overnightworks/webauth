@@ -17,22 +17,24 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from html.parser import HTMLParser
+from http import HTTPStatus
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
 from urllib.parse import unquote
 
 from logline import set_route
+from starlette.exceptions import HTTPException
 from starlette.requests import (
     Request,  # a host registers bound methods as routes, which FastAPI types at runtime
 )
-from starlette.responses import RedirectResponse, Response
+from starlette.responses import PlainTextResponse, RedirectResponse, Response
 from starlette.routing import Mount
 from starlette.staticfiles import StaticFiles
 
 from webauth import WebAuthError
 from webauth._paths import carries_control_character, has_dot_segment, route_path_problem
 from webauth.languages import AppLanguages
-from webauth.policies import PathRules, PublicRule, _inline_text_hash
+from webauth.policies import _NO_STORE, PathRules, PublicRule, _inline_text_hash
 from webauth.sign_in_routes import RefusalPage, SignInRefusal
 
 if TYPE_CHECKING:
@@ -198,15 +200,24 @@ class _ServedPage:
 
 
 class _AppAssets(StaticFiles):
-    """``StaticFiles`` over the build's ``_app/``, caching by what a file is and naming one route
-    on the request line."""
+    """``StaticFiles`` over the build's ``_app/``, caching by what a file is, answering a missing
+    file ``no-store`` and naming one route on the request line."""
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         set_route(scope, _ASSET_ROUTE)
         await super().__call__(scope, receive, send)
 
     async def get_response(self, path: str, scope: Scope) -> Response:
-        response = await super().get_response(path, scope)
+        try:
+            response = await super().get_response(path, scope)
+        except HTTPException as failure:
+            if failure.status_code != HTTPStatus.NOT_FOUND:
+                raise
+            return PlainTextResponse(
+                failure.detail,
+                status_code=failure.status_code,
+                headers={"Cache-Control": _NO_STORE},
+            )
         immutable = Path(path).parts[:1] == (_IMMUTABLE_DIRECTORY,)
         response.headers["Cache-Control"] = _IMMUTABLE_CACHE_CONTROL if immutable else _REVALIDATE
         return response

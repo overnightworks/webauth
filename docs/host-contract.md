@@ -1226,7 +1226,7 @@ The build is `index.html` (the shell) and `_app/` (its assets). Its sign-in page
 - SHELL-07: `shell.script_hashes` holds the bare hash (`sha256-<base64>`) of each inline `<script>` of `index.html`, in document order and each once, for `default_content_security_policy(script_hashes)`.
 - SHELL-08: `shell.style_sources` is `'unsafe-hashes'` and the quoted SHA-256 hash of the one `style` attribute SvelteKit writes on its route announcer, read from the build's immutable JavaScript at `load` and hashed after decoding its character references, as the browser does, for `added_sources[CspDirective.STYLE_SRC]`.
 - SHELL-09: `shell.asset_mount`, a Starlette `Mount`, serves `build/_app` at `/_app` as Starlette's `StaticFiles` does: GET and HEAD, 304 to a matching validator, no listing, nothing outside `_app/`.
-  - SHELL-21: A file below `_app/immutable/` answers `Cache-Control: private, max-age=31536000, immutable`, its 304 included; every other file answers `no-cache`; a 404 carries neither.
+  - SHELL-21: A file below `_app/immutable/` answers `Cache-Control: private, max-age=31536000, immutable`, its 304 included; every other file answers `no-cache`; a 404 answers `no-store`.
   - SHELL-22: A host `cache_control_rules` entry for the path replaces the mount's `Cache-Control`.
   - SHELL-23: The request line names `/_app` as its route, never the file.
 - SHELL-10: `sign_in_pages.signed_out(request)` and `sign_in_pages.no_access(request)` answer their page in `language_of(request)` with 200.
