@@ -1,5 +1,5 @@
 claim_id = "e7eb67a20b9b4caf9bb21fe51d021eb4"
-agent = "Claude 3a425f0f-795b-4925-9ee8-d2cc55cfb2ca"
+agent = "Claude fc425e13-06db-4eb6-8477-1dcd4d74bfa8"
 role = "builder"
 base = "9561954e3dd4fcad1dbb122f169b9997704ed9dc"
 branch = "claude/issue-987-release-both-distributions"
