@@ -1,0 +1,8 @@
+claim_id = "9fe3ceb1149246e4803201bacc90088c"
+agent = "Claude fc425e13-06db-4eb6-8477-1dcd4d74bfa8"
+role = "builder"
+base = "15137d9edc59f230aeb3fc5f649a44d7cb8279de"
+branch = "claude/issue-991-store-kit-moves-to-testing"
+scope = [".aco/ahead-of-caller.toml", "docs/ARCHITECTURE.md", "docs/host-contract.md", "packages/testing/pyproject.toml", "packages/testing/src/webauth_testing/store_contract.py", "packages/testing/tests/test_store_contract.py", "src/webauth/store_contract.py", "tests/support/store_contract_arrangement.py", "tests/test_postgres_sessions.py", "tests/test_store_contract.py", "uv.lock"]
+opened_commit = "3068108cce11619749370087c83d3275d04588e3"
+whole_reason = "One move: the module, its test, both importers, the two documents and the ahead-of-caller entry that name its path do not land apart."
