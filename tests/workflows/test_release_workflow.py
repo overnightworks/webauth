@@ -28,7 +28,6 @@ _QUALITY_WORKFLOW = r"overnightworks/quality/\.github/workflows/{}\.yml@(\S+ # v
 class _Release:
     """What one release dispatches and the commit the gate judged."""
 
-    version: str = __version__
     gated_commit: str = ""
 
 
@@ -37,9 +36,15 @@ def release() -> _Release:
     return _Release()
 
 
+def _project_name(pyproject: Path) -> str:
+    return tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["name"]
+
+
 def _distribution(pyproject: Path) -> str:
-    name = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["name"]
-    return name.replace("-", "_")
+    return _project_name(pyproject).replace("-", "_")
+
+
+_REQUIRED_NAME = _project_name(_ROOT_PYPROJECT)
 
 
 def _run_script(step_name: str) -> str:
@@ -59,7 +64,6 @@ def _run_step(
         cwd=directory,
         env={
             "PATH": "/usr/bin:/bin",
-            "VERSION": release.version,
             "COMMIT": release.gated_commit,
         },
         capture_output=True,
@@ -115,7 +119,7 @@ class _Build:
     testing_version: str = __version__
     root_entries: tuple[str, ...] = ()
     testing_entries: tuple[str, ...] = ()
-    testing_requires: tuple[str, ...] = (f"overnightworks-webauth=={__version__}",)
+    testing_requires: tuple[str, ...] = (f"{_REQUIRED_NAME}=={__version__}",)
     has_root: bool = True
     has_testing: bool = True
     extra_wheels: tuple[str, ...] = ()
@@ -173,7 +177,7 @@ def _check_distributions(version: str, dist: Path) -> subprocess.CompletedProces
 
 
 _ANOTHER_VERSION = "9999.0.0"
-_ANOTHER_REQUIREMENT = f"overnightworks-webauth=={_ANOTHER_VERSION}"
+_ANOTHER_REQUIREMENT = f"{_REQUIRED_NAME}=={_ANOTHER_VERSION}"
 
 
 @pytest.mark.parametrize(
@@ -192,11 +196,11 @@ _ANOTHER_REQUIREMENT = f"overnightworks-webauth=={_ANOTHER_VERSION}"
         (_Build(testing_entries=("webauth/x.py",)), __version__, False),
         (_Build(testing_requires=(_ANOTHER_REQUIREMENT,)), __version__, False),
         (
-            _Build(testing_requires=(f"overnightworks-webauth=={__version__}",) * 2),
+            _Build(testing_requires=(f"{_REQUIRED_NAME}=={__version__}",) * 2),
             __version__,
             False,
         ),
-        (_Build(testing_requires=("overnightworks-webauth>=0",)), __version__, False),
+        (_Build(testing_requires=(f"{_REQUIRED_NAME}>=0",)), __version__, False),
         (_Build(testing_requires=()), __version__, False),
         (_Build(has_testing=False), __version__, False),
         (_Build(has_root=False), __version__, False),
@@ -223,7 +227,7 @@ _ANOTHER_REQUIREMENT = f"overnightworks-webauth=={_ANOTHER_VERSION}"
         "an extra wheel",
     ],
 )
-def test_the_build_must_hold_exactly_the_two_wheels_at_the_dispatched_version(
+def test_the_build_must_be_the_two_wheels_at_the_version_each_holding_only_its_own_package(
     tmp_path, build, dispatched_version, passes
 ):
     result = _check_distributions(dispatched_version, _fabricate(tmp_path, build))
