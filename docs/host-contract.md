@@ -1193,7 +1193,7 @@ The trigger has two halves. A covered app adds no page-shell behaviour to its ow
 
 No release of webauth exports the shell. Until one covers an app's copy, the app keeps its copy as it is, and the host duties of "A person's language" and "The sign-in routes" stand as written.
 
-Only the operator rules a deviation from the standard, and a ruled one is recorded in this section. None is recorded.
+Only the operator rules a deviation from the standard, and a ruled one is recorded in this section. A covered app's head asks for one as "How a standard works" in [marketplace's `docs/standards.md`](https://github.com/overnightworks/marketplace/blob/main/docs/standards.md) says: a request that names enduring harm, which webauth's head reviews. None is recorded.
 
 ## A session after the host's own proof
 
