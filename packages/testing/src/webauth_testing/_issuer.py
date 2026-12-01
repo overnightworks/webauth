@@ -175,7 +175,7 @@ class FakeIssuer:
         if self._client_secret is None:
             return True
         scheme, _, credentials = request.authorization.get_secret_value().partition(" ")
-        if scheme != "Basic":
+        if scheme.lower() != "basic":
             return False
         try:
             decoded = base64.b64decode(credentials, validate=True).decode()

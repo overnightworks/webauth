@@ -488,8 +488,8 @@ def test_the_refresh_grant_accepts_every_issued_token_again_and_refuses_any_othe
 
 
 def test_a_revoking_issuer_accepts_each_refresh_token_once(scenario: Scenario) -> None:
-    """Revoking refresh tokens: the second use of a token is 400 `invalid_grant`; the token the
-    first use answered is accepted."""
+    """FAKEISSUER-33: revoking refresh tokens: the second use of a token is 400 `invalid_grant`;
+    the token the first use answered is accepted."""
     scenario.issuer.revoke_refresh_tokens = True
     identity = scenario.signed_in()
     assert identity.refresh_token is not None
@@ -777,7 +777,8 @@ def test_the_logout_token_is_a_back_channel_logout_token_for_the_client(
 
 
 def test_logout_token_claims_add_replace_or_remove_the_tokens_own(scenario: Scenario) -> None:
-    """The logout token's `claims` add members, replace its own or, as `ABSENT`, remove one."""
+    """FAKEISSUER-34: the logout token's `claims` add members, replace its own or, as `ABSENT`,
+    remove one."""
     token = scenario.issuer.logout_token(
         SUBJECT, claims={"sid": "session-1", "aud": "another-client", "iat": 7, "jti": ABSENT}
     )
@@ -795,25 +796,45 @@ def test_every_logout_token_carries_a_fresh_jti(scenario: Scenario) -> None:
     assert claims_of(tokens[0])["jti"] != claims_of(tokens[1])["jti"]
 
 
-def _basic(credentials: str) -> SecretStr:
+_SECRET = "s3cr:t+ %"
+_INVALID_CLIENT = {"error": "invalid_client"}
+
+
+def _basic(client_id: str, secret: str, *, form_encoded: bool = True) -> SecretStr:
+    if form_encoded:
+        client_id, secret = urllib.parse.quote_plus(client_id), urllib.parse.quote_plus(secret)
+    credentials = f"{client_id}:{secret}"
     return SecretStr(f"Basic {base64.b64encode(credentials.encode()).decode()}")
 
 
 @pytest.mark.parametrize(
-    ("authorization", "status"),
+    ("authorization", "status", "answered_members"),
     [
-        pytest.param(_basic(f"{APP_CLIENT_ID}:the-secret"), 200, id="the-clients-secret"),
-        pytest.param(_basic(f"{APP_CLIENT_ID}:another-secret"), 401, id="another-secret"),
-        pytest.param(_basic("another-client:the-secret"), 401, id="another-client"),
-        pytest.param(SecretStr("Bearer the-secret"), 401, id="another-scheme"),
-        pytest.param(SecretStr("Basic not base64!"), 401, id="a-malformed-header"),
+        pytest.param(_basic(APP_CLIENT_ID, _SECRET), 200, None, id="the-clients-secret"),
+        pytest.param(
+            SecretStr(_basic(APP_CLIENT_ID, _SECRET).get_secret_value().replace("Basic", "basic")),
+            200,
+            None,
+            id="a-lower-case-scheme",
+        ),
+        pytest.param(
+            _basic(APP_CLIENT_ID, _SECRET, form_encoded=False),
+            401,
+            _INVALID_CLIENT,
+            id="a-secret-that-is-not-form-urlencoded",
+        ),
+        pytest.param(_basic(APP_CLIENT_ID, "another"), 401, _INVALID_CLIENT, id="another-secret"),
+        pytest.param(_basic("another-client", _SECRET), 401, _INVALID_CLIENT, id="another-client"),
+        pytest.param(SecretStr(f"Bearer {_SECRET}"), 401, _INVALID_CLIENT, id="another-scheme"),
+        pytest.param(SecretStr("Basic not base64!"), 401, _INVALID_CLIENT, id="a-malformed-header"),
     ],
 )
 def test_a_client_secret_is_checked_before_any_grant_and_after_the_request_is_recorded(
-    authorization: SecretStr, status: int
+    authorization: SecretStr, status: int, answered_members: dict[str, str] | None
 ) -> None:
-    """A set `client_secret` makes any other HTTP Basic credential 401 `invalid_client`."""
-    issuer = FakeIssuer(issuer=REALM_ISSUER, client_id=APP_CLIENT_ID, client_secret="the-secret")
+    """FAKEISSUER-35: a set `client_secret` makes any other HTTP Basic credential, form-urlencoded
+    per RFC 6749 section 2.3.1, 401 `invalid_client`."""
+    issuer = FakeIssuer(issuer=REALM_ISSUER, client_id=APP_CLIENT_ID, client_secret=_SECRET)
     request = TokenRequest(
         url=TOKEN_ENDPOINT, form={"grant_type": "client_credentials"}, authorization=authorization
     )
@@ -822,8 +843,7 @@ def test_a_client_secret_is_checked_before_any_grant_and_after_the_request_is_re
 
     assert issuer.requests == [request]
     assert answer.status == status
-    if status == 401:
-        assert members_of(answer) == {"error": "invalid_client"}
+    assert answered_members is None or members_of(answer) == answered_members
 
 
 def test_without_a_client_secret_no_credentials_are_checked(scenario: Scenario) -> None:
