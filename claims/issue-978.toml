@@ -1,7 +1,0 @@
-claim_id = "faa698bdb9f64085b185d05c1b929452"
-agent = "Claude 3a425f0f-795b-4925-9ee8-d2cc55cfb2ca"
-role = "builder"
-base = "ba5440149f86f7cbee91a9ee1bc28551bce3dc9e"
-branch = "claude/issue-978-page-shell-standard-section"
-scope = ["docs/host-contract.md"]
-opened_commit = "d116118e12b0285b7abf2af29cc93aac1b15af64"
