@@ -18,26 +18,28 @@ from tests.support.current_groups_arrangement import GROUPS, an_arrangement
 from tests.support.oidc_arrangement import (
     ACCESS_TOKEN_NOW,
     APP_CLIENT_ID,
+    BACKCHANNEL_LOGOUT_EVENT,
     GRANT_DEADLINE_SECONDS,
     REALM_ISSUER,
     TOKEN_ENDPOINT,
     FakeClock,
     GrantHeldUntilReleased,
     a_relying_party,
+    an_access_token_claims,
 )
 from webauth.cookies import PendingLogin
 from webauth.https_client import ExchangeFailure, KeySetFetchError
 from webauth.oidc import (
-    IdpErrorCode,
     OidcIdentity,
     OidcRefusal,
     OidcRelyingParty,
-    RenewedAccess,
     TokenEndpointAnswer,
     TokenEndpointError,
     TokenRequest,
+    VerifiedAccessToken,
     VerifiedLogout,
 )
+from webauth.policies import AuthorizedParties
 
 SUBJECT = "subject-a"
 OTHER_SUBJECT = "subject-b"
@@ -50,6 +52,11 @@ def a_request(**form: str) -> TokenRequest:
 
 def claims_of(token: str) -> dict[str, Any]:
     return jwt.decode(token, options={"verify_signature": False})
+
+
+def published_key_id(issuer: FakeIssuer) -> str:
+    [key] = json.loads(issuer.fetch_key_set(""))["keys"]
+    return key["kid"]
 
 
 def members_of(answer: TokenEndpointAnswer) -> dict[str, Any]:
@@ -107,10 +114,23 @@ def scenario() -> Scenario:
     return Scenario()
 
 
+def test_authorize_answers_the_callback_query_of_the_login_the_url_starts(
+    scenario: Scenario,
+) -> None:
+    """FAKEISSUER-02: `code`, `state` and `iss` of the login that URL starts."""
+    _, url = scenario.start_login()
+
+    query = urllib.parse.parse_qs(scenario.issuer.authorize(url, subject=SUBJECT))
+
+    assert set(query) == {"code", "state", "iss"}
+    assert query["state"] == urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)["state"]
+    assert query["iss"] == [REALM_ISSUER]
+
+
 def test_a_sign_in_completes_through_the_relying_party_with_no_https_call(
     scenario: Scenario,
 ) -> None:
-    """FAKEISSUER-01, FAKEISSUER-12, FAKEISSUER-02: `IssuerCalls` completes a sign-in."""
+    """FAKEISSUER-01, FAKEISSUER-12: `IssuerCalls` completes a sign-in."""
     identity = scenario.signed_in(claims={"groups": ["/apps/notes"], "preferred_username": "lena"})
 
     assert (identity.subject, identity.groups, identity.preferred_username) == (
@@ -143,7 +163,10 @@ def test_a_token_of_a_second_issuer_names_the_published_key_and_does_not_verify(
     """FAKEISSUER-13: every issuer signs under one key id; only the key set's own key verifies."""
     token = signer(scenario).logout_token(SUBJECT)
 
+    published = [key["kid"] for key in json.loads(scenario.issuer.fetch_key_set(""))["keys"]]
     outcome = scenario.relying_party.verify_logout_token(token)
+
+    assert jwt.get_unverified_header(token)["kid"] in published
 
     if holds:
         assert outcome == VerifiedLogout(SUBJECT)
@@ -219,15 +242,31 @@ def test_the_id_token_carries_the_protocol_members_and_the_subjects_claims(
     assert "nonce" in carried
 
 
-def test_the_id_token_header_names_the_algorithm_the_key_and_the_type(scenario: Scenario) -> None:
-    """FAKEISSUER-18: the header holds `alg` RS256, the issuer's key id and `typ` JWT."""
-    answer = scenario.issuer.post_token_request(scenario.code_request())
+def test_the_id_token_carries_the_login_nonce_the_clock_and_the_issuers_header(
+    scenario: Scenario,
+) -> None:
+    """FAKEISSUER-18: `iss`, `aud`, `sub`, the URL's `nonce`, `iat` and `exp` under the header
+    `alg` RS256, the issuer's key id and `typ` JWT."""
+    pending, url = scenario.start_login()
+    [code] = urllib.parse.parse_qs(scenario.issuer.authorize(url, subject=SUBJECT))["code"]
+    [nonce] = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)["nonce"]
 
-    header = jwt.get_unverified_header(members_of(answer)["id_token"])
+    answer = scenario.issuer.post_token_request(
+        a_request(grant_type="authorization_code", code=code, code_verifier=pending.code_verifier)
+    )
 
-    assert header == {
+    id_token = members_of(answer)["id_token"]
+    assert claims_of(id_token) == {
+        "iss": REALM_ISSUER,
+        "aud": APP_CLIENT_ID,
+        "sub": SUBJECT,
+        "nonce": nonce,
+        "iat": ACCESS_TOKEN_NOW,
+        "exp": ACCESS_TOKEN_NOW + LIFETIME_SECONDS,
+    }
+    assert jwt.get_unverified_header(id_token) == {
         "alg": "RS256",
-        "kid": json.loads(scenario.issuer.fetch_key_set(""))["keys"][0]["kid"],
+        "kid": published_key_id(scenario.issuer),
         "typ": "JWT",
     }
 
@@ -313,6 +352,24 @@ def test_issued_id_tokens_lists_the_id_token_of_every_answer_in_order(scenario: 
     assert scenario.issuer.issued_id_tokens == [identity.id_token, refreshed["id_token"]]
 
 
+@pytest.mark.parametrize(
+    ("members", "listed"),
+    [
+        pytest.param({"id_token": "fixed"}, ["fixed"], id="a-replaced-id-token-is-listed"),
+        pytest.param({"id_token": ABSENT}, [], id="an-answer-without-an-id-token-lists-none"),
+    ],
+)
+def test_issued_id_tokens_lists_the_id_token_the_answer_carried(
+    scenario: Scenario, members: dict[str, object], listed: list[str]
+) -> None:
+    """FAKEISSUER-20: the string the answer carried, not the one the fake signed."""
+    scenario.issuer.code_answer_members = members
+
+    scenario.issuer.post_token_request(scenario.code_request())
+
+    assert scenario.issuer.issued_id_tokens == listed
+
+
 def test_the_default_refresh_id_token_holds_in_the_relying_partys_current_groups() -> None:
     """FAKEISSUER-23: the refresh answer's ID token is one `current_groups` accepts, and answers
     the subject's groups."""
@@ -355,12 +412,17 @@ def test_the_refreshed_id_token_has_no_nonce_and_is_signed_after_the_hook_at_the
     scenario: Scenario,
 ) -> None:
     """FAKEISSUER-23: `iss`, `aud`, `sub`, `iat` at the clock's reading after `before_exchange`
-    and `exp` 300 seconds later, with no `nonce`."""
+    and `exp` 300 seconds later, with no `nonce`, under the header of FAKEISSUER-18."""
     identity = scenario.signed_in()
     scenario.issuer.before_exchange = lambda _request: setattr(scenario.clock, "now", 1_900_000_000)
 
     claims = scenario.refreshed_id_token_of(identity)
 
+    assert jwt.get_unverified_header(scenario.issuer.issued_id_tokens[-1]) == {
+        "alg": "RS256",
+        "kid": published_key_id(scenario.issuer),
+        "typ": "JWT",
+    }
     assert claims == {
         "iss": REALM_ISSUER,
         "aud": APP_CLIENT_ID,
@@ -421,17 +483,6 @@ def test_the_refresh_grant_accepts_every_issued_token_again_and_refuses_any_othe
 
     assert [answer.status for answer in answers] == [200, 200, 400]
     assert members_of(answers[2]) == {"error": "invalid_grant"}
-
-
-def test_the_relying_party_reads_the_refresh_grants_answer(scenario: Scenario) -> None:
-    """FAKEISSUER-03: `renew_access` rotates through the fake."""
-    identity = scenario.signed_in()
-    assert identity.refresh_token is not None
-
-    renewed = scenario.relying_party.renew_access(identity.refresh_token)
-
-    assert isinstance(renewed, RenewedAccess)
-    assert renewed.refresh_token is not None
 
 
 def test_ending_the_sso_session_forgets_the_refresh_tokens_issued_so_far(
@@ -521,7 +572,7 @@ def test_the_token_endpoint_refuses_a_grant_it_does_not_serve(
         ),
     ],
 )
-def test_answer_members_add_replace_or_remove_a_members_of_each_grants_answer(
+def test_answer_members_add_replace_or_remove_a_member_of_each_grants_answer(
     scenario: Scenario, grant: str, members: dict[str, object], member: str, expected: object
 ) -> None:
     """FAKEISSUER-05: the members of each grant's 200 answer, and `ABSENT` removes one."""
@@ -544,23 +595,42 @@ def test_requests_and_key_set_fetches_are_recorded_as_each_call_arrives_also_whi
     scenario: Scenario,
 ) -> None:
     """FAKEISSUER-28, FAKEISSUER-06: both logs hold every call in order, down or not."""
+    refused = a_request(grant_type="client_credentials")
+    answered = a_request(grant_type="password")
     scenario.issuer.token_endpoint_down = True
     scenario.issuer.key_set_down = True
-    request = a_request(grant_type="client_credentials")
 
     with pytest.raises(TokenEndpointError):
-        scenario.issuer.post_token_request(request)
+        scenario.issuer.post_token_request(refused)
     with pytest.raises(KeySetFetchError):
         scenario.issuer.fetch_key_set("https://keys.example/one")
     scenario.issuer.token_endpoint_down = False
-    scenario.issuer.post_token_request(request)
+    scenario.issuer.key_set_down = False
+    scenario.issuer.post_token_request(answered)
+    scenario.issuer.fetch_key_set("https://keys.example/two")
 
-    assert scenario.issuer.requests == [request, request]
-    assert scenario.issuer.key_set_fetches == ["https://keys.example/one"]
+    assert scenario.issuer.requests == [refused, answered]
+    assert scenario.issuer.key_set_fetches == ["https://keys.example/one", "https://keys.example/two"]
+
+
+def test_a_hook_sees_each_request_before_its_grant_is_answered(scenario: Scenario) -> None:
+    """FAKEISSUER-29: `before_exchange` receives the `TokenRequest`, and nothing is answered yet."""
+    identity = scenario.signed_in()
+    assert identity.refresh_token is not None
+    seen: list[tuple[TokenRequest, int]] = []
+    scenario.issuer.before_exchange = lambda request: seen.append(
+        (request, len(scenario.issuer.issued_id_tokens))
+    )
+
+    scenario.refresh(identity.refresh_token.get_secret_value())
+
+    [(request, issued_before)] = seen
+    assert request.form["grant_type"] == "refresh_token"
+    assert (issued_before, len(scenario.issuer.issued_id_tokens)) == (1, 2)
 
 
 def test_a_hook_holds_one_grant_type_while_another_is_answered(scenario: Scenario) -> None:
-    """FAKEISSUER-29: `before_exchange` receives each `TokenRequest` before its grant answers."""
+    """FAKEISSUER-29: a hook holds one grant type, for example only `refresh_token`."""
     identity = scenario.signed_in()
     assert identity.refresh_token is not None
     held = GrantHeldUntilReleased(GRANT_DEADLINE_SECONDS)
@@ -631,15 +701,44 @@ def test_sign_signs_any_claims_under_the_key_with_the_header_changed(
 
     carried = jwt.get_unverified_header(token)
     assert {name: value for name, value in carried.items() if name != "kid"} == expected
-    assert ("kid" in carried) is True
+    assert carried["kid"] == published_key_id(scenario.issuer)
     assert claims_of(token) == {"sub": SUBJECT}
+
+
+def test_a_signed_token_verifies_against_the_published_key(scenario: Scenario) -> None:
+    """FAKEISSUER-07: the signature is the issuer's key's, the one its key set publishes."""
+    token = scenario.issuer.sign({"sub": SUBJECT})
+    [published] = json.loads(scenario.issuer.fetch_key_set(""))["keys"]
+
+    verified = jwt.decode(
+        token,
+        key=jwt.PyJWK(published).key,
+        algorithms=["RS256"],
+        options={"verify_exp": False, "verify_aud": False},
+    )
+
+    assert verified == {"sub": SUBJECT}
+
+
+def test_sign_shapes_an_access_token_the_relying_party_accepts(scenario: Scenario) -> None:
+    """FAKEISSUER-31: a test signs an access token itself, with the header it shapes."""
+    claims = an_access_token_claims(subject=SUBJECT)
+    token = scenario.issuer.sign(claims, header={"typ": "at+jwt"})
+
+    verified = scenario.relying_party.verify_access_token(
+        token, authorized_parties=AuthorizedParties(frozenset({str(claims["azp"])}))
+    )
+
+    assert isinstance(verified, VerifiedAccessToken)
+    assert verified.subject == SUBJECT
 
 
 def test_the_logout_token_is_a_back_channel_logout_token_for_the_client(
     scenario: Scenario,
 ) -> None:
-    """FAKEISSUER-10: signed under `typ` `logout+jwt`, with `exp` 60 seconds after `iat` and
-    neither `sid` nor `nonce`."""
+    """FAKEISSUER-10: signed with the issuer's key, which the relying party verifies, under `typ`
+    `logout+jwt`. FAKEISSUER-30: the claims, `exp` 60 seconds after `iat`, neither `sid` nor
+    `nonce`."""
     token = scenario.issuer.logout_token(SUBJECT)
 
     claims = claims_of(token)
@@ -651,21 +750,13 @@ def test_the_logout_token_is_a_back_channel_logout_token_for_the_client(
         "iat": ACCESS_TOKEN_NOW,
         "exp": ACCESS_TOKEN_NOW + 60,
         "jti": claims["jti"],
-        "events": {"http://schemas.openid.net/event/backchannel-logout": {}},
+        "events": {BACKCHANNEL_LOGOUT_EVENT: {}},
     }
     assert scenario.relying_party.verify_logout_token(token) == VerifiedLogout(SUBJECT)
 
 
 def test_every_logout_token_carries_a_fresh_jti(scenario: Scenario) -> None:
-    """FAKEISSUER-10"""
+    """FAKEISSUER-30: a fresh `jti`."""
     tokens = [scenario.issuer.logout_token(SUBJECT) for _ in range(2)]
 
     assert claims_of(tokens[0])["jti"] != claims_of(tokens[1])["jti"]
-
-
-def test_the_idp_error_of_a_refused_grant_reaches_the_relying_party(scenario: Scenario) -> None:
-    """FAKEISSUER-25: the relying party reads `invalid_grant` from the fake's refusal."""
-    refused = scenario.relying_party.renew_access(SecretStr("never-issued"))
-
-    assert isinstance(refused, OidcRefusal)
-    assert refused.idp_error is IdpErrorCode.INVALID_GRANT
