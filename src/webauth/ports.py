@@ -24,11 +24,12 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Container, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import Enum, StrEnum
+from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Final, Protocol
 
 from webauth import WebAuthError
@@ -42,6 +43,7 @@ if TYPE_CHECKING:
 __all__ = [
     "MAX_ACCOUNT_LANGUAGE_CHARS",
     "SESSIONS_DATA_KEY",
+    "SESSION_KIND",
     "AccountEvent",
     "AccountEventKind",
     "AccountKind",
@@ -49,8 +51,14 @@ __all__ = [
     "AuditSink",
     "AuthenticatedUser",
     "BearerCaller",
+    "ErasureIncomplete",
     "ExportValue",
     "HeldExport",
+    "KindCount",
+    "Leftover",
+    "OthersAction",
+    "OthersCount",
+    "PersonCounts",
     "PersonHoldings",
     "RateLimitBackend",
     "SessionRecord",
@@ -328,7 +336,8 @@ class SessionRecordStore(SessionRenewalStore, Protocol):
     The library ends a session in these places only, by calling ``delete``,
     ``delete_for_user`` or ``prune_overflow``: the logout route and ``end_session``, the callback
     route and ``open_session`` (the session an incoming cookie replaced, and all but the newest
-    ones under the cap) and the back-channel logout route.
+    ones under the cap), the back-channel logout route and the people routes' erasure, which ends
+    every session of the person.
     """
 
     def create(
@@ -378,7 +387,8 @@ class SessionRecordStore(SessionRenewalStore, Protocol):
         ...
 
     def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
-        """The account's stored sessions, oldest first by ``created_at``, as summaries.
+        """The account's stored sessions, oldest first by ``created_at``, as summaries whose two
+        instants carry a time zone.
 
         Sessions created at the same instant come in one stable order, the same on every call
         while the rows stand. An expired row still stored is listed: the gate decides expiry,
@@ -426,8 +436,8 @@ class SignInTransaction(Protocol):
     back-channel logout routes and by ``open_session`` and ``end_session``, once per token request
     on the bearer gate's person paths, and once per admitted-group request at a ProtectedResource's
     entry point, where a token holding the resource's agent group also registers its account on the
-    first request and has its kind set, and once per call of the people routes' export, which
-    reads the person's sessions in it.
+    first request and has its kind set, and once per call of the people routes' export and dry run,
+    which read the person's sessions in it, and once per real erasure, which ends them in it.
 
     Creating it, entering the context manager, every store call inside the block
     and leaving it all run on one worker thread, never on the event loop. Entries
@@ -519,6 +529,10 @@ SESSIONS_DATA_KEY: Final = "sessions"
 """The key of an export's ``data`` under which webauth writes the person's sessions; the host's
 ``HeldExport.data`` holds none."""
 
+SESSION_KIND: Final = "session"
+"""The kind under which webauth counts the person's sessions in an erasure's body; the host's
+``KindCount.kind`` is never this word."""
+
 
 class SessionSecretKind(StrEnum):
     """The secrets of a person's sessions that webauth lists as withheld in an export; the host's
@@ -536,6 +550,13 @@ type ExportValue = (
 keys, and only a list or a tuple counts as a sequence. A float is finite."""
 
 _KIND_WORD: Final = re.compile(r"[a-z][a-z0-9_-]*")
+
+
+def _require_kind_word(field: str, kind: object, *, reserved: Container[str] = ()) -> None:
+    if not isinstance(kind, str) or _KIND_WORD.fullmatch(kind) is None:
+        raise ValueError(f"{field} must be a lowercase word, [a-z][a-z0-9_-]*")
+    if kind in reserved:
+        raise ValueError(f"{field} must not be a word webauth writes itself")
 
 
 def _export_json_of(owner: str, value: object) -> object:
@@ -581,10 +602,7 @@ class Withheld:
     reason: WithheldReason
 
     def __post_init__(self) -> None:
-        if not isinstance(self.kind, str) or _KIND_WORD.fullmatch(self.kind) is None:
-            raise ValueError("Withheld.kind must be a lowercase word, [a-z][a-z0-9_-]*")
-        if self.kind in SessionSecretKind:
-            raise ValueError("Withheld.kind must not be a word webauth writes itself")
+        _require_kind_word("Withheld.kind", self.kind, reserved=SessionSecretKind)
         require_non_negative_whole_number("Withheld.count", self.count, unit="items")
 
 
@@ -606,11 +624,99 @@ class HeldExport:
         _export_json_of("HeldExport.data", self.data)
 
 
+@dataclass(frozen=True)
+class KindCount:
+    """How many items of one kind the host holds about a person, or, in ``stop_work``'s answer,
+    how many of that kind of work still run for the person.
+
+    ``kind`` is a lowercase word (``[a-z][a-z0-9_-]*``) that is not ``SESSION_KIND``; ``count`` is
+    a whole number from 0 up. ``ValueError`` at construction names the field.
+    """
+
+    kind: str
+    count: int
+
+    def __post_init__(self) -> None:
+        _require_kind_word("KindCount.kind", self.kind, reserved=(SESSION_KIND,))
+        require_non_negative_whole_number("KindCount.count", self.count, unit="items")
+
+
+class OthersAction(StrEnum):
+    """What an erasure does to what other people keep: ``DELETE`` an object they lose, ``END`` an
+    activity they take part in, or ``REDACT`` the person's part of a record they keep."""
+
+    DELETE = "delete"
+    END = "end"
+    REDACT = "redact"
+
+
+@dataclass(frozen=True)
+class OthersCount:
+    """How many items of one kind an erasure changes in what other people keep or take part in,
+    and how. ``kind`` is a lowercase word and ``count`` a whole number from 0 up."""
+
+    kind: str
+    count: int
+    action: OthersAction
+
+    def __post_init__(self) -> None:
+        _require_kind_word("OthersCount.kind", self.kind)
+        require_non_negative_whole_number("OthersCount.count", self.count, unit="items")
+
+
+@dataclass(frozen=True)
+class PersonCounts:
+    """What the host holds about a person, or what an erasure removed, as counts: ``kinds`` of the
+    person's own and ``affects_others`` for what the erasure changes for other people. Neither
+    lists the person's sessions, which webauth counts itself."""
+
+    kinds: tuple[KindCount, ...]
+    affects_others: tuple[OthersCount, ...]
+
+
+@dataclass(frozen=True)
+class Leftover:
+    """Data an erasure could not remove: its kind, how many items, and where it lies.
+
+    ``path`` is relative to the host's data volume and holds no ``..``, and may name the person's
+    internal id but never a name, an email or file content. ``ValueError`` at construction names
+    the field.
+    """
+
+    kind: str
+    count: int
+    path: PurePosixPath
+
+    def __post_init__(self) -> None:
+        _require_kind_word("Leftover.kind", self.kind)
+        require_non_negative_whole_number("Leftover.count", self.count, unit="items")
+        if (
+            not isinstance(self.path, PurePosixPath)
+            or self.path.is_absolute()
+            or ".." in self.path.parts
+        ):
+            raise ValueError("Leftover.path must be a relative PurePosixPath without '..'")
+
+
+@dataclass(frozen=True)
+class ErasureIncomplete:
+    """What an erasure removed (``counts``) and what it left (``leftover``, empty when it can name
+    nothing), answered by ``PersonHoldings.erase`` when a repeat is still needed."""
+
+    counts: PersonCounts
+    leftover: tuple[Leftover, ...]
+
+
 class PersonHoldings(Protocol):
     """What the host holds about a person, which the people routes ask for.
 
-    The frame calls ``export`` on one of webauth's worker threads, after it has left its own
-    ``SignInTransaction`` entry, so the host may take its own sign-in lock there.
+    The frame calls each method on one of webauth's worker threads, after it has left its own
+    ``SignInTransaction`` entry, so the host may take its own sign-in lock there. A host whose
+    state is bound to the event loop reaches it with ``anyio.from_thread.run``. For an erasure,
+    ``stop_work``'s enter, ``erase`` and ``stop_work``'s exit run in one call on one thread, so a
+    thread-bound lock is safe, and a cancelled request does not interrupt the call. A method
+    that raises ``StoreUnavailableError`` before ``stop_work`` has blocked or cancelled any work
+    answers 503; once it has, any failure answers the plain 500.
     """
 
     def export(self, subject: str) -> HeldExport:
@@ -619,5 +725,38 @@ class PersonHoldings(Protocol):
         ``subject`` is the person's ``sub``, compared exactly. An unknown subject gives an empty
         ``data`` and no ``withheld``, and creates no account. A host that holds files does not
         mount the people routes yet.
+        """
+        ...
+
+    def census(self, subject: str) -> PersonCounts:
+        """What ``erase`` would remove or change for ``subject``, running work included as a kind.
+
+        It never waits and changes nothing. It counts only what still names the person, so a
+        second call after a complete erasure reads zero, and an unknown subject reads zero and
+        creates no account.
+        """
+        ...
+
+    def stop_work(self, subject: str) -> AbstractContextManager[tuple[KindCount, ...]]:
+        """Block new work for ``subject``, cancel its queued and retrying work, wait at most 60
+        seconds for the rest, and yield the kinds still running, or ``()`` when clear.
+
+        The block lifts at the exit, also when the block raised. The cancellation may commit on
+        its own. It holds no ``SignInTransaction`` entry and not the lock that transaction takes,
+        because the frame enters one inside the block. A seat in a live activity is not busy: the
+        person is taken out by ``erase``.
+        """
+        ...
+
+    def erase(self, subject: str) -> PersonCounts | ErasureIncomplete:
+        """Remove everything the host holds about ``subject``, the sessions webauth ended aside,
+        and answer what it removed, or what it could not.
+
+        Delete files before the rows that locate them, or keep them findable through a per-person
+        directory, so a repeat finds everything. The order of everything else, the account
+        included, is the host's. A session that arose after the frame ended the person's must not
+        outlive the account: the account's delete cascades to it, or fails so that a repeat ends
+        it. An unknown subject answers zeros and creates no account. A raise leaves what the
+        host's own transactions committed, and a repeat finishes the erasure.
         """
         ...

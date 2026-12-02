@@ -5,11 +5,13 @@ from __future__ import annotations
 import io
 import json
 import zipfile
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from threading import get_ident
+from threading import Lock, get_ident
 from typing import TYPE_CHECKING, Any
 
+import httpx
 from fastapi import FastAPI
 
 from tests.support.account_arrangement import FakeUser
@@ -20,6 +22,7 @@ from tests.support.postgres_arrangement import (
     PostgresHost,
     a_stored_session,
 )
+from tests.support.request_line_arrangement import TRUSTED_PEER
 from tests.support.web_auth_host_arrangement import (
     ComposedHost,
     Composition,
@@ -29,16 +32,20 @@ from tests.support.web_auth_host_arrangement import (
     a_host_world,
     a_member_token,
 )
+from tests.support.webauth_arrangement import HTTPS_TEST_SERVER
 from webauth.people import install_people_routes
-from webauth.ports import HeldExport
+from webauth.ports import ErasureIncomplete, HeldExport, KindCount, PersonCounts
+from webauth.single_process_stores import SingleProcessStores
 from webauth.web_auth import WebAuthStores
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
+    from contextlib import AbstractContextManager
 
     from httpx import Response
 
     from webauth.middleware import BearerGate
+    from webauth.ports import SignInStores, SignInTransaction
     from webauth.web_auth import WebAuth
 
 PERSON = FakeUser(id="3f6c2a7e-0b1d-4e55-8a31-9c2d7e5b4a10", username="paula.person")
@@ -49,26 +56,93 @@ def export_path(subject: str) -> str:
     return f"/api/admin/people/{subject}/export"
 
 
+def erase_path(subject: str, query: str = "") -> str:
+    return f"/api/admin/people/{subject}" + (f"?{query}" if query else "")
+
+
 class HoldingsInMemory:
-    """A host's `PersonHoldings`: it answers `held`, and records who asked and on which thread.
+    """A host's `PersonHoldings`: it holds `held` to export and `counts` to erase, and records
+    each call with the thread it ran on.
 
-    `failure` is raised by `export`; `before_export` runs first, as a host that takes its own
-    lock there does."""
+    `failures` and `before` are keyed by the call that reaches them (`export`, `census`,
+    `stop_work`, `erase`, and `release` for `stop_work`'s exit): the hook runs first, as a host
+    that takes its own lock there does, then the failure is raised. `busy` is what `stop_work`
+    yields; `blocking` counts the blocks that stand. A complete `erase` answers `counts` and
+    leaves none; `outcome` answers instead, and an `ErasureIncomplete` leaves them."""
 
-    def __init__(self, held: HeldExport | None = None) -> None:
+    def __init__(
+        self, held: HeldExport | None = None, *, counts: PersonCounts | None = None
+    ) -> None:
         self.held = held or HeldExport(data={}, withheld=())
-        self.failure: Exception | None = None
-        self.before_export: Callable[[], object] = lambda: None
+        self.counts = counts or PersonCounts(kinds=(), affects_others=())
+        self.busy: tuple[KindCount, ...] = ()
+        self.outcome: PersonCounts | ErasureIncomplete | None = None
+        self.failures: dict[str, Exception] = {}
+        self.before: dict[str, Callable[[], object]] = {}
+        self.blocking = 0
         self.exported: list[str] = []
-        self.threads: list[int] = []
+        self.calls: list[tuple[str, int]] = []
+
+    @property
+    def threads(self) -> list[int]:
+        return [thread for name, thread in self.calls if name == "export"]
+
+    @property
+    def call_names(self) -> list[str]:
+        return [name for name, _thread in self.calls]
 
     def export(self, subject: str) -> HeldExport:
         self.exported.append(subject)
-        self.threads.append(get_ident())
-        self.before_export()
-        if self.failure is not None:
-            raise self.failure
+        self._reach("export")
         return self.held
+
+    def census(self, subject: str) -> PersonCounts:  # noqa: ARG002 - one person's holdings
+        self._reach("census")
+        return self.counts
+
+    @contextmanager
+    def stop_work(self, subject: str) -> Iterator[tuple[KindCount, ...]]:  # noqa: ARG002
+        self._reach("stop_work")
+        self.blocking += 1
+        try:
+            yield self.busy
+        finally:
+            self.blocking -= 1
+            self._reach("release")
+
+    def erase(self, subject: str) -> PersonCounts | ErasureIncomplete:  # noqa: ARG002
+        self._reach("erase")
+        outcome = self.outcome or self.counts
+        if not isinstance(outcome, ErasureIncomplete):
+            self.counts = PersonCounts(kinds=(), affects_others=())
+        return outcome
+
+    def _reach(self, name: str) -> None:
+        self.calls.append((name, get_ident()))
+        if name in self.before:
+            self.before[name]()
+        if name in self.failures:
+            raise self.failures[name]
+
+
+class HoldingsOneErasureAtATime(HoldingsInMemory):
+    """Holdings whose `stop_work` blocks one person's erasure at a time, as a host with one lock
+    does: a second erasure meanwhile yields the kind `erasure` as busy and blocks nothing."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._erasing = Lock()
+
+    @contextmanager
+    def stop_work(self, subject: str) -> Iterator[tuple[KindCount, ...]]:
+        if not self._erasing.acquire(blocking=False):
+            yield (KindCount("erasure", 1),)
+            return
+        try:
+            with super().stop_work(subject) as busy:
+                yield busy
+        finally:
+            self._erasing.release()
 
 
 @dataclass
@@ -88,6 +162,21 @@ class PeopleHost:
         if headers is None:
             headers = {"authorization": f"Bearer {an_admin_token(self.world)}"}
         return self.composed.client.get(export_path(subject), headers=headers)
+
+    def async_client(self) -> httpx.AsyncClient:
+        """A client that drives the app in the caller's event loop, so a test can cancel a
+        request."""
+        transport = httpx.ASGITransport(app=self.composed.app, client=(TRUSTED_PEER, 55000))
+        return httpx.AsyncClient(transport=transport, base_url=HTTPS_TEST_SERVER)
+
+    def erasing(
+        self, subject: str, query: str = "", *, headers: dict[str, str] | None = None
+    ) -> Response:
+        """`DELETE` the person `subject` with the raw `query` string, as the operator holds an
+        admin token for it, unless `headers` say otherwise."""
+        if headers is None:
+            headers = {"authorization": f"Bearer {an_admin_token(self.world)}"}
+        return self.composed.client.delete(erase_path(subject, query), headers=headers)
 
 
 def an_admin_token(world: HostWorld, *, header: dict[str, Any] | None = None, **claims: Any) -> str:
@@ -137,15 +226,56 @@ def a_people_host(
 
 
 def a_people_host_over(
-    postgres: PostgresHost, holdings: HoldingsInMemory | None = None
+    postgres: PostgresHost,
+    holdings: HoldingsInMemory | None = None,
+    *,
+    sign_in: SignInTransaction | None = None,
 ) -> PeopleHost:
-    """A people host whose session stores are the `postgres` extra's, over the host's database."""
+    """A people host whose session stores are the `postgres` extra's, over the host's database,
+    and whose sign-in entries are `sign_in` unless it is `None`."""
     world = a_host_world()
     stores = WebAuthStores(
-        sign_in=postgres.transaction,
+        sign_in=sign_in or postgres.transaction,
         sessions=HostStoredKeyTransaction(postgres.engine, postgres.tables),
     )
     return a_people_host(world, holdings, a_composition(world, stores=stores))
+
+
+def a_people_host_in_process(
+    stores: SingleProcessStores, holdings: HoldingsInMemory | None = None
+) -> PeopleHost:
+    """A people host whose stores are the single-process ones."""
+    world = a_host_world()
+    web_auth_stores = WebAuthStores(
+        sign_in=stores.transaction, sessions=lambda: nullcontext(stores.sessions)
+    )
+    return a_people_host(world, holdings, a_composition(world, stores=web_auth_stores))
+
+
+@dataclass
+class SignInFailingItsFirstEntry:
+    """A `SignInTransaction` whose first entry raises `failure`; every later one is `inner`'s."""
+
+    inner: SignInTransaction
+    failure: Exception
+    failed: bool = False
+
+    def __call__(self) -> AbstractContextManager[SignInStores]:
+        if not self.failed:
+            self.failed = True
+            raise self.failure
+        return self.inner()
+
+
+def a_world_with_two_sessions_of_the_person() -> HostWorld:
+    """`PERSON` with a session of 30 minutes ago that holds a refresh token and one of two hours
+    ago that holds both tokens."""
+    world = a_host_world(PERSON)
+    a_stored_session_of(world, PERSON, started_minutes_ago=30, refresh_token=True, language="en")
+    a_stored_session_of(
+        world, PERSON, started_minutes_ago=120, refresh_token=True, id_token=True, language="de"
+    )
+    return world
 
 
 def a_stored_session_of(

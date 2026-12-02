@@ -1,10 +1,10 @@
-"""The people routes: platform's export of one person's data, answered from what webauth and the
-host hold.
+"""The people routes: platform's export and erasure of one person's data, answered from what
+webauth and the host hold.
 
 The host mounts them with ``install_people_routes(app, holdings=...)`` after ``auth.install``.
 The only caller is the access token the bearer gate admitted on a machine path. webauth writes the
-route, the ZIP and its ``export.json`` and the person's sessions; the host's ``PersonHoldings``
-supplies the rest. Platform's ``docs/people.md`` owns every shape on the wire.
+routes, the ZIP and its ``export.json``, both erasure bodies and the person's sessions; the host's
+``PersonHoldings`` supplies the rest. Platform's ``docs/people.md`` owns every shape on the wire.
 """
 
 from __future__ import annotations
@@ -16,9 +16,12 @@ import zipfile
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from http import HTTPStatus
 from typing import TYPE_CHECKING, Final
 
-from fastapi import Depends, Response
+import anyio
+from fastapi import Depends, Request, Response
+from fastapi.responses import JSONResponse
 from logline import StepTimer
 
 from webauth._route_order import answer_ahead_of_the_routes_of_the_host
@@ -26,7 +29,15 @@ from webauth._worker import on_worker
 from webauth.admission import GroupPath
 from webauth.config import WebAuthSettingError, _installed_web_auth
 from webauth.middleware.bearer_gate import bearer_caller
-from webauth.ports import SESSIONS_DATA_KEY, SessionSecretKind, WithheldReason, _export_json_of
+from webauth.ports import (
+    SESSION_KIND,
+    SESSIONS_DATA_KEY,
+    ErasureIncomplete,
+    SessionSecretKind,
+    StoreUnavailableError,
+    WithheldReason,
+    _export_json_of,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -35,7 +46,14 @@ if TYPE_CHECKING:
 
     from webauth.config import _InstalledWebAuth
     from webauth.policies import PathRules
-    from webauth.ports import ExportValue, HeldExport, PersonHoldings, SessionSummary
+    from webauth.ports import (
+        ExportValue,
+        HeldExport,
+        KindCount,
+        PersonCounts,
+        PersonHoldings,
+        SessionSummary,
+    )
 
 __all__ = ["install_people_routes"]
 
@@ -48,6 +66,11 @@ _PROBED_SUBJECT: Final = "subject"
 _APPS_GROUP_SEGMENT: Final = "apps"
 _MOUNTED_STATE_ATTRIBUTE: Final = "webauth_people_mounted"
 _EXPORT_VERSION: Final = 1
+_ERASURE_VERSION: Final = 1
+_DRY_RUN_PARAMETER: Final = "dry_run"
+_DRY_RUN_VALUES: Final = {"true": True, "false": False}
+_BUSY_RETRY_AFTER_SECONDS: Final = 60
+_DRY_RUN_REFUSAL: Final = {"detail": "dry_run must be given once, as exactly true or false"}
 _EXPORT_MEMBER: Final = "export.json"
 _ARCHIVE_MEMBER_MODE: Final = 0o600
 
@@ -59,9 +82,23 @@ class _ExportedPerson:
     withheld: int
 
 
+@dataclass(frozen=True)
+class _Erasure:
+    """What one call to the erase route answers, and the totals its log line carries."""
+
+    status: HTTPStatus
+    body: dict[str, object]
+    totals: dict[str, int]
+
+
+class _StoreLostAfterWorkWasBlocked(Exception):  # noqa: N818 - it answers the plain 500
+    """A ``StoreUnavailableError`` after ``stop_work`` has blocked work: not the 503, which
+    promises that nothing changed."""
+
+
 def install_people_routes(app: FastAPI, *, holdings: PersonHoldings) -> None:
-    """Register the export route of platform's people routes on ``app``, answering ahead of every
-    route the host added before.
+    """Register both people routes, the export and the erasure, on ``app``, answering ahead of
+    every route the host added before.
 
     Call it once, after ``auth.install(app, bearer=...)``, with a host whose ``BearerGate`` selects
     the people paths as machine paths. Each route admits only the caller the gate admitted there
@@ -82,13 +119,20 @@ def install_people_routes(app: FastAPI, *, holdings: PersonHoldings) -> None:
     async def export(subject: str) -> Response:
         return await _answer_export(installed, holdings, app_name, subject)
 
-    app.add_api_route(
-        _EXPORT_PATH,
-        export,
-        methods=["GET"],
-        dependencies=[Depends(bearer_caller)],
-        include_in_schema=False,
-    )
+    async def erase(request: Request, subject: str) -> Response:
+        dry_run = _dry_run_in(request)
+        if dry_run is None:
+            return JSONResponse(_DRY_RUN_REFUSAL, status_code=HTTPStatus.UNPROCESSABLE_ENTITY)
+        return await _answer_erasure(installed, holdings, app_name, subject, dry_run=dry_run)
+
+    for path, endpoint, method in ((_EXPORT_PATH, export, "GET"), (_ERASE_PATH, erase, "DELETE")):
+        app.add_api_route(
+            path,
+            endpoint,
+            methods=[method],
+            dependencies=[Depends(bearer_caller)],
+            include_in_schema=False,
+        )
     answer_ahead_of_the_routes_of_the_host(app, routes_of_the_host)
     setattr(app.state, _MOUNTED_STATE_ATTRIBUTE, True)
 
@@ -196,3 +240,146 @@ def _archive_of(document: Mapping[str, object], exported_at: datetime) -> bytes:
             compress_type=zipfile.ZIP_DEFLATED,
         )
     return archive.getvalue()
+
+
+def _dry_run_in(request: Request) -> bool | None:
+    """The request's ``dry_run``: ``False`` when absent, else its one ``true`` or ``false``;
+    ``None`` for any other value, an empty or a repeated one."""
+    values = request.query_params.getlist(_DRY_RUN_PARAMETER)
+    if not values:
+        return False
+    if len(values) == 1:
+        return _DRY_RUN_VALUES.get(values[0])
+    return None
+
+
+async def _answer_erasure(
+    installed: _InstalledWebAuth,
+    holdings: PersonHoldings,
+    app_name: str,
+    subject: str,
+    *,
+    dry_run: bool,
+) -> Response:
+    async with StepTimer("people_erasure.ended", _log, dry_run=dry_run) as step:
+        if dry_run:
+            erasure = await on_worker(lambda: _count_of(installed, holdings, app_name, subject))
+        else:
+            # A cancelled request must not interrupt the erasure, nor a task the host's `erase`
+            # starts with `anyio.from_thread.run`, which belongs to the request's own scope.
+            # A shielded scope with no deadline; `CancelScope` itself would type as swallowing
+            # exceptions.
+            with anyio.fail_after(None, shield=True):
+                erasure = await on_worker(lambda: _erase(installed, holdings, app_name, subject))
+        step.add(**erasure.totals)
+        if erasure.status == HTTPStatus.CONFLICT:
+            step.refuse("busy")
+        elif erasure.status == HTTPStatus.INTERNAL_SERVER_ERROR:
+            step.fail("leftover")
+    headers = (
+        {"Retry-After": str(_BUSY_RETRY_AFTER_SECONDS)}
+        if erasure.status == HTTPStatus.CONFLICT
+        else None
+    )
+    return JSONResponse(erasure.body, status_code=erasure.status, headers=headers)
+
+
+def _count_of(
+    installed: _InstalledWebAuth, holdings: PersonHoldings, app_name: str, subject: str
+) -> _Erasure:
+    """Read the sessions in one sign-in entry, then ask the host, after the entry has exited."""
+    with installed.sign_in() as stores:
+        sessions = len(stores.sessions.summaries_for_user(subject))
+    return _counted(
+        HTTPStatus.OK,
+        app_name,
+        subject,
+        dry_run=True,
+        sessions=sessions,
+        counts=holdings.census(subject),
+    )
+
+
+def _erase(
+    installed: _InstalledWebAuth, holdings: PersonHoldings, app_name: str, subject: str
+) -> _Erasure:
+    """Enter ``stop_work``; when no work is busy, end the sessions in one sign-in entry and call
+    ``erase`` after the entry has exited; build the answer before the block lifts."""
+    blocked = False
+    try:
+        with holdings.stop_work(subject) as busy:
+            blocked = True
+            if busy:
+                return _Erasure(
+                    HTTPStatus.CONFLICT,
+                    _erasure_body(app_name, subject, busy=_kind_counts(busy)),
+                    {"busy": sum(kind.count for kind in busy)},
+                )
+            with installed.sign_in() as stores:
+                ended = stores.sessions.delete_for_user(subject)
+            return _erased(app_name, subject, ended, holdings.erase(subject))
+    except StoreUnavailableError as lost:
+        if not blocked:
+            raise
+        raise _StoreLostAfterWorkWasBlocked from lost
+
+
+def _erased(
+    app_name: str, subject: str, sessions: int, outcome: PersonCounts | ErasureIncomplete
+) -> _Erasure:
+    if not isinstance(outcome, ErasureIncomplete):
+        return _counted(
+            HTTPStatus.OK, app_name, subject, dry_run=False, sessions=sessions, counts=outcome
+        )
+    counted = _counted(
+        HTTPStatus.INTERNAL_SERVER_ERROR,
+        app_name,
+        subject,
+        dry_run=False,
+        sessions=sessions,
+        counts=outcome.counts,
+    )
+    leftover = [
+        {"kind": item.kind, "count": item.count, "path": item.path.as_posix()}
+        for item in outcome.leftover
+    ]
+    return _Erasure(
+        counted.status,
+        {**counted.body, "leftover": leftover},
+        {**counted.totals, "leftovers": len(leftover)},
+    )
+
+
+def _counted(
+    status: HTTPStatus,
+    app_name: str,
+    subject: str,
+    *,
+    dry_run: bool,
+    sessions: int,
+    counts: PersonCounts,
+) -> _Erasure:
+    body = _erasure_body(
+        app_name,
+        subject,
+        dry_run=dry_run,
+        kinds=[{"kind": SESSION_KIND, "count": sessions}, *_kind_counts(counts.kinds)],
+        affects_others=[
+            {"kind": item.kind, "count": item.count, "action": item.action.value}
+            for item in counts.affects_others
+        ],
+    )
+    totals = {
+        "sessions": sessions,
+        "items": sum(kind.count for kind in counts.kinds),
+        "others": sum(item.count for item in counts.affects_others),
+    }
+    return _Erasure(status, body, totals)
+
+
+def _erasure_body(app_name: str, subject: str, **keys: object) -> dict[str, object]:
+    return {"people_erasure": _ERASURE_VERSION, "app": app_name, "subject": subject, **keys}
+
+
+def _kind_counts(kinds: Sequence[KindCount]) -> list[dict[str, object]]:
+    return [{"kind": kind.kind, "count": kind.count} for kind in kinds]

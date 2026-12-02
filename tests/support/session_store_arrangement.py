@@ -176,8 +176,8 @@ class SessionRecordsInMemory:
 
 class SessionsRecordingTheirTransaction(SessionRecordsInMemory):
     """A store that records, with the thread each ran on, the factory call (``open``),
-    ``load``, ``touch``, ``replace``, ``summaries``, a clean exit (``commit``) and an exit by
-    exception (``rollback``)."""
+    ``load``, ``touch``, ``replace``, ``summaries``, ``delete_for_user``, a clean exit (``commit``)
+    and an exit by exception (``rollback``)."""
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -224,6 +224,10 @@ class SessionsRecordingTheirTransaction(SessionRecordsInMemory):
     def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
         self.events.append(("summaries", get_ident()))
         return super().summaries_for_user(user_id)
+
+    def delete_for_user(self, user_id: str) -> int:
+        self.events.append(("delete_for_user", get_ident()))
+        return super().delete_for_user(user_id)
 
 
 class SessionsEndedBetweenLoadAndTouch(SessionRecordsInMemory):

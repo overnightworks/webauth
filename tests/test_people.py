@@ -46,6 +46,7 @@ from tests.support.people_arrangement import (
     a_people_host,
     a_people_host_over,
     a_stored_session_of,
+    a_world_with_two_sessions_of_the_person,
     an_admin_token,
     an_installed_host,
     export_path,
@@ -83,20 +84,11 @@ if TYPE_CHECKING:
 UNKNOWN_SUBJECT = "a-subject-no-account-has"
 
 
-def _a_world_with_sessions_of_the_person() -> HostWorld:
-    world = a_host_world(PERSON)
-    a_stored_session_of(world, PERSON, started_minutes_ago=30, refresh_token=True, language="en")
-    a_stored_session_of(
-        world, PERSON, started_minutes_ago=120, refresh_token=True, id_token=True, language="de"
-    )
-    return world
-
-
 def test_people_05_the_export_is_a_zip_of_one_export_json_that_names_the_app_and_the_person() -> (
     None
 ):
     """PEOPLE-04, PEOPLE-05: the app is the login group's name, the sessions come oldest first."""
-    world = _a_world_with_sessions_of_the_person()
+    world = a_world_with_two_sessions_of_the_person()
     host = a_people_host(
         world,
         HoldingsInMemory(
@@ -246,7 +238,7 @@ def test_people_05_the_host_is_asked_after_the_frame_left_its_sign_in_entry() ->
         with world.sign_in():
             pass
 
-    holdings.before_export = the_hosts_own_entry
+    holdings.before["export"] = the_hosts_own_entry
 
     response = a_people_host(world, holdings).exporting(PERSON.id)
 
@@ -501,7 +493,7 @@ def test_people_06_a_value_that_slips_past_the_held_export_answers_the_plain_500
 
 def test_people_05_the_sessions_read_and_the_host_export_run_in_one_worker_thread() -> None:
     """PEOPLE-05: one worker call, so a blocking host `export` never holds the event loop."""
-    world = _a_world_with_sessions_of_the_person()
+    world = a_world_with_two_sessions_of_the_person()
     host = a_people_host(world)
     event_loop_threads: list[int] = []
 
@@ -521,7 +513,7 @@ def test_people_05_the_sessions_read_and_the_host_export_run_in_one_worker_threa
 
 def _failing_with(failure: Exception) -> HoldingsInMemory:
     holdings = HoldingsInMemory()
-    holdings.failure = failure
+    holdings.failures["export"] = failure
     return holdings
 
 
@@ -545,7 +537,7 @@ def test_people_13_the_export_writes_one_line_that_names_neither_subject_nor_cal
     failure: Exception | None, fields: dict[str, object], caplog: pytest.LogCaptureFixture
 ) -> None:
     """PEOPLE-13."""
-    world = _a_world_with_sessions_of_the_person()
+    world = a_world_with_two_sessions_of_the_person()
     holdings = HoldingsInMemory() if failure is None else _failing_with(failure)
     host = a_people_host(world, holdings)
     caplog.set_level(logging.INFO)
