@@ -19,13 +19,14 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from jwt.algorithms import RSAAlgorithm
 
-from webauth.https_client import ExchangeFailure, KeySetFetchError
+from webauth.https_client import ExchangeFailure, KeySetFetchError, ProviderMetadataFetchError
 from webauth.oidc import TokenEndpointAnswer, TokenEndpointError, TokenRequest
 
 ABSENT: Final = object()
 """As a member's value it removes that member."""
 
 _KEY_ID = "webauth-testing-key"
+_OPENID_CONNECT_PATH = "/protocol/openid-connect"
 _ID_TOKEN_LIFETIME_SECONDS = 300
 _ACCESS_TOKEN_LIFETIME_SECONDS = 300
 _LOGOUT_TOKEN_LIFETIME_SECONDS = 60
@@ -63,7 +64,8 @@ def _refusal(error: str) -> TokenEndpointAnswer:
 
 
 class FakeIssuer:
-    """An issuer's key set and token endpoint, with the person who signs in at it.
+    """An issuer's discovery document, key set, token endpoint, refused authorization and
+    end-session answer, with the person who signs in at it.
 
     The issuer has an RS256 key of its own, generated at construction, and signs every
     token with it. Its answers read the injected `clock`, so a host passes the clock its
@@ -89,6 +91,7 @@ class FakeIssuer:
         self._serial = itertools.count(1)
         self.requests: list[TokenRequest] = []
         self.key_set_fetches: list[str] = []
+        self.provider_metadata_fetches: list[str] = []
         self.issued_id_tokens: list[str] = []
         self.refresh_tokens: dict[str, str] = {}
         self.subject_claims: dict[str, dict[str, object]] = defaultdict(dict)
@@ -98,6 +101,7 @@ class FakeIssuer:
         self.service_accounts_enabled = True
         self.token_endpoint_down = False
         self.key_set_down = False
+        self.provider_metadata_down = False
         self.revoke_refresh_tokens = False
         self.before_exchange: Callable[[TokenRequest], object] = lambda _request: None
 
@@ -113,6 +117,25 @@ class FakeIssuer:
         if self.key_set_down:
             raise KeySetFetchError(ExchangeFailure.UNREACHABLE.value, ExchangeFailure.UNREACHABLE)
         return self._key_set
+
+    def fetch_provider_metadata(self, url: str) -> bytes:
+        self.provider_metadata_fetches.append(url)
+        if self.provider_metadata_down:
+            raise ProviderMetadataFetchError(
+                ExchangeFailure.UNREACHABLE.value, ExchangeFailure.UNREACHABLE
+            )
+        endpoints = f"{self._issuer}{_OPENID_CONNECT_PATH}"
+        return json.dumps(
+            {
+                "issuer": self._issuer,
+                "authorization_endpoint": f"{endpoints}/auth",
+                "token_endpoint": f"{endpoints}/token",
+                "jwks_uri": f"{endpoints}/certs",
+                "end_session_endpoint": f"{endpoints}/logout",
+                "code_challenge_methods_supported": ["plain", "S256"],
+                "authorization_response_iss_parameter_supported": True,
+            }
+        ).encode()
 
     def sign(
         self, claims: Mapping[str, object], *, header: Mapping[str, object] | None = None
@@ -138,6 +161,16 @@ class FakeIssuer:
         return urllib.parse.urlencode(
             {"state": query["state"][0], "code": code, "iss": self._issuer}
         )
+
+    def refuse_authorization(self, authorization_url: str) -> str:
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(authorization_url).query)
+        return urllib.parse.urlencode(
+            {"error": "access_denied", "state": query["state"][0], "iss": self._issuer}
+        )
+
+    def end_session(self, form: Mapping[str, str]) -> str:
+        self.end_sso_session()
+        return form["post_logout_redirect_uri"]
 
     def end_sso_session(self) -> None:
         self.refresh_tokens.clear()

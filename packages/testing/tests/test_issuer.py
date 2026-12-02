@@ -32,7 +32,7 @@ from tests.support.oidc_arrangement import (
     GrantHeldUntilReleased,
     an_access_token_claims,
 )
-from webauth.https_client import ExchangeFailure, KeySetFetchError
+from webauth.https_client import ExchangeFailure, KeySetFetchError, ProviderMetadataFetchError
 from webauth.oidc import (
     OidcRefusal,
     TokenEndpointError,
@@ -411,6 +411,22 @@ def test_requests_and_key_set_fetches_are_recorded_as_each_call_arrives_also_whi
     assert scenario.issuer.key_set_fetches == [
         "https://keys.example/one",
         "https://keys.example/two",
+    ]
+
+
+def test_provider_metadata_fetches_are_recorded_in_order_also_while_down(
+    scenario: Scenario,
+) -> None:
+    """FAKEISSUER-28: every discovery URL is recorded in order, down or not."""
+    scenario.issuer.provider_metadata_down = True
+    with pytest.raises(ProviderMetadataFetchError):
+        scenario.issuer.fetch_provider_metadata("https://issuer.example/one")
+    scenario.issuer.provider_metadata_down = False
+    scenario.issuer.fetch_provider_metadata("https://issuer.example/two")
+
+    assert scenario.issuer.provider_metadata_fetches == [
+        "https://issuer.example/one",
+        "https://issuer.example/two",
     ]
 
 
