@@ -6,13 +6,13 @@ host keeps for the account behind the member's own token (``POST /api/me/notes``
 operator is ``d1-admin`` with an admin token. Each scenario's tokens are minted fresh by
 ``CHECK people-tokens``.
 
-- 77 (PH1) the admin token's export answers the ZIP: the notes, the session and no secret.
+- 77 (PH1) the admin token's export answers the ZIP: the notes and the session.
 - 78 (PH2) a member's token: 403 on both routes, and nothing is removed.
 - 79 (PH3) a token whose ``aud`` adds ``account``: 401 on both routes, and nothing is removed.
 - 80 (PH4) a dry run counts the session, the notes and the account, and removes nothing.
 - 81 (PH5) the erasure answers the counts and the database holds none of the person.
 - 82 (PH6) a second dry run reads zeros.
-- 83 (PH7) ``dry_run=maybe``: 422, before any store is reached.
+- 83 (PH7) ``dry_run=maybe``: 422.
 """
 
 from __future__ import annotations
