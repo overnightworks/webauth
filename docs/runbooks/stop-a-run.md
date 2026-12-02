@@ -13,11 +13,11 @@ Symptom: a `prove` or `conformance` run must end now (wrong checkout, wrong pin,
 Stopping has no verb of its own; steps 1 and 2 are signals, step 3 waits, and step 4's `cleanup` is the shipped command.
 1. Press Ctrl-C in the terminal of the run. Expect `FAILED: interrupted` and exit status 1, after the teardown of the host app, the stack, `runtime/` and the result table. Further signals during the teardown are ignored.
 2. Without the terminal, send SIGTERM to the `timeout` process or to the driver's python process. The run ends the same way.
-3. Wait for the run to exit. The teardown takes at most 225 s. If it overruns, nothing stops the driver and it runs on.
+3. Wait for the run to exit. The teardown takes at most 255 s. If it overruns, nothing stops the driver and it runs on.
 4. Run `scripts/run_oidc_proof.sh cleanup` as in `clean-up-after-a-killed-run.md` when the run printed `the browser worker did not stop`, or when any process listed above remains.
 
 Rollback: none needed; start the run again.
 
 ## Escalate
-- The driver still runs after 240 s: `clean-up-after-a-killed-run.md`, then open an issue in overnightworks/webauth with the last lines of the run.
+- The driver still runs after 270 s: `clean-up-after-a-killed-run.md`, then open an issue in overnightworks/webauth with the last lines of the run.
 - `probe-run` exited 75: the load stayed above the limit for an hour and nothing ran; start the run again when the machine has room.

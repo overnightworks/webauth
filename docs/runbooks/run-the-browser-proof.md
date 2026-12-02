@@ -5,14 +5,15 @@ Purpose: prove login and logout of a webauth host in a real browser against the 
 Prerequisites for `prove` and `conformance`:
 - Docker is running.
 - A platform checkout sits at the commit in `tests/e2e/oidc/platform_sha.txt`, with no change. The run refuses otherwise. `mise` and `probe-run` are on the `PATH`; the run starts the platform's `scripts/keycloak_hold.sh` through `mise exec`.
-- Playwright's Chromium, Firefox and WebKit, the relay image and the conformance suite's images are installed. WebKit's system libraries are installed by hand; `prepare` cannot install them.
+- Playwright's Chromium, Firefox and WebKit, the relay image, the Postgres image and the conformance suite's images are installed. WebKit's system libraries are installed by hand; `prepare` cannot install them.
 - The 1-minute load average is at most 1.5 times the cores; `probe-run` waits for it and starts nothing if it stays above for an hour.
 
 ## Fix
 1. `scripts/run_oidc_proof.sh prepare` installs the browsers and pulls the images. It runs no probe stack; run it first. Expect exit status 0.
 2. `scripts/run_oidc_proof.sh prove --platform DIR`, with the platform checkout as `DIR`. It makes its own run directory under `${XDG_STATE_HOME:-~/.local/state}/webauth-e2e-oidc/` and prints `run directory: <path>`; never name that directory yourself.
-3. Read the result table the run prints. Every scenario and check is `held`. A measurement that comes out unfavourably prints `FAILED-as-found` and leaves exit status 0: file each such row as a finding. The docstring of `tests/e2e/oidc/prove.py` says which scenarios report it.
-4. Expect exit status 0. The run directory then holds `evidence/` only (screenshots and `result-table.txt`); `runtime/` is gone.
+3. The run includes the people routes' proof: the bearer phase starts a throwaway Postgres container, mounts `webauth.people` on its host over it, and drives both routes with real Keycloak tokens as scenarios 77 to 83 (`bearer_people.py`). Its teardown removes the container.
+4. Read the result table the run prints. Every scenario and check is `held`. A measurement that comes out unfavourably prints `FAILED-as-found` and leaves exit status 0: file each such row as a finding. The docstring of `tests/e2e/oidc/prove.py` says which scenarios report it.
+5. Expect exit status 0. The run directory then holds `evidence/` only (screenshots and `result-table.txt`); `runtime/` is gone.
 
 Rollback: none needed. A failed or interrupted run ends through its own cleanup; see `stop-a-run.md`.
 

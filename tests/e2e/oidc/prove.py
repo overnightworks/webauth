@@ -16,7 +16,8 @@ are registered in ``run_default_scenarios``, ``run_id_token_and_session_scenario
 (10 to 13, 22 and 23) print both app origins after the width and scenario 5 prints
 ``SCENARIO 5 <origin> <cookie_samesite>``; there are no scenarios 3, 16 and 18 to 20.
 Scenarios 52 to 54 are the engine phase (``engines.py``), which runs before the back-channel
-phase. Scenarios 28 onwards are the bearer phase: ``bearer.py`` states each of them.
+phase. Scenarios 28 onwards are the bearer phase: ``bearer.py`` states each of them, and
+``bearer_people.py`` the people routes' 77 to 83 over a throwaway Postgres.
 
 Screenshots are taken only at fixed moments of a scenario: the start page,
 Keycloak's form with the password filled (or Keycloak's refusal, where Keycloak

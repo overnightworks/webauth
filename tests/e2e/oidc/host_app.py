@@ -28,8 +28,8 @@ import ssl
 import sys
 import threading
 import time
-from collections.abc import Callable, Iterator
-from contextlib import AbstractContextManager, contextmanager
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from dataclasses import asdict, dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -43,6 +43,7 @@ import uvicorn
 from client_config import client_config
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
+from host_stores import HostStores, InMemoryStores, PersonNotes, PostgresStores
 from logline import configure
 from pydantic import SecretStr
 from starlette.middleware import Middleware
@@ -63,7 +64,6 @@ from webauth.middleware import (
     PersonPaths,
     ProtectedResource,
     SessionGate,
-    bearer_caller,
     resource_person,
 )
 from webauth.oidc import (
@@ -75,6 +75,7 @@ from webauth.oidc import (
 )
 from webauth.oidc_login import AccessTokenRefusal, current_groups, fresh_access_token
 from webauth.oidc_transport import post_token_request_over_https
+from webauth.people import install_people_routes
 from webauth.policies import (
     AuthorizedParties,
     BodySizePolicy,
@@ -88,11 +89,8 @@ from webauth.policies import (
 )
 from webauth.ports import (
     AuthenticatedUser,
-    BearerCaller,
     SessionRecordStore,
     SessionTransaction,
-    SignInStores,
-    SignInTransaction,
 )
 from webauth.sign_in_routes import LogoutPageText, SignInPaths, SignInRefusal
 from webauth.web_auth import (
@@ -173,6 +171,7 @@ def _arrangement() -> Any:
     from tests.support import (
         account_arrangement,
         client_address_arrangement,
+        postgres_arrangement,
         session_store_arrangement,
         webauth_arrangement,
     )
@@ -180,6 +179,7 @@ def _arrangement() -> Any:
     return SimpleNamespace(
         accounts=account_arrangement,
         client_address=client_address_arrangement,
+        postgres=postgres_arrangement,
         sessions=session_store_arrangement,
         webauth=webauth_arrangement,
     )
@@ -210,6 +210,9 @@ class HostSettings:
     userinfo_endpoint: str | None = None
     bearer_authorized_parties: tuple[str, ...] = ()
     """The client ids whose access tokens open the machine routes; none means no such routes."""
+    postgres_url: str | None = None
+    """The database the host keeps its accounts, sessions and people rows in; none keeps them in
+    memory. The bearer host answers the people routes, so it needs one."""
     discovers_client_config: bool = False
     """Whether the host reads the four endpoints from the issuer's discovery document at start;
     otherwise it takes the endpoint fields above."""
@@ -266,12 +269,11 @@ class World:
     def __init__(self, settings: HostSettings) -> None:
         arrangement = _arrangement()
         self.token_requests = AccessTokenKept(post_token_request_over_https)
-        self.lock = arrangement.accounts.WriteLockInMemory()
-        self.accounts = arrangement.accounts.UsersInMemory(lock=self.lock)
-        self.sessions = arrangement.sessions.SessionRecordsInMemory(
-            users=self.accounts, lock=self.lock
+        self.stores: HostStores = (
+            InMemoryStores(arrangement)
+            if settings.postgres_url is None
+            else PostgresStores(arrangement, settings.postgres_url)
         )
-        self.audit = arrangement.webauth.RecordingAuditSink()
         self.callbacks_received = 0
         self.backchannel_accepted = 0
         self.backchannel_refused = 0
@@ -285,17 +287,13 @@ class World:
 
     def remember_refresh_token_of(self, session_id: str) -> None:
         """Keep the refresh token the session stores now, to count how many differ."""
-        record = self.sessions.load(session_id)
-        if record is not None and record.refresh_token is not None:
-            self.stored_refresh_tokens.add(record.refresh_token.get_secret_value())
+        refresh_token = self.stores.refresh_token_of(session_id)
+        if refresh_token is not None:
+            self.stored_refresh_tokens.add(refresh_token)
 
     def counts(self) -> dict[str, object]:
         return {
-            "accounts": len(self.accounts.list()),
-            "privileged_accounts": sum(
-                user.role != _arrangement().accounts.MEMBER_ROLE for user in self.accounts.list()
-            ),
-            "sessions": self.sessions.count_active(),
+            **self.stores.counts(),
             "callbacks_received": self.callbacks_received,
             "backchannel_accepted": self.backchannel_accepted,
             "backchannel_refused": self.backchannel_refused,
@@ -306,7 +304,6 @@ class World:
             "userinfo_answered": self.userinfo_answered,
             "access_tokens_refused": self.token_requests.refused,
             "session_transactions": self.session_transactions,
-            "account_events": len(self.audit.account_events),
         }
 
 
@@ -355,21 +352,12 @@ def call_userinfo(settings: HostSettings, current: World) -> None:
     current.userinfo_answered += 1
 
 
-def _sign_in_transaction(world: World) -> SignInTransaction:
-    @contextmanager
-    def transaction() -> Iterator[SignInStores]:
-        with world.lock.hold(), world.sessions.transaction():
-            yield SignInStores(world.accounts, world.sessions, world.audit)
-
-    return transaction
-
-
 def _counted_session_transaction(world: World) -> SessionTransaction:
     """``stores.sessions``: every entry of the session store counts as a session transaction."""
 
     def counted() -> AbstractContextManager[SessionRecordStore]:
         world.session_transactions += 1
-        return world.sessions.in_transaction()
+        return world.stores.session_transaction()
 
     return counted
 
@@ -516,12 +504,20 @@ def _web_auth_for(settings: HostSettings, world: World, origin: str) -> WebAuth:
             ),
         ),
         stores=WebAuthStores(
-            sign_in=_sign_in_transaction(world), sessions=_counted_session_transaction(world)
+            sign_in=world.stores.sign_in, sessions=_counted_session_transaction(world)
         ),
         front=arrangement.client_address.TRUSTED_PROXIES,
         gate=_gate_of(settings),
         outside=(_counting_callbacks_and_back_channel_answers(settings, world, config),),
     )
+
+
+def _notes_of_the_bearer_host(settings: HostSettings, world: World) -> PersonNotes | None:
+    """The people holdings only the bearer host has, which answers the people routes over them."""
+    if not settings.is_bearer_host:
+        return None
+    assert isinstance(world.stores, PostgresStores), "the bearer host keeps its state in Postgres"
+    return world.stores.notes
 
 
 def _app_for(settings: HostSettings, world: World, origin: str) -> FastAPI:
@@ -561,9 +557,12 @@ def _app_for(settings: HostSettings, world: World, origin: str) -> FastAPI:
     def admin(user: AuthenticatedUser = Depends(admin_user)) -> dict[str, str]:
         return {"username": user.username}
 
-    if settings.is_bearer_host:
-        _add_bearer_routes(app, settings)
+    notes = _notes_of_the_bearer_host(settings, world)
+    if notes is not None:
+        _add_bearer_routes(app, settings, notes)
     auth.install(app, bearer=_bearer_of(settings))
+    if notes is not None:
+        install_people_routes(app, holdings=notes)
     return app
 
 
@@ -600,9 +599,11 @@ class _Served:
         self._app = build_app(settings, self.world)
 
     def reset(self) -> None:
+        replaced = self.world
         world = World(self._settings)
         self._app = build_app(self._settings, world)
         self.world = world
+        replaced.stores.close()
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         await self._app(scope, receive, send)
@@ -645,8 +646,8 @@ def _add_token_routes(
         session_id = session_of(request)
         outcome = fresh_access_token(
             relying_party,
-            session_id,
-            session_transaction=current.sessions.in_transaction,
+            current.stores.background_key(session_id),
+            session_transaction=current.stores.background_session_transaction,
             config=config,
         )
         current.remember_refresh_token_of(session_id)
@@ -662,8 +663,8 @@ def _add_token_routes(
         session_id = session_of(request)
         outcome = current_groups(
             relying_party,
-            session_id,
-            session_transaction=current.sessions.in_transaction,
+            current.stores.background_key(session_id),
+            session_transaction=current.stores.background_session_transaction,
             config=config,
         )
         current.remember_refresh_token_of(session_id)
@@ -695,31 +696,25 @@ def _groups_outcome(
 
 
 def _add_machine_routes(app: FastAPI) -> None:
-    """The routes under the bearer gate; they echo the caller and change nothing."""
-
-    @app.get(f"{MACHINE_ROUTES_PREFIX}people/{{subject}}/export")
-    def export_person(
-        subject: str, caller: BearerCaller = Depends(bearer_caller)
-    ) -> dict[str, str]:
-        return {"caller": caller.subject, "subject": subject}
-
-    @app.delete(f"{MACHINE_ROUTES_PREFIX}people/{{subject}}")
-    def delete_person(
-        subject: str, caller: BearerCaller = Depends(bearer_caller)
-    ) -> dict[str, str]:
-        return {"caller": caller.subject, "subject": subject}
+    """The one route of its own under the machine paths; the people routes come with the install."""
 
     @app.get(f"{MACHINE_ROUTES_PREFIX}session-probe")
     def session_probe(user: AuthenticatedUser = Depends(current_user)) -> dict[str, str]:
         return {"username": user.username}
 
 
-def _add_person_routes(app: FastAPI) -> None:
-    """The routes under the bearer gate's person paths; they echo the account behind the request."""
+def _add_person_routes(app: FastAPI, notes: PersonNotes) -> None:
+    """The routes under the bearer gate's person paths: one echoes the account behind the request,
+    one keeps a note for it, which the people routes then export and erase."""
 
     @app.api_route(f"{PERSON_ROUTES_PREFIX}me", methods=["GET", "POST"])
     def person_me(user: AuthenticatedUser = Depends(current_user)) -> dict[str, str]:
         return {"id": user.id, "username": user.username, "role": user.role}
+
+    @app.post(f"{PERSON_ROUTES_PREFIX}me/notes", status_code=201)
+    def keep_note(text: str, user: AuthenticatedUser = Depends(current_user)) -> dict[str, str]:
+        notes.add(user.id, text)
+        return {"id": user.id}
 
 
 def _add_marked_routes(app: FastAPI) -> None:
@@ -740,10 +735,11 @@ def _add_marked_routes(app: FastAPI) -> None:
 def _add_bearer_routes(
     app: FastAPI,
     settings: HostSettings,
+    notes: PersonNotes,
 ) -> None:
     """The routes of each kind of path the bearer gate selects."""
     _add_machine_routes(app)
-    _add_person_routes(app)
+    _add_person_routes(app, notes)
     _add_marked_routes(app)
 
     @app.api_route(_resource_of(settings).entry_point, methods=["GET", "POST"])

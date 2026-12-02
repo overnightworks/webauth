@@ -6,10 +6,12 @@ from __future__ import annotations
 import base64
 import contextlib
 import hashlib
+import io
 import json
 import secrets
 import ssl
 import urllib.parse
+import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -25,6 +27,7 @@ from proof import Proof
 from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 
 BEARER_CLIENT = "d1-bearer"
+HOST_SCOPE = "openid aud-d1-host"
 GATE_EVENT = "bearer.refused"
 CHALLENGE = 'Bearer realm="admin"'
 SUBJECT = "person-1"
@@ -208,6 +211,21 @@ def assert_answer(
     )
     if detail is not None:
         assert answer.json()["detail"] == detail, f"detail {answer.json()['detail']!r}"
+
+
+def export_of(answer: httpx.Response) -> dict[str, Any]:
+    """The ``export.json`` of the ZIP the export route answered."""
+    assert answer.status_code == 200, f"answered {answer.status_code}: {answer.text[:80]}"
+    assert answer.headers["content-type"] == "application/zip", answer.headers["content-type"]
+    with zipfile.ZipFile(io.BytesIO(answer.content)) as archive:
+        assert archive.namelist() == ["export.json"], archive.namelist()
+        return json.loads(archive.read("export.json"))
+
+
+def erasure_of(answer: httpx.Response) -> dict[str, Any]:
+    """The body of an erasure or dry run the erase route answered with 200."""
+    assert answer.status_code == 200, f"answered {answer.status_code}: {answer.text[:80]}"
+    return answer.json()
 
 
 def assert_person_answer(

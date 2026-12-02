@@ -13,12 +13,12 @@ driver_record_suffix=.driver
 # kill-after and cap. The cap is a whole-run limit. --kill-after must exceed the worst case
 # of a run's cleanup: timeout sends KILL at cap plus kill-after. (This host's uutils timeout
 # sends its KILL only to its direct child, uv, so the KILL does not cut the driver's cleanup
-# short.) prove.py: browser worker 15 s, host SIGTERM 15 s, host SIGKILL 15 s, stack 180 s,
-# together 225 s. conformance.py: worker join 15 s, host stop 30 s, first teardown 90 s,
+# short.) prove.py: browser worker 15 s, host SIGTERM 15 s, host SIGKILL 15 s, Postgres 30 s,
+# stack 180 s, together 255 s. conformance.py: worker join 15 s, host stop 30 s, first teardown 90 s,
 # backstop teardown 90 s, together 225 s. A full prove run measured 134 s, so 900 s leaves a
 # factor of about 6. CAP + K <= 1830 is the fleet's bound for a probe stack.
 run_cap_seconds=900
-kill_after_seconds=240
+kill_after_seconds=270
 # cleanup has no teardown on SIGTERM (bash -c and the docker CLI die, the daemon
 # finishes a started rm); K is a margin. CAP: about 30 docker calls (listings and one rm
 # per object of the dead runs' hold and suite stacks) and one `uv run` (checkout_interpreter)
@@ -112,6 +112,7 @@ harness_constant() {
 prepare() {
   uv run --locked --project "$root" --group e2e playwright install chromium firefox webkit
   docker pull "$(harness_constant shim RELAY_IMAGE)"
+  docker pull "$(harness_constant throwaway_postgres POSTGRES_IMAGE)"
   SUITE_HOST="$suite_host" docker compose -f "$root/tests/e2e/oidc/suite-compose.yaml" pull
 }
 
@@ -164,12 +165,14 @@ dead_run_directories() {
 
 # The compose projects of the dead runs, one per line: the held Keycloak writes its name into
 # its scratch directory (stack.py HOLD_SCRATCH_NAME) before it creates anything, and the
-# conformance run records the suite's (suite.py PROJECT_RECORD).
+# conformance run records the suite's (suite.py PROJECT_RECORD) and the bearer phase its
+# Postgres's (throwaway_postgres.py PROJECT_RECORD).
 dead_run_projects() {
   local directory file project
   while read -r directory; do
     [[ -n "$directory" ]] || continue
-    for file in "$directory/runtime/$hold_scratch_name/project" "$directory/$suite_project_record"; do
+    for file in "$directory/runtime/$hold_scratch_name/project" "$directory/$suite_project_record" \
+      "$directory/runtime/$postgres_project_record"; do
       [[ -f "$file" && ! -L "$file" ]] || continue
       project=""
       read -r project <"$file" || true
@@ -271,11 +274,12 @@ cleanup_dead_runs() {
 
 # The work is capped like a run and waits for room on the machine like one.
 cleanup() {
-  local hold_scratch_name suite_project_record
+  local hold_scratch_name suite_project_record postgres_project_record
   refuse_unsafe_state_root
   hold_scratch_name="$(harness_constant stack HOLD_SCRATCH_NAME)"
   suite_project_record="$(harness_constant suite PROJECT_RECORD)"
-  probe-run -k "$cleanup_kill_after_seconds" "$cleanup_cap_seconds" bash -c "$(declare -p root state_root compose_project_label driver_record_suffix hold_scratch_name suite_project_record)
+  postgres_project_record="$(harness_constant throwaway_postgres PROJECT_RECORD)"
+  probe-run -k "$cleanup_kill_after_seconds" "$cleanup_cap_seconds" bash -c "$(declare -p root state_root compose_project_label driver_record_suffix hold_scratch_name suite_project_record postgres_project_record)
 $(declare -f cleanup_dead_runs checkout_interpreter listing_of host_app_pids run_runtime_directories \
     remove_project_objects project_objects print_objects dead_run_directories dead_run_projects \
     run_is_live process_start_time)"'
