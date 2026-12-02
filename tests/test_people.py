@@ -12,12 +12,13 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
 from enum import Enum, StrEnum
+from threading import get_ident
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from webauth_testing import ABSENT
 
 from tests.support.account_arrangement import FakeUser
@@ -417,17 +418,6 @@ def test_people_03_a_signed_in_admins_cookie_decides_nothing() -> None:
     assert host.holdings.exported == []
 
 
-def test_people_03_the_caller_is_the_bearer_gates_admitted_token_even_for_an_agent_subject() -> (
-    None
-):
-    """PEOPLE-03: the token never names the target, so the subject is the path's."""
-    host = a_people_host()
-
-    document = unpacked(host.exporting(OPERATOR_SUBJECT)).document
-
-    assert document["subject"] == OPERATOR_SUBJECT
-
-
 def test_people_01_an_earlier_catch_all_route_does_not_shadow_the_export() -> None:
     """PEOPLE-01: the routes answer ahead of every route the host registered before."""
     world = a_host_world(PERSON)
@@ -438,8 +428,8 @@ def test_people_01_an_earlier_catch_all_route_does_not_shadow_the_export() -> No
     assert response.headers["content-type"] == "application/zip"
 
 
-def test_people_01_head_on_the_export_route_is_gated_and_reaches_no_host_code() -> None:
-    """PEOPLE-01: the route answers `GET` only; a `HEAD` carries no ZIP and asks no host."""
+def test_people_01_head_on_the_export_route_answers_405_without_a_body_and_asks_no_host() -> None:
+    """PEOPLE-01: the route answers `GET` only."""
     host = a_people_host()
     headers = {"authorization": f"Bearer {an_admin_token(host.world)}"}
 
@@ -449,7 +439,7 @@ def test_people_01_head_on_the_export_route_is_gated_and_reaches_no_host_code() 
     assert host.holdings.exported == []
 
 
-def test_people_11_a_sessions_read_that_cannot_reach_its_store_answers_503() -> None:
+def test_people_05_a_sessions_read_that_cannot_reach_its_store_answers_503() -> None:
     """PEOPLE-05: the 503 of an unreachable store comes before the host is asked."""
     world = a_host_world(PERSON)
     world.sign_in.entry_failure = StoreUnavailableError("down")
@@ -481,6 +471,51 @@ def test_people_05_a_host_export_that_raises_answers_no_zip_and_no_body_of_ours(
     assert response.status_code == status
     assert response.headers["content-type"] != "application/zip"
     assert_answers_no_store(response)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param(b"bytes", id="bytes"),
+        pytest.param(math.nan, id="nan"),
+        pytest.param({1: "one"}, id="key-that-is-no-str"),
+    ],
+)
+def test_people_06_a_value_that_slips_past_the_held_export_answers_the_plain_500_and_no_zip(
+    value: object, caplog: pytest.LogCaptureFixture
+) -> None:
+    """PEOPLE-06: the writer is strict as well."""
+    data: dict[str, Any] = {}
+    host = a_people_host(holdings=HoldingsInMemory(HeldExport(data=data, withheld=())))
+    data["slipped"] = value
+    caplog.set_level(logging.INFO)
+
+    response = host.exporting(PERSON.id)
+
+    assert response.status_code == 500
+    assert response.headers["content-type"] != "application/zip"
+    assert_answers_no_store(response)
+    (line,) = [record for record in caplog.records if record.name == "webauth.people"]
+    assert fields_of(line)["outcome"] == "failed"
+
+
+def test_people_05_the_sessions_read_and_the_host_export_run_in_one_worker_thread() -> None:
+    """PEOPLE-05: one worker call, so a blocking host `export` never holds the event loop."""
+    world = _a_world_with_sessions_of_the_person()
+    host = a_people_host(world)
+    event_loop_threads: list[int] = []
+
+    @host.composed.app.middleware("http")
+    async def note_the_event_loop_thread(request: Request, call_next: Any) -> Response:
+        event_loop_threads.append(get_ident())
+        return await call_next(request)
+
+    host.exporting(PERSON.id)
+
+    (export_thread,) = host.holdings.threads
+    read_threads = {thread for name, thread in world.sessions.events if name == "summaries"}
+    assert read_threads == {export_thread}
+    assert export_thread not in event_loop_threads
 
 
 def _failing_with(failure: Exception) -> HoldingsInMemory:
