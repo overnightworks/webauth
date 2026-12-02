@@ -5,7 +5,7 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from fastapi import Depends, FastAPI, Request, Response, WebSocket
 from fastapi.testclient import TestClient
@@ -242,6 +242,19 @@ def the_routes_of(world: HostWorld) -> Callable[[FastAPI, WebAuth], None]:
     return add
 
 
+def the_routes_of_with_a_catch_all(world: HostWorld) -> Callable[[FastAPI, WebAuth], None]:
+    """`the_routes_of`, then a catch-all that answers every other GET."""
+
+    def add(app: FastAPI, auth: WebAuth) -> None:
+        the_routes_of(world)(app, auth)
+
+        @app.get("/{path:path}")
+        def catch_all(path: str) -> dict[str, str]:  # noqa: ARG001 - the route's path parameter
+            return {"answered_by": "catch-all"}
+
+    return add
+
+
 PROOF_SIGN_IN_PATH = "/proof/sign-in"
 PROOF_SIGN_OUT_PATH = "/proof/sign-out"
 
@@ -290,14 +303,22 @@ def a_resource_and_person_paths() -> Callable[[WebAuth], BearerGate]:
     return bearer_of
 
 
-def a_member_token(world: HostWorld) -> str:
-    claims = an_access_token_claims(
+def a_member_token(
+    world: HostWorld,
+    *,
+    subject: str = SUBJECT,
+    header: dict[str, Any] | None = None,
+    **claims: Any,
+) -> str:
+    """The access token the issuer signs for `subject` in the login group; `claims` change or, with
+    `ABSENT`, remove members of its claims, `header` those of its header."""
+    token_claims = an_access_token_claims(
         issuer=BOUND_ISSUER,
         client_id=CLIENT_ID,
-        subject=SUBJECT,
-        claims={"groups": [str(LOGIN_GROUP)]},
+        subject=subject,
+        claims={"groups": [str(LOGIN_GROUP)], **claims},
     )
-    return world.issuer.sign(claims, header={"typ": "at+jwt"})
+    return world.issuer.sign(token_claims, header={"typ": "at+jwt", **(header or {})})
 
 
 def a_client_of(

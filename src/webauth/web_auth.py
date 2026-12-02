@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING
 from starlette.middleware import Middleware
 
 from webauth._outage import _tracked_transactions
+from webauth._route_order import answer_ahead_of_the_routes_of_the_host
 from webauth._validation import require_positive_whole_number
 from webauth.admission import NoAdmins
 from webauth.config import WebAuthSettingError, _install_web_auth, _InstalledWebAuth
@@ -206,19 +207,6 @@ def _require_early_oidc_values(oidc: OidcSignIn) -> None:
         ) from None
 
 
-def _answer_ahead_of_the_routes_of_the_host(app: FastAPI, routes_of_the_host: int) -> None:
-    """Move the routes added after the host's first ``routes_of_the_host`` to the front.
-
-    The router answers with the first route that matches, so a host's catch-all registered
-    before the install would otherwise take the sign-in start, the callback and the resource
-    metadata.
-    """
-    routes = app.router.routes
-    own = routes[routes_of_the_host:]
-    del routes[routes_of_the_host:]
-    routes[:0] = own
-
-
 @dataclass(frozen=True)
 class _BuiltOidc:
     """The host's ``OidcSignIn`` and the relying party built from it."""
@@ -364,18 +352,25 @@ class WebAuth:
             ),
         )
         self._installed = True
-        _install_web_auth(
-            app,
-            _InstalledWebAuth(
-                config=settings.config,
-                sessions=sessions,
-                sign_in=sign_in,
-                max_sessions=settings.max_sessions,
-                uses_oidc=built is not None,
-            ),
-        )
+        _install_web_auth(app, self._installed_record(sessions, sign_in, bearer))
         if built is not None:
             self._install_oidc_routes(app, built, sign_in, bearer)
+
+    def _installed_record(
+        self,
+        sessions: SessionTransaction,
+        sign_in: SignInTransaction,
+        bearer: BearerGate | None,
+    ) -> _InstalledWebAuth:
+        machine_paths = None if bearer is None else bearer.machine_paths
+        return _InstalledWebAuth(
+            config=self._settings.config,
+            sessions=sessions,
+            sign_in=sign_in,
+            max_sessions=self._settings.max_sessions,
+            login_group=None if self._oidc is None else self._oidc.sign_in.groups.login_group,
+            machine_paths=None if machine_paths is None else machine_paths.paths,
+        )
 
     def _install_oidc_routes(
         self,
@@ -399,7 +394,7 @@ class WebAuth:
         )
         if bearer is not None and bearer.resource is not None:
             _install_resource_metadata(app, bearer.resource, issuer=oidc.client.issuer)
-        _answer_ahead_of_the_routes_of_the_host(app, routes_of_the_host)
+        answer_ahead_of_the_routes_of_the_host(app, routes_of_the_host)
 
     def _require_a_bearer_that_fits(self, bearer: BearerGate | None) -> None:
         if bearer is None:

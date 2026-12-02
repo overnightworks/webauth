@@ -96,16 +96,6 @@ class AccountReadFails(PostgresAccountStore):
         raise ProgrammingError("SELECT 1", {"id": user_id}, Exception("secret detail"))
 
 
-@pytest.fixture
-def host() -> Iterator[PostgresHost]:
-    with a_schema_of_its_own(postgres_url()) as location:
-        arranged = PostgresHost(location)
-        try:
-            yield arranged
-        finally:
-            arranged.close()
-
-
 def an_account(host: PostgresHost) -> str:
     subject = str(uuid.uuid4())
     host.accounts.create_for_subject(subject, subject, "user", AccountKind.PERSON)

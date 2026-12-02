@@ -304,7 +304,9 @@ def a_stored_session(
     now: datetime | None = None,
     expires_at: datetime | None = None,
     session_id: str | None = None,
-    refresh_token: str = "refresh-secret",  # noqa: S107
+    refresh_token: str | None = "refresh-secret",  # noqa: S107
+    id_token: str | None = "identity-secret",  # noqa: S107
+    account_language: str | None = "de",
 ) -> str:
     """Creates a session with tokens and a language, and returns its id; unless told, it starts
     now and lives an hour."""
@@ -315,9 +317,9 @@ def a_stored_session(
         session_id=identifier,
         now=started,
         expires_at=started + timedelta(hours=1) if expires_at is None else expires_at,
-        refresh_token=SecretStr(refresh_token),
-        id_token=SecretStr("identity-secret"),
-        account_language="de",
+        refresh_token=None if refresh_token is None else SecretStr(refresh_token),
+        id_token=None if id_token is None else SecretStr(id_token),
+        account_language=account_language,
     )
     return identifier
 

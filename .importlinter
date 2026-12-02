@@ -173,3 +173,13 @@ protected_modules =
     webauth.page_shell
 allowed_importers =
     webauth.page_shell
+
+# The people routes are a leaf the host imports: they read the installed record, the bearer gate's
+# caller and the ports, and no webauth module reaches back into them.
+[importlinter:contract:no-webauth-module-imports-the-people-routes]
+name = webauth.people is imported by no other webauth module
+type = protected
+protected_modules =
+    webauth.people
+allowed_importers =
+    webauth.people

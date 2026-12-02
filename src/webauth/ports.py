@@ -22,20 +22,26 @@ supplies, so a module that needs only those need not import the FastAPI-bound
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import math
+import re
+from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import Enum, StrEnum
 from typing import TYPE_CHECKING, Final, Protocol
 
 from webauth import WebAuthError
+from webauth._validation import require_non_negative_whole_number
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from pydantic import SecretStr
 
 __all__ = [
     "MAX_ACCOUNT_LANGUAGE_CHARS",
+    "SESSIONS_DATA_KEY",
     "AccountEvent",
     "AccountEventKind",
     "AccountKind",
@@ -43,10 +49,14 @@ __all__ = [
     "AuditSink",
     "AuthenticatedUser",
     "BearerCaller",
+    "ExportValue",
+    "HeldExport",
+    "PersonHoldings",
     "RateLimitBackend",
     "SessionRecord",
     "SessionRecordStore",
     "SessionRenewalStore",
+    "SessionSecretKind",
     "SessionSummary",
     "SessionTransaction",
     "SignInStores",
@@ -56,6 +66,8 @@ __all__ = [
     "UserRecord",
     "UsernameTakenError",
     "WallClock",
+    "Withheld",
+    "WithheldReason",
 ]
 
 MAX_ACCOUNT_LANGUAGE_CHARS: Final = 35
@@ -301,7 +313,7 @@ class SessionRenewalStore(Protocol):
 class SessionSummary:
     """What one stored session says about itself, with no session id and no token: the two
     instants, the account language it was created with, and whether the row holds a refresh
-    token and an ID token."""
+    token and an ID token. Both instants carry a time zone."""
 
     started_at: datetime
     expires_at: datetime
@@ -414,7 +426,8 @@ class SignInTransaction(Protocol):
     back-channel logout routes and by ``open_session`` and ``end_session``, once per token request
     on the bearer gate's person paths, and once per admitted-group request at a ProtectedResource's
     entry point, where a token holding the resource's agent group also registers its account on the
-    first request and has its kind set.
+    first request and has its kind set, and once per call of the people routes' export, which
+    reads the person's sessions in it.
 
     Creating it, entering the context manager, every store call inside the block
     and leaving it all run on one worker thread, never on the event loop. Entries
@@ -498,5 +511,113 @@ class AuditSink(Protocol):
         On an admission event (``USER_CREATED``, ``ROLE_CHANGED`` or ``KIND_CHANGED``),
         ``actor_id=None`` means the issuer's groups decided, not a person. A
         ``BACKCHANNEL_LOGOUT`` also has ``actor_id=None``, with no group decision.
+        """
+        ...
+
+
+SESSIONS_DATA_KEY: Final = "sessions"
+"""The key of an export's ``data`` under which webauth writes the person's sessions; the host's
+``HeldExport.data`` holds none."""
+
+
+class SessionSecretKind(StrEnum):
+    """The secrets of a person's sessions that webauth lists as withheld in an export; the host's
+    ``Withheld.kind`` is none of them."""
+
+    SESSION_ID = "session_id"
+    REFRESH_TOKEN = "refresh_token"  # noqa: S105 - a kind word and no credential
+    ID_TOKEN = "id_token"  # noqa: S105 - a kind word and no credential
+
+
+type ExportValue = (
+    str | int | float | bool | None | datetime | Sequence[ExportValue] | Mapping[str, ExportValue]
+)
+"""What an export's ``data`` may hold. A ``datetime`` carries a time zone. A ``Mapping`` has ``str``
+keys, and only a list or a tuple counts as a sequence. A float is finite."""
+
+_KIND_WORD: Final = re.compile(r"[a-z][a-z0-9_-]*")
+
+
+def _export_json_of(owner: str, value: object) -> object:
+    """The value as plain JSON types, a ``datetime`` as RFC 3339 in UTC with ``Z`` (its sub-second
+    part written when it is not zero). Anything outside ``ExportValue`` raises ``ValueError``
+    naming the owner and the type, never the value."""
+    if value is None or isinstance(value, bool | int | str):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError(f"{owner} holds a float that is not finite")
+        return value
+    if isinstance(value, datetime):
+        if value.utcoffset() is None:
+            raise ValueError(f"{owner} holds a datetime without a time zone")
+        return value.astimezone(UTC).isoformat().removesuffix("+00:00") + "Z"
+    if isinstance(value, Mapping):
+        if not all(isinstance(key, str) for key in value):
+            raise ValueError(f"{owner} holds a mapping with a key that is not a str")
+        return {key: _export_json_of(owner, item) for key, item in value.items()}
+    if isinstance(value, list | tuple):
+        return [_export_json_of(owner, item) for item in value]
+    raise ValueError(f"{owner} holds a {type(value).__name__}, which an export cannot carry")
+
+
+class WithheldReason(StrEnum):
+    """Why an export leaves a kind out: it is a ``SECRET``, or it belongs to ``OTHERS``."""
+
+    SECRET = "secret"  # noqa: S105 - a reason word and no credential
+    OTHERS = "others"
+
+
+@dataclass(frozen=True)
+class Withheld:
+    """A kind of data an export leaves out, with how many items it holds and why.
+
+    ``kind`` is a lowercase word (``[a-z][a-z0-9_-]*``) that is none of ``SessionSecretKind``'s;
+    ``count`` is a whole number from 0 up. ``ValueError`` at construction names the field.
+    """
+
+    kind: str
+    count: int
+    reason: WithheldReason
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.kind, str) or _KIND_WORD.fullmatch(self.kind) is None:
+            raise ValueError("Withheld.kind must be a lowercase word, [a-z][a-z0-9_-]*")
+        if self.kind in SessionSecretKind:
+            raise ValueError("Withheld.kind must not be a word webauth writes itself")
+        require_non_negative_whole_number("Withheld.count", self.count, unit="items")
+
+
+@dataclass(frozen=True)
+class HeldExport:
+    """What the host holds about one person, as an export carries it.
+
+    ``data`` is the app's own structure: ``ExportValue``s under ``str`` keys, none of them
+    ``SESSIONS_DATA_KEY``. ``withheld`` lists what the host leaves out. ``ValueError`` at
+    construction names the field and the type of a refused value, never the value.
+    """
+
+    data: Mapping[str, ExportValue]
+    withheld: tuple[Withheld, ...]
+
+    def __post_init__(self) -> None:
+        if SESSIONS_DATA_KEY in self.data:
+            raise ValueError(f"HeldExport.data must not hold the key {SESSIONS_DATA_KEY!r}")
+        _export_json_of("HeldExport.data", self.data)
+
+
+class PersonHoldings(Protocol):
+    """What the host holds about a person, which the people routes ask for.
+
+    The frame calls ``export`` on one of webauth's worker threads, after it has left its own
+    ``SignInTransaction`` entry, so the host may take its own sign-in lock there.
+    """
+
+    def export(self, subject: str) -> HeldExport:
+        """Everything the host holds about ``subject``, the sessions webauth stores aside.
+
+        ``subject`` is the person's ``sub``, compared exactly. An unknown subject gives an empty
+        ``data`` and no ``withheld``, and creates no account. A host that holds files does not
+        mount the people routes yet.
         """
         ...

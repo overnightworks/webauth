@@ -11,6 +11,7 @@ if TYPE_CHECKING:
 
     from tests.support.jwt_issuer import IssuerScenario
     from tests.support.loopback_arrangement import LoopbackHttpsServer
+    from tests.support.postgres_arrangement import PostgresHost
 
 pytest.register_assert_rewrite("tests.support")
 
@@ -50,6 +51,24 @@ def closed_port() -> Iterator[int]:
 
     with closed_loopback_port() as port:
         yield port
+
+
+@pytest.fixture
+def host() -> Iterator[PostgresHost]:
+    """A host over a schema of its own in the database `WEBAUTH_TEST_POSTGRES_URL` names; a run
+    without one skips the test."""
+    from tests.support.postgres_arrangement import (
+        PostgresHost,
+        a_schema_of_its_own,
+        postgres_url,
+    )
+
+    with a_schema_of_its_own(postgres_url()) as location:
+        arranged = PostgresHost(location)
+        try:
+            yield arranged
+        finally:
+            arranged.close()
 
 
 @pytest.fixture
