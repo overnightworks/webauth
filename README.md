@@ -135,7 +135,7 @@ A host's Dependabot entry for uv ignores `overnightworks-*`, because Dependabot 
 
 Two extras are optional: `redis` shares rate-limit windows across processes, and `postgres` stores the sessions in the host's Postgres over its SQLAlchemy 2 connection ([the host contract](docs/host-contract.md#the-postgres-session-store)); the host brings its own driver. Name one the same way, with `overnightworks-webauth[postgres] @ git+https://github.com/overnightworks/webauth@vX.Y.Z`.
 
-The fake issuer for a host's tests is the distribution `overnightworks-webauth-testing`, from the same repository. A host pins it in its dev group only, at the same tag as `overnightworks-webauth` (pins at two tags fail the lock), and builds its image without that group ([the host contract](docs/host-contract.md#the-fake-issuer)):
+The fake issuer and the store contract kit (`webauth_testing.store_contract`, [proving a store adapter](docs/host-contract.md#proving-a-store-adapter)) for a host's tests are the distribution `overnightworks-webauth-testing`, from the same repository. A host pins it in its dev group only, at the same tag as `overnightworks-webauth` (pins at two tags fail the lock), and builds its image without that group ([the host contract](docs/host-contract.md#the-fake-issuer)):
 
 ```toml
 [dependency-groups]
@@ -164,11 +164,9 @@ release.
 ## Development
 
 [AGENTS.md](AGENTS.md) holds the repository's rules, the checks a change must
-pass and how a release is made. The commands live under `scripts/`:
-
-- `scripts/run_static_checks.sh` runs every static check CI's `checks` job runs;
-- `scripts/regenerate_build_constraints.sh` regenerates the hash-pinned build
-  constraints from the setuptools floor in `pyproject.toml`.
+pass and how a release is made; its Commands section names every script,
+including the one that regenerates the hash-pinned build constraints after a
+change to the setuptools floor in `pyproject.toml` or `packages/testing/pyproject.toml`.
 
 A release is dispatched with the version alone:
 `gh workflow run release.yml -R overnightworks/webauth -f version=X.Y.Z`. `main` must carry
