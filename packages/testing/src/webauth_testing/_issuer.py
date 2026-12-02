@@ -91,6 +91,7 @@ class FakeIssuer:
         self._serial = itertools.count(1)
         self.requests: list[TokenRequest] = []
         self.key_set_fetches: list[str] = []
+        self.provider_metadata_fetches: list[str] = []
         self.issued_id_tokens: list[str] = []
         self.refresh_tokens: dict[str, str] = {}
         self.subject_claims: dict[str, dict[str, object]] = defaultdict(dict)
@@ -118,6 +119,7 @@ class FakeIssuer:
         return self._key_set
 
     def fetch_provider_metadata(self, url: str) -> bytes:
+        self.provider_metadata_fetches.append(url)
         if self.provider_metadata_down:
             raise ProviderMetadataFetchError(
                 ExchangeFailure.UNREACHABLE.value, ExchangeFailure.UNREACHABLE
