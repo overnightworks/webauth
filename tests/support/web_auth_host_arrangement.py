@@ -242,6 +242,19 @@ def the_routes_of(world: HostWorld) -> Callable[[FastAPI, WebAuth], None]:
     return add
 
 
+def the_routes_of_with_a_catch_all(world: HostWorld) -> Callable[[FastAPI, WebAuth], None]:
+    """`the_routes_of`, then a catch-all that answers every other GET."""
+
+    def add(app: FastAPI, auth: WebAuth) -> None:
+        the_routes_of(world)(app, auth)
+
+        @app.get("/{path:path}")
+        def catch_all(path: str) -> dict[str, str]:  # noqa: ARG001 - the route's path parameter
+            return {"answered_by": "catch-all"}
+
+    return add
+
+
 PROOF_SIGN_IN_PATH = "/proof/sign-in"
 PROOF_SIGN_OUT_PATH = "/proof/sign-out"
 

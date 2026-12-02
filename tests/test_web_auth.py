@@ -64,6 +64,7 @@ from tests.support.web_auth_host_arrangement import (
     forwarded_by_the_proxy,
     the_app_as_it_stands,
     the_routes_of,
+    the_routes_of_with_a_catch_all,
 )
 from tests.support.webauth_arrangement import (
     ADMIN_ROLE,
@@ -480,15 +481,9 @@ def test_compose_19_the_stores_given_once_serve_the_gate_and_the_person_paths() 
 def test_compose_11_the_install_serves_its_routes_ahead_of_a_catch_all_of_the_host() -> None:
     """COMPOSE-11"""
     world = a_host_world()
-
-    def routes(app: FastAPI, auth: WebAuth) -> None:
-        the_routes_of(world)(app, auth)
-
-        @app.get("/{path:path}")
-        def catch_all(path: str) -> dict[str, str]:
-            return {"answered_by": "catch-all"}
-
-    host = a_composed_host(world, routes=routes, bearer_of=a_resource_and_person_paths())
+    host = a_composed_host(
+        world, routes=the_routes_of_with_a_catch_all(world), bearer_of=a_resource_and_person_paths()
+    )
     resource = a_resource()
 
     start = host.client.get(START_PATH, headers=forwarded_by_the_proxy())

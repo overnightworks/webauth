@@ -35,9 +35,10 @@ Module owners in `webauth`: `oidc_login` coordinates the sign-in decision, logou
 - `cookies` signs, issues and clears session/pending cookies; `dependencies` admits sessions and WebSocket users; the private `_bearer_admission` holds what the bearer gate admitted for a request, and the session readers, both gates and the CSRF check read it there.
 - `middleware` enforces the malformed-path refusal, body size, CSRF, rate limits, the store-outage 503, security headers and bearer/session gates in one installed order. Its client-address writer is private: `install` places it immediately inside logline's request line for `front=TrustedProxies`, and `web_auth_front` places both around a router of several apps built with `ServedBehind.SHARED_FRONT`, so that the request line names the client for every answer, including those given before the stack.
 - `proxies` is the one owner of proxy trust: the host's `TrustedProxies` reach it through that writer alone (the `front` of the composition call or `web_auth_front`), never through `WebAuthConfig`, and it resolves the client address and the HTTPS scheme once per request and records them; `client_address` and `request_is_https` only read the record, and an app without the writer fails on its first request; `rate_limit` measures sliding windows in Redis or in process.
+- `people` answers platform's people export ([host contract](host-contract.md#the-people-routes)): `install_people_routes` reads the machine paths and the login group the install recorded, registers the export route behind `bearer_caller`, reads the person's sessions in one sign-in entry and writes the ZIP, while the host's `PersonHoldings` carries the rest of the data; no other module imports it.
 - `single_process_stores` implements the account, session and sign-in transaction ports in process memory for a one-worker host; no other module imports it.
 - `postgres` is the optional `[postgres]` extra: the session table, the session store and the sign-in shell over a connection the host opened, on the host's side of the ports; no other module imports it, and it alone imports SQLAlchemy.
-- `ports` defines host Protocols, `AuthenticatedUser` and `BearerCaller`; `jwt_verification` verifies RS256 against cached issuer keys.
+- `ports` defines host Protocols (`PersonHoldings` among them), `AuthenticatedUser` and `BearerCaller`; `jwt_verification` verifies RS256 against cached issuer keys.
 - `oidc` owns authorization URLs, PKCE, callback/code/ID-token checks, access-token verification, refresh, client-credentials and token-exchange grants, and the client configuration read from the issuer's discovery document.
 - `service_callers` is how a service proves the caller of its API ([host contract](host-contract.md#a-services-callers)); it holds no policy and logs nothing.
 - `session_groups` reads a session's current groups for an async host on a worker thread.
@@ -48,8 +49,8 @@ Module owners in `webauth`: `oidc_login` coordinates the sign-in decision, logou
 
 The host owns users; webauth owns the role names (`AppRole`), writes the group-derived role and authorizes only the admin check.
 The host owns transactions: rollback removes auth writes, per-call persistence keeps them; rate limits count attempts either way.
-The sign-in callback, the logout route and the back-channel logout route, and `open_session` and `end_session`, each enter one host-owned `SignInTransaction`, serialized against every other entry over the same stores. Session-gate renewal is durable before route execution. The library never commits or issues access/ID tokens.
-The host owns its routes except those `auth.install` registers for the sign-in paths; [the library's responses](host-contract.md#signed-out-and-refused) are in the host contract.
+The sign-in callback, the logout route and the back-channel logout route, `open_session` and `end_session`, and the people export's session read, each enter one host-owned `SignInTransaction`, serialized against every other entry over the same stores. Session-gate renewal is durable before route execution. The library never commits or issues access/ID tokens.
+The host owns its routes except those `auth.install` registers for the sign-in paths and those `install_people_routes` registers for the people routes; [the library's responses](host-contract.md#signed-out-and-refused) are in the host contract.
 
 ## 3. Runtime View
 
@@ -105,6 +106,10 @@ Every authenticated request reads `SessionRenewalStore`, never a cache ([`ports`
 
 The gate verifies the bearer with the handle's `OidcRelyingParty` off-loop, decides roles by the handle's `AdmissionConfig`, enters the handle's `stores.sign_in` for a person or an agent, and admits by the kind of path (machine, person, protected resource), each with its own `AuthorizedParties`; the resource's agent group admits an agent's own client beyond them.
 [The host contract](host-contract.md#the-hosts-machine-routes) owns the outcomes; `no-store` and the selection order are in [the person paths](host-contract.md#the-persons-token-on-the-apps-api) and [the protected resource](host-contract.md#the-protected-resource).
+
+### The people export
+
+`install_people_routes` runs after `auth.install` and registers the export route behind `bearer_caller`, so only a token the bearer gate admitted on a machine path reaches it. One worker call reads the person's sessions in one `stores.sign_in` entry, leaves it, asks the host's `PersonHoldings.export` and writes the ZIP whole; a store that cannot be reached answers the 503 of [a store that cannot be reached](#a-store-that-cannot-be-reached) before any byte is sent. [The host contract](host-contract.md#the-people-routes) owns the outcomes.
 
 ### Reading the session
 
@@ -216,6 +221,8 @@ To report a vulnerability, see [SECURITY.md](../.github/SECURITY.md).
 - A factory that owns the app (`WebAuth.create_app(...)` returning the `FastAPI`): the host's routes, lifespan, exception handlers and middleware are its own, and the library would have to take each as an argument or a hook. The call a host makes (build before its routes, install after the last) places the library's parts and leaves the app the host's. It reopens when a host has no routes of its own to order.
 - A page shell that registers the host's routes (`shell.install(app)`): page choice is the host's. The addresses differ (`/c/{room}`, a table page, the 404 fallbacks), and so do route order and OpenAPI marks. It reopens when every covered host chooses the same pages.
 - Hashes the build states (a build plugin writing the announcer's hash into a file): it needs a JavaScript piece in every app and a file contract across two repositories, and the bytes the server hashes at start are the bytes it sends. It reopens when a build can no longer be read at start.
+
+- The people routes in a distribution of their own, or as a package of platform that each app mounts: they read the installed record, the bearer gate's caller and the session ports, which change in the same commit as `ports`, and they add no dependency and no extra. A package outside webauth would read those from outside and need a second release in step. It reopens when an app that does not use webauth must answer the routes, or when they need a dependency that webauth's core must not carry.
 
 ## 8. Risks and Technical Debt
 

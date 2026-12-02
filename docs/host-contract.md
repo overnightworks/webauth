@@ -117,7 +117,7 @@ The operator ruled the form of the call (build, then install), COMPOSE-05, COMPO
 - COMPOSE-20: `oidc` is a required keyword with no default, so a build that forgets it raises `TypeError`. A build with `oidc=None` constructs no relying party: `auth.relying_party` and `auth.admission` raise `RuntimeError` naming `oidc`.
 - COMPOSE-21: The install of such a handle registers no route and derives no rule: the routes are the host's own, and the session gate's public rules, the rate-limit rules and exemptions, the body-size rules, the CSRF exemptions and the cache-control rules are exactly the host's, so a path that is a sign-in path elsewhere is gated like any other. The stack and the readers behave as with OpenID Connect: security headers, path refusal, body size, rate limit, store outage, CSRF origin rule and session gate, and `current_user`, `admin_user` and `authenticate_websocket` over the installed handle. `admin_user` passes the stored role `admin`, which only the host writes.
 - COMPOSE-22: The install of such a handle refuses a `bearer` before the app changes, with a `WebAuthSettingError` naming `bearer`: a bearer gate verifies with the relying party.
-- COMPOSE-23: `WebAuthSettingError` is `webauth.config.WebAuthSettingError`; `build`, `install` and `web_auth_front` raise it for a value they refuse.
+- COMPOSE-23: `WebAuthSettingError` is `webauth.config.WebAuthSettingError`; `build`, `install`, `web_auth_front` and `install_people_routes` raise it for a value they refuse.
 - **Host duty:** a host without OpenID Connect names its own public paths and its `LoginRedirect` in `gate`, and gives its proof routes their own `RateLimitRule`; the reserved `sign-in` budget stays unused.
 
 ## What every app gets
@@ -458,7 +458,7 @@ decides the admin role by the handle's `oidc.groups` (COMPOSE-19).
   - MACHINE-11: A token passes only if its `groups` hold the admin group or a group below it.
   - MACHINE-12: Nothing is created or provisioned.
   - MACHINE-13: webauth emits no event.
-  - **Host duty:** The host audits the admitted call itself (subject, route, outcome).
+  - **Host duty:** The host audits the admitted call itself (subject, route, outcome), except on the people routes (PEOPLE-13).
 - **What it replaces.** On a gated path:
   - MACHINE-14: The cookie decides nothing.
   - MACHINE-15: The CSRF check decides nothing.
@@ -485,6 +485,37 @@ decides the admin role by the handle's `oidc.groups` (COMPOSE-19).
   - MACHINE-29: A sub-app mounted below a gated path keeps its own session gate.
   - MACHINE-30: The `bearer_caller` of a route in such a sub-app raises, and so do the session readers there (`current_user`, `admin_user`, `admitted_user`, `admitted_admin`).
   - MACHINE-31: WebSocket scopes are not gated.
+
+## The people routes
+
+`webauth.people.install_people_routes(app, holdings=...)` answers platform's `GET /api/admin/people/{subject}/export` for an app that keeps data about people. [Platform's `docs/people.md`](https://github.com/overnightworks/platform/blob/main/docs/people.md) owns every shape the route answers; this section restates none. webauth writes the route, its caller check, the ZIP with its `export.json` and the person's sessions. The host supplies everything else it holds about the person through `webauth.ports.PersonHoldings`. The call registers no other route: a host answers `DELETE /api/admin/people/{subject}` itself. The operator ruled none of this section's sentences.
+
+**Host duty:** call `install_people_routes(app, holdings=...)` once, after `auth.install(app, bearer=...)`. The `BearerGate` needs `MachinePaths` that select `/api/admin/people/` and whose authorized parties name the client platform's people command uses. A host whose configuration has no such client does not call it, and the route does not exist.
+
+**Host duty:** a host that holds a person's files does not mount the route yet. The export lists no file (`files` is `[]`), and `docs/people.md` forbids leaving data out silently.
+
+- PEOPLE-01: Every route `install_people_routes` registers admits only the caller the bearer gate admitted on a machine path (`bearer_caller`), so a host cannot mount one without its check. The route answers ahead of every route the host registered before.
+- PEOPLE-02: The call refuses before the app changes: `RuntimeError` for an app without an installed `WebAuth` and for a second call, and a `WebAuthSettingError` for a composition it cannot serve.
+- PEOPLE-03: The bearer gate checks the caller as on every machine path (MACHINE-07 to MACHINE-11, REFUSE-09 to REFUSE-12), and a session cookie decides nothing. No request provisions an account (MACHINE-12). Every answer is `no-store` (MACHINE-17).
+- PEOPLE-04: `app` is the `<name>` of the login group `/apps/<name>`, and `subject` is the path segment, handed to the host and to the session store unchanged.
+- PEOPLE-05: The export answers a ZIP whose one member is `export.json`, with the shared keys of `docs/people.md`, the host's `data` and `withheld`, and the person's sessions with their withheld secrets.
+- PEOPLE-06: A `datetime` inside `data` is written in RFC 3339, UTC, with `Z`, and `HeldExport` refuses at construction (`ValueError`) any value outside `ExportValue`.
+- PEOPLE-12: A host's words are lowercase (`[a-z][a-z0-9_-]*`) and none that webauth writes itself, and the records raise `ValueError` at construction for a break, so a host's own tests fail before an export runs.
+- PEOPLE-13: Each call writes one `people_export.ended` line that carries neither the subject nor the caller, and the route takes no host audit of the call.
+- **Host duty:** PEOPLE-H1: for an unknown subject `export` answers empty data and no withheld kinds, and creates no account.
+- **Host duty:** PEOPLE-H7: no record of the host names the caller or the subject.
+- **Host duty:** PEOPLE-H8: the host's own document names its kinds, its withheld kinds and the copies it cannot trace.
+- **Host duty:** PEOPLE-H9: `export` runs on one of webauth's worker threads after the frame has left its session entry, so it may take the host's own sign-in lock. A host whose state is bound to the event loop reaches it with `anyio.from_thread.run`.
+
+**PEOPLE-02, in detail.** The error names `oidc` for a handle built with `oidc=None`, `bearer.machine_paths` for installed machine paths that do not select both people routes (`/api/admin/people/{subject}/export` and `/api/admin/people/{subject}`), and `oidc.groups.login_group` for a login group that is not `/apps/<name>`. "Selects both routes" is decided by asking the installed `PathRules` about both paths with one fixed subject: a rule that selects that subject only leaves a real request unselected, `bearer_caller` raises, and the route answers 500 and stays closed. The admin group is trusted as the contract's admin right; `AdmissionConfig` requires it to lie below the login group.
+
+**PEOPLE-05, in detail.** `exported_at` is `config.wall_clock` in whole seconds. `data` is the host's `HeldExport.data` plus `sessions` when the person has any, each with `started_at`, `expires_at` and `account_language`, oldest first. `files` is `[]`. `withheld` is the host's list plus `session_id`, `refresh_token` and `id_token`, each with reason `secret`, counting the sessions that hold one and listed only when the count is above zero. An unknown subject gets empty `data`, `files` and `withheld`. The session read takes one `stores.sign_in` entry; the host's `export` and the ZIP follow after the frame has left it, all in one worker call. A `StoreUnavailableError` from either answers the 503 of STACK-16 before any byte of the ZIP is sent, and any other failure answers the plain 500.
+
+**PEOPLE-06, in detail.** A `datetime` keeps its sub-second part when it is not zero. Any `Mapping` with `str` keys is written as an object in its iteration order; only lists and tuples are sequences. `HeldExport` refuses `bytes`, `bytearray`, a set, a `UUID`, a `Decimal`, a plain `Enum`, a `date` without time, a naive `datetime`, a non-finite float and a non-`str` key. The writer is strict as well: anything that slips through answers the plain 500, and no ZIP leaves.
+
+**PEOPLE-12, in detail.** webauth writes the `sessions` key of `data` (`SESSIONS_DATA_KEY`) and the withheld kinds `session_id`, `refresh_token` and `id_token` (`SessionSecretKind`); `HeldExport` and `Withheld` refuse them, and a `Withheld.count` that is no whole number from 0 up. The frame writes its own entries directly into the body, not through these records.
+
+**PEOPLE-13, in detail.** The line comes from logline's `StepTimer` (LOG-05) through the logger `webauth.people`: `duration_ms`, `outcome`, `error_type` for a failure, and for an exported one `sessions`, `withheld` and `archive_bytes`, the counts of sessions and withheld entries and the size of the ZIP. The MACHINE host duty "The host audits the admitted call itself" does not apply here, because `docs/people.md` says the app's record "names neither the caller nor the person".
 
 ## The person's token on the app's API
 

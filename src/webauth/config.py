@@ -29,6 +29,8 @@ if TYPE_CHECKING:
     from pydantic import SecretStr
     from starlette.applications import Starlette
 
+    from webauth.admission import EverySubject, GroupPath
+    from webauth.policies import PathRules
     from webauth.ports import (
         RateLimitBackend,
         SessionTransaction,
@@ -56,8 +58,8 @@ _MAX_SESSION_LIFETIME_SECONDS: Final = 400 * 24 * 60 * 60
 class WebAuthSettingError(ValueError):
     """A value the host handed to a composition call is refused.
 
-    ``WebAuth.build``, ``WebAuth.install`` and ``web_auth_front`` raise it. The message names the
-    field and never the value.
+    ``WebAuth.build``, ``WebAuth.install``, ``web_auth_front`` and ``install_people_routes`` raise
+    it. The message names the field and never the value.
     """
 
 
@@ -181,13 +183,22 @@ class WebAuthConfig:
 @dataclass(frozen=True, kw_only=True)
 class _InstalledWebAuth:
     """What ``WebAuth.install`` puts on the application: its configuration, its sessions entry, its
-    sign-in transaction and the facts the session opener reads."""
+    sign-in transaction and the facts the session opener and the people routes read.
+
+    ``login_group`` is ``None`` for a handle built with ``oidc=None``. ``machine_paths`` is the
+    bearer gate's machine paths, ``None`` without a gate or without machine paths.
+    """
 
     config: WebAuthConfig
     sessions: SessionTransaction
     sign_in: SignInTransaction
     max_sessions: int | None
-    uses_oidc: bool
+    login_group: GroupPath | EverySubject | None
+    machine_paths: PathRules | None
+
+    @property
+    def uses_oidc(self) -> bool:
+        return self.login_group is not None
 
 
 def _install_web_auth(app: Starlette, installed: _InstalledWebAuth) -> None:
