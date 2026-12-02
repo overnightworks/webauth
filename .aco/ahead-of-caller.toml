@@ -7,8 +7,3 @@ reason = "webauth.page_shell has no host caller until board's sign-in pages are 
 path = "src/webauth/page_shell.py"
 item = "overnightworks/skat#1073"
 reason = "load_framed_sign_in_page and FramedSignInPage have no host caller until skat's call sign-in page is served through them."
-
-[[code]]
-path = "src/webauth/single_process_stores.py"
-item = "overnightworks/skat#1030"
-reason = "SingleProcessAccountStore.delete has no webauth caller until a host's PersonHoldings.erase over the single-process stores calls it."

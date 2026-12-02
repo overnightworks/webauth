@@ -345,56 +345,6 @@ class TestSessions:
         assert loaded.account_language == account_language
 
 
-class TestDelete:
-    def test_delete_removes_the_subjects_account_and_sessions_and_answers_true(
-        self, stores: SingleProcessStores
-    ) -> None:
-        """MEMSTORE-23: delete removes the account and every session of the subject."""
-        with_account(stores)
-        with_account(stores, SUBJECT_TWO)
-        open_session(stores)
-        open_session(stores, now=START + timedelta(minutes=1), refresh_token=None)
-        other = open_session(stores, SUBJECT_TWO)
-
-        assert stores.accounts.delete(SUBJECT_ONE) is True
-
-        assert stores.sessions.summaries_for_user(SUBJECT_ONE) == ()
-        assert stores.accounts.get(SUBJECT_ONE) is None
-        assert stores.accounts.get(SUBJECT_TWO) is not None
-        assert stores.sessions.load(other) is not None
-
-    def test_delete_of_an_unknown_subject_answers_false_changes_nothing_and_repeats(
-        self, stores: SingleProcessStores
-    ) -> None:
-        """MEMSTORE-23: delete of an unknown subject answers False and changes nothing."""
-        with_account(stores, SUBJECT_TWO)
-        kept = open_session(stores, SUBJECT_TWO)
-
-        assert stores.accounts.delete(SUBJECT_ONE) is False
-        assert stores.accounts.delete(SUBJECT_ONE) is False
-
-        assert stores.sessions.load(kept) is not None
-
-    def test_delete_inside_an_entry_that_raises_leaves_account_and_sessions_in_place(
-        self, stores: SingleProcessStores
-    ) -> None:
-        """MEMSTORE-24: delete joins the sign-in entry, so a raise restores both tables."""
-        with_account(stores)
-        kept = open_session(stores)
-
-        with pytest.raises(RuntimeError, match="boom"):
-            delete_and_raise_inside_an_entry(stores)
-
-        assert stores.accounts.get(SUBJECT_ONE) is not None
-        assert stores.sessions.load(kept) is not None
-
-
-def delete_and_raise_inside_an_entry(stores: SingleProcessStores) -> None:
-    with stores.transaction():
-        stores.accounts.delete(SUBJECT_ONE)
-        raise RuntimeError("boom")
-
-
 def enter_and_leave(stores: SingleProcessStores) -> None:
     with stores.transaction():
         pass
@@ -623,20 +573,6 @@ class TestSignInRoutesOverTheStores:
         assert browser.gate_status() == 200
         assert [event.kind for event in audit.account_events] == [AccountEventKind.USER_CREATED]
         assert stores.sessions.summaries_for_user(SUBJECT)[0].holds_id_token is True
-
-    def test_the_sign_in_after_a_delete_creates_the_account_again(
-        self, stores: SingleProcessStores, audit: RecordingAuditSink
-    ) -> None:
-        """MEMSTORE-24: after delete the next sign-in creates the account, USER_CREATED again."""
-        browser = Browser(stores)
-        browser.sign_in()
-        stores.accounts.delete(SUBJECT)
-
-        assert browser.sign_in() == 303
-
-        assert stores.accounts.get(SUBJECT) is not None
-        created = [e for e in audit.account_events if e.kind is AccountEventKind.USER_CREATED]
-        assert len(created) == 2
 
     def test_logout_ends_the_session_the_gate_then_refuses(
         self, stores: SingleProcessStores

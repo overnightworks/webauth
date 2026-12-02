@@ -756,8 +756,9 @@ class PersonHoldings(Protocol):
         Delete files before the rows that locate them, or keep them findable through a per-person
         directory, so a repeat finds everything. The order of everything else, the account
         included, is the host's. A session that arose after the frame ended the person's must not
-        outlive the account: the account's delete cascades to it, or fails so that a repeat ends
-        it. An unknown subject answers zeros and creates no account. A raise leaves what the
-        host's own transactions committed, and a repeat finishes the erasure.
+        outlive the account: the account's delete cascades to it (PGSTORE-01), or fails on the
+        foreign key of the late session, so that a repeat ends it. An unknown subject answers zeros
+        and creates no account. A raise leaves what the host's own transactions committed, and a
+        repeat finishes the erasure.
         """
         ...

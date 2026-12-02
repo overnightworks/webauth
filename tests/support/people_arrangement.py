@@ -5,7 +5,7 @@ from __future__ import annotations
 import io
 import json
 import zipfile
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from threading import Lock, get_ident
@@ -35,7 +35,6 @@ from tests.support.web_auth_host_arrangement import (
 from tests.support.webauth_arrangement import HTTPS_TEST_SERVER
 from webauth.people import install_people_routes
 from webauth.ports import ErasureIncomplete, HeldExport, KindCount, PersonCounts
-from webauth.single_process_stores import SingleProcessStores
 from webauth.web_auth import WebAuthStores
 
 if TYPE_CHECKING:
@@ -262,17 +261,6 @@ def a_people_host_over(
         sessions=HostStoredKeyTransaction(postgres.engine, postgres.tables),
     )
     return a_people_host(world, holdings, a_composition(world, stores=stores))
-
-
-def a_people_host_in_process(
-    stores: SingleProcessStores, holdings: HoldingsInMemory | None = None
-) -> PeopleHost:
-    """A people host whose stores are the single-process ones."""
-    world = a_host_world()
-    web_auth_stores = WebAuthStores(
-        sign_in=stores.transaction, sessions=lambda: nullcontext(stores.sessions)
-    )
-    return a_people_host(world, holdings, a_composition(world, stores=web_auth_stores))
 
 
 @dataclass

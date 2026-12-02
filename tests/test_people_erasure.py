@@ -29,7 +29,6 @@ from tests.support.people_arrangement import (
     PeopleHost,
     SignInFailingItsFirstEntry,
     a_people_host,
-    a_people_host_in_process,
     a_people_host_over,
     a_world_with_two_sessions_of_the_person,
     an_admin_token,
@@ -40,7 +39,6 @@ from tests.support.web_auth_host_arrangement import (
     a_host_world,
     the_routes_of_with_a_catch_all,
 )
-from tests.support.webauth_arrangement import RecordingAuditSink
 from webauth.ports import (
     AccountKind,
     ErasureIncomplete,
@@ -51,7 +49,6 @@ from webauth.ports import (
     PersonCounts,
     StoreUnavailableError,
 )
-from webauth.single_process_stores import SingleProcessStores
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -656,28 +653,6 @@ def test_people_12_a_record_that_breaks_a_host_rule_is_refused_at_construction(
     """PEOPLE-12: the host's own tests fail before an irreversible erasure runs."""
     with pytest.raises(ValueError, match=r"\w"):
         record()
-
-
-def _a_late_session_then_the_account_delete_in_process(stores: SingleProcessStores) -> None:
-    with stores.transaction() as entry:
-        a_stored_session(entry.sessions, PERSON.id)
-    stores.accounts.delete(PERSON.id)
-
-
-def test_people_h5_a_session_that_arises_after_the_session_step_does_not_outlive_the_account() -> (
-    None
-):
-    """PEOPLE-H5: the single-process account store's `delete` removes it with the account."""
-    stores = SingleProcessStores(audit=RecordingAuditSink())
-    stores.accounts.create_for_subject(PERSON.id, PERSON.username, "user", AccountKind.PERSON)
-    holdings = HoldingsInMemory()
-    holdings.before["erase"] = lambda: _a_late_session_then_the_account_delete_in_process(stores)
-    host = a_people_host_in_process(stores, holdings)
-
-    response = host.erasing(PERSON.id)
-
-    assert response.status_code == 200
-    assert stores.sessions.summaries_for_user(PERSON.id) == ()
 
 
 def test_people_h5_a_session_that_arises_after_the_session_step_does_not_outlive_the_account_in_postgres(  # noqa: E501

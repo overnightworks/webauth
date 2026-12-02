@@ -511,7 +511,7 @@ decides the admin role by the handle's `oidc.groups` (COMPOSE-19).
 - **Host duty:** PEOPLE-H2: `census` and `erase` count only what still names the person, so a second dry run after a complete erasure reads zero.
 - **Host duty:** PEOPLE-H3: `erase` deletes the files before the rows that locate them, or keeps them findable through a per-person directory. The order of everything else, the account included, is the host's.
 - **Host duty:** PEOPLE-H4: `stop_work` blocks new work for the person, cancels queued and retrying work, waits at most 60 seconds, and yields the busy kinds or `()`. It lifts the block at its exit, also when the block raised, and holds no sign-in entry and not the lock `SignInTransaction` takes, because the frame enters one inside the block. Its cancellation may commit on its own, so its enter raises `StoreUnavailableError` only before it has blocked or cancelled anything, and any other error after that.
-- **Host duty:** PEOPLE-H5: `erase` runs after the frame's session entry has exited, so it may take the host's own sign-in lock. A session that arose after the session step must not outlive the account: the account's delete cascades to it (PGSTORE-01, `SingleProcessAccountStore.delete`), or fails so that a repeat ends it.
+- **Host duty:** PEOPLE-H5: `erase` runs after the frame's session entry has exited, so it may take the host's own sign-in lock. A session that arose after the session step must not outlive the account: the account's delete cascades to it (PGSTORE-01), or the delete fails on the foreign key of the late session, so that a repeat ends it.
 - **Host duty:** PEOPLE-H6: `census` never waits, changes nothing and lists running work as a kind.
 - **Host duty:** PEOPLE-H7: no record of the host names the caller or the subject.
 - **Host duty:** PEOPLE-H8: the host's own document names its kinds, its withheld kinds and the copies it cannot trace.
@@ -1348,8 +1348,6 @@ The operator ruled that webauth offers a public session opener and a public prov
 - MEMSTORE-16: A sink that fails at the exit rolls the entry back and its exception reaches the route.
 - MEMSTORE-17: Entering an entry again raises; the transaction hands out a new entry per call.
 - MEMSTORE-18: `summaries_for_user(subject)` answers `SessionSummary` values oldest first, each with its start, expiry, account language and whether it holds a refresh token and an ID token, and no session id or token; an unknown subject answers `()`. STORECHECK-07's check proves it.
-- MEMSTORE-23: `accounts.delete(subject)` removes the subject's account and every session of it under the adapter's guard and answers `True`; an unknown subject changes nothing and answers `False`. It is an adapter offer, no port duty.
-- MEMSTORE-24: Inside a sign-in entry a raise restores both tables after `accounts.delete`, and the next sign-in of the subject creates the account and writes `USER_CREATED`.
 - MEMSTORE-19: `StoredAccount` and `StoredSession` implement `UserRecord` and `SessionRecord`.
 - MEMSTORE-20: The sign-in routes and the session gate hold over the adapter: callback, gate, logout and back-channel logout.
 - MEMSTORE-21: `create` keeps the account's language it is given on the session, and `load` returns it.
