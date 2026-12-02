@@ -494,7 +494,7 @@ decides the admin role by the handle's `oidc.groups` (COMPOSE-19).
 
 **Host duty:** a host that holds a person's files does not mount the routes yet. The export lists no file (`files` is `[]`), and `docs/people.md` forbids leaving data out silently.
 
-- PEOPLE-01: Every route admits only the caller the bearer gate admitted on a machine path (`bearer_caller`), and answers ahead of the host's earlier routes. The export answers `GET` only (`HEAD` gets 405 with no body and asks the host nothing), the erasure `DELETE` only.
+- PEOPLE-01: Routes admit only the caller the bearer gate admitted on a machine path (`bearer_caller`), and answer ahead of the host's earlier routes. The export answers `GET` only (`HEAD` gets 405, no body, no host call), the erasure `DELETE` only.
 - PEOPLE-02: The call refuses before the app changes: `RuntimeError` for an app without an installed `WebAuth` and for a second call, and a `WebAuthSettingError` for a composition it cannot serve.
 - PEOPLE-03: The bearer gate checks the caller as on every machine path (MACHINE-07 to MACHINE-11, REFUSE-09 to REFUSE-12), and a session cookie decides nothing. No request provisions an account (MACHINE-12). Every answer is `no-store` (MACHINE-17).
 - PEOPLE-04: `app` is the `<name>` of the login group `/apps/<name>`, and `subject` is the path segment, handed to the host and to the session store unchanged.
@@ -504,7 +504,7 @@ decides the admin role by the handle's `oidc.groups` (COMPOSE-19).
 - PEOPLE-08: A dry run reads the person's sessions in one sign-in entry, then calls `census` after leaving it, in one worker call. It never enters `stop_work`, never waits on running work and changes nothing.
 - PEOPLE-09: A real erasure runs as one worker call inside a shielded cancel scope, so a cancelled or disconnected request does not interrupt it.
 - PEOPLE-10: Both erase bodies list `session` first under `kinds`, then the host's kinds; `affects_others` is the host's. A complete erasure answers 200 without `leftover`; an `ErasureIncomplete` answers 500 with the same body plus `leftover`, `[]` when it names nothing.
-- PEOPLE-11: An erase answers 503 (STACK-16) for a `StoreUnavailableError` only while no work was blocked or cancelled: in a dry run, in `census` and in the entry of `stop_work`, which raises it only before PEOPLE-H4's block or cancellation. A later failure answers the plain 500, since a 503 promises that nothing changed.
+- PEOPLE-11: An erase answers 503 (STACK-16) for a `StoreUnavailableError` only before work was blocked or cancelled: in a dry run, in `census` and in `stop_work`'s entry. A later failure answers the plain 500, since a 503 promises that nothing changed.
 - PEOPLE-12: A host's words are lowercase (`[a-z][a-z0-9_-]*`) and none that webauth writes itself, and the records raise `ValueError` at construction for a break, so a host's own tests fail before an irreversible erasure runs.
 - PEOPLE-13: Each call writes one `people_export.ended` or `people_erasure.ended` line that carries neither the subject nor the caller, and the routes take no host audit of the call.
 - **Host duty:** PEOPLE-H1: for an unknown subject `export` answers empty data and no withheld kinds, `census` and `erase` answer zero counts, and none creates an account.
