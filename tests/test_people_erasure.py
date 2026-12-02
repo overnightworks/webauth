@@ -10,14 +10,13 @@ import logging
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import PurePosixPath
-from threading import RLock, get_ident
-from typing import TYPE_CHECKING, Any
+from threading import RLock
+from typing import TYPE_CHECKING
 
 import anyio
 import anyio.from_thread
 import anyio.lowlevel
 import pytest
-from fastapi import Request, Response
 
 from tests.support.gate_arrangement import assert_answers_no_store
 from tests.support.log_records import fields_of
@@ -527,12 +526,7 @@ def test_people_09_the_block_the_session_end_and_the_erase_share_one_thread() ->
 
     holdings.before.update({"stop_work": block.acquire, "erase": reenter, "release": block.release})
     host = a_people_host(world, holdings)
-    event_loop_threads: list[int] = []
-
-    @host.composed.app.middleware("http")
-    async def note_the_event_loop_thread(request: Request, call_next: Any) -> Response:
-        event_loop_threads.append(get_ident())
-        return await call_next(request)
+    event_loop_threads = host.noting_the_event_loop_threads()
 
     response = host.erasing(PERSON.id)
 

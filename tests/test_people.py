@@ -12,13 +12,12 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
 from enum import Enum, StrEnum
-from threading import get_ident
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 import pytest
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI
 from webauth_testing import ABSENT
 
 from tests.support.account_arrangement import FakeUser
@@ -495,12 +494,7 @@ def test_people_05_the_sessions_read_and_the_host_export_run_in_one_worker_threa
     """PEOPLE-05: one worker call, so a blocking host `export` never holds the event loop."""
     world = a_world_with_two_sessions_of_the_person()
     host = a_people_host(world)
-    event_loop_threads: list[int] = []
-
-    @host.composed.app.middleware("http")
-    async def note_the_event_loop_thread(request: Request, call_next: Any) -> Response:
-        event_loop_threads.append(get_ident())
-        return await call_next(request)
+    event_loop_threads = host.noting_the_event_loop_threads()
 
     host.exporting(PERSON.id)
 

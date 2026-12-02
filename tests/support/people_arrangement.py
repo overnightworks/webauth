@@ -42,6 +42,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
     from contextlib import AbstractContextManager
 
+    from fastapi import Request
+    from fastapi import Response as AppResponse
     from httpx import Response
 
     from webauth.middleware import BearerGate
@@ -162,6 +164,17 @@ class PeopleHost:
         if headers is None:
             headers = {"authorization": f"Bearer {an_admin_token(self.world)}"}
         return self.composed.client.get(export_path(subject), headers=headers)
+
+    def noting_the_event_loop_threads(self) -> list[int]:
+        """Record the thread of the event loop on each request from now on, in the list answered."""
+        event_loop_threads: list[int] = []
+
+        @self.composed.app.middleware("http")
+        async def note_the_event_loop_thread(request: Request, call_next: Any) -> AppResponse:
+            event_loop_threads.append(get_ident())
+            return await call_next(request)
+
+        return event_loop_threads
 
     def async_client(self) -> httpx.AsyncClient:
         """A client that drives the app in the caller's event loop, so a test can cancel a
