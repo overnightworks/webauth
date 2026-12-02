@@ -5,6 +5,7 @@ Symptom: a `prove` or `conformance` run must end now (wrong checkout, wrong pin,
 - `scripts/run_oidc_proof.sh` prints `run directory: <path>` when a run starts; that run is the one to stop.
 - Processes that can outlive the driver, and what ends each:
   - The host app dies with the driver; `cleanup` kills the host apps of this checkout's dead runs that still listen.
+  - The bearer phase's Postgres container is a docker object; the driver removes it, `cleanup` removes it through the project recorded in the run directory.
   - Relay containers are docker objects; the driver removes them, `cleanup` removes what remains.
   - The browser runs in a session of its own and ends only when its pipe closes after the Playwright driver dies (not measured here). `cleanup` does not stop it.
   - Playwright's driver and the platform's `keycloak_hold.sh` process (which then removes its own project) end the same way, when the driver dies (not measured here).
