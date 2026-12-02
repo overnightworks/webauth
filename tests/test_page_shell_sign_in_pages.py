@@ -6,7 +6,6 @@ real callback and the installed session gate where the contract names them.
 
 from __future__ import annotations
 
-import hashlib
 import re
 from typing import TYPE_CHECKING
 
@@ -34,6 +33,8 @@ from tests.support.page_build_arrangement import (
     a_shell_host,
     a_sign_in_page,
     assert_loading_refuses,
+    assert_page_headers,
+    content_policy_directives,
     removing,
     the_sign_in_addresses,
     write_in,
@@ -216,11 +217,7 @@ def test_shell_04_every_page_answer_carries_its_headers(
 
     response = client.get(path, headers={"accept-language": tag})
 
-    assert response.headers["content-type"] == "text/html; charset=utf-8"
-    assert response.headers["content-language"] == tag
-    assert response.headers["etag"] == f'"{hashlib.sha256(response.content).hexdigest()}"'
-    assert response.headers["vary"] == "Accept-Language, Cookie"
-    assert response.headers["cache-control"] == "no-cache"
+    assert_page_headers(response, tag)
 
 
 @pytest.mark.parametrize("path", ["/", SIGNED_OUT_ADDRESS])
@@ -236,7 +233,7 @@ def test_shell_04_a_host_cache_rule_replaces_the_pages_cache_control(
         headers_policy=lambda content_policy: SecurityHeadersPolicy(
             content_security_policy=content_policy, cache_control_rules=(rule,)
         ),
-    ).host
+    )
 
     response = host.client.get(path, headers=world.signed_cookie())
 
@@ -267,7 +264,7 @@ def test_shell_11_a_refusal_of_a_non_member_is_a_see_other_to_the_no_access_addr
 ) -> None:
     """SHELL-11"""
     world = a_host_world(groups_claim=("/apps/elsewhere",))
-    host = a_shell_host(world, a_page_build(tmp_path)).host
+    host = a_shell_host(world, a_page_build(tmp_path))
 
     callback = host.sign_in({"accept-language": tag})
 
@@ -285,7 +282,7 @@ def test_shell_11_any_other_refusal_answers_the_login_failed_page_under_no_store
 ) -> None:
     """SHELL-11"""
     world = a_host_world()
-    host = a_shell_host(world, a_page_build(tmp_path)).host
+    host = a_shell_host(world, a_page_build(tmp_path))
     started = host.client.get(START_PATH)
     query = world.sign_in_at_issuer(started.headers["location"])
 
@@ -321,7 +318,7 @@ def test_shell_12_a_signed_out_browser_reaches_exactly_what_the_sign_in_pages_na
     tmp_path: Path, method: str, path: str, status: int
 ) -> None:
     """SHELL-12, SHELL-24, SHELL-25"""
-    host = a_shell_host(a_host_world(), a_page_build(tmp_path)).host
+    host = a_shell_host(a_host_world(), a_page_build(tmp_path))
 
     answer = host.client.request(method, path, headers=SAME_ORIGIN_REQUEST)
 
@@ -343,10 +340,9 @@ def test_composition_the_content_policy_carries_the_scripts_and_the_style_the_sh
     tmp_path: Path,
 ) -> None:
     """The host duty of SHELL-07 and SHELL-08: the policy a host composes admits both."""
-    host = a_shell_host(a_host_world(), a_page_build(tmp_path)).host
+    host = a_shell_host(a_host_world(), a_page_build(tmp_path))
 
-    policy = host.client.get(SIGNED_OUT_ADDRESS).headers["content-security-policy"]
-    directives = dict(directive.split(" ", 1) for directive in policy.split("; "))
+    directives = content_policy_directives(host.client.get(SIGNED_OUT_ADDRESS))
 
     assert f"'{BOOT_SCRIPT_HASH}'" in directives["script-src"]
     assert {"'unsafe-hashes'", ANNOUNCER_STYLE_HASH} <= set(directives["style-src"].split())

@@ -208,7 +208,7 @@ def test_shell_06_an_exception_of_the_decider_passes_through_to_the_stack(tmp_pa
     def store_down(_request: Request) -> str:
         raise StoreUnavailableError("the store is down")
 
-    host = a_shell_host(a_host_world(), a_page_build(tmp_path), language_of=store_down).host
+    host = a_shell_host(a_host_world(), a_page_build(tmp_path), language_of=store_down)
 
     assert host.client.get(SIGNED_OUT_ADDRESS).status_code == 503
 
@@ -329,7 +329,7 @@ def test_shell_09_a_host_cache_rule_replaces_the_mounts_header(tmp_path: Path) -
         headers_policy=lambda content_policy: SecurityHeadersPolicy(
             content_security_policy=content_policy, cache_control_rules=(rule,)
         ),
-    ).host
+    )
 
     assert host.client.get(STYLESHEET).headers["cache-control"] == "no-store"
 
@@ -338,7 +338,7 @@ def test_shell_09_the_request_line_names_the_mount_as_its_route_never_the_file(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """SHELL-09, SHELL-23"""
-    host = a_shell_host(a_host_world(), a_page_build(tmp_path)).host
+    host = a_shell_host(a_host_world(), a_page_build(tmp_path))
 
     with request_lines_written(capsys) as lines:
         host.client.get(STYLESHEET)
@@ -362,7 +362,7 @@ def test_shell_14_no_other_webauth_module_imports_the_page_shell() -> None:
 def test_a_signed_in_person_gets_the_shell_through_the_hosts_own_route(tmp_path: Path) -> None:
     """SHELL-05: the host chooses the address, and the stack gates it like any route."""
     world = a_signed_in_world()
-    host = a_shell_host(world, a_page_build(tmp_path)).host
+    host = a_shell_host(world, a_page_build(tmp_path))
 
     signed_out = host.client.get("/")
     signed_in = host.client.get("/", headers=world.signed_cookie())

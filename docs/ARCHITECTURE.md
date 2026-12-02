@@ -44,7 +44,7 @@ Module owners in `webauth`: `oidc_login` coordinates the sign-in decision, logou
 - `languages` resolves a person's language from the account's tag, the `Accept-Language` header and the app's languages with no I/O, and owns the shape of a language tag ([host contract](host-contract.md#a-persons-language)).
 - `page_shell` serves a SvelteKit static build and its sign-in pages in the person's language and names the sources the host's content policy and session gate take from them ([host contract](host-contract.md#the-page-shell)). It lives in webauth because it changes in the same commit as `default_content_security_policy`, `PublicRule` and `SignInPages.refused`, which its outputs feed; no other module imports it.
 - `https_client` owns outbound HTTPS, the key-set and provider-metadata fetches among it; `oidc_transport.post_token_request_over_https` implements the injected `TokenRequestPost`.
-- `webauth_testing`, the distribution `overnightworks-webauth-testing` under `packages/testing`, is the fake issuer for hosts' tests; it takes only webauth's public names and no webauth module imports it.
+- `webauth_testing`, the distribution `overnightworks-webauth-testing` under `packages/testing`, holds the fake issuer and the store contract kit for hosts' tests; it takes only webauth's public names and no webauth module imports it.
 
 The host owns users; webauth owns the role names (`AppRole`), writes the group-derived role and authorizes only the admin check.
 The host owns transactions: rollback removes auth writes, per-call persistence keeps them; rate limits count attempts either way.
@@ -164,7 +164,7 @@ A host store, or a transaction's entry or exit, that cannot reach its backing st
 
 ### Proof strategy
 
-CI's `checks` job runs `scripts/run_static_checks.sh` (ruff, format, deptry, pyright, the typing hosts against the built wheel), `pytest tests packages/testing/tests` with branch coverage over `webauth` and `webauth_testing` and the hash-pinned build of both wheels, refused unless each holds only its own package at the version;
+CI's `checks` job runs `scripts/run_static_checks.sh` (ruff, format, deptry, pyright, the typing hosts against the built wheel), `pytest` over the `testpaths` suites with branch coverage over `webauth` and `webauth_testing` and the hash-pinned build of both wheels, refused unless each holds only its own package at the version;
 both jobs run against a Postgres service, so the tests of the `postgres` extra, the store contract kit among them, run on a real database; `lowest-direct` runs the tests at the lowest declared versions with the `redis` and `postgres` extras; `quality / verdict` takes the coverage artifact, SonarCloud and the import contracts.
 The browser proof (Chromium, Firefox and WebKit against a real Keycloak) and the OIDF conformance suite run by hand through `scripts/run_oidc_proof.sh` and the [runbooks](runbooks/run-the-browser-proof.md); CI only lints `tests/e2e/`.
 The fake issuer's own tests live in `packages/testing/tests`. Each test names the rule it proves by its ID at the start of its docstring, and quality's `spec-citation` rule holds that every rule of the host contract is cited by a test.
