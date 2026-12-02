@@ -26,7 +26,7 @@ from webauth._worker import on_worker
 from webauth.admission import GroupPath
 from webauth.config import WebAuthSettingError, _installed_web_auth
 from webauth.middleware.bearer_gate import bearer_caller
-from webauth.ports import SESSIONS_DATA_KEY, SessionSecretKind, WithheldReason
+from webauth.ports import SESSIONS_DATA_KEY, SessionSecretKind, WithheldReason, _export_json_of
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -140,8 +140,8 @@ def _export_of(
         "people_export": _EXPORT_VERSION,
         "app": app_name,
         "subject": subject,
-        "exported_at": _rfc3339(exported_at),
-        "data": _writable(_data_with(held, sessions)),
+        "exported_at": _export_json_of("exported_at", exported_at),
+        "data": _export_json_of("the export data", _data_with(held, sessions)),
         "files": [],
         "withheld": withheld,
     }
@@ -183,29 +183,6 @@ def _session_secrets_withheld(sessions: Sequence[SessionSummary]) -> list[dict[s
         for kind, count in counts.items()
         if count > 0
     ]
-
-
-def _rfc3339(instant: datetime) -> str:
-    """The instant in UTC with ``Z``; its sub-second part is written when it is not zero. An
-    instant without an offset is read as UTC, as a stored session's is."""
-    if instant.tzinfo is None:
-        instant = instant.replace(tzinfo=UTC)
-    return instant.astimezone(UTC).isoformat().removesuffix("+00:00") + "Z"
-
-
-def _writable(value: ExportValue) -> object:
-    """The value as plain JSON types; anything outside ``ExportValue`` raises ``TypeError``."""
-    match value:
-        case bool() | int() | float() | str() | None:
-            return value
-        case datetime():
-            return _rfc3339(value)
-        case Mapping():
-            return {key: _writable(item) for key, item in value.items()}
-        case list() | tuple():
-            return [_writable(item) for item in value]
-        case _:
-            raise TypeError(f"{type(value).__name__} is not an export value")
 
 
 def _archive_of(document: Mapping[str, object], exported_at: datetime) -> bytes:

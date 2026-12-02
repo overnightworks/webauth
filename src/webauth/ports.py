@@ -27,7 +27,7 @@ import re
 from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import Enum, StrEnum
 from typing import TYPE_CHECKING, Final, Protocol
 
@@ -313,7 +313,7 @@ class SessionRenewalStore(Protocol):
 class SessionSummary:
     """What one stored session says about itself, with no session id and no token: the two
     instants, the account language it was created with, and whether the row holds a refresh
-    token and an ID token."""
+    token and an ID token. Both instants carry a time zone."""
 
     started_at: datetime
     expires_at: datetime
@@ -538,25 +538,27 @@ keys, and only a list or a tuple counts as a sequence. A float is finite."""
 _KIND_WORD: Final = re.compile(r"[a-z][a-z0-9_-]*")
 
 
-def _require_export_value(owner: str, value: object) -> None:
-    """Refuse a value an export cannot carry, naming the owner and the type, never the value."""
+def _export_json_of(owner: str, value: object) -> object:
+    """The value as plain JSON types, a ``datetime`` as RFC 3339 in UTC with ``Z`` (its sub-second
+    part written when it is not zero). Anything outside ``ExportValue`` raises ``ValueError``
+    naming the owner and the type, never the value."""
     match value:
         case bool() | int() | str() | None:
-            return
+            return value
         case float():
             if not math.isfinite(value):
                 raise ValueError(f"{owner} holds a float that is not finite")
+            return value
         case datetime():
             if value.utcoffset() is None:
                 raise ValueError(f"{owner} holds a datetime without a time zone")
+            return value.astimezone(UTC).isoformat().removesuffix("+00:00") + "Z"
         case Mapping():
-            for key, item in value.items():
-                if not isinstance(key, str):
-                    raise ValueError(f"{owner} holds a mapping with a key that is not a str")
-                _require_export_value(owner, item)
+            if not all(isinstance(key, str) for key in value):
+                raise ValueError(f"{owner} holds a mapping with a key that is not a str")
+            return {key: _export_json_of(owner, item) for key, item in value.items()}
         case list() | tuple():
-            for item in value:
-                _require_export_value(owner, item)
+            return [_export_json_of(owner, item) for item in value]
         case _:
             raise ValueError(
                 f"{owner} holds a {type(value).__name__}, which an export cannot carry"
@@ -588,8 +590,6 @@ class Withheld:
         if self.kind in SessionSecretKind:
             raise ValueError("Withheld.kind must not be a word webauth writes itself")
         require_non_negative_whole_number("Withheld.count", self.count, unit="items")
-        if not isinstance(self.reason, WithheldReason):
-            raise ValueError("Withheld.reason must be a WithheldReason")
 
 
 @dataclass(frozen=True)
@@ -605,15 +605,9 @@ class HeldExport:
     withheld: tuple[Withheld, ...]
 
     def __post_init__(self) -> None:
-        if not isinstance(self.data, Mapping):
-            raise ValueError("HeldExport.data must be a mapping")
         if SESSIONS_DATA_KEY in self.data:
             raise ValueError(f"HeldExport.data must not hold the key {SESSIONS_DATA_KEY!r}")
-        _require_export_value("HeldExport.data", self.data)
-        if not isinstance(self.withheld, tuple) or not all(
-            isinstance(entry, Withheld) for entry in self.withheld
-        ):
-            raise ValueError("HeldExport.withheld must be a tuple of Withheld")
+        _export_json_of("HeldExport.data", self.data)
 
 
 class PersonHoldings(Protocol):
