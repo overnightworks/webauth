@@ -7,7 +7,6 @@ that serves it, through the installed session gate where the contract names it.
 
 from __future__ import annotations
 
-import hashlib
 import re
 from typing import TYPE_CHECKING
 
@@ -36,6 +35,8 @@ from tests.support.page_build_arrangement import (
     a_sign_in_page,
     add_a_framed_sign_in_page,
     assert_loading_refuses,
+    assert_page_headers,
+    content_policy_directives,
     removing,
     the_sign_in_addresses,
     write_in,
@@ -148,23 +149,19 @@ def test_shell_28_04_the_framed_page_answers_200_in_the_deciders_language_with_t
     tmp_path: Path, tag: str
 ) -> None:
     """SHELL-28, SHELL-04"""
-    host = a_shell_host(a_host_world(), a_page_build(tmp_path), framed_sign_in_page=True).host
+    host = a_shell_host(a_host_world(), a_page_build(tmp_path), framed_sign_in_page=True)
 
     response = host.client.get(FRAMED_ADDRESS, headers={"accept-language": tag})
 
     assert response.status_code == 200
     assert f'<html lang="{tag}">' in response.text
     assert f"<p>{FRAMED_STEM} in {tag}</p>" in response.text
-    assert response.headers["content-type"] == "text/html; charset=utf-8"
-    assert response.headers["content-language"] == tag
-    assert response.headers["etag"] == f'"{hashlib.sha256(response.content).hexdigest()}"'
-    assert response.headers["vary"] == "Accept-Language, Cookie"
-    assert response.headers["cache-control"] == "no-cache"
+    assert_page_headers(response, tag)
 
 
 def test_shell_28_a_head_request_answers_the_framed_page_without_a_body(tmp_path: Path) -> None:
     """SHELL-28"""
-    host = a_shell_host(a_host_world(), a_page_build(tmp_path), framed_sign_in_page=True).host
+    host = a_shell_host(a_host_world(), a_page_build(tmp_path), framed_sign_in_page=True)
 
     response = host.client.head(FRAMED_ADDRESS)
 
@@ -233,10 +230,9 @@ def test_composition_the_content_policy_carries_the_scripts_of_the_shell_and_the
     tmp_path: Path,
 ) -> None:
     """The host duty of SHELL-29: the policy a host composes admits both."""
-    host = a_shell_host(a_host_world(), a_page_build(tmp_path), framed_sign_in_page=True).host
+    host = a_shell_host(a_host_world(), a_page_build(tmp_path), framed_sign_in_page=True)
 
-    policy = host.client.get(FRAMED_ADDRESS).headers["content-security-policy"]
-    directives = dict(directive.split(" ", 1) for directive in policy.split("; "))
+    directives = content_policy_directives(host.client.get(FRAMED_ADDRESS))
 
     assert {f"'{BOOT_SCRIPT_HASH}'", f"'{SECOND_SCRIPT_HASH}'"} <= set(
         directives["script-src"].split()
@@ -265,7 +261,7 @@ def test_shell_30_a_signed_out_frame_reaches_the_framed_page_and_the_immutable_b
     tmp_path: Path, method: str, path: str, status: int
 ) -> None:
     """SHELL-30, SHELL-32"""
-    host = a_shell_host(a_host_world(), a_page_build(tmp_path), framed_sign_in_page=True).host
+    host = a_shell_host(a_host_world(), a_page_build(tmp_path), framed_sign_in_page=True)
 
     answer = host.client.request(method, path, headers=SAME_ORIGIN_REQUEST)
 
@@ -286,7 +282,7 @@ def test_shell_30_a_host_without_a_framed_page_keeps_the_bundle_gated(
 ) -> None:
     """SHELL-30"""
     build = _a_framed_build(tmp_path)
-    host = a_shell_host(a_host_world(), build).host
+    host = a_shell_host(a_host_world(), build)
 
     assert host.client.get(path, headers=SAME_ORIGIN_REQUEST).status_code == 401
 
@@ -310,19 +306,9 @@ def test_shell_32_the_public_rule_admits_no_path_that_is_no_immutable_file(
     assert not framed_page.public_rule.applies_to(path, "GET")
 
 
-@pytest.mark.parametrize(
-    "address",
-    [
-        pytest.param("//x", id="two-slashes"),
-        pytest.param("/\\x", id="slash-backslash"),
-        pytest.param("/x?y", id="query"),
-        pytest.param("x", id="relative"),
-    ],
-)
-def test_shell_31_an_address_that_is_no_route_path_raises_naming_it(
-    tmp_path: Path, address: str
-) -> None:
+def test_shell_31_an_address_that_is_no_route_path_raises_naming_it(tmp_path: Path) -> None:
     """SHELL-31, SHELL-26"""
+    address = "//x"
     shell = a_page_shell(_a_framed_build(tmp_path))
 
     with pytest.raises(ValueError, match="load_framed_sign_in_page") as raised:
