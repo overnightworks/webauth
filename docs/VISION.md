@@ -4,7 +4,7 @@
 
 webauth takes sign-in and its security off every app. It signs people in through their OpenID Connect provider, keeps
 them signed in, and signs them out at the app and at the provider. It lets other programs call an app with credentials of
-their own. Around that it guards every app the same way: it turns away requests that another site forged, has the browser
+their own. It answers the platform's two requests about a person, the export of what the app holds and its erasure, on routes it gates itself; the app supplies what it holds beyond the sessions. Around that it guards every app the same way: it turns away requests that another site forged, has the browser
 apply its protections, limits how often one address may try, and records what happened for a later security review. It serves an app's static build and its sign-in pages in the person's language, and names the sources the browser's content policy needs for them; page choice and presentation stay the app's. An
 app tells it where to keep what must last, or takes the optional Postgres adapter for the session half, and has nothing else of its own to build.
 
@@ -34,3 +34,4 @@ that build and integrate them. One app's need shapes webauth for every app, so e
 - No compatibility layers: a change that breaks its callers breaks cleanly, says so, and leaves nothing of the old form
   behind.
 - Nothing a host hands it: a setting, a secret, a connection or a row through a port is the host's to produce. webauth takes a capability only when it decides or enforces something about the caller at the app's HTTP edge, or when it must change in the same commit as one of webauth's own types, tables or seams; that every app repeats a piece of code does not meet this on its own.
+- No knowledge of an app's data: what an app holds about a person beyond the sessions, the app names, exports and erases through a port.

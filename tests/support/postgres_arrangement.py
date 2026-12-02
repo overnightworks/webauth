@@ -17,7 +17,18 @@ from typing import TYPE_CHECKING, Any, Final
 
 import pytest
 from pydantic import SecretStr
-from sqlalchemy import Column, MetaData, Table, Text, create_engine, insert, select, text, update
+from sqlalchemy import (
+    Column,
+    MetaData,
+    Table,
+    Text,
+    create_engine,
+    delete,
+    insert,
+    select,
+    text,
+    update,
+)
 from sqlalchemy.pool import QueuePool
 
 from tests.support.account_arrangement import FakeUser
@@ -254,6 +265,13 @@ class PostgresHost:
                 ),
                 {"key": self.location.advisory_lock_key},
             ).scalar_one()
+
+    def delete_account(self, subject: str) -> None:
+        """The host's own account delete, which its schema cascades to the sessions."""
+        with self.engine.begin() as connection:
+            connection.execute(
+                delete(self.tables.accounts).where(self.tables.accounts.c.id == subject)
+            )
 
     def sweep(self, now: datetime) -> int:
         """The host's expiry sweep: `delete_expired` in a transaction of its own."""

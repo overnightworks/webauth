@@ -174,16 +174,6 @@ class SingleProcessAccountStore:
             self._tables.accounts[user_id] = account
         return account
 
-    def delete(self, subject: str) -> bool:
-        """Remove the account the subject names and every session of it, and say whether an
-        account was there. An unknown subject changes nothing. Inside a sign-in entry a raise
-        restores both tables."""
-        with self._tables.guard:
-            if self._tables.accounts.pop(subject, None) is None:
-                return False
-            self._tables.remove_sessions_of(subject)
-            return True
-
 
 class SingleProcessSessionStore:
     """Sessions; each record answers its account from the account store, as a join would.
