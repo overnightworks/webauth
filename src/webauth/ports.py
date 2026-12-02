@@ -553,12 +553,12 @@ def _export_json_of(owner: str, value: object) -> object:
             if value.utcoffset() is None:
                 raise ValueError(f"{owner} holds a datetime without a time zone")
             return value.astimezone(UTC).isoformat().removesuffix("+00:00") + "Z"
-        case Mapping():
-            if not all(isinstance(key, str) for key in value):
+        case Mapping() as mapping:
+            if not all(isinstance(key, str) for key in mapping):
                 raise ValueError(f"{owner} holds a mapping with a key that is not a str")
-            return {key: _export_json_of(owner, item) for key, item in value.items()}
-        case list() | tuple():
-            return [_export_json_of(owner, item) for item in value]
+            return {key: _export_json_of(owner, item) for key, item in mapping.items()}
+        case list() | tuple() as items:
+            return [_export_json_of(owner, item) for item in items]
         case _:
             raise ValueError(
                 f"{owner} holds a {type(value).__name__}, which an export cannot carry"
