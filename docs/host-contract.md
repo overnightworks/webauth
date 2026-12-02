@@ -494,7 +494,7 @@ decides the admin role by the handle's `oidc.groups` (COMPOSE-19).
 
 **Host duty:** a host that holds a person's files does not mount the routes yet. The export lists no file (`files` is `[]`), and `docs/people.md` forbids leaving data out silently.
 
-- PEOPLE-01: Every route admits only the caller the bearer gate admitted on a machine path (`bearer_caller`), and answers ahead of the host's earlier routes. The export answers `GET` only (`HEAD` gets 405), the erasure `DELETE` only.
+- PEOPLE-01: Every route admits only the caller the bearer gate admitted on a machine path (`bearer_caller`), and answers ahead of the host's earlier routes. The export answers `GET` only (`HEAD` gets 405 with no body and asks the host nothing), the erasure `DELETE` only.
 - PEOPLE-02: The call refuses before the app changes: `RuntimeError` for an app without an installed `WebAuth` and for a second call, and a `WebAuthSettingError` for a composition it cannot serve.
 - PEOPLE-03: The bearer gate checks the caller as on every machine path (MACHINE-07 to MACHINE-11, REFUSE-09 to REFUSE-12), and a session cookie decides nothing. No request provisions an account (MACHINE-12). Every answer is `no-store` (MACHINE-17).
 - PEOPLE-04: `app` is the `<name>` of the login group `/apps/<name>`, and `subject` is the path segment, handed to the host and to the session store unchanged.
