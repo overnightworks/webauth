@@ -1,8 +1,0 @@
-claim_id = "c68a9659b09c447eb76c8bbf580083ed"
-agent = "Claude dc9d89e5-c732-492b-86ef-00b88d5f79c1"
-role = "builder"
-base = "8d60dd030abfc150aba976e211aec29de4db9536"
-branch = "claude/issue-1007-records-documents-ci-test-command"
-scope = [".aco/ahead-of-caller.toml", ".github/workflows/ci.yml", "AGENTS.md", "README.md", "docs/ARCHITECTURE.md", "packages/testing/src/webauth_testing/__init__.py"]
-opened_commit = "95f1ac106a32a114fb957facf92460f5032c7600"
-whole_reason = "One change with no production code: each path holds a stale record or a second copy of the same few facts, a line or two each."
