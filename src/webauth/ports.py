@@ -714,9 +714,9 @@ class PersonHoldings(Protocol):
     ``SignInTransaction`` entry, so the host may take its own sign-in lock there. A host whose
     state is bound to the event loop reaches it with ``anyio.from_thread.run``. For an erasure,
     ``stop_work``'s enter, ``erase`` and ``stop_work``'s exit run in one call on one thread, so a
-    thread-bound lock is safe, and a cancelled request does not interrupt the call. A method
-    that raises ``StoreUnavailableError`` before ``stop_work`` has blocked or cancelled any work
-    answers 503; once it has, any failure answers the plain 500.
+    thread-bound lock is safe, and a cancelled request does not interrupt the call. A
+    ``StoreUnavailableError`` from ``export``, ``census`` or ``stop_work``'s enter answers 503,
+    which promises that nothing changed; every later failure of an erasure answers the plain 500.
     """
 
     def export(self, subject: str) -> HeldExport:
@@ -742,9 +742,10 @@ class PersonHoldings(Protocol):
         seconds for the rest, and yield the kinds still running, or ``()`` when clear.
 
         The block lifts at the exit, also when the block raised. The cancellation may commit on
-        its own. It holds no ``SignInTransaction`` entry and not the lock that transaction takes,
-        because the frame enters one inside the block. A seat in a live activity is not busy: the
-        person is taken out by ``erase``.
+        its own, so the enter raises ``StoreUnavailableError`` only before it has blocked or
+        cancelled anything, and any other error after that. It holds no ``SignInTransaction``
+        entry and not the lock that transaction takes, because the frame enters one inside the
+        block. A seat in a live activity is not busy: the person is taken out by ``erase``.
         """
         ...
 
