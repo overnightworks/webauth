@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from typing import TYPE_CHECKING, Concatenate
 
 import pytest
@@ -37,6 +38,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
+    import httpx
+
     from webauth.web_auth import WebAuth
 
 LANGUAGES = AppLanguages(offered=("de", "en"), default="en")
@@ -48,9 +51,7 @@ SECOND_SCRIPT = "second()"
 SECOND_SCRIPT_HASH = "sha256-VRcK3v7WYQJL3yHheBe4dsvLYjAYwFTyoPi2odncRio="
 ANNOUNCER_STYLE = "position: absolute; left: 0"
 ANNOUNCER_STYLE_HASH = "'sha256-Tw6+ScIk2RZaueZbOcYpSYU2FEZ3jfhw2pkHd/ufz+I='"
-QUOTED_STYLE = 'font-family: "x"'
 QUOTED_STYLE_HASH = "'sha256-p55q6gWxQq0f3qLQI6KvLMvct/DPxcK0JITiM1tm6Vw='"
-APOSTROPHE_STYLE = "font-family: 'x'"
 APOSTROPHE_STYLE_HASH = "'sha256-PvMVN10+t0yjHAeBfu4+BMKv5adPJgdOMwASIG0dFSI='"
 IMMUTABLE_DIRECTORY = "/_app/immutable"
 STYLESHEET = f"{IMMUTABLE_DIRECTORY}/assets/login.css"
@@ -193,16 +194,6 @@ def a_client_of_the_shell(
     return TestClient(app, follow_redirects=False)
 
 
-@dataclass
-class ShellHost:
-    """A composed host that serves a build's shell, its sign-in pages and its assets."""
-
-    host: ComposedHost
-    shell: PageShell
-    sign_in_pages: BuiltSignInPages
-    framed_page: FramedSignInPage | None
-
-
 def a_shell_host(
     world: HostWorld,
     build: Path,
@@ -210,7 +201,7 @@ def a_shell_host(
     language_of: Callable[[Request], str] = the_language_of_the_header,
     headers_policy: Callable[[str], SecurityHeadersPolicy] | None = None,
     framed_sign_in_page: bool = False,
-) -> ShellHost:
+) -> ComposedHost:
     """The host the page shell's contract describes, composed from the shell's own outputs:
     ``headers_policy`` takes the content policy the shell's sources compose, and
     ``framed_sign_in_page`` adds the framed page's files to the build and its route, rule and
@@ -247,10 +238,9 @@ def a_shell_host(
     composition = replace(
         composition, settings=replace(composition.settings, security_headers=policy)
     )
-    host = a_composed_host(
+    return a_composed_host(
         world, composition, routes=_the_routes_of_a_shell(world, shell, sign_in_pages, framed_page)
     )
-    return ShellHost(host, shell, sign_in_pages, framed_page)
 
 
 def _the_default_headers(content_policy: str) -> SecurityHeadersPolicy:
@@ -329,3 +319,18 @@ def assert_loading_refuses(
 
     with pytest.raises(PageBuildError, match=re.escape(message)):
         load(shell, *address)
+
+
+def assert_page_headers(response: httpx.Response, tag: str) -> None:
+    """The headers SHELL-04 gives every page of the shell."""
+    assert response.headers["content-type"] == "text/html; charset=utf-8"
+    assert response.headers["content-language"] == tag
+    assert response.headers["etag"] == f'"{hashlib.sha256(response.content).hexdigest()}"'
+    assert response.headers["vary"] == "Accept-Language, Cookie"
+    assert response.headers["cache-control"] == "no-cache"
+
+
+def content_policy_directives(response: httpx.Response) -> dict[str, str]:
+    """The directives of the response's content policy by name."""
+    policy = response.headers["content-security-policy"]
+    return dict(directive.split(" ", 1) for directive in policy.split("; "))
