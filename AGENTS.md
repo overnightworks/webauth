@@ -6,7 +6,7 @@
 - `uvx --from "git+https://github.com/overnightworks/quality@<sha>" quality check`, with the sha `.github/workflows/ci.yml` pins: the quality gate's local check.
 - `uv run pytest <test module>`: the tests that prove a change.
 - `scripts/build_distributions.sh <version>`: builds both wheels, refusing unless they are the two at that version, each with only its own package; testing wheel requires `overnightworks-webauth` at exactly that version.
-- `scripts/regenerate_build_constraints.sh`: regenerates `.github/requirements-build.txt` after a change to the setuptools floor in `pyproject.toml` or `packages/testing/pyproject.toml`.
+- `scripts/regenerate_build_constraints.sh`: regenerates `.github/requirements-build.txt` after a change to a setuptools floor in a `pyproject.toml`.
 - `gh workflow run release.yml -R overnightworks/webauth -f version=X.Y.Z`: the release dispatch, an agent's step once the version pull request has landed with its review and CI green.
 - `scripts/run_oidc_proof.sh`: the real-browser proofs and the conformance suite in `tests/e2e/oidc/`, run only by hand as `docs/runbooks/` says.
 
