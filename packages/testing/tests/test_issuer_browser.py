@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import urllib.parse
 
 import pytest
@@ -64,7 +65,13 @@ def test_the_discovery_document_makes_a_client_configuration_a_sign_in_completes
     query = scenario.issuer.authorize(started.url, subject=SUBJECT)
     outcome = relying_party.complete_login(started.pending, query)
 
-    assert started.url.startswith(f"{REALM_ISSUER}/protocol/openid-connect/")
+    document = json.loads(scenario.issuer.fetch_provider_metadata(REALM_ISSUER))
+    endpoints_root = f"{REALM_ISSUER}/protocol/openid-connect/"
+    assert started.url.startswith(endpoints_root)
+    assert config.token_endpoint.startswith(endpoints_root)
+    assert config.jwks_url.startswith(endpoints_root)
+    assert config.end_session_endpoint.startswith(endpoints_root)
+    assert "S256" in document["code_challenge_methods_supported"]
     assert config.authorization_response_iss_parameter_supported
     assert isinstance(outcome, OidcIdentity)
 

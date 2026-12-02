@@ -64,7 +64,8 @@ def _refusal(error: str) -> TokenEndpointAnswer:
 
 
 class FakeIssuer:
-    """An issuer's key set and token endpoint, with the person who signs in at it.
+    """An issuer's discovery document, key set, token endpoint, refused authorization and
+    end-session answer, with the person who signs in at it.
 
     The issuer has an RS256 key of its own, generated at construction, and signs every
     token with it. Its answers read the injected `clock`, so a host passes the clock its
