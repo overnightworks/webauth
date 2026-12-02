@@ -120,10 +120,7 @@ def install_people_routes(app: FastAPI, *, holdings: PersonHoldings) -> None:
         return await _answer_export(installed, holdings, app_name, subject)
 
     async def erase(request: Request, subject: str) -> Response:
-        dry_run = _dry_run_in(request)
-        if dry_run is None:
-            return JSONResponse(_DRY_RUN_REFUSAL, status_code=HTTPStatus.UNPROCESSABLE_ENTITY)
-        return await _answer_erasure(installed, holdings, app_name, subject, dry_run=dry_run)
+        return await _answer_erasure(installed, holdings, app_name, subject, request)
 
     for path, endpoint, method in ((_EXPORT_PATH, export, "GET"), (_ERASE_PATH, erase, "DELETE")):
         app.add_api_route(
@@ -258,10 +255,14 @@ async def _answer_erasure(
     holdings: PersonHoldings,
     app_name: str,
     subject: str,
-    *,
-    dry_run: bool,
+    request: Request,
 ) -> Response:
-    async with StepTimer("people_erasure.ended", _log, dry_run=dry_run) as step:
+    async with StepTimer("people_erasure.ended", _log) as step:
+        dry_run = _dry_run_in(request)
+        if dry_run is None:
+            step.refuse("dry_run")
+            return JSONResponse(_DRY_RUN_REFUSAL, status_code=HTTPStatus.UNPROCESSABLE_ENTITY)
+        step.add(dry_run=dry_run)
         if dry_run:
             erasure = await on_worker(lambda: _count_of(installed, holdings, app_name, subject))
         else:

@@ -481,6 +481,9 @@ def test_people_11_a_census_that_fails_in_a_dry_run_changes_nothing(
             {"dry_run": False, "outcome": "failed", "error_type": "RuntimeError"},
             id="raised",
         ),
+        pytest.param(
+            "dry_run=maybe", None, {"outcome": "refused", "reason": "dry_run"}, id="bad-dry-run"
+        ),
     ],
 )
 def test_people_13_each_erasure_writes_one_line_that_names_neither_subject_nor_caller(
