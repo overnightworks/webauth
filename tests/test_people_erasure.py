@@ -501,6 +501,7 @@ def test_people_13_each_erasure_writes_one_line_that_names_neither_subject_nor_c
     assert [line.getMessage() for line in lines] == ["people_erasure.ended"]
     written = fields_of(lines[0])
     assert {name: written[name] for name in fields} == fields
+    assert ("dry_run" in written) == ("dry_run" in fields)
     assert not [
         value
         for value in map(str, written.values())
