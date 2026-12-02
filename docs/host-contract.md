@@ -1419,7 +1419,7 @@ The fake follows one rule: it answers the members Keycloak answers, wherever web
 - FAKEISSUER-04: The `client_credentials` grant answers 200 per request with a new `access_token`, `token_type` `Bearer` and `expires_in` 300, Keycloak's default access-token lifespan, and no refresh token.
 - FAKEISSUER-27: While `service_accounts_enabled` is false the `client_credentials` grant answers 400 `unauthorized_client`. Any other grant type is 400 `unsupported_grant_type`.
 - FAKEISSUER-05: `code_answer_members`, `refresh_answer_members` and `workload_answer_members` add members to each grant's 200 answer or replace them, the refresh grant's `id_token` and the workload grant's `expires_in` included, and `ABSENT` removes one.
-- FAKEISSUER-28: `requests` holds every token request and `key_set_fetches` every key-set URL, in order, each recorded as the call arrives, also while its endpoint is down.
+- FAKEISSUER-28: `requests` holds every token request, `key_set_fetches` every key-set URL and `provider_metadata_fetches` every discovery URL, in order, each recorded as the call arrives, also while its endpoint is down.
 - FAKEISSUER-29: `before_exchange` receives each `TokenRequest` before its grant is answered, so a test can hold one grant type, for example only `refresh_token`.
 - FAKEISSUER-06: While `token_endpoint_down` is set, `post_token_request` raises `TokenEndpointError`. While `key_set_down` is set, `fetch_key_set` raises `KeySetFetchError`. Both carry `ExchangeFailure.UNREACHABLE`, as the HTTPS calls raise them.
 - FAKEISSUER-07: `sign(claims, *, header=None)` signs any claims with the issuer's key, under the header `alg` `RS256`, the key id and `typ` `JWT`. `header` adds or replaces members, and `ABSENT` removes one.

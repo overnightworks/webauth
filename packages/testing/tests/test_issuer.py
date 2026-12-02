@@ -417,6 +417,7 @@ def test_requests_and_key_set_fetches_are_recorded_as_each_call_arrives_also_whi
 def test_provider_metadata_fetches_are_recorded_in_order_also_while_down(
     scenario: Scenario,
 ) -> None:
+    """FAKEISSUER-28: every discovery URL is recorded in order, down or not."""
     scenario.issuer.provider_metadata_down = True
     with pytest.raises(ProviderMetadataFetchError):
         scenario.issuer.fetch_provider_metadata("https://issuer.example/one")
