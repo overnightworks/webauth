@@ -1,8 +1,0 @@
-claim_id = "6990e9bd892546bb81e3af8f7430bb34"
-agent = "Claude dc9d89e5-c732-492b-86ef-00b88d5f79c1"
-role = "builder"
-base = "8d60dd030abfc150aba976e211aec29de4db9536"
-branch = "claude/issue-1008-page-shell-tests-lose-residue"
-scope = ["packages/testing/tests/conftest.py", "tests/support/page_build_arrangement.py", "tests/test_page_shell.py", "tests/test_page_shell_framed_sign_in_page.py", "tests/test_page_shell_sign_in_pages.py"]
-opened_commit = "63f6663b3e0ef8b825d7f549d18c024d24440806"
-whole_reason = "One test-only cleanup of the page shell and testing distribution test support, about 30 lines fewer."
