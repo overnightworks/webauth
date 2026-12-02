@@ -131,11 +131,7 @@ def test_people_08_the_session_read_and_census_run_in_one_worker_thread_after_th
     world = a_world_with_two_sessions_of_the_person()
     holdings = HoldingsInMemory()
 
-    def the_hosts_own_entry() -> None:
-        with world.sign_in():
-            pass
-
-    holdings.before["census"] = the_hosts_own_entry
+    holdings.enter_the_sign_in_of(world, in_call="census")
     host = a_people_host(world, holdings)
 
     response = host.erasing(PERSON.id, "dry_run=true")

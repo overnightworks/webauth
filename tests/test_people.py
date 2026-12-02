@@ -233,11 +233,7 @@ def test_people_05_the_host_is_asked_after_the_frame_left_its_sign_in_entry() ->
     world = a_host_world(PERSON)
     holdings = HoldingsInMemory()
 
-    def the_hosts_own_entry() -> None:
-        with world.sign_in():
-            pass
-
-    holdings.before["export"] = the_hosts_own_entry
+    holdings.enter_the_sign_in_of(world, in_call="export")
 
     response = a_people_host(world, holdings).exporting(PERSON.id)
 

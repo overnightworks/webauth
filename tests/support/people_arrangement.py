@@ -93,6 +93,16 @@ class HoldingsInMemory:
     def call_names(self) -> list[str]:
         return [name for name, _thread in self.calls]
 
+    def enter_the_sign_in_of(self, world: HostWorld, *, in_call: str) -> None:
+        """As a host does that takes its own sign-in lock in `in_call`: enter and leave the
+        world's sign-in transaction, which refuses to be entered from inside its own block."""
+
+        def the_hosts_own_entry() -> None:
+            with world.sign_in():
+                pass
+
+        self.before[in_call] = the_hosts_own_entry
+
     def export(self, subject: str) -> HeldExport:
         self.exported.append(subject)
         self._reach("export")
