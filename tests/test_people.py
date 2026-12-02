@@ -515,6 +515,7 @@ def test_people_05_the_sessions_read_and_the_host_export_run_in_one_worker_threa
     (export_thread,) = host.holdings.threads
     read_threads = {thread for name, thread in world.sessions.events if name == "summaries"}
     assert read_threads == {export_thread}
+    assert event_loop_threads
     assert export_thread not in event_loop_threads
 
 
