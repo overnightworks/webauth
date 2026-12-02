@@ -206,12 +206,12 @@ def test_people_10_a_dry_run_after_a_complete_erasure_reads_zero() -> None:
 @pytest.mark.parametrize(
     "query",
     [
-        "dry_run=maybe",
-        "dry_run=1",
-        "dry_run=True",
-        "dry_run=",
-        "dry_run=true&dry_run=true",
-        "dry_run=true&dry_run=false",
+        pytest.param("dry_run=maybe", id="an-unknown-word"),
+        pytest.param("dry_run=1", id="a-digit"),
+        pytest.param("dry_run=True", id="capitalised-true"),
+        pytest.param("dry_run=", id="empty"),
+        pytest.param("dry_run=true&dry_run=true", id="repeated-same"),
+        pytest.param("dry_run=true&dry_run=false", id="repeated-conflicting"),
     ],
 )
 def test_people_07_a_dry_run_that_is_not_exactly_true_or_false_answers_422_and_calls_nothing(
@@ -653,7 +653,7 @@ def test_people_09_two_erasures_at_once_answer_200_and_409_and_a_dry_run_reads_z
 def test_people_12_a_record_that_breaks_a_host_rule_is_refused_at_construction(
     record: Callable[[], object],
 ) -> None:
-    """PEOPLE-12, PEOPLE-H5: the host's own tests fail before an irreversible erasure runs."""
+    """PEOPLE-12: the host's own tests fail before an irreversible erasure runs."""
     with pytest.raises(ValueError, match=r"\w"):
         record()
 
