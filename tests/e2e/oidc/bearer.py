@@ -176,7 +176,7 @@ def header_of(token: str) -> dict[str, Any]:
 
 
 def test_admin_token_opens_export(run: BearerRun) -> str:
-    """MACHINE-01: an admin token opens the export route."""
+    """An admin token opens the people export route."""
     reset_host(run.host)
     answer = run.send(Call("GET", EXPORT, run.tokens["admin"]))
     assert_answer(answer, 200)
