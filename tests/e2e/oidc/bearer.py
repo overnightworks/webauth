@@ -59,6 +59,7 @@ import time
 import urllib.parse
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -70,12 +71,13 @@ from bearer_groups import (
     test_the_apps_own_logout_ends_the_session,
 )
 from bearer_people import (
+    FOREIGN_AUDIENCE_REFUSAL,
+    MEMBER_REFUSAL,
     mint_people_tokens,
     test_a_dry_run_counts_what_the_person_holds,
     test_a_dry_run_that_is_no_boolean_is_refused,
-    test_a_foreign_audience_is_refused_on_both_routes,
-    test_a_member_is_refused_on_both_routes,
     test_a_second_dry_run_reads_zeros,
+    test_a_token_is_refused_on_both_routes,
     test_admin_token_exports_a_person,
     test_the_erasure_removes_what_the_dry_run_counted,
 )
@@ -502,8 +504,8 @@ SCENARIOS: tuple[tuple[int, Callable[[BearerRun], str]], ...] = (
     (75, test_the_apps_own_logout_ends_the_session),
     (76, test_no_token_shows_in_an_answer_or_the_log),
     (77, test_admin_token_exports_a_person),
-    (78, test_a_member_is_refused_on_both_routes),
-    (79, test_a_foreign_audience_is_refused_on_both_routes),
+    (78, partial(test_a_token_is_refused_on_both_routes, refusal=MEMBER_REFUSAL)),
+    (79, partial(test_a_token_is_refused_on_both_routes, refusal=FOREIGN_AUDIENCE_REFUSAL)),
     (80, test_a_dry_run_counts_what_the_person_holds),
     (81, test_the_erasure_removes_what_the_dry_run_counted),
     (82, test_a_second_dry_run_reads_zeros),
