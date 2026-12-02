@@ -357,6 +357,18 @@ def _require_summaries_stay_with_their_account(
     )
 
 
+def _summaries_for_user_answer_instants_with_a_time_zone(adapter: StoreAdapter) -> None:
+    subject = _an_account(adapter)
+    _a_session(adapter, subject)
+
+    (summary,) = adapter.sessions.summaries_for_user(subject)
+
+    _require(
+        summary.started_at.utcoffset() is not None and summary.expires_at.utcoffset() is not None,
+        "summaries_for_user answered an instant without a time zone",
+    )
+
+
 def _summaries_for_user_keep_equal_instants_in_one_order(adapter: StoreAdapter) -> None:
     subject = _an_account(adapter)
     created_at = datetime.now(UTC)
@@ -527,6 +539,10 @@ STORE_CHECKS: Final = (
     StoreCheck(
         "summaries_for_user_answer_oldest_first_without_id_or_token",
         _summaries_for_user_answer_oldest_first_without_id_or_token,
+    ),
+    StoreCheck(
+        "summaries_for_user_answer_instants_with_a_time_zone",
+        _summaries_for_user_answer_instants_with_a_time_zone,
     ),
     StoreCheck(
         "summaries_for_user_keep_equal_instants_in_one_order",

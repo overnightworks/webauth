@@ -8,7 +8,7 @@ import unicodedata
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import cast
@@ -214,6 +214,18 @@ class RemovesTheAccountOnDeleteForUser(SingleProcessSessionStore):
 class SummarisesNewestFirst(SingleProcessSessionStore):
     def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
         return super().summaries_for_user(user_id)[::-1]
+
+
+class SummarisesWithNaiveInstants(SingleProcessSessionStore):
+    def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
+        return tuple(
+            replace(
+                summary,
+                started_at=summary.started_at.replace(tzinfo=None),
+                expires_at=summary.expires_at.replace(tzinfo=None),
+            )
+            for summary in super().summaries_for_user(user_id)
+        )
 
 
 class MovesATouchedSessionAfterItsPeers(SingleProcessSessionStore):
@@ -487,6 +499,9 @@ BROKEN_ADAPTERS: dict[str, Callable[[], StoreAdapter]] = {
     "delete_for_user_keeps_the_account": _with_sessions(RemovesTheAccountOnDeleteForUser),
     "summaries_for_user_answer_oldest_first_without_id_or_token": _with_sessions(
         SummarisesNewestFirst
+    ),
+    "summaries_for_user_answer_instants_with_a_time_zone": _with_sessions(
+        SummarisesWithNaiveInstants
     ),
     "summaries_for_user_keep_equal_instants_in_one_order": _with_sessions(
         MovesATouchedSessionAfterItsPeers

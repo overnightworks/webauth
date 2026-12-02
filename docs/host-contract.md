@@ -1333,7 +1333,7 @@ The operator ruled that webauth offers a public session opener and a public prov
 - MEMSTORE-15: A raise inside an entry restores both stores from a snapshot taken at entry and drops the entry's audit events; a clean entry hands them to the sink as its last step.
 - MEMSTORE-16: A sink that fails at the exit rolls the entry back and its exception reaches the route.
 - MEMSTORE-17: Entering an entry again raises; the transaction hands out a new entry per call.
-- MEMSTORE-18: `summaries_for_user(subject)` answers `SessionSummary` values oldest first, each with its start, expiry, account language and whether it holds a refresh token and an ID token, and no session id or token; an unknown subject answers `()`. STORECHECK-07's check proves it.
+- MEMSTORE-18: `summaries_for_user(subject)` answers `SessionSummary` values oldest first, each with its start, expiry, account language and whether it holds a refresh token and an ID token, and no session id or token; both instants carry a time zone; an unknown subject answers `()`. STORECHECK-07's check proves it.
 - MEMSTORE-23: `accounts.delete(subject)` removes the subject's account and every session of it under the adapter's guard and answers `True`; an unknown subject changes nothing and answers `False`. It is an adapter offer, no port duty.
 - MEMSTORE-24: Inside a sign-in entry a raise restores both tables after `accounts.delete`, and the next sign-in of the subject creates the account and writes `USER_CREATED`.
 - MEMSTORE-19: `StoredAccount` and `StoredSession` implement `UserRecord` and `SessionRecord`.
@@ -1365,7 +1365,7 @@ The adapter has no public guard, no write-lock class and no `SessionTransaction`
 - PGSTORE-10: `stored_key(session_id)` is the SHA-256 hex digest of the id (PGSTORE-04), the key the row carries and never the id.
 - PGSTORE-11: `PostgresStoredKeySessions(connection, accounts, sessions_table)` is the store's view by the stored key, for background reads that hold no raw id: it is the `SessionRenewalStore` of a host's `SessionTransaction` that `current_groups` and `fresh_access_token` call with the stored key, and each call finds, touches or rotates the row the raw-keyed store keeps. A record's `id` is the stored key it was given; the view has no `create`, so a hash never becomes a session id, and a raw id finds nothing in the view as a stored key finds nothing in the store. A refresh token the grant rotates is stored in the original row, and a session deleted during the grant gives `SESSION_ENDED`. The two host transactions of those calls are separate, with none open during the grant at the issuer.
 - **Host duty:** a host column that holds the stored key (songmaker's `jobs.session_id`) references `sessions.id_hash` with `ON DELETE SET NULL`, declared in the host's own migration, since the extra owns only the session table; the host's `SessionTransaction` for these reads is `with engine.begin() as connection:` around the view over its accounts store, as for the store.
-- PGSTORE-12: `summaries_for_user(subject)` answers as MEMSTORE-18 says, equal `created_at` instants in one stable order. A database failure raises as PGSTORE-07 says.
+- PGSTORE-12: `summaries_for_user(subject)` answers as MEMSTORE-18 says, timezone-aware instants included, and equal `created_at` instants in one stable order. A database failure raises as PGSTORE-07 says.
 
 webauth runs the store contract kit against the extra over a real Postgres, the cross-process check included; a block that raises, an audit sink that fails and a commit that fails each leave no session row.
 
@@ -1393,7 +1393,7 @@ webauth runs the store contract kit against the extra over a real Postgres, the 
 - **Host duty:** a host that runs one worker leaves it unset and skips the checks whose `crosses_processes` is true.
 - STORECHECK-05: A correct adapter always passes the cross-process check. A broken one is caught unless the child is scheduled later than the window the first entry stays open.
 - STORECHECK-06 (retired).
-- STORECHECK-07: `summaries_for_user` answers the account's sessions oldest first, with no session id or token, and sessions created at one instant in one order even after a `touch`; it answers `()` for an unknown account and after `delete_for_user`.
+- STORECHECK-07: `summaries_for_user` answers the account's sessions oldest first, with no session id or token, both instants carrying a time zone, and sessions created at one instant in one order even after a `touch`; it answers `()` for an unknown account and after `delete_for_user`.
 
 webauth runs the kit against `SingleProcessStores` for every check but the cross-process one, against a file-lock adapter and its lockless twin for the cross-process one, and against a broken adapter for each check. The kit takes over the proof of MEMSTORE-02 (create and load), MEMSTORE-03, the raising of MEMSTORE-04, MEMSTORE-05 and MEMSTORE-08 for any adapter; `SingleProcessStores` keeps its tests for the rest of its rows.
 
