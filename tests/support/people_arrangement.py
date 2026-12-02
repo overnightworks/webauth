@@ -11,21 +11,23 @@ from threading import get_ident
 from typing import TYPE_CHECKING, Any
 
 from fastapi import FastAPI
-from pydantic import SecretStr
 
 from tests.support.account_arrangement import FakeUser
 from tests.support.gate_arrangement import a_bearer_gate
-from tests.support.oidc_arrangement import an_access_token_claims
-from tests.support.oidc_login_host import ADMIN_GROUP, BOUND_ISSUER, CLIENT_ID, NOW
-from tests.support.postgres_arrangement import HostStoredKeyTransaction, PostgresHost
+from tests.support.oidc_login_host import ADMIN_GROUP, NOW
+from tests.support.postgres_arrangement import (
+    HostStoredKeyTransaction,
+    PostgresHost,
+    a_stored_session,
+)
 from tests.support.web_auth_host_arrangement import (
     ComposedHost,
     Composition,
     HostWorld,
-    a_client_of,
+    a_composed_host,
     a_composition,
     a_host_world,
-    the_routes_of,
+    a_member_token,
 )
 from webauth.people import install_people_routes
 from webauth.ports import HeldExport
@@ -88,23 +90,15 @@ class PeopleHost:
         return self.composed.client.get(export_path(subject), headers=headers)
 
 
-def an_admin_token(
-    world: HostWorld,
-    *,
-    header: dict[str, Any] | None = None,
-    **claims: Any,
-) -> str:
+def an_admin_token(world: HostWorld, *, header: dict[str, Any] | None = None, **claims: Any) -> str:
     """The access token Keycloak signs for hal acting on the app's behalf as an admin of the app;
-    `claims` change or, with `ABSENT`, remove members, `header` those of the header."""
-    token_claims = an_access_token_claims(
-        issuer=BOUND_ISSUER,
-        client_id=CLIENT_ID,
+    `claims` and `header` are `a_member_token`'s."""
+    return a_member_token(
+        world,
         subject=OPERATOR_SUBJECT,
-        now=NOW,
-        claims={"groups": [str(ADMIN_GROUP)], **claims},
+        header=header,
+        **{"groups": [str(ADMIN_GROUP)], **claims},
     )
-    token_header = {"typ": "at+jwt", **(header or {})}
-    return world.issuer.sign(token_claims, header=token_header)
 
 
 MACHINE_GATE = a_bearer_gate()
@@ -119,11 +113,12 @@ def an_installed_host(
 ) -> ComposedHost:
     """A host with `auth.install` done and no people routes yet. Its gate selects `/api/admin/`
     as machine paths, unless `bearer` says otherwise (`None` installs none)."""
-    auth = (composition or a_composition(world)).build()
-    app = FastAPI()
-    (routes or the_routes_of(world))(app, auth)
-    auth.install(app, bearer=bearer)
-    return ComposedHost(world, auth, app, a_client_of(app))
+    return a_composed_host(
+        world,
+        composition,
+        routes=routes,
+        bearer_of=None if bearer is None else lambda _auth: bearer,
+    )
 
 
 def a_people_host(
@@ -165,13 +160,14 @@ def a_stored_session_of(
     """Store a session of `user` the way a sign-in does, within the host's sign-in entry."""
     started = datetime.fromtimestamp(NOW, UTC) - timedelta(minutes=started_minutes_ago)
     with world.sign_in() as stores:
-        stores.sessions.create(
+        a_stored_session(
+            stores.sessions,
             user.id,
-            session_id=f"session-{started_minutes_ago}-{refresh_token}-{id_token}",
             now=started,
             expires_at=started + timedelta(hours=8),
-            refresh_token=SecretStr("refresh-secret") if refresh_token else None,
-            id_token=SecretStr("identity-secret") if id_token else None,
+            session_id=f"session-{started_minutes_ago}-{refresh_token}-{id_token}",
+            refresh_token="refresh-secret" if refresh_token else None,  # noqa: S106
+            id_token="identity-secret" if id_token else None,  # noqa: S106
             account_language=language,
         )
 
