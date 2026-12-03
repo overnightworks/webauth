@@ -1,0 +1,8 @@
+claim_id = "2de3aadef64949a4a30086ae0f90e3a9"
+agent = "Claude dc9d89e5-c732-492b-86ef-00b88d5f79c1"
+role = "builder"
+base = "882f981496a15d02a6f25428856538981f615be3"
+branch = "claude/issue-1045-logger-names-below-webauth-no-contract"
+scope = ["docs/host-contract.md", "src/webauth/sign_in_routes/_routes.py", "tests/middleware/test_bearer_gate.py", "tests/middleware/test_client_address.py", "tests/middleware/test_stack_request_line.py", "tests/support/log_records.py", "tests/test_https_client_log.py", "tests/test_jwt_verification_key_set.py", "tests/test_jwt_verification_refresh.py", "tests/test_people.py", "tests/test_people_erasure.py", "tests/test_proxies.py", "tests/test_rate_limit_redis.py", "tests/test_service_callers.py", "tests/test_sign_in_routes_log.py", "tests/test_web_auth_front.py"]
+opened_commit = "0f14f98fcdd0eb7991583b79eade0e9428456749"
+whole_reason = "One contract sentence, the one module literal it frees, and every test that pinned a logger name below the root change together."
