@@ -1,0 +1,8 @@
+claim_id = "c0c5fe4448114785ae698d731ea6e950"
+agent = "Claude dc9d89e5-c732-492b-86ef-00b88d5f79c1"
+role = "builder"
+base = "15307bd81288c42161f0b73ecc82b51609c37169"
+branch = "claude/issue-1024-tests-reach-no-private-name"
+scope = ["AGENTS.md", "quality/baseline.toml", "src/webauth/cookies/_signed.py", "src/webauth/middleware/_client_address.py", "src/webauth/proxies/_trust.py", "src/webauth/single_process_stores", "src/webauth/single_process_stores.py", "tests/e2e/oidc/logout.py", "tests/support/client_address_arrangement.py", "tests/support/oidc_login_host.py", "tests/support/unix_socket_peer_arrangement.py", "tests/test_cookies.py", "tests/test_dependencies_websocket_auth.py", "tests/test_oidc_login_callback.py", "tests/test_proxies.py", "tests/test_single_process_stores.py", "tests/test_webauth_public_api.py"]
+opened_commit = "52694eb5f0a97f73897641ed8a3b9cea350c0d42"
+whole_reason = "Every test-side private-name reach and the private names it reaches go in one mechanical lane of 5 production files, so tests and owners change together."
