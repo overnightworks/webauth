@@ -327,10 +327,12 @@ class TestDefaultContentSecurityPolicy:
         assert directive_sources(policy, CspDirective.SCRIPT_SRC) == expected
 
     def test_refuses_a_plain_string_for_a_directive(self) -> None:
-        with pytest.raises(TypeError, match="CspDirective"):
+        with pytest.raises(TypeError, match="CspDirective") as refusal:
             default_content_security_policy(
                 added_sources={"style-src": ["'unsafe-inline'"]},  # type: ignore[dict-item]
             )
+
+        assert "style-src" not in str(refusal.value)
 
     @pytest.mark.parametrize(
         "kwargs, owner",
