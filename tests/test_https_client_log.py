@@ -28,18 +28,17 @@ from webauth.https_client import (
     ExchangeFailure,
     KeySetFetchError,
     ProviderMetadataFetchError,
-    _HttpsExchangeError,
-    _log_reason,
     fetch_key_set_over_https,
     fetch_provider_metadata_over_https,
 )
+from webauth.https_client._client import HttpsExchangeError, log_reason
 from webauth.oidc_transport import post_token_request_over_https
 
 pytestmark = pytest.mark.usefixtures("every_log_record")
 
 
 def _ended_lines(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
-    return [record for record in caplog.records if record.name == "webauth.https_client"]
+    return [record for record in caplog.records if record.name == "webauth.https_client._client"]
 
 
 def _fields_besides_the_duration(line: logging.LogRecord) -> dict[str, object]:
@@ -132,7 +131,7 @@ def test_an_unreachable_origin_ends_failed_with_a_reason_and_the_error_class_onl
     exchange: Callable[..., object],
     level: int,
 ) -> None:
-    with pytest.raises((KeySetFetchError, ProviderMetadataFetchError, _HttpsExchangeError)):
+    with pytest.raises((KeySetFetchError, ProviderMetadataFetchError, HttpsExchangeError)):
         exchange(f"https://127.0.0.1:{closed_port}/path?{CANARY_URL_QUERY}")
 
     [line] = _ended_lines(caplog)
@@ -150,7 +149,7 @@ def test_an_unreachable_origin_ends_failed_with_a_reason_and_the_error_class_onl
 def test_every_exchange_failure_has_a_hyphenated_lower_case_log_reason(
     failure: ExchangeFailure,
 ) -> None:
-    assert re.fullmatch(r"[a-z]+(-[a-z]+)*", _log_reason(failure))
+    assert re.fullmatch(r"[a-z]+(-[a-z]+)*", log_reason(failure))
 
 
 @pytest.mark.parametrize("path", ["/oversized", "/token-past-limit"], ids=["far", "one-byte"])
@@ -160,7 +159,7 @@ def test_a_token_answer_past_the_size_limit_ends_failed_as_too_large(
     path: str,
 ) -> None:
     """LOG-05: an answer the caller then refuses for its size is no `ok` line."""
-    with pytest.raises(_HttpsExchangeError):
+    with pytest.raises(HttpsExchangeError):
         post_canary_token_form(f"{token_server.base_url}{path}")
 
     [line] = _ended_lines(caplog)

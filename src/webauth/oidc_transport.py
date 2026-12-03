@@ -8,12 +8,7 @@ the key-set transport stays there.
 
 from __future__ import annotations
 
-from webauth.https_client import (
-    _TOKEN_EXCHANGE_DEADLINE_SECONDS,
-    _TOKEN_REQUEST_TIMEOUT_SECONDS,
-    _HttpsExchangeError,
-    _post_form_over_https,
-)
+from webauth.https_client._client import HttpsExchangeError, post_form_over_https
 from webauth.oidc import (
     TokenEndpointAnswer,
     TokenEndpointError,
@@ -22,6 +17,9 @@ from webauth.oidc import (
 from webauth.oidc._token_endpoint import MAX_TOKEN_RESPONSE_BYTES
 
 __all__ = ["post_token_request_over_https"]
+
+_TOKEN_REQUEST_TIMEOUT_SECONDS = 5
+_TOKEN_EXCHANGE_DEADLINE_SECONDS = 10
 
 
 def post_token_request_over_https(
@@ -42,7 +40,7 @@ def post_token_request_over_https(
 
     ``timeout_seconds`` bounds connecting and each read on its own;
     ``deadline_seconds`` bounds the TLS handshake and the whole answer together,
-    counted from the start of the call, and is owned by ``webauth.https_client``;
+    counted from the start of the call;
     connecting, which urllib3 bounds by the connect timeout once per resolved
     address, and the host name lookup, which the resolver offers no way to
     bound, run outside it. A ``timeout_seconds`` above ``deadline_seconds`` is
@@ -50,7 +48,7 @@ def post_token_request_over_https(
     ``timeout_seconds`` of zero or less raises ``ValueError``.
     ``TokenEndpointError.failure`` names why the request failed."""
     try:
-        answer = _post_form_over_https(
+        answer = post_form_over_https(
             request.url,
             request.form,
             authorization=request.authorization,
@@ -58,7 +56,7 @@ def post_token_request_over_https(
             timeout_seconds=timeout_seconds,
             deadline_seconds=deadline_seconds,
         )
-    except _HttpsExchangeError as refusal:
+    except HttpsExchangeError as refusal:
         failure = refusal.failure
     else:
         return TokenEndpointAnswer(answer.status, answer.body)

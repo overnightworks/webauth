@@ -21,7 +21,7 @@ published for another purpose — encryption, another algorithm or key type — 
 passed over, not refused, because issuers such as Keycloak publish them beside
 the signing keys. They do not count toward `_MAX_KEY_SET_KEYS`, which bounds the
 RS256 verification keys, named or not, the only ones that cost key construction
-and cache space. The size of the whole document is bounded by `_MAX_KEY_SET_BYTES`, so
+and cache space. The size of the whole document is bounded by `MAX_KEY_SET_BYTES`, so
 passed-over entries cost a few lookups each and nothing more. Each entry is
 checked in this order: an object without a secret member, then RS256
 eligibility, then the count, then the key itself.
@@ -70,11 +70,8 @@ from webauth._validation import (
     json_object,
     require_non_negative_whole_number,
 )
-from webauth.https_client import (
-    _MAX_KEY_SET_BYTES,
-    KeySetFetchError,
-    is_https_url,
-)
+from webauth.https_client import KeySetFetchError, is_https_url
+from webauth.https_client._client import MAX_KEY_SET_BYTES
 
 if TYPE_CHECKING:
     from webauth.ports import WallClock
@@ -495,7 +492,7 @@ def _base64url_decode(segment: str) -> bytes:
 def _parse_key_set(
     document: bytes,
 ) -> tuple[Mapping[str, RSAPublicKey], RSAPublicKey | None]:
-    if len(document) > _MAX_KEY_SET_BYTES:
+    if len(document) > MAX_KEY_SET_BYTES:
         raise _InvalidKeySetError(_RefreshFailure.TOO_LARGE)
     parsed = json_object(document)
     if parsed is None:

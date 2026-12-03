@@ -1,32 +1,4 @@
-"""Outbound HTTPS to an issuer: the key-set and provider-metadata fetches and the
-token-endpoint form POST.
-
-This module is the one owner of urllib3, and every request it sends holds the
-same bounded posture: HTTPS only, under the system's trusted certificates
-(`SSL_CERT_FILE` included); a connect and a read timeout per operation, and a
-total deadline over the TLS handshake, the status, the headers and the body
-together, so an origin that drips its answer cannot hold the caller;
-no retry; no redirect followed; no content decoding; and at most one byte past
-the operation's size limit read from the answer. The deadline counts from the
-start of the call; connecting, which urllib3 bounds by the connect timeout once
-per resolved address, and the host name lookup, which the resolver offers no way
-to bound, run outside it, and the time they take comes off the handshake's and
-the answer's share. The trace context a request carries is logline's: once the host calls
-`logline.configure`, every outgoing `http.client` request, which urllib3 sends through, carries it.
-
-No error this module raises carries any part of the URL, the request or
-urllib3's error, and none chains urllib3's error, since its message may quote
-the whole URL: a URL may hold a secret in its credentials, path or query, and
-a token request carries the client secret, the code and the PKCE verifier.
-For the same reason urllib3 logs nothing during an exchange: its records
-quote the URL, and a malformed answer's header text, which the origin can
-fill with what it was sent.
-
-`fetch_key_set_over_https` is the production `KeySetFetch` of
-`webauth.jwt_verification` and `fetch_provider_metadata_over_https` the production
-`ProviderMetadataFetch` of `webauth.oidc`; `_post_form_over_https` is the transport under the
-production `TokenRequestPost`, which `webauth.oidc_transport` fits to that port.
-"""
+"""Outbound HTTPS to an issuer, over urllib3."""
 
 from __future__ import annotations
 
@@ -53,9 +25,7 @@ from webauth import WebAuthError
 
 _DOCUMENT_FETCH_TIMEOUT_SECONDS = 5
 _DOCUMENT_FETCH_DEADLINE_SECONDS = 10
-_TOKEN_EXCHANGE_DEADLINE_SECONDS = 10
-_TOKEN_REQUEST_TIMEOUT_SECONDS = 5
-_MAX_KEY_SET_BYTES = 64 * 1024
+MAX_KEY_SET_BYTES = 64 * 1024
 _MAX_PROVIDER_METADATA_BYTES = 64 * 1024
 
 __all__ = [
@@ -110,12 +80,12 @@ class ExchangeFailure(StrEnum):
     TOO_LARGE = "the origin's answer exceeds its size limit"
 
 
-def _log_reason(failure: ExchangeFailure) -> str:
+def log_reason(failure: ExchangeFailure) -> str:
     """The code a `.ended` line carries for `failure`: its name in lower case with hyphens."""
     return failure.name.lower().replace("_", "-")
 
 
-class _HttpsExchangeError(Exception):
+class HttpsExchangeError(Exception):
     """An HTTPS exchange that brought back no usable answer; its message is
     the `failure`'s."""
 
@@ -144,7 +114,7 @@ def fetch_key_set_over_https(
     timeout_seconds: float = _DOCUMENT_FETCH_TIMEOUT_SECONDS,
     deadline_seconds: float = _DOCUMENT_FETCH_DEADLINE_SECONDS,
 ) -> bytes:
-    """The production `KeySetFetch`. At most one byte past `_MAX_KEY_SET_BYTES`
+    """The production `KeySetFetch`. At most one byte past `MAX_KEY_SET_BYTES`
     is read, so the verifier refuses an oversized answer without buffering it.
     A compressed answer reaches the verifier still compressed and fails as
     invalid JSON.
@@ -201,7 +171,7 @@ _KEY_SET = _FetchedDocument(
     "key set",
     "key_set_fetch.ended",
     KeySetFetchError,
-    _MAX_KEY_SET_BYTES,
+    MAX_KEY_SET_BYTES,
     failure_is_handled=True,
     refuses_oversize=False,
 )
@@ -235,7 +205,7 @@ def _fetch_document(
             deadline_seconds=deadline_seconds,
             max_body_bytes=document.max_body_bytes,
         )
-    except _HttpsExchangeError as refusal:
+    except HttpsExchangeError as refusal:
         if refusal.failure is ExchangeFailure.TIMED_OUT:
             reason = refusal.failure.value
         else:
@@ -258,7 +228,7 @@ def _fetch_document(
     raise failed
 
 
-def _post_form_over_https(
+def post_form_over_https(
     url: str,
     form: Mapping[str, str],
     *,
@@ -271,13 +241,13 @@ def _post_form_over_https(
     `Authorization` header and asking for JSON, and answers the status and
     body of any answer that is not a redirect.
 
-    Raises `_HttpsExchangeError` for a URL that is not well-formed https, an
+    Raises `HttpsExchangeError` for a URL that is not well-formed https, an
     origin that cannot be reached, a failed TLS handshake, a timeout or the
     total `deadline_seconds` passing, a broken exchange, a redirect, and a
     body past `max_body_bytes`. A `timeout_seconds` or `deadline_seconds` of
     zero or less raises `ValueError`."""
     if not is_https_url(url):
-        raise _HttpsExchangeError(ExchangeFailure.NOT_AN_HTTPS_URL)
+        raise HttpsExchangeError(ExchangeFailure.NOT_AN_HTTPS_URL)
     answer = _exchange(
         "token_request.ended",
         "POST",
@@ -295,9 +265,9 @@ def _post_form_over_https(
         body=urllib.parse.urlencode(form),
     )
     if isinstance(answer, _RefusedStatus):
-        raise _HttpsExchangeError(ExchangeFailure.REDIRECTED)
+        raise HttpsExchangeError(ExchangeFailure.REDIRECTED)
     if answer.exceeds_limit:
-        raise _HttpsExchangeError(ExchangeFailure.TOO_LARGE)
+        raise HttpsExchangeError(ExchangeFailure.TOO_LARGE)
     return answer
 
 
@@ -358,7 +328,7 @@ def _read_answer(
         read = response.read(max_body_bytes + 1)
         answer = _HttpsAnswer(response.status, read, exceeds_limit=len(read) > max_body_bytes)
         if answer.exceeds_limit:
-            step.fail(_log_reason(ExchangeFailure.TOO_LARGE))
+            step.fail(log_reason(ExchangeFailure.TOO_LARGE))
         return answer
     finally:
         response.close()
@@ -424,13 +394,13 @@ def _exchange(
                     return _read_answer(response, step, accepts_status, max_body_bytes)
             except urllib3.exceptions.HTTPError as error:
                 failure = _failure_of(error, deadline)
-                step.fail(_log_reason(failure))
+                step.fail(log_reason(failure))
                 # The timer writes the error's class name, never its message, as `error_type`.
                 raise
     except urllib3.exceptions.HTTPError:
         pass
     # Raised outside the handler so urllib3's error is not even its context.
-    raise _HttpsExchangeError(failure)
+    raise HttpsExchangeError(failure)
 
 
 @dataclass(frozen=True)

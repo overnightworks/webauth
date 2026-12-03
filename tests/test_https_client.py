@@ -46,10 +46,10 @@ from webauth.https_client import (
     ExchangeFailure,
     KeySetFetchError,
     ProviderMetadataFetchError,
-    _HttpsExchangeError,
     fetch_key_set_over_https,
     fetch_provider_metadata_over_https,
 )
+from webauth.https_client._client import HttpsExchangeError
 from webauth.oidc import TokenEndpointError
 from webauth.oidc_transport import post_token_request_over_https
 
@@ -336,7 +336,7 @@ _EXCHANGES_UNDER_A_DEADLINE = pytest.mark.parametrize(
         pytest.param(
             _fetch_provider_metadata, ProviderMetadataFetchError, id="provider-metadata-fetch"
         ),
-        pytest.param(post_canary_token_form, _HttpsExchangeError, id="token-post"),
+        pytest.param(post_canary_token_form, HttpsExchangeError, id="token-post"),
     ],
 )
 
@@ -370,7 +370,7 @@ def _unanswering_tls_handshake(server: LoopbackHttpsServer, stack: contextlib.Ex
 def test_an_exchange_held_past_the_total_deadline_is_cut_off_as_timed_out(
     token_server: LoopbackHttpsServer,
     exchange: Callable[..., object],
-    error: type[KeySetFetchError | ProviderMetadataFetchError | _HttpsExchangeError],
+    error: type[KeySetFetchError | ProviderMetadataFetchError | HttpsExchangeError],
     target: _StalledTarget,
     exchange_options: dict[str, float],
 ) -> None:
@@ -394,7 +394,7 @@ _CONNECT_DEADLINE_SECONDS = 5
 @_EXCHANGES_UNDER_A_DEADLINE
 def test_a_connect_nobody_answers_is_cut_off_by_the_connect_timeout_as_timed_out(
     exchange: Callable[..., object],
-    error: type[KeySetFetchError | ProviderMetadataFetchError | _HttpsExchangeError],
+    error: type[KeySetFetchError | ProviderMetadataFetchError | HttpsExchangeError],
 ) -> None:
     with unconnectable_loopback_port() as port:
         url = f"https://127.0.0.1:{port}/certs"
@@ -415,7 +415,7 @@ def test_a_connect_nobody_answers_is_cut_off_by_the_connect_timeout_as_timed_out
 def test_an_exchange_whose_deadline_is_spent_before_the_handshake_is_cut_off_as_timed_out(
     token_server: LoopbackHttpsServer,
     exchange: Callable[..., object],
-    error: type[KeySetFetchError | ProviderMetadataFetchError | _HttpsExchangeError],
+    error: type[KeySetFetchError | ProviderMetadataFetchError | HttpsExchangeError],
 ) -> None:
     with pytest.raises(error) as refused:
         exchange(f"{token_server.base_url}/certs", deadline_seconds=_SPENT_DEADLINE_SECONDS)
@@ -433,7 +433,7 @@ def test_an_exchange_whose_deadline_is_spent_before_the_handshake_is_cut_off_as_
 @_EXCHANGES_UNDER_A_DEADLINE
 def test_a_host_name_no_resolver_can_encode_is_refused_as_broken_off(
     exchange: Callable[..., object],
-    error: type[KeySetFetchError | ProviderMetadataFetchError | _HttpsExchangeError],
+    error: type[KeySetFetchError | ProviderMetadataFetchError | HttpsExchangeError],
     host: str,
 ) -> None:
     with pytest.raises(error) as refused:
@@ -573,7 +573,7 @@ def test_a_key_set_fetch_that_could_not_connect_or_trust_the_origin_says_only_th
 def test_an_exchange_never_follows_a_redirect(
     token_server: LoopbackHttpsServer,
     exchange: Callable[..., object],
-    error: type[KeySetFetchError | ProviderMetadataFetchError | _HttpsExchangeError],
+    error: type[KeySetFetchError | ProviderMetadataFetchError | HttpsExchangeError],
 ) -> None:
     with pytest.raises(error):
         exchange(f"{token_server.base_url}/moved")
