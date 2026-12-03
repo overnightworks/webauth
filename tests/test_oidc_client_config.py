@@ -20,7 +20,7 @@ from tests.support.oidc_arrangement import (
     TOKEN_ENDPOINT,
     a_realm_client_config,
 )
-from webauth.config import WebAuthSettingError
+from tests.support.setting_refusal import assert_refused_naming
 from webauth.oidc import (
     OidcClientConfig,
 )
@@ -111,13 +111,11 @@ def test_a_client_configuration_is_refused_by_the_field_it_breaks_never_its_valu
     field_name: str, value: object
 ) -> None:
     """COMPOSE-24, COMPOSE-26, COMPOSE-29: the error names the field, never the value."""
-    with pytest.raises(WebAuthSettingError) as refusal:
-        a_realm_client_config(**{field_name: value})
-
-    text = _text_of(value)
-    assert refusal.value.field == field_name
-    assert not text or text not in str(refusal.value)
-    assert not text or text not in refusal.value.rule
+    assert_refused_naming(
+        field_name,
+        lambda: a_realm_client_config(**{field_name: value}),
+        value=_text_of(value) or None,
+    )
 
 
 def test_a_configuration_that_says_nothing_about_iss_does_not_require_it() -> None:
@@ -157,10 +155,7 @@ def test_the_apps_own_two_urls_may_be_http_on_a_loopback_host(field_name: str, u
 )
 @pytest.mark.parametrize("url", _LOOPBACK_HTTP_URLS)
 def test_an_issuer_url_stays_https_even_on_a_loopback_host(field_name: str, url: str) -> None:
-    with pytest.raises(WebAuthSettingError) as refusal:
-        a_realm_client_config(**{field_name: url})
-
-    assert refusal.value.field == field_name
+    assert_refused_naming(field_name, lambda: a_realm_client_config(**{field_name: url}))
 
 
 @pytest.mark.parametrize("field_name", ["redirect_uri", "post_logout_redirect_uri"])
@@ -189,10 +184,7 @@ def test_an_issuer_url_stays_https_even_on_a_loopback_host(field_name: str, url:
 def test_the_apps_own_two_urls_refuse_http_unless_the_host_is_loopback_and_the_rest_is_plain(
     field_name: str, url: str
 ) -> None:
-    with pytest.raises(WebAuthSettingError) as refusal:
-        a_realm_client_config(**{field_name: url})
-
-    assert refusal.value.field == field_name
+    assert_refused_naming(field_name, lambda: a_realm_client_config(**{field_name: url}))
 
 
 @pytest.mark.parametrize(

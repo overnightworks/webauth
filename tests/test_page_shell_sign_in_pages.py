@@ -6,7 +6,6 @@ real callback and the installed session gate where the contract names them.
 
 from __future__ import annotations
 
-import re
 from typing import TYPE_CHECKING
 
 import pytest
@@ -39,6 +38,7 @@ from tests.support.page_build_arrangement import (
     the_sign_in_addresses,
     write_in,
 )
+from tests.support.setting_refusal import assert_refused_naming
 from tests.support.web_auth_host_arrangement import a_host_world, a_signed_in_world
 from tests.support.webauth_arrangement import SAME_ORIGIN_REQUEST
 from webauth.page_shell import PageShell, SignInPageAddresses
@@ -377,21 +377,23 @@ def test_shell_13_an_address_the_sign_in_paths_rule_accepts_is_accepted(address:
     ],
 )
 @pytest.mark.parametrize("field", ["signed_out", "no_access"])
-def test_shell_13_an_address_that_is_no_route_path_names_the_field_and_the_address(
+def test_shell_13_an_address_that_is_no_route_path_names_the_field_and_never_the_address(
     field: str, address: str, problem: str
 ) -> None:
-    """SHELL-13, SHELL-26"""
+    """SHELL-13, SHELL-26, COMPOSE-34"""
     addresses = {"signed_out": "/login", "no_access": "/no-access", field: address}
 
-    with pytest.raises(
-        ValueError, match=re.escape(f"SignInPageAddresses.{field} {problem}")
-    ) as raised:
-        SignInPageAddresses(**addresses)
+    error = assert_refused_naming(
+        field, lambda: SignInPageAddresses(**addresses), value=address or None
+    )
 
-    assert repr(address) in str(raised.value)
+    assert error.rule == problem
 
 
-def test_shell_13_two_equal_addresses_name_both_fields() -> None:
-    """SHELL-13"""
-    with pytest.raises(ValueError, match="signed_out and no_access must differ"):
-        SignInPageAddresses(signed_out="/x", no_access="/x")
+def test_shell_13_two_equal_addresses_name_the_later_field_and_the_other() -> None:
+    """SHELL-13, COMPOSE-34"""
+    error = assert_refused_naming(
+        "no_access", lambda: SignInPageAddresses(signed_out="/x", no_access="/x")
+    )
+
+    assert "signed_out" in error.rule

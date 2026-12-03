@@ -15,6 +15,7 @@ from tests.support.account_arrangement import FakeUser
 from tests.support.full_stack_arrangement import HEADERS_POLICY
 from tests.support.oidc_login_host import SIGN_IN_PATHS, StoreDown
 from tests.support.security_headers_arrangement import assert_carries_policy_headers
+from tests.support.setting_refusal import assert_refused_naming
 from tests.support.web_auth_host_arrangement import (
     A_MEMBER,
     ADMIN_PATH,
@@ -33,7 +34,6 @@ from tests.support.webauth_arrangement import (
     API_PATH,
     WEBSOCKET_PATH,
 )
-from webauth.config import WebAuthSettingError
 from webauth.dependencies import LoginRedirect
 from webauth.middleware import SessionGate
 from webauth.policies import RateLimitBudget, RateLimitPolicy
@@ -105,10 +105,7 @@ def test_compose_22_a_bearer_is_refused_before_the_app_changes_naming_bearer() -
     before = the_app_as_it_stands(host.app)
     bearer = a_resource_and_person_paths()(host.auth)
 
-    with pytest.raises(WebAuthSettingError) as refusal:
-        host.auth.install(host.app, bearer=bearer)
-
-    assert refusal.value.field == "bearer"
+    assert_refused_naming("bearer", lambda: host.auth.install(host.app, bearer=bearer))
     assert the_app_as_it_stands(host.app) == before
 
 

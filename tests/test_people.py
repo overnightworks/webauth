@@ -52,6 +52,7 @@ from tests.support.people_arrangement import (
     unpacked,
 )
 from tests.support.postgres_arrangement import PostgresHost, a_stored_session
+from tests.support.setting_refusal import assert_refused_naming
 from tests.support.web_auth_host_arrangement import (
     a_composition,
     a_host_world,
@@ -63,7 +64,6 @@ from tests.support.web_auth_host_arrangement import (
     a_stored_session as a_stored_session_of_the_host,
 )
 from webauth.admission import EverySubject, GroupPath
-from webauth.config import WebAuthSettingError
 from webauth.middleware import BearerGate, PersonPaths
 from webauth.people import install_people_routes
 from webauth.policies import PathRules, PathShape
@@ -622,10 +622,9 @@ def test_people_02_a_composition_it_cannot_serve_is_refused_before_the_app_chang
     composed = host_of(a_host_world(PERSON))
     before = the_app_as_it_stands(composed.app)
 
-    with pytest.raises(WebAuthSettingError) as refusal:
-        install_people_routes(composed.app, holdings=HoldingsInMemory())
-
-    assert refusal.value.field == setting
+    assert_refused_naming(
+        setting, lambda: install_people_routes(composed.app, holdings=HoldingsInMemory())
+    )
     assert the_app_as_it_stands(composed.app) == before
 
 

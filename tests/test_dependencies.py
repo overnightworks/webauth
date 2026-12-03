@@ -14,6 +14,7 @@ from starlette.types import Message
 from tests.support.account_arrangement import MEMBER_ROLE, FakeUser
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.session_store_arrangement import SessionRecordsInMemory, SessionsAnsweringTouch
+from tests.support.setting_refusal import assert_refused_naming
 from tests.support.webauth_arrangement import (
     ADMIN_ROLE,
     FIXED_INSTANT,
@@ -62,8 +63,10 @@ def auth_app() -> AuthApp:
     ],
 )
 def test_a_login_redirect_refuses_a_path_that_is_not_same_origin(path: str) -> None:
-    with pytest.raises(ValueError, match="same-origin"):
-        LoginRedirect(path=path, redirect_query_param="next")
+    """COMPOSE-34"""
+    assert_refused_naming(
+        "path", lambda: LoginRedirect(path=path, redirect_query_param="next"), value=path
+    )
 
 
 def test_a_signed_cookie_names_the_account_behind_the_request(auth_app: AuthApp) -> None:

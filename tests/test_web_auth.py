@@ -47,6 +47,7 @@ from tests.support.request_line_arrangement import (
     request_lines_written,
 )
 from tests.support.security_headers_arrangement import assert_carries_policy_headers
+from tests.support.setting_refusal import assert_refused_naming
 from tests.support.web_auth_host_arrangement import (
     A_MEMBER,
     ADMIN_PATH,
@@ -72,7 +73,6 @@ from tests.support.webauth_arrangement import (
     API_PATH,
     WEBSOCKET_PATH,
 )
-from webauth.config import WebAuthSettingError
 from webauth.dependencies import ConnectionRefusal, current_user
 from webauth.middleware import BearerGate, MachinePaths, SessionGate
 from webauth.policies import PathRules, RateLimitBudget, RateLimitPolicy
@@ -574,12 +574,7 @@ def test_compose_12_an_early_value_is_refused_at_build_naming_the_field_never_th
     """COMPOSE-12, COMPOSE-23, COMPOSE-25, COMPOSE-28"""
     composition = composition_of(a_host_world(), value)
 
-    with pytest.raises(WebAuthSettingError) as refusal:
-        composition.build()
-
-    assert isinstance(refusal.value, ValueError)
-    assert refusal.value.field == field
-    assert str(value) not in str(refusal.value)
+    assert_refused_naming(field, composition.build, value=str(value))
 
 
 def _without_a_logout_path(world: HostWorld) -> Composition:
@@ -632,11 +627,11 @@ def test_compose_14_a_bearer_that_is_no_bearer_gate_is_refused_before_the_app_ch
     the_routes_of(world)(app, auth)
     before = the_app_as_it_stands(app)
 
-    with pytest.raises(WebAuthSettingError) as refusal:
-        auth.install(app, bearer="a secret-looking string")  # type: ignore[arg-type]
-
-    assert refusal.value.field == "bearer"
-    assert "secret-looking" not in str(refusal.value)
+    assert_refused_naming(
+        "bearer",
+        lambda: auth.install(app, bearer="a secret-looking string"),  # type: ignore[arg-type]
+        value="secret-looking",
+    )
     assert the_app_as_it_stands(app) == before
 
 
@@ -649,10 +644,10 @@ def test_compose_14_machine_paths_without_admins_are_refused_before_the_app_chan
     before = the_app_as_it_stands(app)
     machine_paths = MachinePaths(PathRules(prefixes=("/api/admin/",)), HAL_ONLY)
 
-    with pytest.raises(WebAuthSettingError) as refusal:
-        auth.install(app, bearer=BearerGate(machine_paths=machine_paths))
-
-    assert refusal.value.field == "bearer.machine_paths"
+    assert_refused_naming(
+        "bearer.machine_paths",
+        lambda: auth.install(app, bearer=BearerGate(machine_paths=machine_paths)),
+    )
     assert the_app_as_it_stands(app) == before
 
 
