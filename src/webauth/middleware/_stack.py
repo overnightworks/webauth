@@ -9,6 +9,13 @@ from typing import TYPE_CHECKING
 from starlette.middleware import Middleware
 
 from webauth._own_policy import NO_STORE
+from webauth._sign_in_paths import (
+    backchannel_paths,
+    no_store_paths,
+    rate_limited_paths,
+    signed_out_get_paths,
+    signed_out_post_paths,
+)
 from webauth.middleware._bearer_gate import BearerGateMiddleware
 from webauth.middleware._body_size import BodySizeLimitMiddleware
 from webauth.middleware._client_address import (
@@ -83,17 +90,10 @@ def _with_sign_in_rules(
 ) -> tuple[BodySizePolicy, RateLimitPolicy, CsrfPolicy, SessionGate | None]:
     """The host's policies with the rules the sign-in paths derive put ahead of the host's own,
     and the public rule of the bearer gate's resource behind them."""
-    paths = sign_in_paths
-    sign_in_page = PathRules(exact=frozenset({paths.start, paths.callback}))
-    browser = PathRules(
-        exact=frozenset(path for path in (paths.start, paths.callback, paths.logout) if path)
-    )
-    posted = frozenset(path for path in (paths.logout, paths.backchannel_logout) if path)
-    backchannel = PathRules(
-        exact=frozenset()
-        if paths.backchannel_logout is None
-        else frozenset({paths.backchannel_logout})
-    )
+    sign_in_page = PathRules(exact=signed_out_get_paths(sign_in_paths))
+    browser = PathRules(exact=rate_limited_paths(sign_in_paths))
+    posted = signed_out_post_paths(sign_in_paths)
+    backchannel = PathRules(exact=backchannel_paths(sign_in_paths))
     if session_gate is not None:
         public = (PublicRule(sign_in_page, methods=frozenset({"GET"})),)
         if posted:
@@ -132,26 +132,17 @@ def _effective_security_headers(
     the host's policy stands."""
     if oidc is None:
         return security_headers
-    paths = oidc.sign_in_paths
     bearer_gate = oidc.bearer_gate
-    no_store_paths = []
+    no_store_rules = []
     if bearer_gate is not None and bearer_gate.machine_paths is not None:
-        no_store_paths.append(bearer_gate.machine_paths.paths)
+        no_store_rules.append(bearer_gate.machine_paths.paths)
     if bearer_gate is not None and bearer_gate.resource is not None:
-        no_store_paths.append(bearer_gate.resource.entry_point_rule)
-    no_store_paths.append(
-        PathRules(
-            exact=frozenset(
-                path
-                for path in (paths.start, paths.callback, paths.logout, paths.backchannel_logout)
-                if path
-            )
-        )
-    )
+        no_store_rules.append(bearer_gate.resource.entry_point_rule)
+    no_store_rules.append(PathRules(exact=no_store_paths(oidc.sign_in_paths)))
     return copy.replace(
         security_headers,
         cache_control_rules=(
-            *(CacheControlRule(rules, NO_STORE) for rules in no_store_paths),
+            *(CacheControlRule(rules, NO_STORE) for rules in no_store_rules),
             *security_headers.cache_control_rules,
         ),
     )

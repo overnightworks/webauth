@@ -31,11 +31,12 @@ class SignInPaths:
     backchannel_logout: str | None = None
 
     def __post_init__(self) -> None:
-        for name, path in self._named_paths:
+        named = named_sign_in_paths(self)
+        for name, path in named:
             _require_sign_in_path(name, path)
-        paths = [path for _, path in self._named_paths]
+        paths = [path for _, path in named]
         if len(set(paths)) != len(paths):
-            names = ", ".join(f"SignInPaths.{name}" for name, _ in self._named_paths)
+            names = ", ".join(f"SignInPaths.{name}" for name, _ in named)
             raise ValueError(f"{names} must differ")
 
     @property
@@ -46,14 +47,42 @@ class SignInPaths:
         host below a ``root_path`` builds its own ``LoginRedirect``."""
         return LoginRedirect(self.start, _RETURN_PATH_QUERY_NAME)
 
-    @property
-    def _named_paths(self) -> tuple[tuple[str, str], ...]:
-        optional = (("logout", self.logout), ("backchannel_logout", self.backchannel_logout))
-        return (
-            ("start", self.start),
-            ("callback", self.callback),
-            *((name, path) for name, path in optional if path is not None),
-        )
+
+def named_sign_in_paths(paths: SignInPaths) -> tuple[tuple[str, str], ...]:
+    """Every configured sign-in route as its field name and path."""
+    optional = (("logout", paths.logout), ("backchannel_logout", paths.backchannel_logout))
+    return (
+        ("start", paths.start),
+        ("callback", paths.callback),
+        *((name, path) for name, path in optional if path is not None),
+    )
+
+
+def no_store_paths(paths: SignInPaths) -> frozenset[str]:
+    """The routes whose answers are never cached: every configured one."""
+    return frozenset(path for _, path in named_sign_in_paths(paths))
+
+
+def rate_limited_paths(paths: SignInPaths) -> frozenset[str]:
+    """The routes that spend the sign-in budget: every configured one but back-channel logout."""
+    return no_store_paths(paths) - backchannel_paths(paths)
+
+
+def signed_out_get_paths(paths: SignInPaths) -> frozenset[str]:
+    """The routes a signed-out browser may GET: start and callback."""
+    return frozenset({paths.start, paths.callback})
+
+
+def signed_out_post_paths(paths: SignInPaths) -> frozenset[str]:
+    """The routes a signed-out browser may POST: logout and back-channel logout, when served."""
+    return frozenset(path for path in (paths.logout, paths.backchannel_logout) if path)
+
+
+def backchannel_paths(paths: SignInPaths) -> frozenset[str]:
+    """The back-channel logout route when served, else none."""
+    if paths.backchannel_logout is None:
+        return frozenset()
+    return frozenset({paths.backchannel_logout})
 
 
 def _require_sign_in_path(name: str, path: str) -> None:

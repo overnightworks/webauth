@@ -1,4 +1,4 @@
-"""Security headers -- CSP, HSTS, and the cacheability of a response."""
+"""The fixed values of the security headers the middleware sets on every response."""
 
 from __future__ import annotations
 
