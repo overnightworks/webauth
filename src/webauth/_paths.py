@@ -24,6 +24,7 @@ MAX_RETURN_PATH_BYTES: Final = 512
 _BROWSER_STRIPPED_CHARACTERS = str.maketrans("", "", "\t\r\n")
 _ANOTHER_HOST_PREFIXES = ("//", "/\\", "\\/", "\\\\")
 _CONTROL_CHARACTER: Final = re.compile(r"[\x00-\x1f\x7f]")
+_NOT_ABSOLUTE: Final = "must be an absolute path"
 _FRAGMENT_MARK: Final = "#"
 _ALREADY_ASCII_SAFE: Final = "".join(chr(code) for code in range(0x21, 0x7F))
 _PATH_ENDS: Final = ("/", "?")
@@ -46,10 +47,10 @@ def reads_as_another_host(path: str) -> bool:
     return path.translate(_BROWSER_STRIPPED_CHARACTERS).startswith(_ANOTHER_HOST_PREFIXES)
 
 
-def same_origin_path_problem(path: object) -> str | None:
+def same_origin_path_problem(path: str) -> str | None:
     """What is wrong with ``path`` as a same-origin absolute path, or ``None`` when nothing is."""
-    if not isinstance(path, str) or not path.startswith("/"):
-        return "must be an absolute path"
+    if not path.startswith("/"):
+        return _NOT_ABSOLUTE
     if reads_as_another_host(path):
         return "must not read as another host"
     return None
@@ -57,9 +58,10 @@ def same_origin_path_problem(path: object) -> str | None:
 
 def route_path_problem(path: object) -> str | None:
     """What is wrong with ``path`` as a route path, or ``None`` when nothing is."""
+    if not isinstance(path, str):
+        return _NOT_ABSOLUTE
     if (problem := same_origin_path_problem(path)) is not None:
         return problem
-    assert isinstance(path, str)
     if "?" in path or "#" in path:
         return "must not hold a query or a fragment"
     if has_dot_segment(path):
