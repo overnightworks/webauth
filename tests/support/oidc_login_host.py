@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import enum
+import json
 import urllib.parse
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
@@ -33,6 +34,7 @@ from tests.support.oidc_arrangement import (
     a_realm_client_config,
     an_issuer_called_through,
 )
+from tests.support.provider_metadata import a_provider_metadata
 from tests.support.session_store_arrangement import FakeSessionRecord, SessionRecordsInMemory
 from tests.support.webauth_arrangement import (
     ADMIN_ROLE,
@@ -94,7 +96,8 @@ START_PATH = "/login/oidc"
 CALLBACK_PATH = "/auth/callback"
 LOGOUT_PATH = "/logout"
 LANGUAGE_PATH = "/language"
-END_SESSION_ENDPOINT = f"{BOUND_ISSUER}/protocol/openid-connect/logout"
+BOUND_DISCOVERY = json.loads(a_provider_metadata(BOUND_ISSUER))
+END_SESSION_ENDPOINT = BOUND_DISCOVERY["end_session_endpoint"]
 LOGOUT_BUTTON_LABEL = "Sign <out> & \"go'"
 LOGOUT_LANGUAGE = "en-US"
 LOGOUT_PAGE_TEXT = LogoutPageText(language=LOGOUT_LANGUAGE, button_label=LOGOUT_BUTTON_LABEL)
@@ -112,9 +115,9 @@ DEFAULT_MAX_BODY_BYTES = 1024
 def a_client_config() -> OidcClientConfig:
     return a_realm_client_config(
         issuer=BOUND_ISSUER,
-        authorization_endpoint=f"{BOUND_ISSUER}/protocol/openid-connect/auth",
-        token_endpoint=f"{BOUND_ISSUER}/protocol/openid-connect/token",
-        jwks_url=f"{BOUND_ISSUER}/protocol/openid-connect/certs",
+        authorization_endpoint=BOUND_DISCOVERY["authorization_endpoint"],
+        token_endpoint=BOUND_DISCOVERY["token_endpoint"],
+        jwks_url=BOUND_DISCOVERY["jwks_uri"],
         end_session_endpoint=END_SESSION_ENDPOINT,
         client_id=CLIENT_ID,
         client_secret=SecretStr("client-secret"),
