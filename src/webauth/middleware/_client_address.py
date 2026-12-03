@@ -9,7 +9,7 @@ from starlette.middleware import Middleware
 from starlette.requests import HTTPConnection
 
 from webauth.middleware.security_headers import _answer_under_policy
-from webauth.proxies import _client_is_recorded, _no_client_recorded, _record_client
+from webauth.proxies._trust import client_is_recorded, no_client_recorded, record_client
 
 if TYPE_CHECKING:
     from starlette.types import ASGIApp, Receive, Scope, Send
@@ -41,11 +41,11 @@ class _ClientAddressMiddleware:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] in _CLIENT_SCOPES:
-            set_client_ip(scope, _record_client(HTTPConnection(scope), self._trusted_proxies))
+            set_client_ip(scope, record_client(HTTPConnection(scope), self._trusted_proxies))
         await self._app(scope, receive, send)
 
 
-def _front_entries(trusted_proxies: TrustedProxies) -> list[Middleware]:
+def front_entries(trusted_proxies: TrustedProxies) -> list[Middleware]:
     """The front, outermost first: logline's request line, then the client-address writer."""
     return [
         Middleware(RequestLineMiddleware),
@@ -54,10 +54,10 @@ def _front_entries(trusted_proxies: TrustedProxies) -> list[Middleware]:
 
 
 async def _raise_no_client_recorded(scope: Scope, receive: Receive, send: Send) -> None:
-    raise _no_client_recorded()
+    raise no_client_recorded()
 
 
-class _FrontRequiredMiddleware:
+class FrontRequiredMiddleware:
     """Refuse a request no client-address writer stood in front of, before anything answers it.
 
     The composition call places it outermost for an app built with ``SHARED_FRONT``, outside the
@@ -71,10 +71,10 @@ class _FrontRequiredMiddleware:
         self._policy = policy
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] in _CLIENT_SCOPES and not _client_is_recorded(HTTPConnection(scope)):
+        if scope["type"] in _CLIENT_SCOPES and not client_is_recorded(HTTPConnection(scope)):
             if scope["type"] == "http":
                 await _answer_under_policy(
                     _raise_no_client_recorded, self._policy, scope, receive, send
                 )
-            raise _no_client_recorded()
+            raise no_client_recorded()
         await self._app(scope, receive, send)

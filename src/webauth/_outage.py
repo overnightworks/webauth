@@ -30,7 +30,7 @@ _log = logging.getLogger(__name__)
 _RETRY_AFTER_SECONDS: Final = 5
 
 
-def _unavailable_answer(detail: str) -> JSONResponse:
+def unavailable_answer(detail: str) -> JSONResponse:
     """The 503 that refuses a request while a dependency is out; it carries no failure text."""
     return JSONResponse(
         {"detail": detail},
@@ -39,8 +39,8 @@ def _unavailable_answer(detail: str) -> JSONResponse:
     )
 
 
-def _session_store_unavailable_answer() -> JSONResponse:
-    return _unavailable_answer("Session store unavailable")
+def session_store_unavailable_answer() -> JSONResponse:
+    return unavailable_answer("Session store unavailable")
 
 
 def _write_session_store_failed_line(error_type: str) -> None:
@@ -51,7 +51,7 @@ def _write_session_store_recovered_line(refused_count: int) -> None:
     _log.info("session_store_connection.recovered", extra={"refused_count": refused_count})
 
 
-class _OutageTracker:
+class OutageTracker:
     """Opens an outage on the first failure and closes it on the next answer, one line each.
 
     The owner's failed-line function gets the class name of the failure it is given and its
@@ -88,7 +88,7 @@ class _TrackedTransaction[StoresT]:
     exit. An error the host's exit suppresses leaves nothing: it opens no outage and closes none."""
 
     def __init__(
-        self, transaction: Callable[[], AbstractContextManager[StoresT]], tracker: _OutageTracker
+        self, transaction: Callable[[], AbstractContextManager[StoresT]], tracker: OutageTracker
     ) -> None:
         self._transaction = transaction
         self._tracker = tracker
@@ -124,11 +124,11 @@ class _TrackedTransaction[StoresT]:
         self._tracker.note_failure(failure.__cause__ or failure)
 
 
-def _tracked_transactions(
+def tracked_transactions(
     sign_in: SignInTransaction, sessions: SessionTransaction
 ) -> tuple[SignInTransaction, SessionTransaction]:
     """The host's two transactions, both noting their outages on one tracker."""
-    tracker = _OutageTracker(_write_session_store_failed_line, _write_session_store_recovered_line)
+    tracker = OutageTracker(_write_session_store_failed_line, _write_session_store_recovered_line)
     return (
         lambda: _TrackedTransaction(sign_in, tracker),
         lambda: _TrackedTransaction(sessions, tracker),

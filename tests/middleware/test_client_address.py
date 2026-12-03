@@ -35,7 +35,7 @@ from tests.support.unix_socket_peer_arrangement import (
 from tests.support.web_auth_host_arrangement import an_unparseable_forward, forwarded_by_the_proxy
 from tests.support.webauth_arrangement import API_PATH, HTTPS_TEST_SERVER
 from webauth import proxies
-from webauth.middleware.rate_limit import _IpRateLimitMiddleware
+from webauth.middleware._rate_limit import IpRateLimitMiddleware
 from webauth.policies import PathRules, RateLimitBudget, RateLimitPolicy
 from webauth.proxies import TrustedProxies
 from webauth.web_auth import ServedBehind
@@ -132,7 +132,7 @@ def test_the_rate_limiter_alone_reads_the_address_before_its_exemption_check() -
     app = a_fresh_app()
     app.add_api_route("/exempt", lambda: {"ok": True}, methods=["GET"])
     app.add_middleware(
-        _IpRateLimitMiddleware,
+        IpRateLimitMiddleware,
         policy=RateLimitPolicy(
             default=RateLimitBudget("api", 100, 60), exempt=PathRules(exact=frozenset({"/exempt"}))
         ),

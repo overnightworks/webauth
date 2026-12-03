@@ -17,11 +17,8 @@ from tests.support.unix_socket_peer_arrangement import (
     recorded_by_the_writer,
 )
 from webauth import proxies
-from webauth.proxies import (
-    TrustedProxies,
-    _budget_address,
-    _client_behind_trusted_peer,
-)
+from webauth.proxies import TrustedProxies
+from webauth.proxies._trust import _client_behind_trusted_peer, budget_address
 
 # -- Trusted proxies ---------------------------------------------------------
 
@@ -412,7 +409,7 @@ def test_the_budget_of_an_address_pools_its_ipv6_network(
     budget: str,
 ) -> None:
     """An address keys its budget by its own text, and an IPv6 address by its /64."""
-    assert _budget_address(address) == budget
+    assert budget_address(address) == budget
 
 
 def test_visitors_behind_an_unlisted_proxy_share_its_rate_limit_budget() -> None:
@@ -425,7 +422,7 @@ def test_visitors_behind_an_unlisted_proxy_share_its_rate_limit_budget() -> None
     ]
 
     budgets = {
-        _budget_address(_client_behind_trusted_peer(_TRUSTED_PEER, [chain], trusted))
+        budget_address(_client_behind_trusted_peer(_TRUSTED_PEER, [chain], trusted))
         for chain in chains
     }
 
@@ -650,7 +647,7 @@ def test_forwarded_addresses_behind_a_unix_socket_hold_budgets_of_their_own(
     ]
 
     held = {
-        _budget_address(recorded_by_the_writer(trusted_proxies, scope).address) for scope in scopes
+        budget_address(recorded_by_the_writer(trusted_proxies, scope).address) for scope in scopes
     }
 
     assert len(held) == budgets

@@ -57,14 +57,14 @@ from tests.support.webauth_arrangement import (
 )
 from webauth.dependencies import LoginRedirect
 from webauth.middleware import BearerGate, MachinePaths, SessionGate
+from webauth.middleware._csrf import CsrfOriginMiddleware
+from webauth.middleware._path_refusal import PathRefusalMiddleware
+from webauth.middleware._rate_limit import IpRateLimitMiddleware
+from webauth.middleware._store_outage import StoreOutageMiddleware
 from webauth.middleware.bearer_gate import _BearerGateMiddleware
 from webauth.middleware.body_size import _BodySizeLimitMiddleware
-from webauth.middleware.csrf import _CsrfOriginMiddleware
-from webauth.middleware.path_refusal import _PathRefusalMiddleware
-from webauth.middleware.rate_limit import _IpRateLimitMiddleware
 from webauth.middleware.security_headers import _SecurityHeadersMiddleware
 from webauth.middleware.session_gate import _SessionGateMiddleware
-from webauth.middleware.store_outage import _StoreOutageMiddleware
 from webauth.policies import (
     AuthorizedParties,
     CsrfPolicy,
@@ -372,12 +372,12 @@ class TestRefusedInstallation:
         )
         assert [entry.cls for entry in app.user_middleware][1:] == [
             _SecurityHeadersMiddleware,
-            _PathRefusalMiddleware,
+            PathRefusalMiddleware,
             _BodySizeLimitMiddleware,
-            _IpRateLimitMiddleware,
-            _StoreOutageMiddleware,
+            IpRateLimitMiddleware,
+            StoreOutageMiddleware,
             _BearerGateMiddleware,
-            _CsrfOriginMiddleware,
+            CsrfOriginMiddleware,
             _SessionGateMiddleware,
         ]
 

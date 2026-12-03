@@ -1,4 +1,4 @@
-"""Which peers may name a client, and the client identity that follows from it."""
+"""Proxy trust: which peers may name a client, and the client identity that follows."""
 
 from __future__ import annotations
 
@@ -146,7 +146,7 @@ def _canonical_host(host: str) -> str:
 _IPV6_BUDGET_PREFIX_BITS: Final = 64
 
 
-def _budget_address(address: str) -> str:
+def budget_address(address: str) -> str:
     """The rate-limit identity of a client ``address``: whom its budget pools with.
 
     One IPv6 subscriber holds a whole network (a /64 at least), so counting
@@ -249,7 +249,7 @@ class _RecordedClient:
     https: bool
 
 
-def _record_client(connection: HTTPConnection, trusted_proxies: TrustedProxies) -> str:
+def record_client(connection: HTTPConnection, trusted_proxies: TrustedProxies) -> str:
     """Resolve the client of ``connection`` once, record it on the scope and return its address.
 
     Only a trusted peer may name another client, and a forwarded protocol counts under the same
@@ -281,10 +281,10 @@ def _recorded_client(connection: HTTPConnection) -> _RecordedClient:
     try:
         return connection.scope[_CLIENT_SCOPE_KEY]
     except KeyError:
-        raise _no_client_recorded() from None
+        raise no_client_recorded() from None
 
 
-def _no_client_recorded() -> RuntimeError:
+def no_client_recorded() -> RuntimeError:
     return RuntimeError(
         "No client address is recorded for this connection. An app built with "
         "ServedBehind.SHARED_FRONT is served through webauth.web_auth.web_auth_front(app, "
@@ -292,7 +292,7 @@ def _no_client_recorded() -> RuntimeError:
     )
 
 
-def _client_is_recorded(connection: HTTPConnection) -> bool:
+def client_is_recorded(connection: HTTPConnection) -> bool:
     return _CLIENT_SCOPE_KEY in connection.scope
 
 

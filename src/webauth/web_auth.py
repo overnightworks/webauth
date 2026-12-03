@@ -18,15 +18,15 @@ from typing import TYPE_CHECKING
 
 from starlette.middleware import Middleware
 
-from webauth._outage import _tracked_transactions
+from webauth._outage import tracked_transactions
 from webauth._route_order import answer_ahead_of_the_routes_of_the_host
 from webauth._validation import require_positive_whole_number
 from webauth.admission import NoAdmins
 from webauth.config import WebAuthSettingError, _install_web_auth, _InstalledWebAuth
 from webauth.https_client import fetch_key_set_over_https
+from webauth.middleware import _stack
+from webauth.middleware._client_address import front_entries
 from webauth.middleware.bearer_gate import BearerGate, _install_resource_metadata
-from webauth.middleware.client_address import _front_entries
-from webauth.middleware.stack import _HandleBinding, _install_web_auth_middleware, _OidcBinding
 from webauth.oidc import OidcRelyingParty
 from webauth.oidc_transport import post_token_request_over_https
 from webauth.proxies import TrustedProxies
@@ -86,7 +86,7 @@ def web_auth_front(app: ASGIApp, *, trusted_proxies: TrustedProxies) -> ASGIApp:
     """
     if not isinstance(trusted_proxies, TrustedProxies):
         raise _refuse("trusted_proxies", "must be TrustedProxies")
-    for entry in reversed(_front_entries(trusted_proxies)):
+    for entry in reversed(front_entries(trusted_proxies)):
         app = entry.cls(app, *entry.args, **entry.kwargs)
     return app
 
@@ -326,9 +326,9 @@ class WebAuth:
             )
         self._require_a_bearer_that_fits(bearer)
         settings = self._settings
-        sign_in, sessions = _tracked_transactions(self._stores.sign_in, self._stores.sessions)
+        sign_in, sessions = tracked_transactions(self._stores.sign_in, self._stores.sessions)
         built = self._oidc
-        _install_web_auth_middleware(
+        _stack.install_web_auth_middleware(
             app,
             security_headers=settings.security_headers,
             csrf_origin=settings.csrf_origin,
@@ -338,11 +338,11 @@ class WebAuth:
             trusted_proxies=self._front if isinstance(self._front, TrustedProxies) else None,
             outside=self._outside,
             inside=self._inside,
-            binding=_HandleBinding(
+            binding=_stack.HandleBinding(
                 sessions=sessions,
                 oidc=None
                 if built is None
-                else _OidcBinding(
+                else _stack.OidcBinding(
                     sign_in_paths=built.sign_in.sign_in_paths,
                     relying_party=built.relying_party,
                     admission=built.sign_in.groups,
