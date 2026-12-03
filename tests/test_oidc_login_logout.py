@@ -39,6 +39,7 @@ from tests.support.oidc_login_host import (
     stored_id_tokens,
     stored_refresh_tokens,
 )
+from tests.support.setting_refusal import assert_refused_naming
 from tests.support.webauth_arrangement import (
     HTTPS_TEST_SERVER,
     SESSION_IDLE_SECONDS,
@@ -507,6 +508,18 @@ def test_a_language_tag_of_letters_and_digits_joined_by_hyphens_is_accepted(lang
 def test_a_language_tag_of_another_shape_is_refused_when_the_record_is_built(
     language: object,
 ) -> None:
-    """SIGNIN-14: any other shape raises `ValueError` when the record is built."""
-    with pytest.raises(ValueError, match="language"):
-        LogoutPageText(language=language, button_label="Out")  # type: ignore[arg-type]
+    """SIGNIN-14, COMPOSE-31: any other shape is refused naming `language` when the record is
+    built."""
+    assert_refused_naming(
+        "language",
+        lambda: LogoutPageText(language=language, button_label="Out"),  # type: ignore[arg-type]
+    )
+
+
+def test_a_refused_language_tag_is_not_shown() -> None:
+    """COMPOSE-31"""
+    assert_refused_naming(
+        "language",
+        lambda: LogoutPageText(language="zz_probe", button_label="Out"),
+        value="zz_probe",
+    )

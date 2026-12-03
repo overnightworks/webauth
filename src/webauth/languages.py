@@ -10,11 +10,17 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import TypeIs
+from typing import Final, TypeIs
+
+from webauth._setting_error import WebAuthSettingError
 
 __all__ = ["AppLanguages", "is_language_tag", "resolve_language"]
 
 _LANGUAGE_TAG = re.compile(r"[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*")
+_LANGUAGE_TAG_RULE: Final = (
+    "must be a language tag: subtags of letters and digits joined by hyphens, "
+    "the first of 2 to 8 letters and each later one of 1 to 8"
+)
 _WEIGHT = re.compile(r"[qQ]=(0(?:\.\d{0,3})?|1(?:\.0{0,3})?)", re.ASCII)
 _OWS = " \t"
 
@@ -28,20 +34,29 @@ def is_language_tag(value: object) -> TypeIs[str]:
 @dataclass(frozen=True)
 class AppLanguages:
     """The languages an app answers in: ``offered`` as the app spells them, and the ``default``,
-    which is one of them."""
+    which is one of them.
+
+    A refusal raises a ``WebAuthSettingError`` naming ``offered``, with the position of the entry
+    counted from 1 and never its text, or ``default``."""
 
     offered: tuple[str, ...]
     default: str
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "offered", tuple(self.offered))
-        for tag in (*self.offered, self.default):
+        for position, tag in enumerate(self.offered, 1):
             if not is_language_tag(tag):
-                raise ValueError(f"not a language tag in shape: {tag!r}")
+                raise WebAuthSettingError(
+                    "offered", f"{_LANGUAGE_TAG_RULE}; entry {position} is not one"
+                )
+        if not is_language_tag(self.default):
+            raise WebAuthSettingError("default", _LANGUAGE_TAG_RULE)
         if self.default not in self.offered:
-            raise ValueError(f"default {self.default!r} is not one of the offered languages")
+            raise WebAuthSettingError("default", "must be one of the offered languages")
         if len({tag.lower() for tag in self.offered}) != len(self.offered):
-            raise ValueError("two offered languages are equal ignoring case")
+            raise WebAuthSettingError(
+                "offered", "must not hold two languages that are equal ignoring case"
+            )
 
 
 def resolve_language(

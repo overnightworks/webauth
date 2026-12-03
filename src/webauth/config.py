@@ -12,9 +12,11 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, get_args
 
+from pydantic import SecretStr
 from starlette.requests import HTTPConnection
 
 from webauth._installed import installed_web_auth
+from webauth._origins import allowed_host_rule
 from webauth._setting_error import WebAuthSettingError, require_rule_kept
 from webauth._validation import (
     collection_not_one_string_rule,
@@ -28,7 +30,6 @@ from webauth.cookies._signed import (
 )
 
 if TYPE_CHECKING:
-    from pydantic import SecretStr
     from starlette.applications import Starlette
 
     from webauth.ports import (
@@ -82,7 +83,7 @@ class SessionLifetime:
 class WebAuthConfig:
     """Every deployment fact the library reads, built by keyword and installed once.
 
-    ``session_secret`` signs every session cookie and must be at least 32
+    ``session_secret`` signs every session cookie and must be a ``SecretStr`` of at least 32
     characters. ``cookie_samesite`` is ``"strict"`` (the default) or ``"lax"``;
     ``None`` is refused, because a cross-site cookie is not what this library
     issues. With ``"strict"``, the page the login's callback redirects to
@@ -105,9 +106,11 @@ class WebAuthConfig:
     ``Path=/`` and no ``Domain``, so only this exact host can set it and a
     sibling subdomain cannot plant one with ``Domain=parent``.
 
-    ``allowed_hosts_exact`` lists hostnames, not origins. The CSRF origin check
-    compares them with the hostname of ``Origin``. An entry without a port
-    matches that hostname on every port; ``host:port`` matches only that port.
+    ``allowed_hosts_exact`` lists hostnames, not origins, in lower case, as an ``Origin`` writes
+    them; an entry no ``Origin`` can match, such as an empty one, ``*``, an origin, a path or
+    userinfo, is refused. The CSRF origin check compares them with the hostname of ``Origin``.
+    An entry without a port matches that hostname on every port; ``host:port`` matches only
+    that port.
     A browser never writes the default port in ``Origin``, so an entry such as
     ``notes.test:443`` matches no browser's https origin; list ``notes.test``.
     With ``cookie_secure`` on, an ``Origin`` is admitted only over https: an
@@ -129,6 +132,12 @@ class WebAuthConfig:
     wall_clock: WallClock = time.time
 
     def __post_init__(self) -> None:
+        if not isinstance(self.session_secret, SecretStr):
+            raise WebAuthSettingError(
+                "session_secret",
+                "must be a SecretStr of at least "
+                f"{_MIN_SESSION_SECRET_CHARS} characters: it signs every session cookie",
+            )
         if len(self.session_secret.get_secret_value()) < _MIN_SESSION_SECRET_CHARS:
             raise WebAuthSettingError(
                 "session_secret",
@@ -160,6 +169,8 @@ class WebAuthConfig:
                 'To admit local development, use allowed_hosts_exact={"localhost", '
                 '"127.0.0.1"}',
             )
+        for entry in self.allowed_hosts_exact:
+            require_rule_kept("allowed_hosts_exact", allowed_host_rule(entry))
 
     @property
     def session_cookie_name(self) -> str:

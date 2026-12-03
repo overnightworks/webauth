@@ -13,6 +13,7 @@ from starlette.requests import HTTPConnection
 
 from webauth._authorized_parties import require_authorized_parties
 from webauth._bearer_admission import bearer_admission, raise_for_bearer_admission
+from webauth._setting_error import WebAuthSettingError
 from webauth._validation import is_method_token, is_scope_token_tuple
 from webauth._worker import on_worker
 from webauth.admission import GroupPath
@@ -51,8 +52,8 @@ class MachinePaths:
 
     ``paths`` are written as ``PathRules`` says. A token passes there only with an
     ``azp`` among ``authorized_parties``; a client listed here is not thereby
-    admitted on the person paths. ``ValueError`` for no paths; ``TypeError`` for
-    ``authorized_parties`` that is not an ``AuthorizedParties``.
+    admitted on the person paths. A ``WebAuthSettingError`` naming ``paths`` for no paths;
+    ``TypeError`` for ``authorized_parties`` that is not an ``AuthorizedParties``.
     """
 
     paths: PathRules
@@ -61,7 +62,7 @@ class MachinePaths:
     def __post_init__(self) -> None:
         require_authorized_parties(self.authorized_parties)
         if self.paths == PathRules():
-            raise ValueError("machine paths must select at least one path")
+            raise WebAuthSettingError("paths", "must select at least one path")
 
 
 @dataclass(frozen=True)
@@ -71,8 +72,9 @@ class PersonPaths:
     ``paths`` are written as ``PathRules`` says. A token passes there only with an
     ``azp`` among ``authorized_parties``; a client listed here is not thereby admitted
     on the machine paths. Each token request enters the ``stores.sign_in`` of the ``WebAuth`` the
-    gate is installed with once, as a sign-in does, to find or create the account. ``ValueError``
-    for no paths; ``TypeError`` for ``authorized_parties`` that is not an ``AuthorizedParties``.
+    gate is installed with once, as a sign-in does, to find or create the account. A
+    ``WebAuthSettingError`` naming ``paths`` for no paths; ``TypeError`` for ``authorized_parties``
+    that is not an ``AuthorizedParties``.
     """
 
     paths: PathRules
@@ -81,7 +83,7 @@ class PersonPaths:
     def __post_init__(self) -> None:
         require_authorized_parties(self.authorized_parties)
         if self.paths == PathRules():
-            raise ValueError("person paths must select at least one path")
+            raise WebAuthSettingError("paths", "must select at least one path")
 
 
 def _is_resource_url(url: str) -> bool:
@@ -118,7 +120,8 @@ class MarkedRoute:
     parameter, no empty segment, no trailing slash. A request matches when its method equals
     ``method``, its route path has as many segments, each literal segment is equal, and each
     parameter is one non-empty segment other than ``.`` and ``..``; a decoded ``/`` reads as
-    a longer path, so no parameter holds one. ``ValueError`` for anything else.
+    a longer path, so no parameter holds one. A ``WebAuthSettingError`` naming ``method`` or
+    ``template`` for anything else.
     """
 
     method: str
@@ -126,10 +129,11 @@ class MarkedRoute:
 
     def __post_init__(self) -> None:
         if not is_method_token(self.method):
-            raise ValueError("MarkedRoute.method must be one upper-case HTTP method token")
+            raise WebAuthSettingError("method", "must be one upper-case HTTP method token")
         if not _is_route_template(self.template):
-            raise ValueError(
-                "MarkedRoute.template must be segments of unreserved characters or {name}, "
+            raise WebAuthSettingError(
+                "template",
+                "must be segments of unreserved characters or {name}, "
                 "each after a slash, without a trailing slash",
             )
 
@@ -163,11 +167,12 @@ class ProtectedResource:
     stored; for one with it the account is created on its first admission and set to the kind
     ``AGENT``, and the agent is admitted with the role ``"user"`` and its ``AgentFacts``.
     ``TypeError`` for ``authorized_parties`` that is not an ``AuthorizedParties`` and for a
-    ``required_group`` or ``agent_group`` that is not a ``GroupPath``. ``ValueError`` for a
-    ``url`` that is not an endpoint URL with a plain host, an optional port and a path of one
-    or more segments of unreserved characters (RFC 3986), none being ``.`` or ``..``, without a
-    trailing slash, and for a ``scope`` that is not one scope token. So the path needs no
-    decoding and reads the same in a header, in the ASGI path and in a route.
+    ``required_group`` or ``agent_group`` that is not a ``GroupPath``. A ``WebAuthSettingError``
+    naming ``url`` for a ``url`` that is not an endpoint URL with a plain host, an optional port
+    and a path of one or more segments of unreserved characters (RFC 3986), none being ``.`` or
+    ``..``, without a trailing slash, and naming ``scope`` for a ``scope`` that is not one scope
+    token. So the path needs no decoding and reads the same in a header, in the ASGI path and in
+    a route.
 
     ``marked_routes`` are the host's operations, besides the entry point, that take the same
     token: on a request one of them matches, a bearer credential is checked as at the entry
@@ -204,12 +209,12 @@ class ProtectedResource:
         if not isinstance(self.agent_group, GroupPath):
             raise TypeError("ProtectedResource.agent_group must be a GroupPath")
         if not is_endpoint_url(self.url) or not _is_resource_url(self.url):
-            raise ValueError(
-                "ProtectedResource.url must be an endpoint URL with a plain host and a path"
-                " of unreserved segments"
+            raise WebAuthSettingError(
+                "url",
+                "must be an endpoint URL with a plain host and a path of unreserved segments",
             )
         if not is_scope_token_tuple((self.scope,)):
-            raise ValueError("ProtectedResource.scope must be one scope token")
+            raise WebAuthSettingError("scope", "must be one scope token")
 
     @property
     def entry_point(self) -> str:

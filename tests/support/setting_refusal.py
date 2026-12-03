@@ -1,0 +1,35 @@
+"""The shape every refused host setting has: its field, a rule worded "must ...", and no value."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import pytest
+
+from webauth.config import WebAuthSettingError
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+
+def assert_refused_naming(
+    field: str,
+    refused_call: Callable[[], object],
+    *,
+    value: str | None = None,
+) -> WebAuthSettingError:
+    """Run ``refused_call``, which must raise a ``WebAuthSettingError`` naming ``field``.
+
+    The rule starts "must " and neither ``str(error)`` nor the rule holds ``value``, the refused
+    value's text, when the test passes one.
+    """
+    with pytest.raises(WebAuthSettingError) as refusal:
+        refused_call()
+
+    error = refusal.value
+    assert error.field == field
+    assert error.rule.startswith("must ")
+    if value is not None:
+        assert value not in str(error)
+        assert value not in error.rule
+    return error

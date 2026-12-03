@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from tests.support.setting_refusal import assert_refused_naming
 from webauth.policies import CspDirective, default_content_security_policy
 
 THE_DEFAULT_POLICY = (
@@ -98,13 +99,30 @@ class TestDefaultContentSecurityPolicy:
             pytest.param("", id="empty"),
         ],
     )
-    def test_refuses_a_script_hash_outside_the_grammar(self, script_hash: str) -> None:
-        with pytest.raises(ValueError, match="script-src"):
-            default_content_security_policy([script_hash])
+    def test_refuses_a_script_hash_outside_the_grammar_naming_its_entry(
+        self, script_hash: str
+    ) -> None:
+        """COMPOSE-30, COMPOSE-31"""
+        error = assert_refused_naming(
+            "script_hashes",
+            lambda: default_content_security_policy(["sha256-abc", script_hash]),
+        )
+
+        assert "entry 2" in error.rule
+
+    def test_a_refused_script_hash_is_not_shown(self) -> None:
+        """COMPOSE-30"""
+        assert_refused_naming(
+            "script_hashes",
+            lambda: default_content_security_policy(["sha256-zz!probe"]),
+            value="zz!probe",
+        )
 
     def test_refuses_a_script_hash_that_would_add_a_directive(self) -> None:
-        with pytest.raises(ValueError, match="script-src"):
-            default_content_security_policy(["x'; style-src *; '"])
+        """COMPOSE-30"""
+        assert_refused_naming(
+            "script_hashes", lambda: default_content_security_policy(["x'; style-src *; '"])
+        )
 
     @pytest.mark.parametrize(
         "source",
@@ -176,8 +194,14 @@ class TestDefaultContentSecurityPolicy:
         directive: CspDirective,
         source: str,
     ) -> None:
-        with pytest.raises(ValueError, match=f"{directive}.*one token"):
-            default_content_security_policy(added_sources={directive: [source]})
+        """COMPOSE-30, COMPOSE-31"""
+        error = assert_refused_naming(
+            "added_sources",
+            lambda: default_content_security_policy(added_sources={directive: [source]}),
+            value=source or None,
+        )
+
+        assert str(directive) in error.rule
 
     def test_adds_a_style_source_and_leaves_every_other_directive_alone(self) -> None:
         policy = default_content_security_policy(
@@ -303,10 +327,12 @@ class TestDefaultContentSecurityPolicy:
         assert directive_sources(policy, CspDirective.SCRIPT_SRC) == expected
 
     def test_refuses_a_plain_string_for_a_directive(self) -> None:
-        with pytest.raises(TypeError, match="CspDirective"):
+        with pytest.raises(TypeError, match="CspDirective") as refusal:
             default_content_security_policy(
                 added_sources={"style-src": ["'unsafe-inline'"]},  # type: ignore[dict-item]
             )
+
+        assert "style-src" not in str(refusal.value)
 
     @pytest.mark.parametrize(
         "kwargs, owner",
@@ -356,13 +382,18 @@ class TestDefaultContentSecurityPolicy:
             pytest.param({"script_hashes": "sha256-abc"}, "script-src", id="hashes-str"),
         ],
     )
-    def test_refuses_one_string_with_a_value_error(
+    def test_refuses_one_string_naming_the_parameter(
         self,
         kwargs: dict[str, object],
         owner: str,
     ) -> None:
-        with pytest.raises(ValueError, match=owner):
-            default_content_security_policy(**kwargs)  # type: ignore[arg-type]
+        """COMPOSE-30, COMPOSE-31"""
+        error = assert_refused_naming(
+            next(iter(kwargs)),
+            lambda: default_content_security_policy(**kwargs),  # type: ignore[arg-type]
+        )
+
+        assert (owner in error.rule) is (next(iter(kwargs)) == "added_sources")
 
     def test_leaves_the_callers_mapping_and_lists_unchanged(self) -> None:
         hashes = ["sha256-abc"]

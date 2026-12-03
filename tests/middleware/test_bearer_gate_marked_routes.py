@@ -56,6 +56,7 @@ from tests.support.oidc_arrangement import (
     OPERATOR_SUBJECT,
 )
 from tests.support.oidc_login_host import failing
+from tests.support.setting_refusal import assert_refused_naming
 from tests.support.webauth_arrangement import ADMIN_ROLE
 from webauth.admission import GroupPath
 from webauth.middleware import MarkedRoute, ProtectedResource
@@ -618,9 +619,9 @@ def test_every_reader_on_a_marked_route_refuses_a_request_changed_after_admissio
     ["get", "", "GE T", "GET,POST", "GÉT", "GET\n", "G(T", None, 7, b"GET"],
 )
 def test_a_marked_route_refuses_a_method_that_is_not_an_upper_case_token(method: str) -> None:
-    """RESOURCE-41: a `method` that is not one upper-case HTTP method token is a `ValueError`."""
-    with pytest.raises(ValueError, match="method"):
-        MarkedRoute(method, "/notes")
+    """RESOURCE-41, COMPOSE-32: a `method` that is not one upper-case HTTP method token is
+    refused naming `method`."""
+    assert_refused_naming("method", lambda: MarkedRoute(method, "/notes"))
 
 
 @pytest.mark.parametrize(
@@ -660,10 +661,9 @@ def test_a_marked_route_refuses_a_method_that_is_not_an_upper_case_token(method:
 def test_a_marked_route_refuses_a_template_that_is_not_literals_and_whole_segment_names(
     template: str,
 ) -> None:
-    """RESOURCE-43: a `template` that is not literals and whole-segment names is a
-    `ValueError`."""
-    with pytest.raises(ValueError, match="template"):
-        MarkedRoute("GET", template)
+    """RESOURCE-43, COMPOSE-32: a `template` that is not literals and whole-segment names is
+    refused naming `template`."""
+    assert_refused_naming("template", lambda: MarkedRoute("GET", template))
 
 
 @pytest.mark.parametrize("template", ["/a", "/a/{b}", "/a-b/{c_d}/e.f_g~h", "/{a}/{b}"])

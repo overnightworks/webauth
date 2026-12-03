@@ -27,6 +27,7 @@ from tests.support.oidc_login_host import (
 from tests.support.rate_limit_arrangement import CheckedBudget, RecordingRateLimitBackend
 from tests.support.security_headers_arrangement import A_CONTENT_SECURITY_POLICY
 from tests.support.session_store_arrangement import SessionRecordsInMemory
+from tests.support.setting_refusal import assert_refused_naming
 from tests.support.web_auth_host_arrangement import a_host_world, an_oidc_sign_in
 from tests.support.webauth_arrangement import HTTPS_TEST_SERVER, a_web_auth_config
 from webauth.middleware import SessionGate
@@ -330,9 +331,11 @@ _DEFAULT_SIGN_IN_BUDGET = RateLimitPolicy(default=RateLimitBudget("host", 5, 60)
 
 
 @pytest.mark.parametrize(
-    ("default", "rules"),
+    ("default", "rules", "field"),
     [
-        pytest.param(RateLimitBudget(SIGN_IN_BUDGET_NAME, 5, 60), (), id="as the default"),
+        pytest.param(
+            RateLimitBudget(SIGN_IN_BUDGET_NAME, 5, 60), (), "default", id="as the default"
+        ),
         pytest.param(
             RateLimitBudget("host", 5, 60),
             (
@@ -340,16 +343,19 @@ _DEFAULT_SIGN_IN_BUDGET = RateLimitPolicy(default=RateLimitBudget("host", 5, 60)
                     PathRules(prefixes=("/api/",)), RateLimitBudget(SIGN_IN_BUDGET_NAME, 5, 60)
                 ),
             ),
+            "rules",
             id="as a rule",
         ),
         pytest.param(
             _DEFAULT_SIGN_IN_BUDGET,
             (),
+            "default",
             id="the default sign-in budget as the default",
         ),
         pytest.param(
             RateLimitBudget("host", 5, 60),
             (RateLimitRule(PathRules(prefixes=("/api/",)), _DEFAULT_SIGN_IN_BUDGET),),
+            "rules",
             id="the default sign-in budget as a rule",
         ),
     ],
@@ -357,18 +363,19 @@ _DEFAULT_SIGN_IN_BUDGET = RateLimitPolicy(default=RateLimitBudget("host", 5, 60)
 def test_a_host_budget_under_the_reserved_sign_in_name_fails_at_construction(
     default: RateLimitBudget,
     rules: tuple[RateLimitRule, ...],
+    field: str,
 ) -> None:
-    """SIGNIN-67: the name is reserved."""
-    with pytest.raises(ValueError, match=SIGN_IN_BUDGET_NAME):
-        RateLimitPolicy(default=default, rules=rules)
+    """SIGNIN-67: the name is reserved, and the refusal names the budget that carries it."""
+    assert_refused_naming(
+        field, lambda: RateLimitPolicy(default=default, rules=rules), value=SIGN_IN_BUDGET_NAME
+    )
 
 
 def test_a_host_rule_named_default_clashes_with_the_default_budget_the_host_left_out() -> None:
     """STACK-05: the budget left out is named "default", so a rule may not take that name."""
     rule = RateLimitRule(PathRules(prefixes=("/api/",)), RateLimitBudget("default", 5, 60))
 
-    with pytest.raises(ValueError, match="default"):
-        RateLimitPolicy(rules=(rule,))
+    assert_refused_naming("rules", lambda: RateLimitPolicy(rules=(rule,)))
 
 
 def test_the_back_channel_is_exempt_from_the_rate_limit_and_from_csrf() -> None:
@@ -558,6 +565,12 @@ _VALID_PATHS = {
 def test_a_path_that_is_not_an_absolute_distinct_path_of_this_app_is_refused_at_construction(
     override: dict[str, str],
 ) -> None:
-    """SIGNIN-42: a back-channel path equal to the start, callback or logout path is refused."""
-    with pytest.raises(ValueError, match="SignInPaths"):
-        SignInPaths(**{**_VALID_PATHS, **override})
+    """SIGNIN-42, COMPOSE-31, COMPOSE-33: a path that is relative, has a dot segment, a query or a
+    fragment, or equals another is refused naming the faulty path, the later of two equal ones."""
+    ((field, path),) = override.items()
+
+    assert_refused_naming(
+        field,
+        lambda: SignInPaths(**{**_VALID_PATHS, **override}),
+        value=path if path.startswith("/") else None,
+    )

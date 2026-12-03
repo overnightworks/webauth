@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from tests.support.gated_stack_arrangement import install_the_gated_stack
+from tests.support.setting_refusal import assert_refused_naming
 from tests.support.webauth_arrangement import (
     HTTPS_TEST_SERVER,
     MIN_SESSION_SECRET_CHARS,
@@ -39,6 +40,18 @@ def test_a_secret_shorter_than_the_floor_is_refused() -> None:
 
     assert refusal.value.field == "session_secret"
     assert short.get_secret_value() not in str(refusal.value)
+
+
+@pytest.mark.parametrize(
+    "secret", ["s" * MIN_SESSION_SECRET_CHARS, b"s" * MIN_SESSION_SECRET_CHARS, None]
+)
+def test_a_secret_that_is_no_secret_str_is_refused_naming_the_field(secret: object) -> None:
+    """COMPOSE-27: the length check never meets a plain `str` and escapes as `AttributeError`."""
+    assert_refused_naming(
+        "session_secret",
+        lambda: a_web_auth_config(session_secret=secret),
+        value="s" * MIN_SESSION_SECRET_CHARS,
+    )
 
 
 def test_a_setting_error_reads_as_its_field_then_its_rule_and_survives_a_copy() -> None:
@@ -264,3 +277,58 @@ def test_a_single_string_for_the_host_list_is_refused_naming_the_field() -> None
 
     assert refusal.value.field == "allowed_hosts_exact"
     assert "app.test" not in str(refusal.value)
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "",
+        "*",
+        "*.notes.example",
+        ".*",
+        "https://notes.example",
+        "notes.example/path",
+        "notes.example?x",
+        "Notes.Example",
+        "u@notes.example",
+        "u:p@notes.example",
+        "notes.example:",
+        "notes.example:port",
+        "notes.example:08443",
+        "notes example",
+        "notes.example\n",
+        "[::1",
+        "[nonsense]",
+        "[v1.a:b]",
+        "::1",
+        5,
+        None,
+    ],
+    ids=repr,
+)
+def test_an_allowed_host_no_origin_can_match_is_refused_naming_the_field(entry: object) -> None:
+    """CSRF-12, CSRF-18, CSRF-19: an entry the origin check reads no `Origin` as, a host pattern
+    included, would silently refuse every request from that host."""
+    assert_refused_naming(
+        "allowed_hosts_exact",
+        lambda: a_web_auth_config(allowed_hosts_exact=frozenset({"notes.example", entry})),
+    )
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "notes.example",
+        "notes.example:8443",
+        "localhost:8000",
+        "[::1]",
+        "[::1]:8000",
+        "[::ffff:102:304]",
+        "127.0.0.1",
+    ],
+)
+def test_an_allowed_host_an_origin_can_match_is_accepted(entry: str) -> None:
+    """CSRF-19"""
+    config = a_web_auth_config(allowed_hosts_exact=frozenset({entry}))
+
+    assert config.allowed_hosts_exact == frozenset({entry})

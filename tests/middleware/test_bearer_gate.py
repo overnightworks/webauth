@@ -47,6 +47,7 @@ from tests.support.oidc_arrangement import (
     OPERATOR_SUBJECT,
     an_access_token,
 )
+from tests.support.setting_refusal import assert_refused_naming
 from tests.support.webauth_arrangement import (
     HTTPS_TEST_SERVER,
     LOGIN_REDIRECT,
@@ -497,21 +498,24 @@ async def test_a_blocked_key_set_fetch_stalls_no_other_request(
 
 class TestAGateIsBuiltFromSoundParts:
     def test_a_gate_with_neither_kind_of_path_is_refused_at_construction(self) -> None:
-        """TOKEN-04: a gate with no machine paths, no resource and no person paths is refused."""
-        with pytest.raises(ValueError, match="must name"):
+        """TOKEN-04, COMPOSE-32: a gate with no machine paths, no resource and no person paths is
+        refused with a plain `ValueError`, as no one field is at fault."""
+        with pytest.raises(ValueError, match="must name") as refusal:
             BearerGate()
 
+        assert type(refusal.value) is ValueError
+
     def test_machine_paths_without_a_path_are_refused_at_construction(self) -> None:
+        """COMPOSE-32"""
         no_path = PathRules()
 
-        with pytest.raises(ValueError, match="at least one path"):
-            MachinePaths(no_path, HAL_ONLY)
+        assert_refused_naming("paths", lambda: MachinePaths(no_path, HAL_ONLY))
 
     def test_person_paths_without_a_path_are_refused_at_construction(self) -> None:
+        """COMPOSE-32"""
         no_path = PathRules()
 
-        with pytest.raises(ValueError, match="at least one path"):
-            PersonPaths(no_path, HAL_ONLY)
+        assert_refused_naming("paths", lambda: PersonPaths(no_path, HAL_ONLY))
 
     @pytest.mark.parametrize("bare_set", [frozenset({"hal"}), frozenset()], ids=["set", "empty"])
     @pytest.mark.parametrize(

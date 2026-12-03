@@ -16,11 +16,12 @@ from webauth._account_provisioning import UsernameTakenSignal
 from webauth._installed import installed_web_auth
 from webauth._outage import session_store_unavailable_answer
 from webauth._paths import same_app_path
+from webauth._setting_error import WebAuthSettingError
 from webauth._sign_in_paths import SignInPaths
 from webauth.admission import AdmissionConfig, AdmissionRefusal
 from webauth.config import WebAuthConfig, web_auth_config
 from webauth.cookies._signed import take_pending_login
-from webauth.languages import is_language_tag
+from webauth.languages import _LANGUAGE_TAG_RULE, is_language_tag
 from webauth.oidc import OidcRefusal, OidcRefusalReason
 from webauth.oidc._relying_party import callback_state
 from webauth.oidc_login._steps import (
@@ -62,14 +63,15 @@ class LogoutPageText:
 
     ``language`` is a BCP 47 tag written as the page's ``<html lang>``: subtags of 1 to 8
     ASCII letters or digits joined by hyphens, the first of 2 to 8 letters. Its shape is
-    checked, not its registration, and anything else raises ``ValueError``."""
+    checked, not its registration, and anything else raises a ``WebAuthSettingError`` naming
+    ``language``."""
 
     language: str
     button_label: str
 
     def __post_init__(self) -> None:
         if not is_language_tag(self.language):
-            raise ValueError(f"language is not a tag of letters and digits: {self.language!r}")
+            raise WebAuthSettingError("language", _LANGUAGE_TAG_RULE)
 
 
 class RefusalPage(StrEnum):
