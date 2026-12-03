@@ -21,9 +21,10 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from types import MappingProxyType
 
+from webauth._setting_error import WebAuthSettingError, require_rule_kept
 from webauth._validation import (
-    require_non_empty_string,
-    require_non_negative_whole_number,
+    non_empty_string_rule,
+    non_negative_whole_number_rule,
     string_list_claim,
 )
 from webauth.admission import AdmissionConfig, AppRole, app_role
@@ -33,7 +34,12 @@ from webauth.jwt_verification import (
     MonotonicClock,
     RejectionReason,
 )
-from webauth.jwt_verification._verifier import JwtVerifier, Rejected, VerifiedClaims
+from webauth.jwt_verification._verifier import (
+    JwtVerifier,
+    Rejected,
+    VerifiedClaims,
+    key_set_url_rule,
+)
 from webauth.ports import WallClock
 
 __all__ = [
@@ -54,7 +60,8 @@ class ServiceIdentity:
     audience that names the service, the realm role that marks a workload, the
     claim that holds groups and the clock leeway.
 
-    ``jwks_url`` is left out of the repr: its path or query can carry a secret."""
+    ``jwks_url`` is left out of the repr: its path or query can carry a secret. A refused value
+    raises a ``WebAuthSettingError`` naming its field, never the value."""
 
     issuer: str
     audience: str
@@ -64,11 +71,14 @@ class ServiceIdentity:
     leeway_seconds: int
 
     def __post_init__(self) -> None:
-        require_non_empty_string("issuer", self.issuer)
-        require_non_empty_string("audience", self.audience)
-        require_non_empty_string("workload_role", self.workload_role)
-        require_non_empty_string("group_claim", self.group_claim)
-        require_non_negative_whole_number("leeway_seconds", self.leeway_seconds, unit="seconds")
+        require_rule_kept("issuer", non_empty_string_rule(self.issuer))
+        require_rule_kept("audience", non_empty_string_rule(self.audience))
+        require_rule_kept("jwks_url", key_set_url_rule(self.jwks_url))
+        require_rule_kept("workload_role", non_empty_string_rule(self.workload_role))
+        require_rule_kept("group_claim", non_empty_string_rule(self.group_claim))
+        require_rule_kept(
+            "leeway_seconds", non_negative_whole_number_rule(self.leeway_seconds, unit="seconds")
+        )
 
 
 @dataclass(frozen=True)
@@ -79,7 +89,7 @@ class RegisteredApp:
     admission: AdmissionConfig
 
     def __post_init__(self) -> None:
-        require_non_empty_string("app", self.app)
+        require_rule_kept("app", non_empty_string_rule(self.app))
 
 
 @dataclass(frozen=True)
@@ -167,7 +177,9 @@ class ServiceCallerCheck:
     """Verifies the workload token of a caller for one service; one per process.
 
     ``registered_apps`` is keyed by workload client id and is copied. The one
-    verifier accepts a token whose ``aud`` names the service among others."""
+    verifier accepts a token whose ``aud`` names the service among others. A registry that is not a
+    non-empty mapping of client ids to ``RegisteredApp``, all bound to the identity's issuer,
+    raises a ``WebAuthSettingError`` naming ``registered_apps``."""
 
     def __init__(
         self,
@@ -275,14 +287,18 @@ class _Identity:
 
 def _require_registry(registered_apps: object, issuer: str) -> None:
     if not isinstance(registered_apps, Mapping) or not registered_apps:
-        raise ValueError("registered_apps must be a non-empty mapping")
+        raise WebAuthSettingError("registered_apps", "must be a non-empty mapping")
     for client_id, registered in registered_apps.items():
-        require_non_empty_string("registered_apps key", client_id)
+        if non_empty_string_rule(client_id) is not None:
+            raise WebAuthSettingError(
+                "registered_apps", "must key each app by a non-empty client id"
+            )
         if not isinstance(registered, RegisteredApp):
-            raise ValueError("registered_apps values must be RegisteredApp")
+            raise WebAuthSettingError("registered_apps", "must hold only RegisteredApp values")
         if registered.admission.bound_issuer != issuer:
-            raise ValueError(
-                "a registered app's admission bound_issuer must be the identity's issuer"
+            raise WebAuthSettingError(
+                "registered_apps",
+                "must hold only apps whose admission bound_issuer is identity.issuer",
             )
 
 

@@ -34,8 +34,8 @@ from tests.support.provider_metadata import (
     METADATA_LIMIT_BYTES,
     a_provider_metadata,
 )
+from tests.support.setting_refusal import assert_refused_naming
 from webauth import WebAuthError
-from webauth.config import WebAuthSettingError
 from webauth.https_client import (
     ExchangeFailure,
     ProviderMetadataFetchError,
@@ -203,14 +203,14 @@ def test_an_endpoint_the_configuration_refuses_is_refused_naming_the_document_me
     """DISCOVERY-05 and DISCOVERY-14."""
     metadata = FakeKeySetEndpoint(a_provider_metadata(REALM_ISSUER, **{member: url}))
 
-    with pytest.raises(WebAuthSettingError) as configuration_refusal:
-        a_realm_client_config(**{"jwks_url" if member == "jwks_uri" else member: url})
+    field = "jwks_url" if member == "jwks_uri" else member
+    configuration_refusal = assert_refused_naming(
+        field, lambda: a_realm_client_config(**{field: url})
+    )
     with pytest.raises(OidcDiscoveryError) as refused:
         _discover(metadata)
 
-    assert str(refused.value) == (
-        f"the metadata document's {member} {configuration_refusal.value.rule}"
-    )
+    assert str(refused.value) == f"the metadata document's {member} {configuration_refusal.rule}"
     assert url not in str(refused.value)
 
 
@@ -229,11 +229,7 @@ def test_an_app_url_the_configuration_refuses_is_refused_naming_the_hosts_parame
     """DISCOVERY-05, COMPOSE-26."""
     metadata = FakeKeySetEndpoint(a_provider_metadata(REALM_ISSUER))
 
-    with pytest.raises(WebAuthSettingError) as refused:
-        _discover(metadata, **{field_name: url})
-
-    assert refused.value.field == field_name
-    assert url not in str(refused.value)
+    assert_refused_naming(field_name, lambda: _discover(metadata, **{field_name: url}), value=url)
 
 
 @pytest.mark.parametrize(
@@ -250,11 +246,7 @@ def test_a_malformed_issuer_is_refused_with_the_setting_error_before_any_fetch(
     """DISCOVERY-11, COMPOSE-26."""
     metadata = FakeKeySetEndpoint(a_provider_metadata(issuer))
 
-    with pytest.raises(WebAuthSettingError) as refused:
-        _discover(metadata, issuer)
-
-    assert refused.value.field == "issuer"
-    assert issuer not in str(refused.value)
+    assert_refused_naming("issuer", lambda: _discover(metadata, issuer), value=issuer)
     assert metadata.fetched_urls == []
 
 

@@ -25,6 +25,7 @@ from webauth._installed import installed_web_auth
 from webauth._media_types import prefers_html
 from webauth._origins import OriginVerdict, origin_verdict
 from webauth._paths import reads_as_another_host, requested_address, same_app_path
+from webauth._setting_error import WebAuthSettingError
 from webauth.config import (
     SessionLifetime,
     WebAuthConfig,
@@ -65,7 +66,8 @@ class LoginRedirect:
 
     ``path`` must be a same-origin absolute path: browsers drop tab, CR and LF
     and read a backslash as a slash, so ``/\\x`` and ``/<tab>/x`` lead off the
-    site exactly as ``//x`` does, and a path written like that is refused.
+    site exactly as ``//x`` does, and a path written like that is refused by a
+    ``WebAuthSettingError`` naming ``path``, never its value.
     """
 
     path: str
@@ -73,8 +75,9 @@ class LoginRedirect:
 
     def __post_init__(self) -> None:
         if not self.path.startswith("/") or reads_as_another_host(self.path):
-            raise ValueError(
-                "login_redirect.path must be a same-origin absolute path: "
+            raise WebAuthSettingError(
+                "path",
+                "must be a same-origin absolute path: "
                 "one leading '/', never '//' or a backslash form of it, and no scheme",
             )
 

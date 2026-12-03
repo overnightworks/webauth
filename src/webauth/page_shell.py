@@ -35,6 +35,7 @@ from starlette.staticfiles import StaticFiles
 from webauth import WebAuthError
 from webauth._own_policy import NO_STORE, inline_text_hash
 from webauth._paths import carries_control_character, has_dot_segment, route_path_problem
+from webauth._setting_error import WebAuthSettingError, require_rule_kept
 from webauth.languages import AppLanguages
 from webauth.policies import PathRules, PublicRule
 from webauth.sign_in_routes import RefusalPage, SignInRefusal
@@ -95,8 +96,9 @@ class SignInPageAddresses:
     """Where the host serves its signed-out and no-access pages.
 
     Each is a route path of the session gate's public rule and, for the no-access page, the
-    browser-absolute ``Location`` of a refusal; ``ValueError`` at construction names the field
-    that is not one, by the rule ``SignInPaths`` applies to its paths.
+    browser-absolute ``Location`` of a refusal; a ``WebAuthSettingError`` at construction names the
+    field that is not one, by the rule ``SignInPaths`` applies to its paths, and ``no_access``
+    when the two are equal. Neither names the address.
     """
 
     signed_out: str
@@ -104,11 +106,9 @@ class SignInPageAddresses:
 
     def __post_init__(self) -> None:
         for name, address in (("signed_out", self.signed_out), ("no_access", self.no_access)):
-            problem = route_path_problem(address)
-            if problem is not None:
-                raise ValueError(f"SignInPageAddresses.{name} {problem}: {address!r}")
+            require_rule_kept(name, route_path_problem(address))
         if self.signed_out == self.no_access:
-            raise ValueError("SignInPageAddresses.signed_out and no_access must differ")
+            raise WebAuthSettingError("no_access", "must differ from signed_out")
 
 
 @dataclass(frozen=True)
@@ -565,10 +565,9 @@ class PageShell:
 
     def load_framed_sign_in_page(self, address: str) -> FramedSignInPage:
         """Read the framed sign-in page of each offered language, which may run a script, or
-        raise ``PageBuildError``; ``ValueError`` names an ``address`` that is no route path."""
-        problem = route_path_problem(address)
-        if problem is not None:
-            raise ValueError(f"load_framed_sign_in_page address {problem}: {address!r}")
+        raise ``PageBuildError``; a ``WebAuthSettingError`` names an ``address`` that is no route
+        path, never its value."""
+        require_rule_kept("address", route_path_problem(address))
         read = self._read_in_each_language(_FRAMED_SIGN_IN_PAGE_STEM, admit_scripts=True)
         return FramedSignInPage(
             read.page, address, read.app_paths, _script_hashes(read.inline_scripts)

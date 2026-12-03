@@ -20,13 +20,14 @@ def assert_refused_naming(
 ) -> WebAuthSettingError:
     """Run ``refused_call``, which must raise a ``WebAuthSettingError`` naming ``field``.
 
-    The rule starts "must " and neither ``str(error)`` nor the rule holds ``value``, the refused
-    value's text, when the test passes one.
+    The error is a ``ValueError`` (COMPOSE-23), its rule starts "must " and neither ``str(error)``
+    nor the rule holds ``value``, the refused value's text, when the test passes one.
     """
     with pytest.raises(WebAuthSettingError) as refusal:
         refused_call()
 
     error = refusal.value
+    assert isinstance(error, ValueError)
     assert error.field == field
     assert error.rule.startswith("must ")
     if value is not None:

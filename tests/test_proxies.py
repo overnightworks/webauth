@@ -12,13 +12,13 @@ from fastapi.testclient import TestClient
 
 from tests.support.client_address_arrangement import add_the_client_address_writer
 from tests.support.log_records import WEBAUTH_LOGGER, fields_of
+from tests.support.setting_refusal import assert_refused_naming
 from tests.support.unix_socket_peer_arrangement import (
     UNIX_SOCKET_PATH,
     a_connection_scope,
     recorded_by_the_writer,
 )
 from webauth import proxies
-from webauth.config import WebAuthSettingError
 from webauth.proxies import TrustedProxies
 from webauth.proxies._trust import budget_address, client_behind_trusted_peer
 
@@ -59,12 +59,12 @@ def test_trusted_proxies_membership(configured: str, peer: str, trusted: bool) -
 def test_parsing_names_the_refused_entry_by_its_position_never_its_text(entry: str) -> None:
     """PROXY-11: a zone is local to one host and vanishes when an address is matched
     against a network, so the entry would silently widen to every interface."""
-    with pytest.raises(WebAuthSettingError) as refusal:
-        TrustedProxies.parse(f"10.0.0.1, ,{entry}")
+    error = assert_refused_naming(
+        "raw", lambda: TrustedProxies.parse(f"10.0.0.1, ,{entry}"), value=entry
+    )
 
-    assert refusal.value.field == "raw"
-    assert "entry 2 " in refusal.value.rule
-    assert entry not in "".join(traceback.format_exception(refusal.value))
+    assert "entry 2 " in error.rule
+    assert entry not in "".join(traceback.format_exception(error))
 
 
 # -- client_behind_trusted_peer ----------------------------------------------
@@ -661,10 +661,10 @@ def test_forwarded_addresses_behind_a_unix_socket_hold_budgets_of_their_own(
 @pytest.mark.parametrize("flag", [1, "yes", None])
 def test_a_flag_that_is_not_a_bool_is_refused_naming_it(flag: object) -> None:
     """PROXY-10, COMPOSE-27: a wrong type would pass silently, so construction refuses it."""
-    with pytest.raises(WebAuthSettingError) as refusal:
-        TrustedProxies(unix_socket_peer=flag)  # type: ignore[arg-type]
-
-    assert refusal.value.field == "unix_socket_peer"
+    assert_refused_naming(
+        "unix_socket_peer",
+        lambda: TrustedProxies(unix_socket_peer=flag),  # type: ignore[arg-type]
+    )
 
 
 def test_the_flag_is_keyword_only() -> None:

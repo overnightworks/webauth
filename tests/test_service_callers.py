@@ -47,6 +47,7 @@ from tests.support.service_caller_arrangement import (
     assert_message_keeps_identity_private,
     refused,
 )
+from tests.support.setting_refusal import assert_refused_naming
 from webauth.admission import AdmissionConfig, AppRole, EverySubject, GroupPath, NoAdmins
 from webauth.https_client import KeySetFetchError
 from webauth.jwt_verification import RejectionReason
@@ -173,15 +174,34 @@ def test_a_workload_token_lives_as_long_as_the_issuer_signed_it(lifetime_seconds
         pytest.param({"leeway_seconds": "5"}, "leeway_seconds", id="string-leeway"),
     ],
 )
-def test_an_invalid_identity_field_is_refused_by_name(
+def test_an_invalid_identity_field_is_refused_naming_it(
     changes: dict[str, object], field: str
 ) -> None:
+    """COMPOSE-35"""
     secret_url = f"https://login.example.org{SECRET_PATH}"
 
-    with pytest.raises(ValueError, match=field) as refusal:
-        a_service_identity(jwks_url=secret_url, **changes)
+    error = assert_refused_naming(
+        field, lambda: a_service_identity(jwks_url=secret_url, **changes), value=secret_url
+    )
 
-    assert_message_keeps_identity_private(refusal)
+    assert_message_keeps_identity_private(error)
+
+
+@pytest.mark.parametrize(
+    "jwks_url",
+    [
+        pytest.param(f"http://login.example.org{SECRET_PATH}", id="http"),
+        pytest.param(f"login.example.org{SECRET_PATH}", id="no-scheme"),
+        pytest.param(5, id="non-string"),
+    ],
+)
+def test_a_key_set_url_that_is_no_https_url_is_refused_by_the_identity(jwks_url: object) -> None:
+    """COMPOSE-35"""
+    error = assert_refused_naming(
+        "jwks_url", lambda: a_service_identity(jwks_url=jwks_url), value=SECRET_PATH
+    )
+
+    assert_message_keeps_identity_private(error)
 
 
 def test_the_identity_repr_never_shows_the_key_set_url() -> None:
@@ -194,14 +214,12 @@ def test_the_identity_repr_never_shows_the_key_set_url() -> None:
 @pytest.mark.parametrize(
     ("registry", "mentions"),
     [
-        pytest.param({}, "registered_apps", id="empty"),
+        pytest.param({}, "non-empty", id="empty"),
+        pytest.param({"": RegisteredApp("notes", an_app_admission())}, "non-empty", id="empty-key"),
         pytest.param(
-            {"": RegisteredApp("notes", an_app_admission())}, "registered_apps", id="empty-key"
+            {5: RegisteredApp("notes", an_app_admission())}, "non-empty", id="non-string-key"
         ),
-        pytest.param(
-            {5: RegisteredApp("notes", an_app_admission())}, "registered_apps", id="non-string-key"
-        ),
-        pytest.param({WORKLOAD_CLIENT: "notes"}, "registered_apps", id="non-registered-app-value"),
+        pytest.param({WORKLOAD_CLIENT: "notes"}, "RegisteredApp", id="non-registered-app-value"),
         pytest.param(
             {
                 WORKLOAD_CLIENT: RegisteredApp(
@@ -213,35 +231,32 @@ def test_the_identity_repr_never_shows_the_key_set_url() -> None:
                     ),
                 )
             },
-            "bound_issuer",
+            "identity.issuer",
             id="other-bound-issuer",
         ),
     ],
 )
-def test_an_invalid_registry_is_refused_by_name(registry: Any, mentions: str) -> None:
-    with pytest.raises(ValueError, match=mentions) as refusal:
-        a_check(registered_apps=registry)
+def test_an_invalid_registry_is_refused_naming_registered_apps(
+    registry: Any, mentions: str
+) -> None:
+    """COMPOSE-35: the rule names what is wrong with the registry, never a client id or app."""
+    error = assert_refused_naming("registered_apps", lambda: a_check(registered_apps=registry))
 
-    assert_message_keeps_identity_private(refusal)
+    assert mentions in error.rule
+    assert_message_keeps_identity_private(error)
 
 
 @pytest.mark.parametrize("app", ["", 5])
 def test_a_registered_app_needs_a_non_empty_name(app: object) -> None:
+    """COMPOSE-35"""
     admission = an_app_admission()
 
-    with pytest.raises(ValueError, match="app") as refusal:
-        RegisteredApp(app=app, admission=admission)  # type: ignore[arg-type]
+    error = assert_refused_naming(
+        "app",
+        lambda: RegisteredApp(app=app, admission=admission),  # type: ignore[arg-type]
+    )
 
-    assert_message_keeps_identity_private(refusal)
-
-
-def test_a_non_https_key_set_url_is_refused() -> None:
-    identity = a_service_identity(jwks_url=f"http://login.example.org{SECRET_PATH}")
-
-    with pytest.raises(ValueError, match="https") as refusal:
-        a_check(identity=identity)
-
-    assert_message_keeps_identity_private(refusal)
+    assert_message_keeps_identity_private(error)
 
 
 def test_mutating_the_passed_registry_afterwards_changes_nothing() -> None:
@@ -269,7 +284,7 @@ def test_a_refusal_rejects_a_token_rejection_that_does_not_match_its_reason(
     with pytest.raises(ValueError, match="token_rejection") as refusal:
         CallerRefusal(reason, rejection)
 
-    assert_message_keeps_identity_private(refusal)
+    assert_message_keeps_identity_private(refusal.value)
 
 
 def test_nothing_taken_from_a_token_appears_in_a_repr_message_or_log(
@@ -303,15 +318,16 @@ def test_nothing_taken_from_a_token_appears_in_a_repr_message_or_log(
         refusals += [check.person_caller(caller_token, token) for token in refused_people]
     assert isinstance(admitted, PersonCaller)
     assert PERSON_GROUP_CANARY in admitted.groups
-    with pytest.raises(ValueError, match="audience") as configuration_refusal:
-        a_service_identity(audience=5)
+    configuration_refusal = assert_refused_naming(
+        "audience", lambda: a_service_identity(audience=5)
+    )
 
     shown = [
         repr(admitted),
         repr(admitted.principal),
         *(repr(refusal) for refusal in refusals),
         repr(identity),
-        str(configuration_refusal.value),
+        str(configuration_refusal),
         caplog.text,
     ]
 

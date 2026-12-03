@@ -117,7 +117,7 @@ def _proxy_network(entry: str, position: int) -> _IpNetwork:
     if _ZONE_SEPARATOR in entry:
         raise WebAuthSettingError(
             "raw",
-            f"entry {position} carries an interface zone: a zone is "
+            f"must hold no interface zone: entry {position} carries one, and a zone is "
             "local to one host and is ignored when an address is matched against a "
             "network, so it would widen the entry to every interface. Configure the "
             "address or network without it",
@@ -126,7 +126,7 @@ def _proxy_network(entry: str, position: int) -> _IpNetwork:
         return ip_network(entry)
     except ValueError:
         raise WebAuthSettingError(
-            "raw", f"entry {position} is not an IP address or CIDR network"
+            "raw", f"must hold only IP addresses and CIDR networks: entry {position} is neither"
         ) from None
 
 

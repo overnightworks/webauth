@@ -8,8 +8,6 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from typing import Any
 
-import pytest
-
 from tests.support.oidc_arrangement import (
     ACCESS_TOKEN_LEEWAY_SECONDS,
     ACCESS_TOKEN_NOW,
@@ -116,8 +114,8 @@ def a_person_token(**claim_changes: Any) -> str:
     return an_access_token(claims=claims)
 
 
-def assert_message_keeps_identity_private(error: pytest.ExceptionInfo[ValueError]) -> None:
-    message = str(error.value)
+def assert_message_keeps_identity_private(error: ValueError) -> None:
+    message = str(error)
     leaked = [secret for secret in (REALM_JWKS_URL, SECRET_PATH, *CANARIES) if secret in message]
     assert leaked == []
 

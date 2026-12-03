@@ -41,6 +41,7 @@ from tests.support.page_build_arrangement import (
     the_sign_in_addresses,
     write_in,
 )
+from tests.support.setting_refusal import assert_refused_naming
 from tests.support.web_auth_host_arrangement import a_host_world
 from tests.support.webauth_arrangement import SAME_ORIGIN_REQUEST
 from webauth.page_shell import FramedSignInPage, PageBuildError, PageShell
@@ -306,15 +307,14 @@ def test_shell_32_the_public_rule_admits_no_path_that_is_no_immutable_file(
     assert not framed_page.public_rule.applies_to(path, "GET")
 
 
-def test_shell_31_an_address_that_is_no_route_path_raises_naming_it(tmp_path: Path) -> None:
-    """SHELL-31, SHELL-26"""
+def test_shell_31_an_address_that_is_no_route_path_is_refused_naming_the_field(
+    tmp_path: Path,
+) -> None:
+    """SHELL-31, SHELL-26, COMPOSE-34"""
     address = "//x"
     shell = a_page_shell(_a_framed_build(tmp_path))
 
-    with pytest.raises(ValueError, match="load_framed_sign_in_page") as raised:
-        shell.load_framed_sign_in_page(address)
-
-    assert repr(address) in str(raised.value)
+    assert_refused_naming("address", lambda: shell.load_framed_sign_in_page(address), value=address)
 
 
 def test_shell_31_an_address_of_a_route_path_is_accepted(tmp_path: Path) -> None:

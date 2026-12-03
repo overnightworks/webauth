@@ -11,7 +11,7 @@ class WebAuthSettingError(ValueError):
     ``field`` is the parameter path, in the host's composition, of the value refused: the
     parameter of the call that supplied it, dotted into a value that call checks. For a rule
     over two values it names the dependent one and ``rule`` names the other. ``rule`` is the rule
-    broken, worded as a predicate after the field. Neither holds the value, and
+    broken, worded as a ``must ...`` predicate after the field. Neither holds the value, and
     ``str(error)`` is ``field`` and ``rule`` joined by a space.
     """
 

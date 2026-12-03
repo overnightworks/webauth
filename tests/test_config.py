@@ -35,11 +35,11 @@ def test_a_secret_shorter_than_the_floor_is_refused() -> None:
     """COMPOSE-27: it signs every session cookie, so a guessable one hands out sessions."""
     short = SecretStr("s" * (MIN_SESSION_SECRET_CHARS - 1))
 
-    with pytest.raises(WebAuthSettingError) as refusal:
-        a_web_auth_config(session_secret=short)
-
-    assert refusal.value.field == "session_secret"
-    assert short.get_secret_value() not in str(refusal.value)
+    assert_refused_naming(
+        "session_secret",
+        lambda: a_web_auth_config(session_secret=short),
+        value=short.get_secret_value(),
+    )
 
 
 @pytest.mark.parametrize(
@@ -111,10 +111,7 @@ def test_a_cross_site_cookie_samesite_is_refused_at_configuration_time(
     value: str | None,
 ) -> None:
     """COMPOSE-27"""
-    with pytest.raises(WebAuthSettingError) as refusal:
-        a_web_auth_config(cookie_samesite=value)
-
-    assert refusal.value.field == "cookie_samesite"
+    assert_refused_naming("cookie_samesite", lambda: a_web_auth_config(cookie_samesite=value))
 
 
 @pytest.mark.parametrize("value", ["false", 0, None])
@@ -122,10 +119,7 @@ def test_a_cookie_secure_that_is_not_a_bool_is_refused_at_configuration_time(
     value: object,
 ) -> None:
     """COMPOSE-27"""
-    with pytest.raises(WebAuthSettingError) as refusal:
-        a_web_auth_config(cookie_secure=value)
-
-    assert refusal.value.field == "cookie_secure"
+    assert_refused_naming("cookie_secure", lambda: a_web_auth_config(cookie_secure=value))
 
 
 LIFETIMES: dict[str, Callable[[object], object]] = {
@@ -148,11 +142,8 @@ def test_a_lifetime_other_than_a_positive_whole_number_of_seconds_is_refused_at_
 ) -> None:
     """COMPOSE-27"""
     field = lifetime.split()[-1]
-    with pytest.raises(WebAuthSettingError) as refusal:
-        LIFETIMES[lifetime](seconds)
 
-    assert refusal.value.field == field
-    assert str(seconds) not in refusal.value.rule
+    assert_refused_naming(field, lambda: LIFETIMES[lifetime](seconds), value=str(seconds))
 
 
 @pytest.mark.parametrize("lifetime", LIFETIMES)
@@ -166,10 +157,7 @@ def test_a_cap_of_400_days_is_accepted() -> None:
 
 def test_a_cap_beyond_400_days_is_refused_at_construction() -> None:
     """COMPOSE-27"""
-    with pytest.raises(WebAuthSettingError) as refusal:
-        SessionLifetime(3600, 34_560_001)
-
-    assert refusal.value.field == "absolute_max_age_seconds"
+    assert_refused_naming("absolute_max_age_seconds", lambda: SessionLifetime(3600, 34_560_001))
 
 
 def test_a_lifetime_idling_as_long_as_its_cap_is_accepted() -> None:
@@ -178,13 +166,9 @@ def test_a_lifetime_idling_as_long_as_its_cap_is_accepted() -> None:
 
 def test_a_lifetime_idling_longer_than_its_cap_is_refused_naming_the_dependent_value() -> None:
     """COMPOSE-25, COMPOSE-27: `field` is the idle time and `rule` names the cap."""
-    with pytest.raises(WebAuthSettingError) as refusal:
-        SessionLifetime(3600, 1800)
+    error = assert_refused_naming("idle_seconds", lambda: SessionLifetime(3600, 1800))
 
-    assert (refusal.value.field, "absolute_max_age_seconds" in refusal.value.rule) == (
-        "idle_seconds",
-        True,
-    )
+    assert "absolute_max_age_seconds" in error.rule
 
 
 def test_an_ipv6_budget_prefix_is_refused_at_construction() -> None:
@@ -263,20 +247,20 @@ def test_the_configuration_cannot_be_changed_after_it_is_installed() -> None:
 
 def test_an_empty_host_list_is_refused_naming_the_field_and_the_localhost_hint() -> None:
     """COMPOSE-27"""
-    with pytest.raises(WebAuthSettingError) as refusal:
-        a_web_auth_config(allowed_hosts_exact=frozenset())
+    error = assert_refused_naming(
+        "allowed_hosts_exact", lambda: a_web_auth_config(allowed_hosts_exact=frozenset())
+    )
 
-    assert refusal.value.field == "allowed_hosts_exact"
-    assert "localhost" in refusal.value.rule
+    assert "localhost" in error.rule
 
 
 def test_a_single_string_for_the_host_list_is_refused_naming_the_field() -> None:
     """COMPOSE-27"""
-    with pytest.raises(WebAuthSettingError) as refusal:
-        a_web_auth_config(allowed_hosts_exact="app.test")
-
-    assert refusal.value.field == "allowed_hosts_exact"
-    assert "app.test" not in str(refusal.value)
+    assert_refused_naming(
+        "allowed_hosts_exact",
+        lambda: a_web_auth_config(allowed_hosts_exact="app.test"),
+        value="app.test",
+    )
 
 
 @pytest.mark.parametrize(

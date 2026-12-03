@@ -45,10 +45,11 @@ def is_utf8(text: str) -> bool:
     return True
 
 
-def require_non_empty_string(field: str, value: object) -> None:
-    """Refuse a non-string or empty value, naming the field and never the value."""
-    if not isinstance(value, str) or not value:
-        raise ValueError(f"{field} must be a non-empty string")
+def non_empty_string_rule(value: object) -> str | None:
+    """The rule a value breaks unless it is a non-empty string."""
+    if isinstance(value, str) and value:
+        return None
+    return "must be a non-empty string"
 
 
 def is_whole_number(value: object) -> TypeGuard[int]:

@@ -132,17 +132,14 @@ class WebAuthConfig:
     wall_clock: WallClock = time.time
 
     def __post_init__(self) -> None:
-        if not isinstance(self.session_secret, SecretStr):
+        if (
+            not isinstance(self.session_secret, SecretStr)
+            or len(self.session_secret.get_secret_value()) < _MIN_SESSION_SECRET_CHARS
+        ):
             raise WebAuthSettingError(
                 "session_secret",
                 "must be a SecretStr of at least "
                 f"{_MIN_SESSION_SECRET_CHARS} characters: it signs every session cookie",
-            )
-        if len(self.session_secret.get_secret_value()) < _MIN_SESSION_SECRET_CHARS:
-            raise WebAuthSettingError(
-                "session_secret",
-                "is too short: it signs every session cookie and "
-                f"must be at least {_MIN_SESSION_SECRET_CHARS} characters",
             )
         if self.cookie_samesite not in get_args(CookieSameSite):
             raise WebAuthSettingError(
@@ -164,10 +161,8 @@ class WebAuthConfig:
         if not self.allowed_hosts_exact:
             raise WebAuthSettingError(
                 "allowed_hosts_exact",
-                "is empty, so no Origin would be admitted; "
-                "list the hosts this application serves. "
-                'To admit local development, use allowed_hosts_exact={"localhost", '
-                '"127.0.0.1"}',
+                "must list at least one host this application serves, or no Origin is admitted; "
+                'for local development, {"localhost", "127.0.0.1"}',
             )
         for entry in self.allowed_hosts_exact:
             require_rule_kept("allowed_hosts_exact", allowed_host_rule(entry))

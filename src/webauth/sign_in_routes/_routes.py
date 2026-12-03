@@ -151,13 +151,12 @@ def install_sign_in_routes(
     _register_routes(app, paths, routes, logout_page_text)
 
 
-def require_logout_path_with_page_text(
+def logout_path_comes_with_page_text(
     paths: SignInPaths,
     logout_page_text: Callable[[Request], LogoutPageText] | None,
-) -> None:
-    """Refuse a logout path without its page text and a page text without its logout path."""
-    if (paths.logout is None) != (logout_page_text is None):
-        raise ValueError("paths.logout and logout_page_text must both be given or both be None")
+) -> bool:
+    """Whether the logout path and the logout page text are both given or both ``None``."""
+    return (paths.logout is None) == (logout_page_text is None)
 
 
 def _register_routes(
