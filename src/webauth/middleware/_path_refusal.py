@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 __all__: list[str] = []
 
 
-class _PathRefusalMiddleware(RefusalMiddleware[None]):
+class PathRefusalMiddleware(RefusalMiddleware[None]):
     """Answer 400 to an http request whose route path carries a control character.
 
     The router and the path rules disagree about such a path: Starlette's route

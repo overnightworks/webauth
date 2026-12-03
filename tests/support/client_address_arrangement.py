@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from webauth.middleware.client_address import _ClientAddressMiddleware
+from webauth.middleware._client_address import _ClientAddressMiddleware
 from webauth.proxies import TrustedProxies
 
 if TYPE_CHECKING:

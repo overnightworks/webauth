@@ -10,12 +10,13 @@ from anyio import to_thread
 from anyio.lowlevel import checkpoint_if_cancelled
 from starlette.responses import JSONResponse
 
-from webauth._outage import _OutageTracker, _unavailable_answer
+from webauth._outage import OutageTracker, unavailable_answer
 from webauth.config import web_auth_config
 from webauth.middleware._refusal import RefusalMiddleware
 from webauth.middleware._route_path import route_path
 from webauth.policies import RateLimitBudget, RateLimitPolicy
-from webauth.proxies import _budget_address, client_address
+from webauth.proxies import client_address
+from webauth.proxies._trust import budget_address
 
 if TYPE_CHECKING:
     from starlette.requests import Request
@@ -39,11 +40,11 @@ def _rate_limit_key(budget: RateLimitBudget, budget_identity: str) -> str:
     return f"{budget.name}:{budget_identity}"
 
 
-class _IpRateLimitMiddleware(RefusalMiddleware[RateLimitPolicy]):
+class IpRateLimitMiddleware(RefusalMiddleware[RateLimitPolicy]):
     """Spend one request of the client's budget for the budget it falls into.
 
     The budget belongs to the client's address, or to its IPv6 /64 -- see
-    ``_budget_address``. A path in the policy's ``exempt`` spends nothing. The
+    ``budget_address``. A path in the policy's ``exempt`` spends nothing. The
     limiter key is ``<name>:<address>``, so renaming a budget starts it fresh.
 
     A limiter that raises answers 503 with ``Retry-After``, failing closed; so
@@ -59,7 +60,7 @@ class _IpRateLimitMiddleware(RefusalMiddleware[RateLimitPolicy]):
 
     def __init__(self, app: ASGIApp, policy: RateLimitPolicy) -> None:
         super().__init__(app, policy)
-        self._outage = _OutageTracker(_write_failed_line, _write_recovered_line)
+        self._outage = OutageTracker(_write_failed_line, _write_recovered_line)
 
     async def _refusal(self, request: Request) -> JSONResponse | None:
         client_ip = client_address(request)
@@ -67,7 +68,7 @@ class _IpRateLimitMiddleware(RefusalMiddleware[RateLimitPolicy]):
         if self._policy.is_exempt(path):
             return None
         config = web_auth_config(request)
-        budget_identity = _budget_address(client_ip)
+        budget_identity = budget_address(client_ip)
         budget = self._policy.budget_for(path)
         try:
             allowed = await to_thread.run_sync(
@@ -82,7 +83,7 @@ class _IpRateLimitMiddleware(RefusalMiddleware[RateLimitPolicy]):
             # The worker call is shielded: a cancellation arriving during it is delivered only here.
             await checkpoint_if_cancelled()
             self._outage.note_failure(failure)
-            return _unavailable_answer("Rate limiter unavailable")
+            return unavailable_answer("Rate limiter unavailable")
         await checkpoint_if_cancelled()
         self._outage.note_answered()
         if not allowed:

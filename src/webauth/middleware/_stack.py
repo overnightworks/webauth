@@ -8,18 +8,18 @@ from typing import TYPE_CHECKING
 
 from starlette.middleware import Middleware
 
+from webauth.middleware._client_address import (
+    FrontRequiredMiddleware,
+    front_entries,
+)
+from webauth.middleware._csrf import CsrfOriginMiddleware
+from webauth.middleware._path_refusal import PathRefusalMiddleware
+from webauth.middleware._rate_limit import IpRateLimitMiddleware
+from webauth.middleware._store_outage import StoreOutageMiddleware
 from webauth.middleware.bearer_gate import BearerGate, _BearerGateMiddleware
 from webauth.middleware.body_size import _BodySizeLimitMiddleware
-from webauth.middleware.client_address import (
-    _front_entries,
-    _FrontRequiredMiddleware,
-)
-from webauth.middleware.csrf import _CsrfOriginMiddleware
-from webauth.middleware.path_refusal import _PathRefusalMiddleware
-from webauth.middleware.rate_limit import _IpRateLimitMiddleware
 from webauth.middleware.security_headers import _SecurityHeadersMiddleware
 from webauth.middleware.session_gate import SessionGate, _SessionGateMiddleware
-from webauth.middleware.store_outage import _StoreOutageMiddleware
 from webauth.policies import (
     _NO_STORE,
     BodySizePolicy,
@@ -49,7 +49,7 @@ _BACKCHANNEL_MAX_BODY_BYTES = 32 * 1024
 
 
 @dataclass(frozen=True, kw_only=True)
-class _OidcBinding:
+class OidcBinding:
     """What the OpenID Connect half of one ``WebAuth`` binds its middleware to: the sign-in paths,
     the relying party, the admission, the sign-in transaction and the bearer gate, which verifies
     with the relying party and so exists only here."""
@@ -62,12 +62,12 @@ class _OidcBinding:
 
 
 @dataclass(frozen=True, kw_only=True)
-class _HandleBinding:
+class HandleBinding:
     """What one ``WebAuth`` binds its middleware to: the sessions entry, and the OpenID Connect
     half unless the host built it with ``oidc=None``."""
 
     sessions: SessionTransaction
-    oidc: _OidcBinding | None
+    oidc: OidcBinding | None
 
 
 def _with_sign_in_rules(
@@ -123,7 +123,7 @@ def _with_sign_in_rules(
 
 
 def _effective_security_headers(
-    security_headers: SecurityHeadersPolicy, oidc: _OidcBinding | None
+    security_headers: SecurityHeadersPolicy, oidc: OidcBinding | None
 ) -> SecurityHeadersPolicy:
     """The host's policy, with the ``no-store`` rules the paths derive put ahead of the host's own:
     the machine paths' and the resource's first, then every sign-in route's. Without OpenID Connect
@@ -162,7 +162,7 @@ def _library_middleware(
     rate_limit: RateLimitPolicy | None,
     csrf_origin: CsrfPolicy,
     session_gate: SessionGate | None,
-    binding: _HandleBinding,
+    binding: HandleBinding,
 ) -> list[Middleware]:
     """The middleware to install, outermost first, for the policies the host named, bound to the
     sessions entry and, with OpenID Connect, to the relying party, the admission and the sign-in
@@ -182,10 +182,10 @@ def _library_middleware(
         )
     entries = [
         Middleware(_SecurityHeadersMiddleware, policy=security_headers),
-        Middleware(_PathRefusalMiddleware),
+        Middleware(PathRefusalMiddleware),
         Middleware(_BodySizeLimitMiddleware, policy=body_size),
-        Middleware(_IpRateLimitMiddleware, policy=rate_limit),
-        Middleware(_StoreOutageMiddleware),
+        Middleware(IpRateLimitMiddleware, policy=rate_limit),
+        Middleware(StoreOutageMiddleware),
     ]
     if oidc is not None and oidc.bearer_gate is not None:
         entries.append(
@@ -197,7 +197,7 @@ def _library_middleware(
                 sign_in=oidc.sign_in,
             )
         )
-    entries.append(Middleware(_CsrfOriginMiddleware, policy=csrf_origin))
+    entries.append(Middleware(CsrfOriginMiddleware, policy=csrf_origin))
     if session_gate is not None:
         entries.append(
             Middleware(
@@ -230,11 +230,11 @@ def _front_middleware(
     """The outermost entries: the request line and the writer for ``trusted_proxies``, or, for an
     app a shared front serves (``None``), the guard that refuses a request without that front."""
     if trusted_proxies is None:
-        return [Middleware(_FrontRequiredMiddleware, policy=security_headers)]
-    return _front_entries(trusted_proxies)
+        return [Middleware(FrontRequiredMiddleware, policy=security_headers)]
+    return front_entries(trusted_proxies)
 
 
-def _install_web_auth_middleware(
+def install_web_auth_middleware(
     app: Starlette,
     *,
     security_headers: SecurityHeadersPolicy,
@@ -245,7 +245,7 @@ def _install_web_auth_middleware(
     trusted_proxies: TrustedProxies | None,
     outside: Sequence[Middleware],
     inside: Sequence[Middleware],
-    binding: _HandleBinding,
+    binding: HandleBinding,
 ) -> None:
     """Install what ``WebAuth.install`` places, outermost first: logline's request line and the
     client-address writer, only with ``trusted_proxies`` (``None`` for an app a shared front

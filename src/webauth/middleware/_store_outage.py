@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from webauth._outage import _session_store_unavailable_answer
+from webauth._outage import session_store_unavailable_answer
 from webauth.ports import StoreUnavailableError
 
 if TYPE_CHECKING:
@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 __all__: list[str] = []
 
 
-class _StoreOutageMiddleware:
+class StoreOutageMiddleware:
     """Answer 503 with ``Retry-After`` to a ``StoreUnavailableError`` that leaves the app before
     its response has started; one that comes later, and every other exception, passes on.
 
@@ -42,4 +42,4 @@ class _StoreOutageMiddleware:
         except StoreUnavailableError:
             if started:
                 raise
-            await _session_store_unavailable_answer()(scope, receive, send)
+            await session_store_unavailable_answer()(scope, receive, send)

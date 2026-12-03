@@ -192,7 +192,7 @@ class TestLimiterOutageLogging:
         return [
             record
             for record in caplog.records
-            if record.levelno == level and record.name == "webauth.middleware.rate_limit"
+            if record.levelno == level and record.name == "webauth.middleware._rate_limit"
         ]
 
     @staticmethod

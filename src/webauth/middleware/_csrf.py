@@ -53,7 +53,7 @@ def _origin_check_refusal(request: Request) -> JSONResponse | None:
     return None
 
 
-class _CsrfOriginMiddleware(RefusalMiddleware[CsrfPolicy]):
+class CsrfOriginMiddleware(RefusalMiddleware[CsrfPolicy]):
     """Reject a state-changing request that a foreign page originated.
 
     Sec-Fetch-Site is read first: the header overrides the Origin
