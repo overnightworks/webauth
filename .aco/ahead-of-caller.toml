@@ -1,9 +1,0 @@
-[[code]]
-path = "src/webauth/page_shell.py"
-item = "overnightworks/board#10"
-reason = "webauth.page_shell has no host caller until board's sign-in pages are served through it."
-
-[[code]]
-path = "src/webauth/page_shell.py"
-item = "overnightworks/skat#1073"
-reason = "load_framed_sign_in_page and FramedSignInPage have no host caller until skat's call sign-in page is served through them."
