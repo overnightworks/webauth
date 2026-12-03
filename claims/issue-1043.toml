@@ -1,0 +1,8 @@
+claim_id = "282e1d8e405a4a3799b130a65108f370"
+agent = "Claude dc9d89e5-c732-492b-86ef-00b88d5f79c1"
+role = "builder"
+base = "a0314b749d71b2ae070253a0ac1023b08f03ca01"
+branch = "claude/issue-1043-sign-in-paths-have-one-owner"
+scope = ["src/webauth/_sign_in_paths.py", "src/webauth/middleware/_stack.py", "src/webauth/middleware/body_size.py", "src/webauth/middleware/security_headers.py", "tests/test_sign_in_routes_derived_policies.py"]
+opened_commit = "a40bb8dca8ee8a0fdd9120ce97e013e17c13a227"
+whole_reason = "Two stale docstrings and one owner for the configured sign-in paths with its two readers: one small cleanup of the split middleware."
