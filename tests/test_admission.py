@@ -67,15 +67,25 @@ def test_a_well_formed_admission_config_is_accepted(
 
 
 MALFORMED_GROUP_PATHS_BY_RULE = {
-    "start or empty segment": ["", "apps/lab", "/", "/apps/lab/", "/apps//lab"],
-    "whitespace": ["/apps/ lab", "/apps/lab ", "/apps/\tlab"],
-    "character class": [
-        "/apps/la\x00b",
-        "/apps/la\nb",
-        "/apps/la\u200bb",
-        "/apps/la\u2028b",
-        "/apps/la\u2029b",
-    ],
+    "start or empty segment": {
+        "empty": "",
+        "no leading slash": "apps/lab",
+        "a bare slash": "/",
+        "a trailing slash": "/apps/lab/",
+        "an empty segment": "/apps//lab",
+    },
+    "whitespace": {
+        "leading whitespace on a segment": "/apps/ lab",
+        "trailing whitespace on a segment": "/apps/lab ",
+        "a tab at the start of a segment": "/apps/\tlab",
+    },
+    "character class": {
+        "a control character": "/apps/la\x00b",
+        "a newline": "/apps/la\nb",
+        "a zero-width space": "/apps/la\u200bb",
+        "a line separator": "/apps/la\u2028b",
+        "a paragraph separator": "/apps/la\u2029b",
+    },
 }
 
 
@@ -99,8 +109,11 @@ def test_group_paths_are_equal_by_value_and_never_equal_to_a_str() -> None:
 
 @pytest.mark.parametrize(
     "path",
-    [path for paths in MALFORMED_GROUP_PATHS_BY_RULE.values() for path in paths],
-    ids=repr,
+    [
+        pytest.param(path, id=case)
+        for paths in MALFORMED_GROUP_PATHS_BY_RULE.values()
+        for case, path in paths.items()
+    ],
 )
 def test_a_malformed_group_path_is_refused_naming_path(path: str) -> None:
     """APP-39, COMPOSE-36: a malformed path is a `WebAuthSettingError` naming `path`."""
@@ -113,7 +126,8 @@ def test_a_malformed_group_path_refusal_names_the_rule_broken() -> None:
 
     rules_by_kind = {
         kind: {
-            assert_refused_naming("path", lambda path=path: GroupPath(path)).rule for path in paths
+            assert_refused_naming("path", lambda path=path: GroupPath(path)).rule
+            for path in paths.values()
         }
         for kind, paths in MALFORMED_GROUP_PATHS_BY_RULE.items()
     }
