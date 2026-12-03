@@ -288,6 +288,18 @@ class CreatesAMissingAccountOnWrite(SingleProcessAccountStore):
         return super().set_role(user_id, role)
 
 
+class ForgetsARoleChange(SingleProcessAccountStore):
+    def set_role(self, user_id: str, role: str) -> StoredAccount:
+        current = super().set_role(user_id, role)
+        super().set_role(user_id, "user")
+        return current
+
+
+class ReturnsTheOldKind(SingleProcessAccountStore):
+    def set_kind(self, user_id: str, kind: AccountKind) -> StoredAccount:
+        return replace(super().set_kind(user_id, kind), kind=AccountKind.PERSON)
+
+
 class RefusesARoleWebauthDoesNotWrite(SingleProcessAccountStore):
     def create_for_subject(
         self, subject: str, username: str, role: str, kind: AccountKind
@@ -509,5 +521,7 @@ BROKEN_ADAPTERS: dict[str, Callable[[], StoreAdapter]] = {
     "touch_and_replace_refresh_token_answer_a_bool": _with_sessions(AnswersWithRowCounts),
     "get_compares_the_subject_exactly": _with_accounts(FoldsSubjects),
     "a_write_on_a_missing_account_raises": _with_accounts(CreatesAMissingAccountOnWrite),
+    "set_role_returns_and_keeps_the_change": _with_accounts(ForgetsARoleChange),
+    "set_kind_returns_and_keeps_the_change": _with_accounts(ReturnsTheOldKind),
     "sign_in_entries_serialise_across_processes": a_lockless_adapter,
 }
