@@ -43,7 +43,7 @@ host configures them; `WebAuthConfig` carries none.
   and a scope whose `server` is `None` (the form hypercorn and daphne give a unix socket) is never
   trusted as a unix peer and reads `unknown`. A trusted unix-socket peer that sends no usable
   `X-Forwarded-For` reads `unknown`. The flag is keyword-only, `TrustedProxies.parse` has no token
-  for it, and a value that is not a `bool` raises a `WebAuthSettingError` naming `unix_socket_peer` (COMPOSE-27).
+  for it, and a value that is not a `bool` raises `ValueError` naming it.
 - **Host duty:** every process that can open the socket may name any client. Under uvicorn's `--uds`
   the socket itself is world-writable (mode `0o666`), so the boundary is its directory, which only
   the app's user and the proxy can enter, or a pre-bound `0600` socket handed to uvicorn with
