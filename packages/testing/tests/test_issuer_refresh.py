@@ -183,3 +183,19 @@ def test_ending_the_sso_session_forgets_the_refresh_tokens_issued_so_far(
 
     assert scenario.refresh(earlier).status == 400
     assert scenario.refresh(later.refresh_token.get_secret_value()).status == 200
+
+
+def test_ending_the_sso_session_forgets_the_used_refresh_tokens_too(scenario: Scenario) -> None:
+    """FAKEISSUER-36: after `end_sso_session()` a used token is answered as an unknown one."""
+    scenario.issuer.revoke_refresh_tokens = True
+    identity = scenario.signed_in()
+    assert identity.refresh_token is not None
+    used = identity.refresh_token.get_secret_value()
+    scenario.refresh(used)
+
+    scenario.issuer.end_sso_session()
+
+    assert (
+        members_of(scenario.refresh(used))["error_description"]
+        == members_of(scenario.refresh("never-issued"))["error_description"]
+    )
