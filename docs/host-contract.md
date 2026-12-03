@@ -1332,12 +1332,12 @@ The operator ruled that webauth offers a public session opener and a public prov
 - **Host duty:** one worker only, because a restart forgets every account and session and a second worker sees none of the first's. A host with several workers, or one that keeps sessions across a restart, implements the ports over its database.
 - MEMSTORE-01: `SingleProcessStores(audit=...)` bundles `accounts` (a `SubjectUserStore`), `sessions` (a `SessionRecordStore`) and `transaction` (a `SignInTransaction`) over one set of tables; the host passes its own `AuditSink`, and webauth ships no logging sink.
 - MEMSTORE-02: `create` stores the session under the `session_id` it is given and mints none; `load` finds it under that id. STORECHECK-03's check, which runs against `SingleProcessStores`, proves it.
-- MEMSTORE-03: `get` compares the subject character for character: no case, trailing-space or Unicode-normalization folding. STORECHECK-03's check, which runs against `SingleProcessStores`, proves it.
+- MEMSTORE-03: `get` compares the subject character for character: no case, trailing-space or Unicode-normalization folding. STORECHECK-11's check, which runs against `SingleProcessStores`, proves it.
 - MEMSTORE-04: `set_role`, `set_kind` and a session `create` for a missing account raise.
-- MEMSTORE-05: `touch` and `replace_refresh_token` on a missing session answer `False` and create no row. STORECHECK-03's check, which runs against `SingleProcessStores`, proves it.
+- MEMSTORE-05: `touch` and `replace_refresh_token` on a missing session answer `False` and create no row. STORECHECK-10's check, which runs against `SingleProcessStores`, proves it.
 - MEMSTORE-06: `touch` writes the `expires_at` it is given and keeps both tokens; `replace_refresh_token` keeps the ID token.
 - MEMSTORE-07: `delete` of an unknown id is a no-op.
-- MEMSTORE-08: `prune_overflow` keeps the newest sessions by `created_at`; `0` keeps none. STORECHECK-03's check, which runs against `SingleProcessStores`, proves it.
+- MEMSTORE-08: `prune_overflow` keeps the newest sessions by `created_at`; `0` keeps none. STORECHECK-09's check, which runs against `SingleProcessStores`, proves it.
 - MEMSTORE-09: `delete_for_user` ends every session of the account, returns how many ended, and keeps the account, as PGSTORE-06 does: a host's export or erasure after a sign-out needs it, and the next sign-in finds it and writes no `USER_CREATED`.
 - MEMSTORE-10: `create_for_subject` never raises `UsernameTakenError` and has no flag: the username is for display and the issuer decides who a subject is, so a raise would lock a re-created person out until a restart.
 - MEMSTORE-11: `load` returns an expired row, as the port says; the gate decides expiry.
@@ -1390,17 +1390,13 @@ webauth runs the store contract kit against the extra over a real Postgres, the 
 - STORECHECK-01: A check returns when the adapter keeps its duty and raises `AssertionError` when it breaks it, whatever the interpreter's assert setting.
 - STORECHECK-02: A check mints its own random subjects, usernames and session ids and takes its times from itself, so the checks run in parallel against a shared database and the adapter needs no clock. Its session ids have the form sign-in writes (`new_session_id()` in `webauth.sessions`, 43 characters), and its subjects are at most 36 characters, the length of a uuid `sub`.
 - **Host duty:** the host removes the rows the checks leave.
-- STORECHECK-03: The checks prove, per port duty:
-  - `create` stores the session under exactly the given id, and `load` finds it.
-  - A second `create` under a stored id raises, expired row included, and leaves the stored row unchanged. Any exception counts: `ValueError` is `SingleProcessStores`' own (MEMSTORE-22).
-  - `load` of an unknown or deleted id answers `None`.
-  - `prune_overflow` keeps the newest sessions by `created_at`, and `0` keeps none.
-  - `delete_for_user` returns how many sessions ended.
-  - `get` still finds the account after `delete_for_user`.
-  - `touch` and `replace_refresh_token` answer `True` or `False` as `bool`, and write no row for a missing session.
-  - `get` compares the subject exactly, with no case, accent, trailing-space or Unicode-normalization folding.
-  - `set_role` and `set_kind` on an existing account return the same account (its id) with the asked role or kind, and a following `get` sees it.
-  - `set_role`, `set_kind` and a session `create` for a missing account raise.
+- STORECHECK-03: `create` stores the session under exactly the given id and `load` finds it; `load` of an unknown or deleted id answers `None`.
+- STORECHECK-08: A second `create` under a stored id raises, expired row included, and leaves the stored row unchanged. Any exception counts: `ValueError` is `SingleProcessStores`' own (MEMSTORE-22).
+- STORECHECK-09: `prune_overflow` keeps the newest sessions by `created_at`, and `0` keeps none; `delete_for_user` returns how many sessions ended, and `get` still finds the account after it.
+- STORECHECK-10: `touch` and `replace_refresh_token` answer `True` or `False` as `bool`, and write no row for a missing session.
+- STORECHECK-11: `get` compares the subject exactly, with no case, accent, trailing-space or Unicode-normalization folding.
+- STORECHECK-12: `set_role` and `set_kind` on an existing account return the same account (its id) with the asked role or kind, and a following `get` sees it.
+- STORECHECK-13: `set_role`, `set_kind` and a session `create` for a missing account raise.
 - STORECHECK-04: Two `SignInTransaction` entries exclude each other across processes. The check holds one entry open in its own process, enters a second one in a child started with `spawn` that inherits no connection or lock, and fails when the child makes a store call inside its entry before the first one exits, or does not leave its entry cleanly once the first one has.
 - **Host duty:** for that check the host sets `StoreAdapter.transaction_in_another_process` to a picklable callable without arguments that builds its `SignInTransaction` in the child, for example a frozen dataclass that carries the database location.
 - **Host duty:** a host that runs one worker leaves it unset and skips the checks whose `crosses_processes` is true.
