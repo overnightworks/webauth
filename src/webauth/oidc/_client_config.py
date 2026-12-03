@@ -8,7 +8,8 @@ from dataclasses import dataclass
 
 from pydantic import SecretStr
 
-from webauth._validation import is_scope_token_tuple
+from webauth._setting_error import WebAuthSettingError, require_rule_kept
+from webauth._validation import is_scope_token_tuple, non_negative_whole_number_rule
 from webauth.https_client import is_https_url
 
 __all__ = ["OPENID_SCOPE", "OidcClientConfig"]
@@ -51,12 +52,14 @@ class OidcClientConfig:
     `localhost`, `127.0.0.1` or `[::1]`, for local and CI test stacks. Browsers
     differ in whether they keep a `Secure` cookie over http on a loopback host,
     so a stack that must work in each sets `cookie_secure=False` on its
-    `WebAuthConfig`. `scopes` includes `openid`. `leeway_seconds`
-    is checked by the `JwtVerifier` the relying party builds from it.
+    `WebAuthConfig`. `scopes` includes `openid`. `leeway_seconds` is a whole number of seconds
+    from zero up.
     `authorization_response_iss_parameter_supported` says whether the issuer sends
     `iss` in every authorization response (RFC 9207); when it does, a callback
     without `iss` is refused. Its default is the RFC's default for an issuer that
-    does not announce it."""
+    does not announce it.
+
+    A refused value raises a `WebAuthSettingError` whose `field` is the refused parameter."""
 
     issuer: str
     authorization_endpoint: str
@@ -74,35 +77,43 @@ class OidcClientConfig:
     def __post_init__(self) -> None:
         self._check_urls()
         if not isinstance(self.client_id, str) or not self.client_id:
-            raise ValueError("client_id must be a non-empty string")
+            raise WebAuthSettingError("client_id", "must be a non-empty string")
         if (
             not isinstance(self.client_secret, SecretStr)
             or not self.client_secret.get_secret_value()
         ):
-            raise ValueError("client_secret must be a non-empty SecretStr")
+            raise WebAuthSettingError("client_secret", "must be a non-empty SecretStr")
         if not _is_scope_list_with_openid(self.scopes):
-            raise ValueError("scopes must be a tuple of scope tokens that includes openid")
+            raise WebAuthSettingError(
+                "scopes", "must be a tuple of scope tokens that includes openid"
+            )
+        require_rule_kept(
+            "leeway_seconds", non_negative_whole_number_rule(self.leeway_seconds, unit="seconds")
+        )
         if not isinstance(self.authorization_response_iss_parameter_supported, bool):
-            raise ValueError("authorization_response_iss_parameter_supported must be a bool")
+            raise WebAuthSettingError(
+                "authorization_response_iss_parameter_supported", "must be a bool"
+            )
 
     def _check_urls(self) -> None:
         for name in _ENDPOINT_URL_FIELDS:
             require_endpoint_url(name, getattr(self, name))
         for name in _APP_URL_FIELDS:
             if not _is_app_url(getattr(self, name)):
-                raise ValueError(
-                    f"{name} must be an https URL, or an http URL whose host is"
-                    f" localhost, 127.0.0.1 or [::1], naming {_URL_RULE}"
+                raise WebAuthSettingError(
+                    name,
+                    "must be an https URL, or an http URL whose host is"
+                    f" localhost, 127.0.0.1 or [::1], naming {_URL_RULE}",
                 )
         for name in _FORM_TARGET_FIELDS:
             if not PLAIN_AUTHORITY.fullmatch(urllib.parse.urlsplit(getattr(self, name)).netloc):
-                raise ValueError(f"{name} must name a plain host and optional port")
+                raise WebAuthSettingError(name, "must name a plain host and optional port")
 
 
 def require_endpoint_url(name: str, url: object) -> None:
-    """Raises the `ValueError` naming `name`, never `url`, unless `url` is an endpoint URL."""
+    """Raises the `WebAuthSettingError` naming `name`, never `url`, unless `url` is an endpoint."""
     if not is_endpoint_url(url):
-        raise ValueError(f"{name} must be an https URL naming {_URL_RULE}")
+        raise WebAuthSettingError(name, f"must be an https URL naming {_URL_RULE}")
 
 
 def is_endpoint_url(url: object) -> bool:

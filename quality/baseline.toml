@@ -24,7 +24,6 @@
 "tests/support/oidc_arrangement.py" = { helpers = 1 }
 "tests/support/oidc_login_host.py" = { helpers = 2 }
 "tests/support/webauth_arrangement.py" = { helpers = 1 }
-"tests/test_config.py" = { twins = 1 }
 "tests/test_dependencies.py" = { helpers = 2 }
 "tests/test_dependencies_websocket_auth.py" = { helpers = 1 }
 "tests/test_languages.py" = { twins = 5 }

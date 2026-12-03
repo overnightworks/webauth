@@ -15,6 +15,8 @@ from ipaddress import (
 from itertools import islice
 from typing import TYPE_CHECKING, Final
 
+from webauth._setting_error import WebAuthSettingError
+
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
@@ -78,7 +80,7 @@ class TrustedProxies:
     server reports as a unix socket, whether or not it reports a client: every
     process that can open the socket may then name any client, so the flag
     belongs behind a socket only the proxy and the app can reach. It is off by
-    default and takes only a ``bool``.
+    default and takes only a ``bool``. A refusal raises a ``WebAuthSettingError``.
     """
 
     networks: tuple[_IpNetwork, ...] = ()
@@ -86,16 +88,22 @@ class TrustedProxies:
 
     def __post_init__(self) -> None:
         if not isinstance(self.unix_socket_peer, bool):
-            raise ValueError(
-                "unix_socket_peer must be True or False; it alone decides whether every "
+            raise WebAuthSettingError(
+                "unix_socket_peer",
+                "must be True or False; it alone decides whether every "
                 "process that can open the unix socket may name any client",
             )
 
     @classmethod
     def parse(cls, raw: str) -> TrustedProxies:
-        """Build from a CSV of addresses and CIDR blocks. Raises on garbage."""
-        entries = (entry.strip() for entry in raw.split(","))
-        return cls(tuple(_proxy_network(entry) for entry in entries if entry))
+        """Build from a CSV of addresses and CIDR blocks.
+
+        A refused entry raises a ``WebAuthSettingError`` naming ``raw`` and the entry's position
+        among the non-empty entries, never its text."""
+        entries = (entry for entry in (entry.strip() for entry in raw.split(",")) if entry)
+        return cls(
+            tuple(_proxy_network(entry, position) for position, entry in enumerate(entries, 1))
+        )
 
     def trusts(self, address: _IpAddress) -> bool:
         return any(address in network for network in self.networks)
@@ -105,20 +113,21 @@ class TrustedProxies:
         return address is not None and self.trusts(address)
 
 
-def _proxy_network(entry: str) -> _IpNetwork:
+def _proxy_network(entry: str, position: int) -> _IpNetwork:
     if _ZONE_SEPARATOR in entry:
-        raise ValueError(
-            f"Trusted proxy entry {entry!r} carries an interface zone: a zone is "
+        raise WebAuthSettingError(
+            "raw",
+            f"entry {position} carries an interface zone: a zone is "
             "local to one host and is ignored when an address is matched against a "
             "network, so it would widen the entry to every interface. Configure the "
-            "address or network without it.",
+            "address or network without it",
         )
     try:
         return ip_network(entry)
-    except ValueError as exc:
-        raise ValueError(
-            f"Trusted proxy entry {entry!r} is not an IP address or CIDR network: {exc}",
-        ) from exc
+    except ValueError:
+        raise WebAuthSettingError(
+            "raw", f"entry {position} is not an IP address or CIDR network"
+        ) from None
 
 
 def _canonical_address(host: str) -> _IpAddress | None:

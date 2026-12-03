@@ -27,9 +27,9 @@ from logline import StepTimer
 from webauth._export_json import export_json_of
 from webauth._installed import installed_web_auth
 from webauth._route_order import answer_ahead_of_the_routes_of_the_host
+from webauth._setting_error import WebAuthSettingError
 from webauth._worker import on_worker
 from webauth.admission import GroupPath
-from webauth.config import WebAuthSettingError
 from webauth.middleware.bearer_gate import bearer_caller
 from webauth.ports import (
     SESSION_KIND,
@@ -138,12 +138,14 @@ def install_people_routes(app: FastAPI, *, holdings: PersonHoldings) -> None:
 def _app_name_of(installed: InstalledWebAuth) -> str:
     login_group = installed.login_group
     if login_group is None:
-        raise WebAuthSettingError("oidc must be an OidcSignIn: the people routes need its groups")
+        raise WebAuthSettingError(
+            "oidc", "must be an OidcSignIn: the people routes need its groups"
+        )
     if not isinstance(login_group, GroupPath):
-        raise WebAuthSettingError("oidc.groups.login_group must be a group path /apps/<name>")
+        raise WebAuthSettingError("oidc.groups.login_group", "must be a group path /apps/<name>")
     segments = login_group.path.split("/")[1:]
     if len(segments) != 2 or segments[0] != _APPS_GROUP_SEGMENT:
-        raise WebAuthSettingError("oidc.groups.login_group must be a group path /apps/<name>")
+        raise WebAuthSettingError("oidc.groups.login_group", "must be a group path /apps/<name>")
     return segments[1]
 
 
@@ -151,8 +153,8 @@ def _require_machine_paths_that_select_both_routes(machine_paths: PathRules | No
     probes = (path.replace("{subject}", _PROBED_SUBJECT) for path in (_EXPORT_PATH, _ERASE_PATH))
     if machine_paths is None or not all(machine_paths.matches(probe) for probe in probes):
         raise WebAuthSettingError(
-            "bearer.machine_paths must select both people routes, "
-            f"the paths below {_PEOPLE_PATH_PREFIX}",
+            "bearer.machine_paths",
+            f"must select both people routes, the paths below {_PEOPLE_PATH_PREFIX}",
         )
 
 

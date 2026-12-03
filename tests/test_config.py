@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Callable
 from dataclasses import replace
 
@@ -21,6 +22,7 @@ from tests.support.webauth_arrangement import (
 from webauth.config import (
     SessionLifetime,
     WebAuthConfig,
+    WebAuthSettingError,
     web_auth_config,
 )
 from webauth.cookies import (
@@ -29,11 +31,36 @@ from webauth.cookies import (
 
 
 def test_a_secret_shorter_than_the_floor_is_refused() -> None:
-    """It signs every session cookie, so a guessable one hands out sessions."""
+    """COMPOSE-27: it signs every session cookie, so a guessable one hands out sessions."""
     short = SecretStr("s" * (MIN_SESSION_SECRET_CHARS - 1))
 
-    with pytest.raises(ValueError, match="at least 32 characters"):
+    with pytest.raises(WebAuthSettingError) as refusal:
         a_web_auth_config(session_secret=short)
+
+    assert refusal.value.field == "session_secret"
+    assert short.get_secret_value() not in str(refusal.value)
+
+
+def test_a_setting_error_reads_as_its_field_then_its_rule_and_survives_a_copy() -> None:
+    """COMPOSE-24: a validator that wraps the error reads no worse than the text alone."""
+    error = WebAuthSettingError("redirect_uri", "must be an https URL")
+
+    copied = copy.copy(error)
+
+    assert (str(copied), copied.field, copied.rule) == (
+        "redirect_uri must be an https URL",
+        "redirect_uri",
+        "must be an https URL",
+    )
+
+
+@pytest.mark.parametrize("attribute", ["field", "rule"])
+def test_a_setting_errors_field_and_rule_cannot_be_reassigned(attribute: str) -> None:
+    """COMPOSE-24: a refusal's field and rule stay what the refusal raised."""
+    error = WebAuthSettingError("redirect_uri", "must be an https URL")
+
+    with pytest.raises(AttributeError):
+        setattr(error, attribute, "changed")
 
 
 def test_a_secret_at_the_floor_is_accepted() -> None:
@@ -70,16 +97,22 @@ def test_a_configuration_built_positionally_is_refused() -> None:
 def test_a_cross_site_cookie_samesite_is_refused_at_configuration_time(
     value: str | None,
 ) -> None:
-    with pytest.raises(ValueError, match="cross-site cookie"):
+    """COMPOSE-27"""
+    with pytest.raises(WebAuthSettingError) as refusal:
         a_web_auth_config(cookie_samesite=value)
+
+    assert refusal.value.field == "cookie_samesite"
 
 
 @pytest.mark.parametrize("value", ["false", 0, None])
 def test_a_cookie_secure_that_is_not_a_bool_is_refused_at_configuration_time(
     value: object,
 ) -> None:
-    with pytest.raises(ValueError, match="cookie_secure must be True or False"):
+    """COMPOSE-27"""
+    with pytest.raises(WebAuthSettingError) as refusal:
         a_web_auth_config(cookie_secure=value)
+
+    assert refusal.value.field == "cookie_secure"
 
 
 LIFETIMES: dict[str, Callable[[object], object]] = {
@@ -100,9 +133,13 @@ def test_a_lifetime_other_than_a_positive_whole_number_of_seconds_is_refused_at_
     lifetime: str,
     seconds: object,
 ) -> None:
+    """COMPOSE-27"""
     field = lifetime.split()[-1]
-    with pytest.raises(ValueError, match=f"{field} must be a positive whole number of seconds"):
+    with pytest.raises(WebAuthSettingError) as refusal:
         LIFETIMES[lifetime](seconds)
+
+    assert refusal.value.field == field
+    assert str(seconds) not in refusal.value.rule
 
 
 @pytest.mark.parametrize("lifetime", LIFETIMES)
@@ -115,17 +152,26 @@ def test_a_cap_of_400_days_is_accepted() -> None:
 
 
 def test_a_cap_beyond_400_days_is_refused_at_construction() -> None:
-    with pytest.raises(ValueError, match="absolute_max_age_seconds must not exceed 34560000"):
+    """COMPOSE-27"""
+    with pytest.raises(WebAuthSettingError) as refusal:
         SessionLifetime(3600, 34_560_001)
+
+    assert refusal.value.field == "absolute_max_age_seconds"
 
 
 def test_a_lifetime_idling_as_long_as_its_cap_is_accepted() -> None:
     SessionLifetime(43200, 43200)
 
 
-def test_a_lifetime_idling_longer_than_its_cap_is_refused() -> None:
-    with pytest.raises(ValueError, match="idle_seconds must not exceed"):
+def test_a_lifetime_idling_longer_than_its_cap_is_refused_naming_the_dependent_value() -> None:
+    """COMPOSE-25, COMPOSE-27: `field` is the idle time and `rule` names the cap."""
+    with pytest.raises(WebAuthSettingError) as refusal:
         SessionLifetime(3600, 1800)
+
+    assert (refusal.value.field, "absolute_max_age_seconds" in refusal.value.rule) == (
+        "idle_seconds",
+        True,
+    )
 
 
 def test_an_ipv6_budget_prefix_is_refused_at_construction() -> None:
@@ -203,16 +249,18 @@ def test_the_configuration_cannot_be_changed_after_it_is_installed() -> None:
 
 
 def test_an_empty_host_list_is_refused_naming_the_field_and_the_localhost_hint() -> None:
-    with pytest.raises(ValueError) as refusal:
+    """COMPOSE-27"""
+    with pytest.raises(WebAuthSettingError) as refusal:
         a_web_auth_config(allowed_hosts_exact=frozenset())
 
-    message = str(refusal.value)
-    assert "allowed_hosts_exact" in message
-    assert 'allowed_hosts_exact={"localhost", "127.0.0.1"}' in message
+    assert refusal.value.field == "allowed_hosts_exact"
+    assert "localhost" in refusal.value.rule
 
 
 def test_a_single_string_for_the_host_list_is_refused_naming_the_field() -> None:
-    with pytest.raises(ValueError) as refusal:
-        a_web_auth_config(allowed_hosts_exact="notes.example")
+    """COMPOSE-27"""
+    with pytest.raises(WebAuthSettingError) as refusal:
+        a_web_auth_config(allowed_hosts_exact="app.test")
 
-    assert "allowed_hosts_exact" in str(refusal.value)
+    assert refusal.value.field == "allowed_hosts_exact"
+    assert "app.test" not in str(refusal.value)

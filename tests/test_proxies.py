@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import traceback
 from typing import Literal, SupportsIndex
 
 import pytest
@@ -17,6 +18,7 @@ from tests.support.unix_socket_peer_arrangement import (
     recorded_by_the_writer,
 )
 from webauth import proxies
+from webauth.config import WebAuthSettingError
 from webauth.proxies import TrustedProxies
 from webauth.proxies._trust import budget_address, client_behind_trusted_peer
 
@@ -45,17 +47,24 @@ def test_trusted_proxies_membership(configured: str, peer: str, trusted: bool) -
     assert (peer in TrustedProxies.parse(configured)) is trusted
 
 
-@pytest.mark.parametrize("entry", ["not-an-ip", "10.0.0.0/33", "10.0.0.1/24"])
-def test_parsing_rejects_an_entry_that_is_not_a_network(entry: str) -> None:
-    with pytest.raises(ValueError, match="not an IP address or CIDR network"):
-        TrustedProxies.parse(entry)
-
-
-def test_parsing_rejects_a_zone_scoped_entry() -> None:
-    """A zone is local to one host and vanishes when an address is matched
+@pytest.mark.parametrize(
+    "entry",
+    [
+        pytest.param("not-an-ip", id="not-an-address"),
+        pytest.param("10.0.0.0/33", id="prefix-too-long"),
+        pytest.param("10.0.0.1/24", id="host-bits-set"),
+        pytest.param("fe80::1%eth0", id="zone-scoped"),
+    ],
+)
+def test_parsing_names_the_refused_entry_by_its_position_never_its_text(entry: str) -> None:
+    """PROXY-11: a zone is local to one host and vanishes when an address is matched
     against a network, so the entry would silently widen to every interface."""
-    with pytest.raises(ValueError, match="zone"):
-        TrustedProxies.parse("fe80::1%eth0")
+    with pytest.raises(WebAuthSettingError) as refusal:
+        TrustedProxies.parse(f"10.0.0.1, ,{entry}")
+
+    assert refusal.value.field == "raw"
+    assert "entry 2 " in refusal.value.rule
+    assert entry not in "".join(traceback.format_exception(refusal.value))
 
 
 # -- client_behind_trusted_peer ----------------------------------------------
@@ -651,9 +660,11 @@ def test_forwarded_addresses_behind_a_unix_socket_hold_budgets_of_their_own(
 
 @pytest.mark.parametrize("flag", [1, "yes", None])
 def test_a_flag_that_is_not_a_bool_is_refused_naming_it(flag: object) -> None:
-    """PROXY-10: a wrong type would pass silently, so construction refuses it."""
-    with pytest.raises(ValueError, match="unix_socket_peer"):
+    """PROXY-10, COMPOSE-27: a wrong type would pass silently, so construction refuses it."""
+    with pytest.raises(WebAuthSettingError) as refusal:
         TrustedProxies(unix_socket_peer=flag)  # type: ignore[arg-type]
+
+    assert refusal.value.field == "unix_socket_peer"
 
 
 def test_the_flag_is_keyword_only() -> None:
