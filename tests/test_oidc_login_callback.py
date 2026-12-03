@@ -60,9 +60,9 @@ from tests.support.webauth_arrangement import (
 )
 from webauth.cookies import PendingLogin
 from webauth.cookies._signed import (
-    _pending_login_cookie_prefix,
-    _sign_pending_login,
-    _verify_pending_login,
+    pending_login_cookie_prefix,
+    sign_pending_login,
+    verify_pending_login,
 )
 from webauth.oidc import (
     PENDING_LOGIN_MAX_AGE_SECONDS,
@@ -507,9 +507,9 @@ def test_a_return_path_signed_by_another_build_is_judged_again_at_the_callback(
     host = an_oidc_host()
     query = host.sign_in_at_issuer()
     name = host.pending_cookie_name(query)
-    pending = _verify_pending_login(host.client.cookies[name], host.config.signing_key)
+    pending = verify_pending_login(host.client.cookies[name], host.config.signing_key)
     assert pending is not None
-    resigned = _sign_pending_login(
+    resigned = sign_pending_login(
         replace(pending, return_to=signed),
         host.config.signing_key,
     )
@@ -592,7 +592,7 @@ def _forged(host: OidcHost, query: str, issued_at: int, *, secret: bytes | None 
         code_verifier=secrets.token_urlsafe(32),
         issued_at=issued_at,
     )
-    value = _sign_pending_login(pending, secret or host.config.signing_key)
+    value = sign_pending_login(pending, secret or host.config.signing_key)
     return f"{host.pending_cookie_name(query)}={value}"
 
 
@@ -748,7 +748,7 @@ def test_starts_beyond_the_cap_evict_the_oldest_pending_cookie_and_keep_the_sess
 
 
 def _a_forged_pending_cookie(host: OidcHost) -> str:
-    name = f"{_pending_login_cookie_prefix(secure=True)}{'f' * 16}"
+    name = f"{pending_login_cookie_prefix(secure=True)}{'f' * 16}"
     host.client.cookies.set(name, "v2.forged", domain="testserver.local", path="/")
     return name
 
@@ -784,7 +784,7 @@ def test_a_start_at_the_cap_evicts_an_unranked_pending_cookie_before_any_genuine
 def test_a_start_at_the_cap_leaves_a_prefixed_cookie_of_another_shape_alone() -> None:
     host = an_oidc_host()
     genuine = {host.pending_cookie_name(host.sign_in_at_issuer()) for _ in range(4)}
-    stranger = f"{_pending_login_cookie_prefix(secure=True)}a@b"
+    stranger = f"{pending_login_cookie_prefix(secure=True)}a@b"
     host.client.cookies.set(stranger, "x", domain="testserver.local", path="/")
 
     response = host.client.get("/login/oidc")

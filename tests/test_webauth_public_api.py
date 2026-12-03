@@ -120,6 +120,34 @@ def _bound_names(target: ast.expr) -> Iterator[str]:
             yield from _bound_names(value)
 
 
+def _defined_value_names(statement: ast.TypeAlias | ast.Assign | ast.AnnAssign) -> Iterator[str]:
+    if isinstance(statement, ast.TypeAlias):
+        yield statement.name.id
+        return
+    targets = statement.targets if isinstance(statement, ast.Assign) else [statement.target]
+    for target in targets:
+        yield from _bound_names(target)
+
+
+def _record_guarded_imports(
+    guard: ast.If, imported: dict[str, str], redundant: dict[str, int]
+) -> list[int]:
+    unreadable_lines: list[int] = []
+    for inner in guard.body:
+        if isinstance(inner, ast.Import | ast.ImportFrom):
+            _record_import(inner, imported, redundant)
+        else:
+            unreadable_lines.append(inner.lineno)
+    return unreadable_lines
+
+
+def _record_import(
+    statement: ast.Import | ast.ImportFrom, imported: dict[str, str], redundant: dict[str, int]
+) -> None:
+    imported.update(_imported_names(statement))
+    redundant.update(_redundant_reexports(statement))
+
+
 @dataclass(frozen=True)
 class ModuleSurface:
     declares_all: bool
@@ -158,29 +186,14 @@ def _surface_of_source(source: str) -> ModuleSurface:
                 public = {ast.literal_eval(element): element.lineno for element in elements}
             continue
         match statement:
-            case ast.FunctionDef(name=name) | ast.AsyncFunctionDef(name=name):
-                callables[name] = statement.lineno
-            case ast.ClassDef(name=name):
-                callables[name] = statement.lineno
-            case ast.TypeAlias():
-                values[statement.name.id] = statement.lineno
-            case ast.Assign() | ast.AnnAssign():
-                assigned = (
-                    statement.targets if isinstance(statement, ast.Assign) else [statement.target]
-                )
-                for target in assigned:
-                    for name in _bound_names(target):
-                        values[name] = statement.lineno
+            case ast.FunctionDef() | ast.AsyncFunctionDef() | ast.ClassDef():
+                callables[statement.name] = statement.lineno
+            case ast.TypeAlias() | ast.Assign() | ast.AnnAssign():
+                values.update(dict.fromkeys(_defined_value_names(statement), statement.lineno))
             case ast.Import() | ast.ImportFrom():
-                imported.update(_imported_names(statement))
-                redundant.update(_redundant_reexports(statement))
+                _record_import(statement, imported, redundant)
             case ast.If() if _is_type_checking_guard(statement):
-                for inner in statement.body:
-                    if isinstance(inner, ast.Import | ast.ImportFrom):
-                        imported.update(_imported_names(inner))
-                        redundant.update(_redundant_reexports(inner))
-                    else:
-                        unreadable_lines.append(inner.lineno)
+                unreadable_lines.extend(_record_guarded_imports(statement, imported, redundant))
             case ast.Expr():
                 pass
             case _:
@@ -376,23 +389,23 @@ def test_only_imports_are_readable_inside_a_type_checking_guard(inner: str) -> N
     [
         (
             {
-                "webauth.front": "from webauth._leaf import Thing\n__all__ = ['Thing']\n",
-                "webauth._leaf": "class Thing: ...\n__all__ = ['Thing']\n",
+                "front": "from _leaf import Thing\n__all__ = ['Thing']\n",
+                "_leaf": "class Thing: ...\n__all__ = ['Thing']\n",
             },
             True,
         ),
         (
             {
-                "webauth.front": "from webauth.sibling import Thing\n__all__ = ['Thing']\n",
-                "webauth.sibling": "class Thing: ...\n__all__ = ['Thing']\n",
+                "front": "from sibling import Thing\n__all__ = ['Thing']\n",
+                "sibling": "class Thing: ...\n__all__ = ['Thing']\n",
             },
             False,
         ),
         (
             {
-                "webauth.front": "from webauth._leaf import Thing\n__all__ = ['Thing']\n",
-                "webauth.second": "from webauth._leaf import Thing\n__all__ = ['Thing']\n",
-                "webauth._leaf": "class Thing: ...\n__all__ = ['Thing']\n",
+                "front": "from _leaf import Thing\n__all__ = ['Thing']\n",
+                "second": "from _leaf import Thing\n__all__ = ['Thing']\n",
+                "_leaf": "class Thing: ...\n__all__ = ['Thing']\n",
             },
             False,
         ),
@@ -408,9 +421,7 @@ def test_the_guard_accepts_one_public_forward_of_a_private_definition(
 ) -> None:
     surfaces = {name: _surface_of_source(source) for name, source in sources.items()}
 
-    assert (
-        _is_defined_or_forwarded_from_own_submodule("webauth.front", "Thing", surfaces) is forwarded
-    )
+    assert _is_defined_or_forwarded_from_own_submodule("front", "Thing", surfaces) is forwarded
 
 
 def test_a_module_without_all_is_reported_as_declaring_none() -> None:
@@ -497,6 +508,19 @@ def _name_taken_by_chain(
     return []
 
 
+def _names_taken_by_import_from(
+    path: Path, node: ast.ImportFrom, module_aliases: dict[str, str]
+) -> list[NameTaken]:
+    taken: list[NameTaken] = []
+    for alias in node.names:
+        dotted = f"{node.module}.{alias.name}"
+        if _module_file(dotted):
+            module_aliases[alias.asname or alias.name] = dotted
+        else:
+            taken.append(NameTaken(path, alias.lineno, str(node.module), alias.name))
+    return taken
+
+
 def _names_taken_from_webauth(path: Path) -> list[NameTaken]:
     module_aliases: dict[str, str] = {}
     taken: list[NameTaken] = []
@@ -504,12 +528,7 @@ def _names_taken_from_webauth(path: Path) -> list[NameTaken]:
     inner_links: set[int] = set()
     for node in ast.walk(ast.parse(path.read_text())):
         if isinstance(node, ast.ImportFrom) and not node.level and _is_webauth_module(node.module):
-            for alias in node.names:
-                dotted = f"{node.module}.{alias.name}"
-                if _module_file(dotted):
-                    module_aliases[alias.asname or alias.name] = dotted
-                else:
-                    taken.append(NameTaken(path, alias.lineno, str(node.module), alias.name))
+            taken.extend(_names_taken_by_import_from(path, node, module_aliases))
         elif isinstance(node, ast.Import):
             for alias in (a for a in node.names if _is_webauth_module(a.name)):
                 name, module = _bound_module(alias)
@@ -590,7 +609,7 @@ def test_the_test_distribution_takes_only_public_names(module: Path) -> None:
     ids=[
         "a name from a private module path",
         "a name reached through a module alias of a private module",
-        "an annotation-only private name",
+        "an annotation-only name outside `__all__`",
         "a private module reached through import webauth",
         "a public name",
     ],

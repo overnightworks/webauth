@@ -57,8 +57,8 @@ from webauth.single_process_stores import (
     SingleProcessSessionStore,
     SingleProcessSignInTransaction,
     SingleProcessStores,
-    _Tables,
 )
+from webauth.single_process_stores._stores import Tables
 from webauth.web_auth import SignInPages
 
 START = datetime(2026, 1, 1, tzinfo=UTC)
@@ -483,7 +483,7 @@ class TestSignInTransaction:
         self, stores: SingleProcessStores, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """MEMSTORE-13: an entry whose snapshot fails does not keep the guard."""
-        failing(_Tables, "snapshot", monkeypatch)
+        failing(Tables, "snapshot", monkeypatch)
         with pytest.raises(StoreDown), stores.transaction():
             pass
         monkeypatch.undo()

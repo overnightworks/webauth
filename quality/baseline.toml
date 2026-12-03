@@ -1,9 +1,5 @@
 # Measured by `quality check --fix`. Entries only ever go down.
 
-[ccn."tests/test_webauth_public_api.py"]
-"_names_taken_from_webauth" = 16
-"_surface_of_source" = 20
-
 [clones]
 
 [spec_citations]

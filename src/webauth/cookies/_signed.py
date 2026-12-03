@@ -94,22 +94,22 @@ def cookie_name(plain_name: str, *, secure: bool) -> str:
 DEFAULT_SESSION_COOKIE_NAME: Final = cookie_name(PLAIN_SESSION_COOKIE_NAME, secure=True)
 
 
-def _pending_login_cookie_prefix(*, secure: bool) -> str:
+def pending_login_cookie_prefix(*, secure: bool) -> str:
     """The part every pending-login cookie's name starts with."""
     return f"{cookie_name(_PLAIN_PENDING_LOGIN_COOKIE_NAME, secure=secure)}_"
 
 
-def _pending_login_cookie_name(state: str, *, secure: bool) -> str:
+def pending_login_cookie_name(state: str, *, secure: bool) -> str:
     """The name of the cookie that carries the pending login of ``state``."""
     state_digest = hashlib.sha256(state.encode()).hexdigest()[:_STATE_DIGEST_HEX_CHARS]
-    return f"{_pending_login_cookie_prefix(secure=secure)}{state_digest}"
+    return f"{pending_login_cookie_prefix(secure=secure)}{state_digest}"
 
 
-def _is_pending_login_cookie_name(name: str, *, secure: bool) -> bool:
-    """Whether ``name`` has the shape ``_pending_login_cookie_name`` gives every
+def is_pending_login_cookie_name(name: str, *, secure: bool) -> bool:
+    """Whether ``name`` has the shape ``pending_login_cookie_name`` gives every
     pending-login cookie, so webauth may clear it; a name of any other shape
     was not set by webauth, and may not even be a legal cookie name."""
-    prefix = _pending_login_cookie_prefix(secure=secure)
+    prefix = pending_login_cookie_prefix(secure=secure)
     if not name.startswith(prefix):
         return False
     return _STATE_DIGEST.fullmatch(name.removeprefix(prefix)) is not None
@@ -246,8 +246,8 @@ def _issue_pending_login_cookie(
 ) -> None:
     """Hand the browser the signed pending login, in a cookie named for its state."""
     response.set_cookie(
-        _pending_login_cookie_name(pending.state, secure=config.cookie_secure),
-        _sign_pending_login(pending, config.signing_key),
+        pending_login_cookie_name(pending.state, secure=config.cookie_secure),
+        sign_pending_login(pending, config.signing_key),
         max_age=max_age_seconds,
         **_cookie_attributes(config, _PENDING_LOGIN_SAMESITE),
     )
@@ -282,12 +282,12 @@ def take_pending_login(
     """The pending login of ``state`` the browser carried back, or ``None`` when
     its cookie is missing, repeated or does not verify; its cookie is cleared
     either way, so it works once."""
-    pending_login_name = _pending_login_cookie_name(state, secure=config.cookie_secure)
+    pending_login_name = pending_login_cookie_name(state, secure=config.cookie_secure)
     _clear_pending_login_cookie(response, pending_login_name, config)
     values = cookie_values(request, pending_login_name)
     if len(values) != 1:
         return None
-    return _verify_pending_login(values[0], config.signing_key)
+    return verify_pending_login(values[0], config.signing_key)
 
 
 def _pending_login_cookies_to_evict(request: Request, config: WebAuthConfig) -> list[str]:
@@ -295,7 +295,7 @@ def _pending_login_cookies_to_evict(request: Request, config: WebAuthConfig) -> 
     ``_MAX_PENDING_LOGINS``, oldest first."""
     issued_at_by_name: dict[str, int] = {}
     for name, value in _cookie_pairs(request):
-        if _is_pending_login_cookie_name(name, secure=config.cookie_secure):
+        if is_pending_login_cookie_name(name, secure=config.cookie_secure):
             issued_at_by_name[name] = (
                 _UNRANKED if name in issued_at_by_name else _issued_at(value, config)
             )
@@ -304,11 +304,11 @@ def _pending_login_cookies_to_evict(request: Request, config: WebAuthConfig) -> 
 
 
 def _issued_at(cookie_value: str, config: WebAuthConfig) -> int:
-    pending = _verify_pending_login(cookie_value, config.signing_key)
+    pending = verify_pending_login(cookie_value, config.signing_key)
     return _UNRANKED if pending is None else pending.issued_at
 
 
-def _sign_pending_login(pending: PendingLogin, secret: bytes) -> str:
+def sign_pending_login(pending: PendingLogin, secret: bytes) -> str:
     """Return the signed cookie value that carries ``pending``.
 
     Raises ``ValueError`` for a pending login ``webauth.oidc`` cannot have
@@ -329,7 +329,7 @@ def _sign_pending_login(pending: PendingLogin, secret: bytes) -> str:
     return f"{payload}.{_pending_login_signature(payload, secret)}"
 
 
-def _verify_pending_login(cookie_value: str, secret: bytes) -> PendingLogin | None:
+def verify_pending_login(cookie_value: str, secret: bytes) -> PendingLogin | None:
     """The pending login a cookie value carries, or ``None`` when it is
     oversized, of another shape or version, or not signed under ``secret``."""
     if len(cookie_value) > _MAX_PENDING_LOGIN_COOKIE_CHARS:

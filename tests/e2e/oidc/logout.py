@@ -57,7 +57,7 @@ from realm import (
 )
 
 from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME, CookieSameSite
-from webauth.cookies._signed import _is_pending_login_cookie_name, _pending_login_cookie_prefix
+from webauth.cookies._signed import is_pending_login_cookie_name, pending_login_cookie_prefix
 
 CALLBACK_WAIT_SECONDS = 15
 CALLBACK_POLL_SECONDS = 0.2
@@ -302,8 +302,8 @@ def cookie_names(request: Request) -> list[str]:
 def recorded_cookie_name(name: str) -> str:
     """A pending-login cookie's name ends in a digest of the login's state;
     the table keeps the shape only."""
-    if _is_pending_login_cookie_name(name, secure=True):
-        return f"{_pending_login_cookie_prefix(secure=True)}*"
+    if is_pending_login_cookie_name(name, secure=True):
+        return f"{pending_login_cookie_prefix(secure=True)}*"
     return name
 
 
@@ -326,7 +326,7 @@ def session_cookie_after_redirect(
         callback = next(r for r in requests if r.url.startswith(f"{origin}{CALLBACK_PATH}"))
         landing = next(r for r in requests if r.redirected_from is callback)
         assert any(
-            _is_pending_login_cookie_name(name, secure=True) for name in cookie_names(callback)
+            is_pending_login_cookie_name(name, secure=True) for name in cookie_names(callback)
         ), "the callback carried no pending-login cookie; request cookies are not measured"
         names = [recorded_cookie_name(name) for name in cookie_names(landing)]
         site = raw_header(landing, "sec-fetch-site")
