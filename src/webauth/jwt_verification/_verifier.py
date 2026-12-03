@@ -19,10 +19,9 @@ from webauth._validation import (
     is_utf8,
     is_whole_number,
     json_object,
-    require_non_negative_whole_number,
 )
-from webauth.https_client import KeySetFetchError, is_https_url
-from webauth.https_client._client import MAX_KEY_SET_BYTES
+from webauth.https_client import KeySetFetchError
+from webauth.https_client._client import MAX_KEY_SET_BYTES, https_url_rule
 
 if TYPE_CHECKING:
     from webauth.ports import WallClock
@@ -157,17 +156,6 @@ class JwtVerifier:
         monotonic_clock: MonotonicClock,
         refresh_wait_seconds: float,
     ) -> None:
-        if not isinstance(issuer, str) or not issuer:
-            raise ValueError("the issuer must be one non-empty string")
-        if (
-            isinstance(audiences, str)
-            or not audiences
-            or not all(isinstance(each, str) and each for each in audiences)
-        ):
-            raise ValueError("the accepted audiences must be one or more non-empty strings")
-        if (url_rule := key_set_url_rule(jwks_url)) is not None:
-            raise ValueError(f"the key set URL {url_rule}")
-        require_non_negative_whole_number("leeway_seconds", leeway_seconds, unit="seconds")
         self._issuer = issuer
         self._audiences = sorted(audiences)
         self._jwks_url = jwks_url
@@ -342,16 +330,6 @@ class JwtVerifier:
                 self._last_refresh_failed = False
         finally:
             self._refresh_lock.release()
-
-
-def key_set_url_rule(url: object) -> str | None:
-    """The rule a key set URL breaks unless it is an https URL, or `None`."""
-    if is_https_url(url):
-        return None
-    return (
-        "must be an https URL naming a host, a valid port if any,"
-        " and no control character, space or credentials"
-    )
 
 
 def _library_checks() -> Options:
@@ -536,3 +514,8 @@ def _public_signing_key(jwk: Mapping[str, object]) -> tuple[str | None, RSAPubli
 
 def _base64url_unsigned(value: str) -> int:
     return int.from_bytes(_base64url_decode(value), byteorder="big")
+
+
+def key_set_url_rule(url: object) -> str | None:
+    """The rule a key set URL breaks, or `None`: it is an https URL."""
+    return https_url_rule(url)
