@@ -15,8 +15,10 @@ from tests.support.store_contract_arrangement import (
     FailsOnExit,
     FailsToBuild,
     FailsToEnter,
+    ForgetsAKindChange,
     ReturnsAnotherAccountsKind,
     ReturnsAnotherAccountsRole,
+    ReturnsTheOldRole,
     a_correct_single_process_adapter,
     a_file_locked_adapter,
     a_session_adapter_that_changes_the_row_before_refusing,
@@ -95,15 +97,33 @@ def test_a_refused_create_that_changed_any_field_of_the_row_fails_the_check() ->
 @pytest.mark.parametrize(
     ("check_name", "accounts_class"),
     [
-        ("set_role_returns_and_keeps_the_change", ReturnsAnotherAccountsRole),
-        ("set_kind_returns_and_keeps_the_change", ReturnsAnotherAccountsKind),
+        pytest.param(
+            "set_role_returns_and_keeps_the_change",
+            ReturnsAnotherAccountsRole,
+            id="set_role_returns_another_accounts_record",
+        ),
+        pytest.param(
+            "set_kind_returns_and_keeps_the_change",
+            ReturnsAnotherAccountsKind,
+            id="set_kind_returns_another_accounts_record",
+        ),
+        pytest.param(
+            "set_role_returns_and_keeps_the_change",
+            ReturnsTheOldRole,
+            id="set_role_returns_the_old_role",
+        ),
+        pytest.param(
+            "set_kind_returns_and_keeps_the_change",
+            ForgetsAKindChange,
+            id="set_kind_returns_the_new_kind_but_stores_the_old",
+        ),
     ],
-    ids=["set_role", "set_kind"],
 )
-def test_a_change_that_returns_another_accounts_record_fails_the_check(
+def test_a_change_that_returns_or_keeps_the_wrong_record_fails_the_check(
     check_name: str, accounts_class: Callable[[], SingleProcessAccountStore]
 ) -> None:
-    """STORECHECK-12: the record a change returns carries the same id."""
+    """STORECHECK-12: a change returns the same account with the asked role or kind, and a
+    following get sees it."""
     (check,) = (c for c in IN_PROCESS_CHECKS if c.name == check_name)
     adapter = with_accounts(accounts_class)()
 

@@ -300,6 +300,18 @@ class ReturnsTheOldKind(SingleProcessAccountStore):
         return replace(super().set_kind(user_id, kind), kind=AccountKind.PERSON)
 
 
+class ForgetsAKindChange(SingleProcessAccountStore):
+    def set_kind(self, user_id: str, kind: AccountKind) -> StoredAccount:
+        current = super().set_kind(user_id, kind)
+        super().set_kind(user_id, AccountKind.PERSON)
+        return current
+
+
+class ReturnsTheOldRole(SingleProcessAccountStore):
+    def set_role(self, user_id: str, role: str) -> StoredAccount:
+        return replace(super().set_role(user_id, role), role="user")
+
+
 class ReturnsAnotherAccountsRole(SingleProcessAccountStore):
     def set_role(self, user_id: str, role: str) -> StoredAccount:
         return replace(super().set_role(user_id, role), id=f"other-{user_id}")
