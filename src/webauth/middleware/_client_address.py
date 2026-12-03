@@ -8,7 +8,7 @@ from logline import RequestLineMiddleware, set_client_ip
 from starlette.middleware import Middleware
 from starlette.requests import HTTPConnection
 
-from webauth.middleware.security_headers import _answer_under_policy
+from webauth.middleware._security_headers import answer_under_policy
 from webauth.proxies._trust import client_is_recorded, no_client_recorded, record_client
 
 if TYPE_CHECKING:
@@ -73,7 +73,7 @@ class FrontRequiredMiddleware:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] in _CLIENT_SCOPES and not client_is_recorded(HTTPConnection(scope)):
             if scope["type"] == "http":
-                await _answer_under_policy(
+                await answer_under_policy(
                     _raise_no_client_recorded, self._policy, scope, receive, send
                 )
             raise no_client_recorded()

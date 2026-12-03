@@ -59,7 +59,7 @@ from webauth.middleware import (
     bearer_caller,
     resource_person,
 )
-from webauth.middleware.bearer_gate import _BearerGateMiddleware
+from webauth.middleware._bearer_gate import BearerGateMiddleware
 from webauth.policies import AuthorizedParties, CsrfPolicy, PathRules, PublicRule
 from webauth.ports import AuthenticatedUser, BearerCaller
 
@@ -743,5 +743,5 @@ def answering_a_runtime_error_with_418(app: BearerApp) -> None:
 
 def between_the_bearer_gate_and_csrf(app: BearerApp, rewriting: Middleware) -> None:
     stack = app.auth.app.user_middleware
-    gate = next(at for at, entry in enumerate(stack) if entry.cls is _BearerGateMiddleware)
+    gate = next(at for at, entry in enumerate(stack) if entry.cls is BearerGateMiddleware)
     stack.insert(gate + 1, rewriting)

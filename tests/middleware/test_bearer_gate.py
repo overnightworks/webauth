@@ -59,7 +59,7 @@ from webauth.middleware import BearerGate, MachinePaths, PersonPaths, ProtectedR
 from webauth.policies import PathRules, PathShape, PublicRule
 
 HEALTH_PATH = "/health"
-GATE_LOGGER = "webauth.middleware.bearer_gate"
+GATE_LOGGER = "webauth.middleware._bearer_gate"
 
 
 @dataclass(frozen=True)

@@ -24,9 +24,9 @@ from webauth._validation import require_positive_whole_number
 from webauth.admission import NoAdmins
 from webauth.config import WebAuthSettingError, _install_web_auth, _InstalledWebAuth
 from webauth.https_client import fetch_key_set_over_https
-from webauth.middleware import _stack
+from webauth.middleware import _bearer_gate, _stack
 from webauth.middleware._client_address import front_entries
-from webauth.middleware.bearer_gate import BearerGate, _install_resource_metadata
+from webauth.middleware.bearer_gate import BearerGate
 from webauth.oidc import OidcRelyingParty
 from webauth.oidc_transport import post_token_request_over_https
 from webauth.proxies import TrustedProxies
@@ -393,7 +393,7 @@ class WebAuth:
             ui_language=oidc.pages.ui_language,
         )
         if bearer is not None and bearer.resource is not None:
-            _install_resource_metadata(app, bearer.resource, issuer=oidc.client.issuer)
+            _bearer_gate.install_resource_metadata(app, bearer.resource, issuer=oidc.client.issuer)
         answer_ahead_of_the_routes_of_the_host(app, routes_of_the_host)
 
     def _require_a_bearer_that_fits(self, bearer: BearerGate | None) -> None:

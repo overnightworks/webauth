@@ -32,7 +32,7 @@ from tests.support.webauth_arrangement import (
     no_receive,
     starts,
 )
-from webauth.middleware.security_headers import _SecurityHeadersMiddleware
+from webauth.middleware._security_headers import SecurityHeadersMiddleware
 from webauth.policies import (
     CacheControlRule,
     CspDirective,
@@ -74,7 +74,7 @@ def an_app(
 
 def an_app_without_a_configuration() -> FastAPI:
     app = FastAPI()
-    app.add_middleware(_SecurityHeadersMiddleware, policy=POLICY)
+    app.add_middleware(SecurityHeadersMiddleware, policy=POLICY)
     add_the_client_address_writer(app)
     return app
 
@@ -260,7 +260,7 @@ async def test_a_start_without_headers_gains_them_and_keeps_its_other_fields() -
         await send({"type": "http.response.trailers", "headers": [(b"x-trailer", b"1")]})
 
     sent, raised = await drive(
-        _SecurityHeadersMiddleware(bare_app, POLICY),
+        SecurityHeadersMiddleware(bare_app, POLICY),
         an_http_scope(app),
     )
 
@@ -289,7 +289,7 @@ async def test_a_downstream_send_that_fails_on_the_start_is_tried_once_and_propa
         attempts.append(message)
         raise failure
 
-    middleware = _SecurityHeadersMiddleware(responding_app, POLICY)
+    middleware = SecurityHeadersMiddleware(responding_app, POLICY)
     scope = an_http_scope(app)
 
     with pytest.raises(ConnectionResetError) as raised:
@@ -315,7 +315,7 @@ async def test_a_500_that_cannot_be_sent_still_raises_the_route_exception_with_a
         if message["type"] == failing_message_type:
             raise send_failure
 
-    middleware = _SecurityHeadersMiddleware(failing_app, POLICY)
+    middleware = SecurityHeadersMiddleware(failing_app, POLICY)
     scope = an_http_scope(app)
 
     with pytest.raises(RouteFailure) as raised:
@@ -360,7 +360,7 @@ async def test_a_websocket_passes_through_without_a_response() -> None:
         raise AssertionError("the middleware sent on a websocket")
 
     scope: Scope = {"type": "websocket", "path": "/ws", "headers": []}
-    middleware = _SecurityHeadersMiddleware(websocket_app, POLICY)
+    middleware = SecurityHeadersMiddleware(websocket_app, POLICY)
 
     await middleware(scope, no_receive, no_send)
 

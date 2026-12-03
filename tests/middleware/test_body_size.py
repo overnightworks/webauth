@@ -30,7 +30,7 @@ from webauth import WebAuthError
 from webauth.middleware import (
     RequestBodyTooLarge,
 )
-from webauth.middleware.body_size import _BodySizeLimitMiddleware
+from webauth.middleware._body_size import BodySizeLimitMiddleware
 from webauth.policies import (
     BodySizePolicy,
     RateLimitBudget,
@@ -315,7 +315,7 @@ async def test_a_scope_that_is_not_http_reaches_the_app_untouched(scope_type: st
         received_scopes.append(scope)
 
     scope: Scope = {"type": scope_type}
-    middleware = _BodySizeLimitMiddleware(recording_app, BodySizePolicy(default_max_bytes=LIMIT))
+    middleware = BodySizeLimitMiddleware(recording_app, BodySizePolicy(default_max_bytes=LIMIT))
 
     _, raised = await drive(middleware, scope)
 

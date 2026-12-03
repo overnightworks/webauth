@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING
 
 from starlette.middleware import Middleware
 
+from webauth.middleware._bearer_gate import BearerGateMiddleware
+from webauth.middleware._body_size import BodySizeLimitMiddleware
 from webauth.middleware._client_address import (
     FrontRequiredMiddleware,
     front_entries,
@@ -15,11 +17,11 @@ from webauth.middleware._client_address import (
 from webauth.middleware._csrf import CsrfOriginMiddleware
 from webauth.middleware._path_refusal import PathRefusalMiddleware
 from webauth.middleware._rate_limit import IpRateLimitMiddleware
+from webauth.middleware._security_headers import SecurityHeadersMiddleware
+from webauth.middleware._session_gate import SessionGateMiddleware
 from webauth.middleware._store_outage import StoreOutageMiddleware
-from webauth.middleware.bearer_gate import BearerGate, _BearerGateMiddleware
-from webauth.middleware.body_size import _BodySizeLimitMiddleware
-from webauth.middleware.security_headers import _SecurityHeadersMiddleware
-from webauth.middleware.session_gate import SessionGate, _SessionGateMiddleware
+from webauth.middleware.bearer_gate import BearerGate
+from webauth.middleware.session_gate import SessionGate
 from webauth.policies import (
     _NO_STORE,
     BodySizePolicy,
@@ -181,16 +183,16 @@ def _library_middleware(
             bearer_gate=oidc.bearer_gate,
         )
     entries = [
-        Middleware(_SecurityHeadersMiddleware, policy=security_headers),
+        Middleware(SecurityHeadersMiddleware, policy=security_headers),
         Middleware(PathRefusalMiddleware),
-        Middleware(_BodySizeLimitMiddleware, policy=body_size),
+        Middleware(BodySizeLimitMiddleware, policy=body_size),
         Middleware(IpRateLimitMiddleware, policy=rate_limit),
         Middleware(StoreOutageMiddleware),
     ]
     if oidc is not None and oidc.bearer_gate is not None:
         entries.append(
             Middleware(
-                _BearerGateMiddleware,
+                BearerGateMiddleware,
                 policy=oidc.bearer_gate,
                 relying_party=oidc.relying_party,
                 admission=oidc.admission,
@@ -201,7 +203,7 @@ def _library_middleware(
     if session_gate is not None:
         entries.append(
             Middleware(
-                _SessionGateMiddleware,
+                SessionGateMiddleware,
                 policy=session_gate,
                 session_transaction=binding.sessions,
             )
@@ -212,7 +214,7 @@ def _library_middleware(
 def _refuse_an_app_that_has_a_stack(app: Starlette) -> None:
     """Every stack this module installs begins with security headers, so a second handle on the
     same app, which the one install of each handle cannot see, finds the first one's."""
-    if any(entry.cls is _SecurityHeadersMiddleware for entry in app.user_middleware):
+    if any(entry.cls is SecurityHeadersMiddleware for entry in app.user_middleware):
         raise RuntimeError(
             "The app already carries the stack of another WebAuth; install one WebAuth "
             "on each app.",
