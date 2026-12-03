@@ -565,7 +565,8 @@ _VALID_PATHS = {
 def test_a_path_that_is_not_an_absolute_distinct_path_of_this_app_is_refused_at_construction(
     override: dict[str, str],
 ) -> None:
-    """SIGNIN-42, COMPOSE-31, COMPOSE-33: the later of two equal paths is named."""
+    """SIGNIN-42, COMPOSE-31, COMPOSE-33: a path that is relative, has a dot segment, a query or a
+    fragment, or equals another is refused naming the faulty path, the later of two equal ones."""
     ((field, path),) = override.items()
 
     assert_refused_naming(

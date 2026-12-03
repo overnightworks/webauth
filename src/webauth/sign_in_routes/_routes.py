@@ -18,11 +18,10 @@ from webauth._outage import session_store_unavailable_answer
 from webauth._paths import same_app_path
 from webauth._setting_error import WebAuthSettingError
 from webauth._sign_in_paths import SignInPaths
-from webauth._validation import LANGUAGE_TAG_RULE
 from webauth.admission import AdmissionConfig, AdmissionRefusal
 from webauth.config import WebAuthConfig, web_auth_config
 from webauth.cookies._signed import take_pending_login
-from webauth.languages import is_language_tag
+from webauth.languages import _LANGUAGE_TAG_RULE, is_language_tag
 from webauth.oidc import OidcRefusal, OidcRefusalReason
 from webauth.oidc._relying_party import callback_state
 from webauth.oidc_login._steps import (
@@ -72,7 +71,7 @@ class LogoutPageText:
 
     def __post_init__(self) -> None:
         if not is_language_tag(self.language):
-            raise WebAuthSettingError("language", LANGUAGE_TAG_RULE)
+            raise WebAuthSettingError("language", _LANGUAGE_TAG_RULE)
 
 
 class RefusalPage(StrEnum):

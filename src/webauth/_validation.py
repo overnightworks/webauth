@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping
-from typing import Final, TypeGuard
+from typing import TypeGuard
 
 __all__: list[str] = []
 
@@ -30,13 +30,6 @@ _METHOD_TOKEN = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Z]+", re.ASCII)
 def is_method_token(method: object) -> TypeGuard[str]:
     """Whether ``method`` is one upper-case HTTP method token."""
     return isinstance(method, str) and _METHOD_TOKEN.fullmatch(method) is not None
-
-
-LANGUAGE_TAG_RULE: Final = (
-    "must be a language tag: subtags of letters and digits joined by hyphens, "
-    "the first of 2 to 8 letters and each later one of 1 to 8"
-)
-"""The rule a value breaks that is no ``webauth.languages.is_language_tag``."""
 
 
 def is_utf8(text: str) -> bool:

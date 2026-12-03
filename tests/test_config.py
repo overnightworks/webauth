@@ -306,8 +306,8 @@ def test_a_single_string_for_the_host_list_is_refused_naming_the_field() -> None
     ids=repr,
 )
 def test_an_allowed_host_no_origin_can_match_is_refused_naming_the_field(entry: object) -> None:
-    """CSRF-18, CSRF-19: an entry the origin check reads no `Origin` as would silently refuse
-    every request from that host."""
+    """CSRF-12, CSRF-18, CSRF-19: an entry the origin check reads no `Origin` as, a host pattern
+    included, would silently refuse every request from that host."""
     assert_refused_naming(
         "allowed_hosts_exact",
         lambda: a_web_auth_config(allowed_hosts_exact=frozenset({"notes.example", entry})),

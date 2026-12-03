@@ -225,7 +225,7 @@ def test_an_authorized_party_the_host_did_not_allow_is_refused(authorized_party:
     ],
 )
 def test_authorized_parties_refuse_what_is_not_a_set_of_client_ids(client_ids: Any) -> None:
-    """TOKEN-27, COMPOSE-32: `AuthorizedParties` refuses an empty set, so none admits anybody."""
+    """TOKEN-27, COMPOSE-30: `AuthorizedParties` refuses an empty set, so none admits anybody."""
     assert_refused_naming("client_ids", lambda: AuthorizedParties(client_ids))
 
 
