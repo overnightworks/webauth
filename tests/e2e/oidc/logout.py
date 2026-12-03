@@ -56,12 +56,8 @@ from realm import (
     short_lived_tokens,
 )
 
-from webauth.cookies import (
-    DEFAULT_SESSION_COOKIE_NAME,
-    CookieSameSite,
-    _is_pending_login_cookie_name,
-    _pending_login_cookie_prefix,
-)
+from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME, CookieSameSite
+from webauth.cookies._signed import _is_pending_login_cookie_name, _pending_login_cookie_prefix
 
 CALLBACK_WAIT_SECONDS = 15
 CALLBACK_POLL_SECONDS = 0.2

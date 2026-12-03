@@ -13,7 +13,8 @@ from webauth._bearer_admission import (
     require_admin,
     unauthenticated_without_redirect,
 )
-from webauth.dependencies import ConnectionRefusal, LoginRedirect, _gate_admission
+from webauth.dependencies import ConnectionRefusal, LoginRedirect
+from webauth.dependencies._session_readers import gate_admission
 from webauth.policies import PathRules, PublicRule
 from webauth.ports import AuthenticatedUser
 
@@ -74,7 +75,7 @@ def admitted_user(connection: HTTPConnection) -> AuthenticatedUser | None:
     person = admitted_token_person(connection)
     if person is not None:
         return person
-    decided = _gate_admission(connection)
+    decided = gate_admission(connection)
     if decided is None:
         raise RuntimeError(
             "The session gate made no decision for this request: install it with "

@@ -14,27 +14,24 @@ from typing import TYPE_CHECKING, Final, get_args
 
 from starlette.requests import HTTPConnection
 
+from webauth._installed import installed_web_auth
 from webauth._validation import (
     require_collection_not_one_string,
     require_positive_whole_number,
 )
-from webauth.cookies import (
-    _DEFAULT_COOKIE_SAMESITE,
-    _PLAIN_SESSION_COOKIE_NAME,
-    CookieSameSite,
-    _cookie_name,
+from webauth.cookies import CookieSameSite
+from webauth.cookies._signed import (
+    DEFAULT_COOKIE_SAMESITE,
+    PLAIN_SESSION_COOKIE_NAME,
+    cookie_name,
 )
 
 if TYPE_CHECKING:
     from pydantic import SecretStr
     from starlette.applications import Starlette
 
-    from webauth.admission import EverySubject, GroupPath
-    from webauth.policies import PathRules
     from webauth.ports import (
         RateLimitBackend,
-        SessionTransaction,
-        SignInTransaction,
         WallClock,
     )
 
@@ -47,9 +44,6 @@ __all__ = [
 ]
 
 _MIN_SESSION_SECRET_CHARS: Final = 32
-
-_WEB_AUTH_STATE_ATTRIBUTE: Final = "webauth"
-
 
 _MAX_SESSION_LIFETIME_SECONDS: Final = 400 * 24 * 60 * 60
 """Browsers cap a cookie's lifetime at 400 days, so no session may be configured longer."""
@@ -135,7 +129,7 @@ class WebAuthConfig:
     rate_limits: RateLimitBackend
     allowed_hosts_exact: frozenset[str]
     session_lifetime: SessionLifetime
-    cookie_samesite: CookieSameSite = _DEFAULT_COOKIE_SAMESITE
+    cookie_samesite: CookieSameSite = DEFAULT_COOKIE_SAMESITE
     cookie_secure: bool = True
     wall_clock: WallClock = time.time
 
@@ -172,48 +166,12 @@ class WebAuthConfig:
     @property
     def session_cookie_name(self) -> str:
         """The session cookie's name, which follows ``cookie_secure``."""
-        return _cookie_name(_PLAIN_SESSION_COOKIE_NAME, secure=self.cookie_secure)
+        return cookie_name(PLAIN_SESSION_COOKIE_NAME, secure=self.cookie_secure)
 
     @property
     def signing_key(self) -> bytes:
         """The secret in the form the cookie signatures take."""
         return self.session_secret.get_secret_value().encode()
-
-
-@dataclass(frozen=True, kw_only=True)
-class _InstalledWebAuth:
-    """What ``WebAuth.install`` puts on the application: its configuration, its sessions entry, its
-    sign-in transaction and the facts the session opener and the people routes read.
-
-    ``login_group`` is ``None`` for a handle built with ``oidc=None``. ``machine_paths`` is the
-    bearer gate's machine paths, ``None`` without a gate or without machine paths.
-    """
-
-    config: WebAuthConfig
-    sessions: SessionTransaction
-    sign_in: SignInTransaction
-    max_sessions: int | None
-    login_group: GroupPath | EverySubject | None
-    machine_paths: PathRules | None
-
-    @property
-    def uses_oidc(self) -> bool:
-        return self.login_group is not None
-
-
-def _install_web_auth(app: Starlette, installed: _InstalledWebAuth) -> None:
-    """Publish the installed record on ``app`` so every request can reach it."""
-    setattr(app.state, _WEB_AUTH_STATE_ATTRIBUTE, installed)
-
-
-def _installed_web_auth(app: Starlette) -> _InstalledWebAuth:
-    installed = getattr(app.state, _WEB_AUTH_STATE_ATTRIBUTE, None)
-    if installed is None:
-        raise RuntimeError(
-            "This application serves auth-protected requests without an installed WebAuth: "
-            "call auth.install(app, bearer=...) after the last route.",
-        )
-    return installed
 
 
 def installed_web_auth_config(app: Starlette) -> WebAuthConfig:
@@ -222,7 +180,7 @@ def installed_web_auth_config(app: Starlette) -> WebAuthConfig:
     An application that serves a request without having installed one raises
     ``RuntimeError``.
     """
-    return _installed_web_auth(app).config
+    return installed_web_auth(app).config
 
 
 def web_auth_config(connection: HTTPConnection) -> WebAuthConfig:

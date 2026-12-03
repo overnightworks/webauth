@@ -442,7 +442,7 @@ def test_a_public_module_defines_only_underscored_names_outside_all(module_name:
 
 THE_INSTALLERS_AND_STACK_CLASSES = frozenset(
     {
-        "install_web_auth_config",
+        "install_web_auth",
         "install_web_auth_middleware",
         "install_sign_in_routes",
         "install_resource_metadata",

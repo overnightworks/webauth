@@ -22,17 +22,17 @@ supplies, so a module that needs only those need not import the FastAPI-bound
 
 from __future__ import annotations
 
-import math
 import re
 from collections.abc import Callable, Container, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from enum import Enum, StrEnum
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Final, Protocol
 
 from webauth import WebAuthError
+from webauth._export_json import export_json_of
 from webauth._validation import require_non_negative_whole_number
 
 if TYPE_CHECKING:
@@ -559,29 +559,6 @@ def _require_kind_word(field: str, kind: object, *, reserved: Container[str] = (
         raise ValueError(f"{field} must not be a word webauth writes itself")
 
 
-def _export_json_of(owner: str, value: object) -> object:
-    """The value as plain JSON types, a ``datetime`` as RFC 3339 in UTC with ``Z`` (its sub-second
-    part written when it is not zero). Anything outside ``ExportValue`` raises ``ValueError``
-    naming the owner and the type, never the value."""
-    if value is None or isinstance(value, bool | int | str):
-        return value
-    if isinstance(value, float):
-        if not math.isfinite(value):
-            raise ValueError(f"{owner} holds a float that is not finite")
-        return value
-    if isinstance(value, datetime):
-        if value.utcoffset() is None:
-            raise ValueError(f"{owner} holds a datetime without a time zone")
-        return value.astimezone(UTC).isoformat().removesuffix("+00:00") + "Z"
-    if isinstance(value, Mapping):
-        if not all(isinstance(key, str) for key in value):
-            raise ValueError(f"{owner} holds a mapping with a key that is not a str")
-        return {key: _export_json_of(owner, item) for key, item in value.items()}
-    if isinstance(value, list | tuple):
-        return [_export_json_of(owner, item) for item in value]
-    raise ValueError(f"{owner} holds a {type(value).__name__}, which an export cannot carry")
-
-
 class WithheldReason(StrEnum):
     """Why an export leaves a kind out: it is a ``SECRET``, or it belongs to ``OTHERS``."""
 
@@ -621,7 +598,7 @@ class HeldExport:
     def __post_init__(self) -> None:
         if SESSIONS_DATA_KEY in self.data:
             raise ValueError(f"HeldExport.data must not hold the key {SESSIONS_DATA_KEY!r}")
-        _export_json_of("HeldExport.data", self.data)
+        export_json_of("HeldExport.data", self.data)
 
 
 @dataclass(frozen=True)

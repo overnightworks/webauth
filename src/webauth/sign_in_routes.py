@@ -79,12 +79,13 @@ from fastapi import FastAPI, Request  # noqa: TC002  # FastAPI reads the annotat
 from starlette.responses import RedirectResponse, Response
 
 from webauth._account_provisioning import UsernameTakenSignal
+from webauth._installed import installed_web_auth
 from webauth._outage import session_store_unavailable_answer
 from webauth._paths import same_app_path
 from webauth._sign_in_paths import SignInPaths
 from webauth.admission import AdmissionConfig, AdmissionRefusal
-from webauth.config import WebAuthConfig, _installed_web_auth, web_auth_config
-from webauth.cookies import _take_pending_login
+from webauth.config import WebAuthConfig, web_auth_config
+from webauth.cookies._signed import take_pending_login
 from webauth.languages import is_language_tag
 from webauth.oidc import OidcRefusal, OidcRefusalReason
 from webauth.oidc._relying_party import _callback_state
@@ -317,7 +318,7 @@ class _SignIn:
         if isinstance(state, OidcRefusal):
             return self._refuse(request, state)
         carrier = Response()
-        pending = _take_pending_login(request, carrier, state, config)
+        pending = take_pending_login(request, carrier, state, config)
         try:
             answer = self._answer(request, config, pending)
         except Exception as failure:
@@ -361,7 +362,7 @@ class _SignIn:
             answer,
             config,
             self.transaction,
-            max_sessions=_installed_web_auth(request.app).max_sessions,
+            max_sessions=installed_web_auth(request.app).max_sessions,
             name_the_session=_name_the_session_of(admitted, keeps_id_token=self.keeps_id_token),
         )
 

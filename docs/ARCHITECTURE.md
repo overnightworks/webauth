@@ -31,7 +31,7 @@ Module owners in `webauth`: `oidc_login` coordinates the sign-in decision, logou
 - `sessions` is the one owner of opening and ending a session: `open_session` and `end_session` serve a host that proves who someone is itself (built with `oidc=None`, [host contract](host-contract.md#a-session-after-the-hosts-own-proof)), and the callback and the logout route of `sign_in_routes` run the same private bodies, so the sequence of replacing, capping, creating and ending exists once. It holds `new_session_id`; no module under it knows a proof.
 - `sign_in_routes` registers the sign-in start, callback, logout and back-channel logout routes and answers failures; the private `middleware._stack` derives the `SignInPaths` policies.
 - `admission` decides who gets in and as which `AppRole`, from the groups and an `AdmissionConfig`, with no I/O; `_account_provisioning` owns finding, creating, re-roling and re-kinding the account a sign-in or a bearer token names, which `oidc_login` and the bearer gate apply, and services call `app_role`.
-- `config` holds deployment facts and the one record `WebAuth.install` publishes on the app; `policies` selects exemptions, caching, rate limits and admitted `AuthorizedParties`.
+- `config` holds deployment facts; the private `_installed` holds the one record `WebAuth.install` publishes on the app; `policies` selects exemptions, caching, rate limits and admitted `AuthorizedParties`.
 - `cookies` signs, issues and clears session/pending cookies; `dependencies` admits sessions and WebSocket users; the private `_bearer_admission` holds what the bearer gate admitted for a request, and the session readers, both gates and the CSRF check read it there.
 - `middleware` enforces the malformed-path refusal, body size, CSRF, rate limits, the store-outage 503, security headers and bearer/session gates in one installed order. Its client-address writer is private: `install` places it immediately inside logline's request line for `front=TrustedProxies`, and `web_auth_front` places both around a router of several apps built with `ServedBehind.SHARED_FRONT`, so that the request line names the client for every answer, including those given before the stack.
 - `proxies` is the one owner of proxy trust: the host's `TrustedProxies` reach it through that writer alone (the `front` of the composition call or `web_auth_front`), never through `WebAuthConfig`, and it resolves the client address and the HTTPS scheme once per request and records them; `client_address` and `request_is_https` only read the record, and an app without the writer fails on its first request; `rate_limit` measures sliding windows in Redis or in process.
@@ -96,7 +96,7 @@ sequenceDiagram
     X-->>H: Session id, cookie and no-store set on the response
     H-->>Browser: The host's answer + session cookie
 ```
-Successful-login ownership for the changing engineer, from [`oidc_login`](../src/webauth/oidc_login.py), [`oidc`](../src/webauth/oidc/), [`jwt_verification`](../src/webauth/jwt_verification.py), [`cookies`](../src/webauth/cookies.py) and the [host callback](../tests/e2e/oidc/host_app.py).
+Successful-login ownership for the changing engineer, from [`oidc_login`](../src/webauth/oidc_login.py), [`oidc`](../src/webauth/oidc/), [`jwt_verification`](../src/webauth/jwt_verification.py), [`cookies`](../src/webauth/cookies/) and the [host callback](../tests/e2e/oidc/host_app.py).
 
 ### The store decides every request
 

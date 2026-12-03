@@ -1,24 +1,4 @@
-"""The cookies webauth sets: the session and a pending login.
-
-A pending login is the OpenID Connect login a browser began and has not yet
-brought back. It travels in a cookie of its own, named after its state, so
-two tabs can each have one; the value is versioned, bounded field by field and
-signed with HMAC-SHA256 under the session signing key with a prefix no other
-cookie uses, the signature compared in constant time, and at most 896
-characters. Its name is ``__Host-oidc_pending_`` followed by the
-first 16 hex characters of the SHA-256 of the login's state; with
-``cookie_secure=False`` it is the plain ``oidc_pending_`` form and the cookie is
-not ``Secure``, which is for plain http on a loopback host, where a sibling
-host or a network observer can set or read it. It is ``HttpOnly``, ``Path=/``,
-``Max-Age=600`` and always ``SameSite=Lax``, whatever ``cookie_samesite`` says,
-because the callback is a top-level navigation from the issuer's site, which a
-``Strict`` cookie would not accompany. A browser holds at most five: a start
-beyond them clears the oldest by ``issued_at``, a cookie that does not verify
-or whose name appears twice counting as oldest, so repeated starts never crowd
-out the session cookie. Only names of exactly that shape count; any
-other cookie whose name merely starts with the prefix is neither counted nor
-cleared.
-"""
+"""The signed cookies webauth sets: the session and a pending login."""
 
 from __future__ import annotations
 
@@ -50,13 +30,13 @@ __all__ = [
 ]
 
 _HOST_ONLY_COOKIE_PREFIX: Final = "__Host-"
-_PLAIN_SESSION_COOKIE_NAME: Final = "session_id"
+PLAIN_SESSION_COOKIE_NAME: Final = "session_id"
 _PLAIN_PENDING_LOGIN_COOKIE_NAME: Final = "oidc_pending"
 _MAX_PENDING_LOGIN_COOKIE_CHARS: Final = 896
 # A signed session cookie is an identifier plus a hex digest; anything much
 # longer was not issued here, so the reader rejects it before any HMAC is computed.
 MAX_SESSION_COOKIE_CHARS: Final = 200
-_PENDING_SECRET_BYTES: Final = 32
+PENDING_SECRET_BYTES: Final = 32
 """Random bytes in each of a pending login's state, nonce and verifier,
 which are minted with ``secrets.token_urlsafe``."""
 
@@ -74,7 +54,7 @@ _STATE_DIGEST_HEX_CHARS: Final = 16
 _STATE_DIGEST: Final = re.compile(rf"[0-9a-f]{{{_STATE_DIGEST_HEX_CHARS}}}")
 # Unpadded base64url spells n random bytes in exactly ceil(4n / 3)
 # characters, so a field of any other shape was not minted as a pending secret.
-_PENDING_SECRET: Final = rf"[A-Za-z0-9_-]{{{math.ceil(4 * _PENDING_SECRET_BYTES / 3)}}}"
+_PENDING_SECRET: Final = rf"[A-Za-z0-9_-]{{{math.ceil(4 * PENDING_SECRET_BYTES / 3)}}}"
 _RETURN_PATH_FIELD_CHARS: Final = math.ceil(4 * MAX_RETURN_PATH_BYTES / 3)
 _PENDING_LOGIN_VALUE: Final = re.compile(
     rf"{_PENDING_LOGIN_VERSION}"
@@ -87,7 +67,7 @@ _PENDING_LOGIN_VALUE: Final = re.compile(
 _PENDING_LOGIN_SIGNATURE: Final = re.compile(r"[0-9a-f]{64}")
 
 CookieSameSite = Literal["strict", "lax"]
-_DEFAULT_COOKIE_SAMESITE: Final[CookieSameSite] = "strict"
+DEFAULT_COOKIE_SAMESITE: Final[CookieSameSite] = "strict"
 _COOKIE_PATH: Final = "/"
 
 
@@ -98,7 +78,7 @@ class _CookieAttributes(TypedDict):
     samesite: CookieSameSite
 
 
-def _cookie_name(plain_name: str, *, secure: bool) -> str:
+def cookie_name(plain_name: str, *, secure: bool) -> str:
     """Return the cookie's name for ``secure``.
 
     ``__Host-`` plus the plain name with ``Secure``, the plain name without it.
@@ -111,12 +91,12 @@ def _cookie_name(plain_name: str, *, secure: bool) -> str:
     return f"{_HOST_ONLY_COOKIE_PREFIX}{plain_name}" if secure else plain_name
 
 
-DEFAULT_SESSION_COOKIE_NAME: Final = _cookie_name(_PLAIN_SESSION_COOKIE_NAME, secure=True)
+DEFAULT_SESSION_COOKIE_NAME: Final = cookie_name(PLAIN_SESSION_COOKIE_NAME, secure=True)
 
 
 def _pending_login_cookie_prefix(*, secure: bool) -> str:
     """The part every pending-login cookie's name starts with."""
-    return f"{_cookie_name(_PLAIN_PENDING_LOGIN_COOKIE_NAME, secure=secure)}_"
+    return f"{cookie_name(_PLAIN_PENDING_LOGIN_COOKIE_NAME, secure=secure)}_"
 
 
 def _pending_login_cookie_name(state: str, *, secure: bool) -> str:
@@ -146,7 +126,7 @@ def _cookie_pairs(connection: HTTPConnection) -> list[tuple[str, str]]:
     return [item for pair in pairs for item in cookie_parser(pair).items()]
 
 
-def _cookie_values(connection: HTTPConnection, name: str) -> list[str]:
+def cookie_values(connection: HTTPConnection, name: str) -> list[str]:
     """Every value the connection's cookies carry under ``name``, in order."""
     return [value for key, value in _cookie_pairs(connection) if key == name]
 
@@ -178,7 +158,7 @@ def sign_session_id(session_id: str, secret: bytes) -> str:
     return signed
 
 
-def _verify_session_cookie(cookie_value: str, secret: bytes) -> str | None:
+def verify_session_cookie(cookie_value: str, secret: bytes) -> str | None:
     """Verify the HMAC signature and return the raw session_id, or None."""
     if "." not in cookie_value:
         return None
@@ -223,7 +203,7 @@ def issue_session_cookies(
     )
 
 
-def _clear_session_cookies(response: Response, config: WebAuthConfig) -> None:
+def clear_session_cookies(response: Response, config: WebAuthConfig) -> None:
     """Take the session cookie back, so the browser stops carrying a dead session.
 
     The deletion repeats the attributes the cookie was set with, so a browser
@@ -278,7 +258,7 @@ def _clear_pending_login_cookie(response: Response, name: str, config: WebAuthCo
     response.delete_cookie(name, **_cookie_attributes(config, _PENDING_LOGIN_SAMESITE))
 
 
-def _begin_pending_login(
+def begin_pending_login(
     request: Request,
     response: Response,
     pending: PendingLogin,
@@ -293,7 +273,7 @@ def _begin_pending_login(
     _issue_pending_login_cookie(response, pending, max_age_seconds=max_age_seconds, config=config)
 
 
-def _take_pending_login(
+def take_pending_login(
     request: Request,
     response: Response,
     state: str,
@@ -302,9 +282,9 @@ def _take_pending_login(
     """The pending login of ``state`` the browser carried back, or ``None`` when
     its cookie is missing, repeated or does not verify; its cookie is cleared
     either way, so it works once."""
-    cookie_name = _pending_login_cookie_name(state, secure=config.cookie_secure)
-    _clear_pending_login_cookie(response, cookie_name, config)
-    values = _cookie_values(request, cookie_name)
+    pending_login_name = _pending_login_cookie_name(state, secure=config.cookie_secure)
+    _clear_pending_login_cookie(response, pending_login_name, config)
+    values = cookie_values(request, pending_login_name)
     if len(values) != 1:
         return None
     return _verify_pending_login(values[0], config.signing_key)
