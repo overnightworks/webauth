@@ -6,6 +6,7 @@ import base64
 import hashlib
 import itertools
 import json
+import re
 import secrets
 import threading
 import time
@@ -33,8 +34,13 @@ _LOGOUT_TOKEN_LIFETIME_SECONDS = 60
 # The error_description of each refusal, as Keycloak 26.8.2 answers it.
 # AuthorizationCodeGrantType.process: an unknown or used code.
 _CODE_NOT_VALID = "Code not valid"
-# PkceUtils.verifyCodeVerifier: a verifier that does not prove the code challenge.
+# PkceUtils.verifyCodeVerifier: a well-formed verifier that does not prove the code challenge.
 _PKCE_VERIFIER_MISMATCH = "PKCE verification failed: Code mismatch"
+# PkceUtils.verifyCodeVerifier: a verifier that is no 43 to 128 character unreserved string.
+_PKCE_VERIFIER_MALFORMED = "PKCE verification failed: Invalid code verifier"
+# PkceUtils.checkParamsForPkceEnforcedClient: no verifier for a code with a challenge.
+_PKCE_VERIFIER_MISSING = "PKCE code verifier not specified"
+_PKCE_VERIFIER_FORMAT = re.compile(r"[A-Za-z0-9._~-]{43,128}")
 # TokenManager.validateTokenReuse: a refresh token an earlier use replaced.
 _STALE_REFRESH_DESCRIPTION = "Stale token"
 # TokenManager.verifyRefreshToken: a refresh token that is no token Keycloak issued.
@@ -273,9 +279,13 @@ class FakeIssuer:
     def _exchanged_code(self, request: TokenRequest) -> TokenEndpointAnswer:
         with self._codes_lock:
             issued = self._codes.pop(request.form.get("code", ""), None)
-        verifier = request.form.get("code_verifier", "")
+        verifier = request.form.get("code_verifier")
         if issued is None:
             return _refusal("invalid_grant", _CODE_NOT_VALID)
+        if verifier is None:
+            return _refusal("invalid_grant", _PKCE_VERIFIER_MISSING)
+        if _PKCE_VERIFIER_FORMAT.fullmatch(verifier) is None:
+            return _refusal("invalid_grant", _PKCE_VERIFIER_MALFORMED)
         if _s256_code_challenge(verifier) != issued.code_challenge:
             return _refusal("invalid_grant", _PKCE_VERIFIER_MISMATCH)
         return self._answer_of_a_grant_that_issues_tokens(
