@@ -105,9 +105,9 @@ class AdmissionConfig:
 
     ``TypeError`` at construction names a ``login_group`` that is neither a
     ``GroupPath`` nor ``EverySubject``, and an ``admin_group`` that is neither a
-    ``GroupPath`` nor ``NoAdmins``: a plain ``str`` is refused. ``ValueError`` names
-    an ``admin_group`` that does not lie strictly below a ``login_group`` path, such as
-    ``/apps/notes/admin`` below ``/apps/notes``."""
+    ``GroupPath`` nor ``NoAdmins``: a plain ``str`` is refused. ``WebAuthSettingError``
+    naming ``admin_group`` refuses one that does not lie strictly below a ``login_group``
+    path, such as ``/apps/notes/admin`` below ``/apps/notes``."""
 
     bound_issuer: str
     login_group: GroupPath | EverySubject
