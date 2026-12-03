@@ -110,7 +110,7 @@ class HeldSuite:
         exited cleanly, so a caller runs this again only when it did not. Worst case of one
         call: 60 s down + 3 x 10 s listing = 90 s; with the 15 s worker join, the 30 s host
         stop, a first call and one backstop call the run's teardown takes 15 + 30 + 90 + 90 =
-        225 s, inside ``--kill-after=240``."""
+        225 s, inside ``--kill-after=270``."""
         self.remaining = []
         self.down_completed = False
         try:

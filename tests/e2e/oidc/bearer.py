@@ -7,8 +7,9 @@ the optional audience scopes; ``d1-app-c`` is a client that exists only to be an
 gets its codes from a browser signed in at Keycloak (the redirect to the loopback port nobody
 listens on fails, and Playwright's failed request names the code), posts the code exchange
 itself, and sends the access token as the ``Authorization`` header to the bearer host:
-``build_app`` with ``bearer_authorized_parties``, whose routes under ``/api/admin/`` are E
-(export), D (delete) and P (session probe); its person path ``/api/me`` (GET and POST)
+``build_app`` with ``bearer_authorized_parties``, over Postgres (``throwaway_postgres.py``),
+whose routes under ``/api/admin/`` are E (the people export), D (the people erasure), both
+``webauth.people``'s own, and P (session probe); its person path ``/api/me`` (GET and POST)
 answers the account behind the token. ``CHECK bearer-token-header-type`` records the
 header ``typ`` of the first minted token. Each scenario's id is the matrix id of the item.
 
@@ -39,6 +40,9 @@ The person-path scenarios send tokens to ``/api/me``; their ids are the matrix's
 - 59 (H5) a ``d1-other`` token: 401 ``invalid_token``.
 - 60 (H6) after a browser sign-out the token still opens ``/api/me``.
 
+The people-route scenarios 77 to 83, the matrix's PH1 to PH7, live in ``bearer_people``: the
+real export and erasure with admin, member and foreign-audience tokens.
+
 The resource scenarios 61 to 66 (an agent's token at the entry point ``/mcp``) and 67 to 72
 (the same token on the resource's marked routes)
 live in ``bearer_resource``; ``CHECK bearer-resource-tokens`` runs before them. Scenarios 73 to 76
@@ -55,6 +59,7 @@ import time
 import urllib.parse
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -64,6 +69,17 @@ from bearer_groups import (
     test_an_admin_logout_asks_to_sign_in_again,
     test_no_token_shows_in_an_answer_or_the_log,
     test_the_apps_own_logout_ends_the_session,
+)
+from bearer_people import (
+    FOREIGN_AUDIENCE_REFUSAL,
+    MEMBER_REFUSAL,
+    mint_people_tokens,
+    test_a_dry_run_counts_what_the_person_holds,
+    test_a_dry_run_that_is_no_boolean_is_refused,
+    test_a_second_dry_run_reads_zeros,
+    test_a_token_is_refused_on_both_routes,
+    test_admin_token_exports_a_person,
+    test_the_erasure_removes_what_the_dry_run_counted,
 )
 from bearer_resource import (
     mint_agent_tokens,
@@ -83,6 +99,7 @@ from bearer_resource import (
 from bearer_run import (
     BEARER_CLIENT,
     EXPORT,
+    HOST_SCOPE,
     ME,
     PERSON_CHALLENGE_INVALID_TOKEN,
     SUBJECT,
@@ -93,6 +110,8 @@ from bearer_run import (
     assert_answer,
     assert_person_answer,
     claims_of,
+    erasure_of,
+    export_of,
     session_cookies,
     token_part,
 )
@@ -128,11 +147,11 @@ from realm import (
     public_client_representation,
     short_lived_tokens,
 )
+from throwaway_postgres import ThrowawayPostgres
 
 OTHER_BEARER_CLIENT = "d1-other"
 AUDIENCE_APP = "d1-app-c"
 HOST_AUDIENCE = CLIENT_ID
-HOST_SCOPE = "openid aud-d1-host"
 SHORT_LIFESPAN_SECONDS = 15
 EXPIRY_MARGIN_SECONDS = 2
 AUDIENCE_SCOPES = {
@@ -159,12 +178,12 @@ def header_of(token: str) -> dict[str, Any]:
 
 
 def test_admin_token_opens_export(run: BearerRun) -> str:
-    """MACHINE-01: an admin token opens the export route, whose caller is the token's subject."""
+    """An admin token opens the people export route."""
     reset_host(run.host)
     answer = run.send(Call("GET", EXPORT, run.tokens["admin"]))
     assert_answer(answer, 200)
-    assert answer.json() == {"caller": run.admin_id, "subject": SUBJECT}, answer.json()
-    return "E answered 200 with d1-admin's Keycloak id as the caller and no challenge"
+    assert export_of(answer)["subject"] == SUBJECT
+    return "E answered 200 with the ZIP of an unknown subject and no challenge"
 
 
 def test_admission_leaves_no_trace(run: BearerRun) -> str:
@@ -187,7 +206,7 @@ def delete_needs_no_csrf_proof(run: BearerRun) -> str:
         )
     )
     assert_answer(answer, 200)
-    assert answer.json()["caller"] == run.admin_id
+    assert erasure_of(answer)["subject"] == SUBJECT
     return "D with Origin evil.example.test, cross-site and no cookie: 200"
 
 
@@ -198,16 +217,15 @@ def delete_ignores_another_persons_session(run: BearerRun) -> str:
     before = run.state()
     answer = run.send(Call("DELETE", DELETE, run.tokens["admin"], cookies))
     assert_answer(answer, 200)
-    assert answer.json()["caller"] == run.admin_id, "the cookie's person became the caller"
+    assert erasure_of(answer)["subject"] == SUBJECT
     after = run.state()
     assert (after["sessions"], after["session_transactions"]) == (
         before["sessions"],
         before["session_transactions"],
     ), (before, after)
     return (
-        f"D with the admin token, {USER_NAME}'s session cookie: 200, caller "
-        f"d1-admin; sessions {after['sessions']} and session transactions "
-        f"{after['session_transactions']} as before"
+        f"D with the admin token, {USER_NAME}'s session cookie: 200; sessions "
+        f"{after['sessions']} and session transactions {after['session_transactions']} as before"
     )
 
 
@@ -485,6 +503,13 @@ SCENARIOS: tuple[tuple[int, Callable[[BearerRun], str]], ...] = (
     (74, test_an_admin_logout_asks_to_sign_in_again),
     (75, test_the_apps_own_logout_ends_the_session),
     (76, test_no_token_shows_in_an_answer_or_the_log),
+    (77, test_admin_token_exports_a_person),
+    (78, partial(test_a_token_is_refused_on_both_routes, refusal=MEMBER_REFUSAL)),
+    (79, partial(test_a_token_is_refused_on_both_routes, refusal=FOREIGN_AUDIENCE_REFUSAL)),
+    (80, test_a_dry_run_counts_what_the_person_holds),
+    (81, test_the_erasure_removes_what_the_dry_run_counted),
+    (82, test_a_second_dry_run_reads_zeros),
+    (83, test_a_dry_run_that_is_no_boolean_is_refused),
 )
 
 
@@ -571,6 +596,10 @@ def drive_scenarios(run: BearerRun) -> None:
             "CHECK bearer-resource-tokens", lambda: mint_agent_tokens(run)
         ):
             return
+        if scenario is test_admin_token_exports_a_person and not proof.held_or_failed(
+            "CHECK people-tokens", lambda: mint_people_tokens(run)
+        ):
+            return
         proof.held_or_failed(
             f"SCENARIO {number} {proof.width.label} {origin}",
             lambda scenario=scenario: scenario(run),
@@ -585,8 +614,29 @@ def drive_bearer_phase(
     shim_port: int,
     settings: HostSettings,
 ) -> None:
-    """The bearer host, started and stopped here; its tokens come through a browser."""
-    settings = dataclasses.replace(settings, bearer_authorized_parties=(BEARER_CLIENT,))
+    """The bearer host and its Postgres, started and stopped here; its tokens come through a
+    browser."""
+    with ThrowawayPostgres(runtime) as database:
+        drive_host_over(
+            proof,
+            playwright,
+            runtime,
+            tls,
+            shim_port,
+            dataclasses.replace(
+                settings, bearer_authorized_parties=(BEARER_CLIENT,), postgres_url=database.url
+            ),
+        )
+
+
+def drive_host_over(
+    proof: Proof,
+    playwright: Playwright,
+    runtime: Path,
+    tls: ThrowawayTls,
+    shim_port: int,
+    settings: HostSettings,
+) -> None:
     hostname = urllib.parse.urlsplit(settings.app_origins[0]).hostname
     assert hostname is not None
     client_uuids, redirect_uris = prepare_keycloak(

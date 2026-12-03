@@ -5,6 +5,7 @@ Purpose: bump a pin of the proof harness safely. Impact: a bump can break what o
 Pins Dependabot does not own:
 - the `==` pins of `playwright` and `uvicorn` in the `e2e` dependency group (Dependabot ignores them);
 - `RELAY_IMAGE` in `tests/e2e/oidc/shim.py` and the two images in `tests/e2e/oidc/suite-compose.yaml` (no docker ecosystem watches them);
+- `POSTGRES_IMAGE` in `tests/e2e/oidc/throwaway_postgres.py`, the digest-pinned image of `.github/workflows/ci.yml`'s Postgres service: raise it together with that pin;
 - `tests/e2e/oidc/platform_sha.txt`, the platform commit whose `scripts/keycloak_hold.sh` and realm the proof runs against, set by hand.
 
 ## Fix
