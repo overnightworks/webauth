@@ -3,7 +3,8 @@
 
 ``resolve_language`` is the one decider of that order and holds no state and does no I/O. It
 answers one of the app's offered tags, as the app spelled it, or the app's default.
-``is_language_tag`` is the one owner of what a language tag looks like.
+What a language tag looks like comes from ``webauth._language_tag``; ``is_language_tag`` is
+forwarded from it.
 """
 
 from __future__ import annotations
@@ -34,8 +35,8 @@ class AppLanguages:
     def __post_init__(self) -> None:
         object.__setattr__(self, "offered", tuple(self.offered))
         for position, tag in enumerate(self.offered, 1):
-            if (rule := language_tag_rule(tag)) is not None:
-                raise WebAuthSettingError("offered", f"{rule}; entry {position} is not one")
+            rule = language_tag_rule(tag)
+            require_rule_kept("offered", rule and f"{rule}; entry {position} is not one")
         require_rule_kept("default", language_tag_rule(self.default))
         if self.default not in self.offered:
             raise WebAuthSettingError("default", "must be one of the offered languages")
