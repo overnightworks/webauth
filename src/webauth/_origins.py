@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 from enum import Enum, auto
-from ipaddress import IPv6Address
 from typing import TYPE_CHECKING, NamedTuple
 from urllib.parse import ParseResult, urlparse
 
@@ -37,10 +36,6 @@ def _host_of(parsed: ParseResult) -> _Host | None:
     if not hostname or parsed.username is not None or parsed.password is not None:
         return None
     if ":" in hostname:
-        try:
-            IPv6Address(hostname)
-        except ValueError:
-            return None
         hostname = f"[{hostname}]"
     elif not _HOSTNAME.fullmatch(hostname):
         return None
