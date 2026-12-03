@@ -1,70 +1,4 @@
-"""The start, callback, logout and back-channel logout routes of signing in through an
-OpenID Connect issuer.
-
-``WebAuth.install`` registers the routes on the host's ``FastAPI`` app. The start, callback and
-logout routes are synchronous and run in the threadpool; the back-channel route reads its body
-on the event loop and then makes one worker-thread call. Configuration comes from the installed
-``WebAuthConfig``, and the library adds no middleware. The callback writes one line for its
-outcome, ``sign_in.refused`` or ``sign_in.completed``.
-
-The callback exchanges the code and verifies the ID token outside any
-transaction, decides admission without writing, and then enters one
-``SignInTransaction`` for the account and the session. The session cookie is
-issued only after that transaction's exit returned.
-
-The logout route ends the session the request's cookie names, reading its ID token before
-deleting the row, and answers a ``no-store`` HTML page, in the language and with the
-button label of the host's ``logout_page_text`` (a ``LogoutPageText``, read from the
-request: the page's ``<html lang>``, title and button), under its own Content-Security-Policy
-that posts the client ID, the configured ``post_logout_redirect_uri`` and the ID token hint to
-the end-session endpoint, submits itself and clears the session cookie. An expired row that
-still stands is read too, and neither renewed nor admitted. The page needs no outbound call,
-so the person is signed out of the app even when the issuer is down. A request without a
-usable session, or whose row holds no ID token (stored before the host held them, or opened
-with ``keeps_id_token=False``), still reaches the issuer, which asks the person once. The
-session's stored refresh token goes to the issuer nowhere, and the security-headers
-middleware leaves the page's policy and ``Cache-Control`` in place, so no host policy needs a
-source for the issuer.
-
-The logout route answers ``POST`` only, and the origin check protects it: it
-runs on mutating methods alone, so the host never lists the path in
-``CsrfPolicy.exempt``. A single-page app logs out by a top-level form ``POST`` to
-the route. The route needs no ``current_user`` dependency, so a request without a
-session still reaches the issuer. It enters one ``SignInTransaction``, only when the
-request's cookie names a session, and never commits. A failure in the route, in the
-transaction or in the host's callables answers the route's plain 500: no page is
-sent and no cookie is cleared; a ``StoreUnavailableError`` answers 503 with ``Retry-After`` instead,
-and is not raised. Under a host whose transaction rolls back, the session
-stands and a retry ends it with its hint; under per-call persistence or an uncertain
-commit, the row and its ID token may already be gone, and a retry still reaches the
-issuer's end-session page, without the hint.
-
-The back-channel route is the issuer's back-channel logout, registered for ``POST`` only. The
-issuer posts one URL-encoded form with one non-empty ``logout_token`` when a person's session
-at the issuer ends. The route answers in this order:
-
-1. A declared ``Content-Length`` over the back-channel limit gets 413 from the body-size
-   middleware the installer configures before the body is read.
-2. The body is read outside every catch, so a streamed oversized body gets 413.
-3. A request that is not one form with exactly one non-empty ``logout_token``, or whose token
-   does not verify, gets an empty 400. The token is verified before the transaction, so a
-   refusal enters none.
-4. 200 only after a clean exit of the one ``SignInTransaction`` entry, in which a subject
-   with an account loses every session in every browser and one ``BACKCHANNEL_LOGOUT`` event
-   with ``actor_id=None`` is recorded when at least one session ended. A subject without an
-   account is accepted and provisions nothing. The route clears no cookie and calls no
-   issuer endpoint beyond the key fetch of verification.
-5. Any exception in the verification, a store, the audit sink or the exit gets an empty 400 and
-   is then re-raised, except a ``StoreUnavailableError``, which gets the 400 and is not re-raised.
-
-The host's transaction rolls back when the block raises, also when the audit sink fails after
-the deletion, and commits only for an accepted token. A per-call host keeps the sessions
-ended before the failure and emits no event again.
-
-The route is open to anyone who can reach it, and the token is its only control: the host lets
-the issuer reach it over an internal network alone, never the public route (tunnel, CDN,
-access proxy). Only the exact path is exempt from the origin check and the rate limit.
-"""
+"""The sign-in routes and their installer."""
 
 from __future__ import annotations
 
@@ -88,18 +22,18 @@ from webauth.config import WebAuthConfig, web_auth_config
 from webauth.cookies._signed import take_pending_login
 from webauth.languages import is_language_tag
 from webauth.oidc import OidcRefusal, OidcRefusalReason
-from webauth.oidc._relying_party import _callback_state
-from webauth.oidc_login import (
-    _AdmittedLogin,
-    _BackchannelLogoutResult,
-    _decide_admission,
-    _log_out,
-    _name_the_session_of,
-    _receive_backchannel_logout,
-    _start_login,
+from webauth.oidc._relying_party import callback_state
+from webauth.oidc_login._steps import (
+    AdmittedLogin,
+    BackchannelLogoutResult,
+    decide_admission,
+    log_out,
+    name_the_session_of,
+    receive_backchannel_logout,
+    start_login,
 )
 from webauth.ports import StoreUnavailableError
-from webauth.sessions import _open_session, _SignedIn
+from webauth.sessions._opener import SignedIn, open_session_with
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -113,11 +47,11 @@ if TYPE_CHECKING:
 __all__ = [
     "LogoutPageText",
     "RefusalPage",
-    "SignInPaths",
     "SignInRefusal",
 ]
 
-_LOGGER: Final = logging.getLogger(__name__)
+# Hosts read the sign-in lines by this name, which the host contract fixes.
+_LOGGER: Final = logging.getLogger("webauth.sign_in_routes")
 _REFUSED_EVENT: Final = "sign_in.refused"
 _COMPLETED_EVENT: Final = "sign_in.completed"
 _SET_COOKIE = b"set-cookie"
@@ -161,7 +95,7 @@ class SignInRefusal:
         return RefusalPage.LOGIN_FAILED
 
 
-def _install_sign_in_routes(
+def install_sign_in_routes(
     app: FastAPI,
     *,
     paths: SignInPaths,
@@ -216,7 +150,7 @@ def _install_sign_in_routes(
     _register_routes(app, paths, routes, logout_page_text)
 
 
-def _require_logout_path_with_page_text(
+def require_logout_path_with_page_text(
     paths: SignInPaths,
     logout_page_text: Callable[[Request], LogoutPageText] | None,
 ) -> None:
@@ -270,7 +204,7 @@ class _SignIn:
 
     def start(self, request: Request, return_to: str | None) -> Response:
         answer = Response(status_code=303)
-        answer.headers["location"] = _start_login(
+        answer.headers["location"] = start_login(
             self.relying_party,
             request,
             answer,
@@ -283,7 +217,7 @@ class _SignIn:
     def logout(self, request: Request, page_text: Callable[[Request], LogoutPageText]) -> Response:
         try:
             text = page_text(request)
-            return _log_out(
+            return log_out(
                 self.relying_party,
                 request,
                 web_auth_config(request),
@@ -299,7 +233,7 @@ class _SignIn:
         try:
             result = await anyio.to_thread.run_sync(
                 partial(
-                    _receive_backchannel_logout,
+                    receive_backchannel_logout,
                     self.relying_party,
                     form_body,
                     request.headers.get("content-type"),
@@ -308,13 +242,13 @@ class _SignIn:
             )
         except Exception as failure:
             return _RouteAnswer(Response(), failure, _empty_bad_request, _empty_bad_request)
-        if result is _BackchannelLogoutResult.ACCEPTED:
+        if result is BackchannelLogoutResult.ACCEPTED:
             return Response()
         return _empty_bad_request()
 
     def callback(self, request: Request) -> Response:
         config = web_auth_config(request)
-        state = _callback_state(request.url.query)
+        state = callback_state(request.url.query)
         if isinstance(state, OidcRefusal):
             return self._refuse(request, state)
         carrier = Response()
@@ -336,7 +270,7 @@ class _SignIn:
         identity = self.relying_party.complete_login(pending, request.url.query)
         if isinstance(identity, OidcRefusal):
             return self._refuse(request, identity)
-        admitted = _decide_admission(identity, admission=self.admission)
+        admitted = decide_admission(identity, admission=self.admission)
         if isinstance(admitted, AdmissionRefusal):
             return self._refuse(request, admitted)
         answer = RedirectResponse(
@@ -355,15 +289,15 @@ class _SignIn:
         request: Request,
         answer: Response,
         config: WebAuthConfig,
-        admitted: _AdmittedLogin,
-    ) -> _SignedIn:
-        return _open_session(
+        admitted: AdmittedLogin,
+    ) -> SignedIn:
+        return open_session_with(
             request,
             answer,
             config,
             self.transaction,
             max_sessions=installed_web_auth(request.app).max_sessions,
-            name_the_session=_name_the_session_of(admitted, keeps_id_token=self.keeps_id_token),
+            name_the_session=name_the_session_of(admitted, keeps_id_token=self.keeps_id_token),
         )
 
     def _refuse(self, request: Request, cause: OidcRefusal | AdmissionRefusal) -> Response:

@@ -1,55 +1,4 @@
-"""The steps of signing a person in, and the issuer's logout, behind the sign-in routes.
-
-``webauth.sign_in_routes`` serves the start, callback, logout and back-channel logout routes
-over these private steps. The start step hands the browser the pending login in a signed
-cookie of its own, one per login, so two tabs never overwrite each other. The
-callback consumes exactly the cookie its state names and clears it on every
-outcome; together with the issuer's one-time code, that makes a pending login
-single-use. There is no server-side store, so this is not a replay store: a copy
-of the cookie taken before the callback is stopped by the issuer refusing the
-spent code, not by webauth.
-
-The host's store is bound to one issuer — the ``issuer`` of its
-``OidcClientConfig`` — and an account it provisions has the issuer's subject
-as its ``id``. Moving to another issuer is therefore a migration of the
-host's accounts, never a configuration change. This module builds on
-``webauth.oidc``.
-
-Admission runs inside the host's ``SignInTransaction`` and never commits: the host's
-exit commits or rolls back, and a refusal writes nothing. Who gets in, and when a
-change of group takes effect, is in ``docs/host-contract.md``, "What every app gets".
-
-After the callback admits an account, ``webauth.sessions`` runs one ``SignInTransaction`` that
-ends the session the request's cookie names, prunes the account to a cap, and creates its new
-session, holding the login's refresh token and, when the host logs out, its ID token (the browser
-keeps none), at the configured clock's instant, never committing; the cookie is issued only
-after the transaction's exit returned.
-
-The logout route's step ends the session the request's cookie names, if any, in one
-``SignInTransaction`` entry and answers a page that posts the ID token hint to the issuer's
-end-session endpoint, clearing the session cookie. It makes no outbound call and never
-commits, so the person is signed out of the app even when the issuer is down, and a request
-without a usable session still reaches the issuer. A forged, oversized or duplicated cookie
-counts as missing: it ends no stored session, which leaves a duplicated cookie's session until
-it expires, while the browser's own cookies are still cleared.
-
-The step reads the login's ID token from the session row before it deletes the row and
-passes it to the issuer as ``id_token_hint``, so the issuer ends its session without asking
-the person to confirm. The hint is never decoded or verified here and is no credential;
-without a row to read (ended, swept, pruned or stored before the host held ID tokens) the
-issuer asks.
-
-The back-channel logout route's step is the issuer's back-channel logout: it reads the
-form body (one non-empty ``logout_token`` field, as the issuer posts it) and
-verifies the Logout Token before entering the transaction, then, in one ``SignInTransaction``
-entry, ends every session of the account the token's subject names, and records one
-``BACKCHANNEL_LOGOUT`` event when a session ended. A subject without an account
-is accepted and provisions nothing. It never commits, clears a cookie or calls the issuer;
-a store or audit failure propagates so the host's transaction can roll back.
-
-The production ``TokenRequestPost`` is ``webauth.oidc_transport``'s, not this
-module's.
-"""
+"""The sign-in steps over the relying party, the host's stores and the session opener."""
 
 from __future__ import annotations
 
@@ -77,7 +26,7 @@ from webauth.ports import (
     AccountEvent,
     AccountEventKind,
 )
-from webauth.sessions import _end_session, _NewSession
+from webauth.sessions._opener import NewSession, end_session_with
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -105,14 +54,14 @@ __all__ = [
 
 
 @dataclass(frozen=True)
-class _AdmittedLogin:
+class AdmittedLogin:
     """An identity the bound issuer vouched for, admitted as ``role``."""
 
     identity: OidcIdentity
     role: str
 
 
-def _start_login(
+def start_login(
     relying_party: OidcRelyingParty,
     request: Request,
     response: Response,
@@ -155,14 +104,14 @@ def _start_login(
     return authorization.url
 
 
-def _name_the_session_of(
-    admitted: _AdmittedLogin, *, keeps_id_token: bool
-) -> Callable[[SignInStores], _NewSession]:
+def name_the_session_of(
+    admitted: AdmittedLogin, *, keeps_id_token: bool
+) -> Callable[[SignInStores], NewSession]:
     """The step the callback runs first inside its sign-in entry: admit the account, then name it
     with the login's refresh token, its account language and, when ``keeps_id_token`` is true, its
     ID token. Raises ``UsernameTakenSignal`` before any session is touched."""
 
-    def name_the_session(stores: SignInStores) -> _NewSession:
+    def name_the_session(stores: SignInStores) -> NewSession:
         account = admit_account(
             admitted.identity,
             admitted.role,
@@ -170,7 +119,7 @@ def _name_the_session_of(
             audit=stores.audit,
         )
         identity = admitted.identity
-        return _NewSession(
+        return NewSession(
             account.id,
             refresh_token=identity.refresh_token,
             id_token=SecretStr(identity.id_token) if keeps_id_token else None,
@@ -180,7 +129,7 @@ def _name_the_session_of(
     return name_the_session
 
 
-def _log_out(
+def log_out(
     relying_party: OidcRelyingParty,
     request: Request,
     config: WebAuthConfig,
@@ -195,7 +144,7 @@ def _log_out(
     The row is read and then deleted in one ``transaction`` entry, and only when the cookie names
     a session; the ID token's value is copied inside the block. The answer clears the session
     cookie in every case. Never commits and makes no outbound call."""
-    _session_id, id_token = _end_session(
+    _session_id, id_token = end_session_with(
         request, config, transaction, read_the_row=_id_token_of_session
     )
     form = relying_party._end_session_form(id_token_hint=id_token)
@@ -401,20 +350,20 @@ def _stored(sessions: SessionRenewalStore, session_id: str, refresh_token: Secre
     return stored
 
 
-class _BackchannelLogoutResult(Enum):
+class BackchannelLogoutResult(Enum):
     ACCEPTED = "accepted"
     """The token held: the subject's sessions, if any, are deleted in the transaction."""
     REFUSED = "refused"
     """The form or the token did not hold; nothing was changed."""
 
 
-def _receive_backchannel_logout(
+def receive_backchannel_logout(
     relying_party: OidcRelyingParty,
     form_body: bytes,
     content_type: str | None,
     *,
     transaction: SignInTransaction,
-) -> _BackchannelLogoutResult:
+) -> BackchannelLogoutResult:
     """End every session of the subject a verified Logout Token names.
 
     A request that is not one URL-encoded form with exactly one non-empty ``logout_token`` is
@@ -430,10 +379,10 @@ def _receive_backchannel_logout(
     """
     logout_token = _logout_token_of(form_body, content_type)
     if logout_token is None:
-        return _BackchannelLogoutResult.REFUSED
+        return BackchannelLogoutResult.REFUSED
     logout = relying_party.verify_logout_token(logout_token)
     if isinstance(logout, OidcRefusal):
-        return _BackchannelLogoutResult.REFUSED
+        return BackchannelLogoutResult.REFUSED
     with transaction() as stores:
         account = stores.accounts.get(logout.subject)
         if account is not None and stores.sessions.delete_for_user(account.id):
@@ -444,7 +393,7 @@ def _receive_backchannel_logout(
                     subject_id=account.id,
                 )
             )
-    return _BackchannelLogoutResult.ACCEPTED
+    return BackchannelLogoutResult.ACCEPTED
 
 
 def _logout_token_of(form_body: bytes, content_type: str | None) -> str | None:
@@ -463,11 +412,11 @@ def _logout_token_of(form_body: bytes, content_type: str | None) -> str | None:
     return tokens[0] if len(tokens) == 1 and tokens[0] else None
 
 
-def _decide_admission(
+def decide_admission(
     identity: OidcIdentity,
     *,
     admission: AdmissionConfig,
-) -> _AdmittedLogin | AdmissionRefusal:
+) -> AdmittedLogin | AdmissionRefusal:
     """Whether ``identity`` may sign in, and as which role. Pure: it reads nothing but its
     arguments and writes nothing.
 
@@ -486,4 +435,4 @@ def _decide_admission(
     derived = _admission.app_role(identity.groups, admission)
     if derived is None:
         return _admission.AdmissionRefusal.NOT_A_MEMBER
-    return _AdmittedLogin(identity, derived.value)
+    return AdmittedLogin(identity, derived.value)

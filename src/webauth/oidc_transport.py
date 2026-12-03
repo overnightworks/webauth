@@ -19,7 +19,7 @@ from webauth.oidc import (
     TokenEndpointError,
     TokenRequest,
 )
-from webauth.oidc._token_endpoint import _MAX_TOKEN_RESPONSE_BYTES
+from webauth.oidc._token_endpoint import MAX_TOKEN_RESPONSE_BYTES
 
 __all__ = ["post_token_request_over_https"]
 
@@ -32,7 +32,7 @@ def post_token_request_over_https(
 ) -> TokenEndpointAnswer:
     """The production ``TokenRequestPost``: the request POSTed under the
     bounded posture of ``webauth.https_client``, reading at most one byte past
-    ``_MAX_TOKEN_RESPONSE_BYTES`` of the answer.
+    ``MAX_TOKEN_RESPONSE_BYTES`` of the answer.
 
     Any answer but a redirect comes back whatever its status, so the relying
     party reads an issuer's refusal such as ``invalid_grant``. A redirect, an
@@ -54,7 +54,7 @@ def post_token_request_over_https(
             request.url,
             request.form,
             authorization=request.authorization,
-            max_body_bytes=_MAX_TOKEN_RESPONSE_BYTES,
+            max_body_bytes=MAX_TOKEN_RESPONSE_BYTES,
             timeout_seconds=timeout_seconds,
             deadline_seconds=deadline_seconds,
         )

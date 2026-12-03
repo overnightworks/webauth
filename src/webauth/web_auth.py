@@ -31,10 +31,7 @@ from webauth.middleware.bearer_gate import BearerGate
 from webauth.oidc import OidcRelyingParty
 from webauth.oidc_transport import post_token_request_over_https
 from webauth.proxies import TrustedProxies
-from webauth.sign_in_routes import (
-    _install_sign_in_routes,
-    _require_logout_path_with_page_text,
-)
+from webauth.sign_in_routes import _routes
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -200,7 +197,7 @@ def _require_early_oidc_values(oidc: OidcSignIn) -> None:
     if not isinstance(oidc.keeps_id_token, bool):
         raise _refuse("oidc.keeps_id_token", "must be True or False")
     try:
-        _require_logout_path_with_page_text(oidc.sign_in_paths, oidc.pages.logout_page_text)
+        _routes.require_logout_path_with_page_text(oidc.sign_in_paths, oidc.pages.logout_page_text)
     except ValueError:
         raise _refuse(
             "oidc.pages.logout_page_text",
@@ -382,7 +379,7 @@ class WebAuth:
     ) -> None:
         oidc = built.sign_in
         routes_of_the_host = len(app.router.routes)
-        _install_sign_in_routes(
+        _routes.install_sign_in_routes(
             app,
             paths=oidc.sign_in_paths,
             relying_party=built.relying_party,
