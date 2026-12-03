@@ -57,6 +57,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import SecretStr
 
+from webauth._authorized_parties import require_authorized_parties
 from webauth._end_session_page import EndSessionForm
 from webauth._validation import is_scope_token_tuple, is_utf8, string_list_claim
 from webauth.admission import GroupPath
@@ -94,7 +95,7 @@ from webauth.oidc._token_endpoint import (
     token_answer_document,
 )
 from webauth.oidc._workload_token_reuse import WorkloadTokenReuse
-from webauth.policies import AuthorizedParties, _require_authorized_parties
+from webauth.policies import AuthorizedParties
 from webauth.ports import AgentFacts
 
 if TYPE_CHECKING:
@@ -516,7 +517,7 @@ class OidcRelyingParty:
         and `groups` absent or a list of strings. `client_id`,
         `jti` and `scope` are not read. `TypeError` for anything but
         `AuthorizedParties`."""
-        _require_authorized_parties(authorized_parties)
+        require_authorized_parties(authorized_parties)
         outcome = _verify_access_jwt(self._jwt_verifier, access_token)
         if isinstance(outcome, OidcRefusal):
             return outcome
@@ -547,7 +548,7 @@ class OidcRelyingParty:
         the audiences may also be exactly `resource_url` and this client's ID, in either
         order. `TypeError` for anything but `AuthorizedParties` and for an `agent_group` that is
         not a `GroupPath`."""
-        _require_authorized_parties(authorized_parties)
+        require_authorized_parties(authorized_parties)
         if not isinstance(agent_group, GroupPath):
             raise TypeError("agent_group must be a GroupPath")
         jwt_verifier = self._verifier_for(resource_url)

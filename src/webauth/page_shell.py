@@ -33,9 +33,10 @@ from starlette.routing import Mount
 from starlette.staticfiles import StaticFiles
 
 from webauth import WebAuthError
+from webauth._own_policy import NO_STORE, inline_text_hash
 from webauth._paths import carries_control_character, has_dot_segment, route_path_problem
 from webauth.languages import AppLanguages
-from webauth.policies import _NO_STORE, PathRules, PublicRule, _inline_text_hash
+from webauth.policies import PathRules, PublicRule
 from webauth.sign_in_routes import RefusalPage, SignInRefusal
 
 if TYPE_CHECKING:
@@ -230,7 +231,7 @@ class _AppAssets(StaticFiles):
             return PlainTextResponse(
                 failure.detail,
                 status_code=failure.status_code,
-                headers={"Cache-Control": _NO_STORE},
+                headers={"Cache-Control": NO_STORE},
             )
         immutable = Path(path).parts[:1] == (_IMMUTABLE_DIRECTORY,)
         response.headers["Cache-Control"] = _IMMUTABLE_CACHE_CONTROL if immutable else _REVALIDATE
@@ -289,7 +290,7 @@ def _announcer_style_sources(build: Path) -> tuple[str, str]:
             f"{_APP_DIRECTORY}/{_IMMUTABLE_DIRECTORY}",
             f"holds {len(styles)} route-announcer styles in its JavaScript, not one",
         )
-    return ("'unsafe-hashes'", f"'{_inline_text_hash(styles.pop())}'")
+    return ("'unsafe-hashes'", f"'{inline_text_hash(styles.pop())}'")
 
 
 def _without_query_and_fragment(reference: str) -> str:
@@ -379,7 +380,7 @@ class _ReadSignInPages:
 
 def _script_hashes(scripts: Iterable[str]) -> tuple[str, ...]:
     """The bare hash of each inline script, in the order given and each once."""
-    return tuple(dict.fromkeys(_inline_text_hash(script) for script in scripts))
+    return tuple(dict.fromkeys(inline_text_hash(script) for script in scripts))
 
 
 def _read_sign_in_page(

@@ -10,8 +10,6 @@ singleton or an application module of its own.
 
 from __future__ import annotations
 
-import base64
-import hashlib
 import math
 import re
 from collections.abc import Mapping, Sequence
@@ -269,9 +267,6 @@ class BodySizePolicy:
         return self.default_max_bytes
 
 
-_NO_STORE: Final = "no-store"
-
-
 @dataclass(frozen=True)
 class CacheControlRule:
     """The ``Cache-Control`` value the paths it names are answered with."""
@@ -376,11 +371,6 @@ _HEADER_FIELD_VALUE: Final = re.compile(r"[\x21-\x7e](?:[\t\x20-\x7e]*[\x21-\x7e
 _FIXED_DIRECTIVES: Final = ("default-src 'none'", "base-uri 'self'")
 
 
-def _require_authorized_parties(authorized_parties: object) -> None:
-    if not isinstance(authorized_parties, AuthorizedParties):
-        raise TypeError("authorized_parties must be an AuthorizedParties")
-
-
 def _require_header_field_value(name: str, value: str) -> None:
     if not _HEADER_FIELD_VALUE.fullmatch(value):
         raise ValueError(
@@ -400,11 +390,6 @@ def _require_source_list(owner: str, sources: object) -> Sequence[str]:
         if not isinstance(source, str):
             raise TypeError(f"{owner}: a source must be a str, not {type(source).__name__}.")
     return sources
-
-
-def _inline_text_hash(text: str) -> str:
-    """The bare hash source (``sha256-<base64>``) that admits ``text`` as inline script or style."""
-    return f"sha256-{base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()}"
 
 
 def _validated_hash(script_hash: str) -> str:

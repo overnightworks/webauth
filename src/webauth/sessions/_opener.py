@@ -9,11 +9,11 @@ from typing import TYPE_CHECKING, Final
 from logline import set_sub
 
 from webauth._installed import installed_web_auth
+from webauth._own_policy import NO_STORE
 from webauth.cookies import issue_session_cookies
 from webauth.cookies._signed import clear_session_cookies
 from webauth.dependencies import session_id_from_request
 from webauth.dependencies._session_readers import renewed_expiry, whole_second_now
-from webauth.policies import _NO_STORE
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -98,7 +98,7 @@ def end_session(request: Request, response: Response) -> str | None:
         request, installed.config, installed.sign_in, read_the_row=_read_nothing
     )
     clear_session_cookies(response, installed.config)
-    response.headers["Cache-Control"] = _NO_STORE
+    response.headers["Cache-Control"] = NO_STORE
     return session_id
 
 
@@ -148,7 +148,7 @@ def open_session_with(
         )
         signed_in = SignedIn(session_id=session.id, person_id=named.account_id)
     issue_session_cookies(response, signed_in.session_id, config)
-    response.headers["Cache-Control"] = _NO_STORE
+    response.headers["Cache-Control"] = NO_STORE
     set_sub(request.scope, signed_in.person_id)
     return signed_in
 
