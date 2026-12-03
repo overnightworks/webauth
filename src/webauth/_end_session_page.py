@@ -19,13 +19,17 @@ from typing import Final
 from pydantic import SecretStr
 from starlette.responses import Response
 
-from webauth._own_policy import OWN_POLICY_HEADER, OWN_POLICY_HEADER_VALUE
-from webauth.policies import _NO_STORE, _inline_text_hash
+from webauth._own_policy import (
+    NO_STORE,
+    OWN_POLICY_HEADER,
+    OWN_POLICY_HEADER_VALUE,
+    inline_text_hash,
+)
 
 __all__ = ["EndSessionForm", "end_session_page"]
 
 _SUBMIT_SCRIPT: Final = "document.forms[0].submit()"
-_SCRIPT_HASH: Final = _inline_text_hash(_SUBMIT_SCRIPT)
+_SCRIPT_HASH: Final = inline_text_hash(_SUBMIT_SCRIPT)
 
 
 @dataclass(frozen=True)
@@ -54,7 +58,7 @@ def end_session_page(form: EndSessionForm, *, language: str, button_label: str) 
         _markup(form, language, button_label),
         media_type="text/html",
         headers={
-            "Cache-Control": _NO_STORE,
+            "Cache-Control": NO_STORE,
             "Content-Security-Policy": _content_security_policy(form),
             OWN_POLICY_HEADER: OWN_POLICY_HEADER_VALUE,
         },

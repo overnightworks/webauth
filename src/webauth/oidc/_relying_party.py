@@ -12,7 +12,7 @@ sends it; only then the IdP's own `error`, of which nothing but a short error co
 is carried — never its `error_description`, which is text the IdP's caller
 controls. The code is exchanged with the PKCE verifier over the injected
 `TokenRequestPost`, the client authenticating with HTTP Basic. The ID token
-is verified by a `_JwtVerifier` of `webauth.jwt_verification` whose one
+is verified by a `JwtVerifier` of `webauth.jwt_verification` whose one
 accepted audience is the client ID; its nonce and authorized party are
 checked here, as OpenID Connect Core asks of the relying party. A refresh
 token in the answer must be RFC 6749 Appendix A.17's `1*VSCHAR`, or the login
@@ -57,19 +57,19 @@ from typing import TYPE_CHECKING
 
 from pydantic import SecretStr
 
+from webauth._authorized_parties import require_authorized_parties
 from webauth._end_session_page import EndSessionForm
 from webauth._validation import is_scope_token_tuple, is_utf8, string_list_claim
 from webauth.admission import GroupPath
 from webauth.cookies import PendingLogin
 from webauth.cookies._signed import PENDING_SECRET_BYTES
 from webauth.jwt_verification import (
+    KEY_SET_REFRESH_WAIT_SECONDS,
     KeySetFetch,
     MonotonicClock,
     RejectionReason,
-    _JwtVerifier,
-    _Rejected,
-    _VerifiedClaims,
 )
+from webauth.jwt_verification._verifier import JwtVerifier, Rejected, VerifiedClaims
 from webauth.oidc._authorization_url import authorization_url
 from webauth.oidc._client_config import OidcClientConfig
 from webauth.oidc._locale_claim import account_language_claim
@@ -94,7 +94,7 @@ from webauth.oidc._token_endpoint import (
     token_answer_document,
 )
 from webauth.oidc._workload_token_reuse import WorkloadTokenReuse
-from webauth.policies import AuthorizedParties, _require_authorized_parties
+from webauth.policies import AuthorizedParties
 from webauth.ports import AgentFacts
 
 if TYPE_CHECKING:
@@ -216,8 +216,8 @@ class OidcRelyingParty:
             self._workload_grant, monotonic_clock=monotonic_clock
         )
 
-    def _verifier_for(self, audience: str) -> _JwtVerifier:
-        return _JwtVerifier(
+    def _verifier_for(self, audience: str) -> JwtVerifier:
+        return JwtVerifier(
             issuer=self._config.issuer,
             audiences=[audience],
             jwks_url=self._config.jwks_url,
@@ -225,6 +225,7 @@ class OidcRelyingParty:
             fetch_key_set=self._fetch_key_set,
             wall_clock=self._wall_clock,
             monotonic_clock=self._monotonic_clock,
+            refresh_wait_seconds=KEY_SET_REFRESH_WAIT_SECONDS,
         )
 
     @property
@@ -495,7 +496,7 @@ class OidcRelyingParty:
         again until it ages out, and a person who signed in again in that time is
         signed out once more."""
         outcome = self._jwt_verifier.verify(logout_token, expected_type=_LOGOUT_TOKEN_TYPE)
-        if isinstance(outcome, _Rejected):
+        if isinstance(outcome, Rejected):
             return OidcRefusal(
                 OidcRefusalReason.LOGOUT_TOKEN_REJECTED, token_rejection=outcome.reason
             )
@@ -516,7 +517,7 @@ class OidcRelyingParty:
         and `groups` absent or a list of strings. `client_id`,
         `jti` and `scope` are not read. `TypeError` for anything but
         `AuthorizedParties`."""
-        _require_authorized_parties(authorized_parties)
+        require_authorized_parties(authorized_parties)
         outcome = _verify_access_jwt(self._jwt_verifier, access_token)
         if isinstance(outcome, OidcRefusal):
             return outcome
@@ -547,7 +548,7 @@ class OidcRelyingParty:
         the audiences may also be exactly `resource_url` and this client's ID, in either
         order. `TypeError` for anything but `AuthorizedParties` and for an `agent_group` that is
         not a `GroupPath`."""
-        _require_authorized_parties(authorized_parties)
+        require_authorized_parties(authorized_parties)
         if not isinstance(agent_group, GroupPath):
             raise TypeError("agent_group must be a GroupPath")
         jwt_verifier = self._verifier_for(resource_url)
@@ -571,7 +572,7 @@ class OidcRelyingParty:
 
     def _access_token_profile(
         self,
-        token: _VerifiedClaims,
+        token: VerifiedClaims,
         authorized_parties: AuthorizedParties,
         *,
         audience: str,
@@ -603,7 +604,7 @@ class OidcRelyingParty:
             agent=agent,
         )
 
-    def _is_logout_profile(self, token: _VerifiedClaims) -> bool:
+    def _is_logout_profile(self, token: VerifiedClaims) -> bool:
         age_seconds = self._wall_clock() - token.issued_at
         return (
             token.audiences == (self._config.client_id,)
@@ -613,15 +614,15 @@ class OidcRelyingParty:
             and _is_backchannel_logout_events(token.claims.get("events"))
         )
 
-    def _verified_id_token(self, id_token: str) -> _VerifiedClaims:
+    def _verified_id_token(self, id_token: str) -> VerifiedClaims:
         outcome = self._jwt_verifier.verify(id_token)
-        if isinstance(outcome, _Rejected):
+        if isinstance(outcome, Rejected):
             raise RefusalError(
                 OidcRefusal(OidcRefusalReason.ID_TOKEN_REJECTED, token_rejection=outcome.reason)
             )
         return outcome
 
-    def _is_authorized_party(self, id_token: _VerifiedClaims) -> bool:
+    def _is_authorized_party(self, id_token: VerifiedClaims) -> bool:
         """OpenID Connect Core 3.1.3.7: a token for several audiences must
         name this client as its `azp`, and any `azp` it names must be this
         client. The verifier already holds the client among the audiences."""
@@ -702,7 +703,7 @@ def _callback_parameters(callback_query: str) -> Mapping[str, str]:
 
 
 def _identity_of(
-    id_token: _VerifiedClaims, raw_id_token: str, refresh_token: SecretStr | None
+    id_token: VerifiedClaims, raw_id_token: str, refresh_token: SecretStr | None
 ) -> OidcIdentity:
     groups = _group_paths(id_token.claims)
     if id_token.subject is None or groups is None:
@@ -724,9 +725,9 @@ def _group_paths(claims: Mapping[str, object]) -> tuple[str, ...] | None:
     return None if groups is None else tuple(groups)
 
 
-def _verify_access_jwt(verifier: _JwtVerifier, access_token: str) -> _VerifiedClaims | OidcRefusal:
+def _verify_access_jwt(verifier: JwtVerifier, access_token: str) -> VerifiedClaims | OidcRefusal:
     outcome = verifier.verify(access_token, expected_media_types=_ACCESS_TOKEN_MEDIA_TYPES)
-    if isinstance(outcome, _Rejected):
+    if isinstance(outcome, Rejected):
         return OidcRefusal(OidcRefusalReason.ACCESS_TOKEN_REJECTED, token_rejection=outcome.reason)
     return outcome
 

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from starlette.middleware import Middleware
 
+from webauth._own_policy import NO_STORE
 from webauth.middleware._bearer_gate import BearerGateMiddleware
 from webauth.middleware._body_size import BodySizeLimitMiddleware
 from webauth.middleware._client_address import (
@@ -23,7 +24,6 @@ from webauth.middleware._store_outage import StoreOutageMiddleware
 from webauth.middleware.bearer_gate import BearerGate
 from webauth.middleware.session_gate import SessionGate
 from webauth.policies import (
-    _NO_STORE,
     BodySizePolicy,
     BodySizeRule,
     CacheControlRule,
@@ -151,7 +151,7 @@ def _effective_security_headers(
     return copy.replace(
         security_headers,
         cache_control_rules=(
-            *(CacheControlRule(rules, _NO_STORE) for rules in no_store_paths),
+            *(CacheControlRule(rules, NO_STORE) for rules in no_store_paths),
             *security_headers.cache_control_rules,
         ),
     )

@@ -21,11 +21,13 @@ flowchart LR
     browser -- "sign-in redirects" --> issuer
     lib -- "ports" --> stores
 ```
-Request boundaries for the changing engineer, from [`middleware`](../src/webauth/middleware/), [`ports`](../src/webauth/ports.py), [`oidc`](../src/webauth/oidc/), [`service_callers`](../src/webauth/service_callers.py) and [`https_client`](../src/webauth/https_client.py).
+Request boundaries for the changing engineer, from [`middleware`](../src/webauth/middleware/), [`ports`](../src/webauth/ports.py), [`oidc`](../src/webauth/oidc/), [`service_callers`](../src/webauth/service_callers.py) and [`https_client`](../src/webauth/https_client/).
 
 ## 2. Building Block View
 
 Module owners in `webauth`: `oidc_login` coordinates the sign-in decision, logout and fresh tokens; `sessions` owns how a session is opened and ended.
+
+A public module whose code other modules need is a package that forwards its `__all__` from private children, as `oidc` does; each middleware layer lives in `middleware/_<layer>.py` beside its public policy.
 
 - `web_auth` is the composition call ([host contract](host-contract.md#the-composition-call)): `WebAuth.build` checks the host's settings and, for a host with an `OidcSignIn`, builds the relying party, and `install` composes the request line and the client-address writer (only for `front=TrustedProxies`), the host's `outside` and `inside` middleware, the stack and, with an `OidcSignIn`, the sign-in routes in one order, and `web_auth_front` puts the request line and the writer around a router of several apps built with `ServedBehind.SHARED_FRONT`; `dependencies` reads the sessions entry the install publishes on the app.
 - `sessions` is the one owner of opening and ending a session: `open_session` and `end_session` serve a host that proves who someone is itself (built with `oidc=None`, [host contract](host-contract.md#a-session-after-the-hosts-own-proof)), and the callback and the logout route of `sign_in_routes` run the same private bodies, so the sequence of replacing, capping, creating and ending exists once. It holds `new_session_id`; no module under it knows a proof.
@@ -96,7 +98,7 @@ sequenceDiagram
     X-->>H: Session id, cookie and no-store set on the response
     H-->>Browser: The host's answer + session cookie
 ```
-Successful-login ownership for the changing engineer, from [`oidc_login`](../src/webauth/oidc_login/), [`oidc`](../src/webauth/oidc/), [`jwt_verification`](../src/webauth/jwt_verification.py), [`cookies`](../src/webauth/cookies/) and the [host callback](../tests/e2e/oidc/host_app.py).
+Successful-login ownership for the changing engineer, from [`oidc_login`](../src/webauth/oidc_login/), [`oidc`](../src/webauth/oidc/), [`jwt_verification`](../src/webauth/jwt_verification/), [`cookies`](../src/webauth/cookies/) and the [host callback](../tests/e2e/oidc/host_app.py).
 
 ### The store decides every request
 

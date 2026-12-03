@@ -9,7 +9,7 @@ from types import MappingProxyType
 
 from pydantic import SecretStr
 
-from webauth.https_client import _post_form_over_https
+from webauth.https_client._client import post_form_over_https
 from webauth.oidc import TokenRequest
 
 CANARY_URL_QUERY = "session=canary-url-query"
@@ -47,7 +47,7 @@ def a_canary_token_request(url: str) -> TokenRequest:
 def post_canary_token_form(
     url: str, timeout_seconds: float = 5, deadline_seconds: float = 10, **limits: float
 ) -> object:
-    return _post_form_over_https(
+    return post_form_over_https(
         url,
         CANARY_TOKEN_FORM,
         authorization=SecretStr(CANARY_BASIC_AUTHORIZATION),

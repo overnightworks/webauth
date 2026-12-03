@@ -3,7 +3,7 @@
 Every scenario begins a login, answers it with the callback query a browser
 would bring back and completes it. The token endpoint, the key-set endpoint
 and the clocks are fakes, so each refusal is observed offline; the ID tokens
-are real RS256 tokens verified by the relying party's own `_JwtVerifier`.
+are real RS256 tokens verified by the relying party's own `JwtVerifier`.
 """
 
 from __future__ import annotations

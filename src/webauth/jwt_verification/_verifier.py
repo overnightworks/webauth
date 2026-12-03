@@ -1,53 +1,4 @@
-"""Verification of RS256 tokens signed by a remote issuer's published keys.
-
-`_JwtVerifier.verify` takes a raw compact JWS and answers `_VerifiedClaims` or
-`_Rejected(reason)`. The caller names the issuer, the audiences it accepts, the
-URL of the issuer's key set and the clock leeway; what a protocol demands of
-the claims beyond signature, issuer, audience, time and a valid subject — an
-ID token's nonce, a logout token's events — belongs to the caller, which reads
-them from `_VerifiedClaims.claims`.
-
-PyJWT reads the token. This module bounds the token length and the header
-segment before PyJWT parses anything, accepts an RS256-only header whose
-`kid`, when present, is a bounded string, and lets PyJWT verify the
-signature, audience and issuer; the time claims are checked here against the
-injected wall clock, so leeway has one owner.
-
-Signing keys come from the configured key-set URL through the injected fetch.
-A fetched key set replaces the cached one only once every key in it is sound,
-so a failed or poisoned refresh never evicts the last good set; that set
-expires one hour after it was fetched, on the injected monotonic clock. Keys
-published for another purpose — encryption, another algorithm or key type — are
-passed over, not refused, because issuers such as Keycloak publish them beside
-the signing keys. They do not count toward `_MAX_KEY_SET_KEYS`, which bounds the
-RS256 verification keys, named or not, the only ones that cost key construction
-and cache space. The size of the whole document is bounded by `_MAX_KEY_SET_BYTES`, so
-passed-over entries cost a few lookups each and nothing more. Each entry is
-checked in this order: an object without a secret member, then RS256
-eligibility, then the count, then the key itself.
-
-A token without a `kid` member is read against the key set's only RS256
-verification key, whether or not that key carries a `kid`; against several
-eligible keys it is refused as `INVALID_KEY_ID`, as OIDC Core 10.1 requires.
-An eligible key may lack `kid`; beside other eligible keys it is admitted but
-unreachable, because a named `kid` looks up only named keys. An explicit
-`"kid": null` is malformed, and a duplicate named `kid` is refused. A token
-without `kid` triggers no refresh of its own, so a rotation of a sole key, or a
-change between one and several keys, can stay unseen for up to that hour,
-unless a token naming an unfamiliar `kid` triggers an earlier refresh
-(OIDC Core 10.1.1: an unfamiliar `kid` is the rotation signal).
-
-A token naming an unfamiliar `kid` triggers a refresh, but not on every such
-token: a refresh is skipped for `KEY_SET_REFRESH_COOLDOWN_SECONDS` after the
-last attempt and while another request is refreshing, except that a request
-with no current key set waits for that refresh, at most
-`KEY_SET_REFRESH_WAIT_SECONDS`, unless the last refresh attempt failed. The
-refusal then depends on the last refresh attempt: `UNKNOWN_KEY_ID` when it
-succeeded and the key set it fetched lacks the `kid`, `KEY_SET_UNAVAILABLE`
-when it failed, because the `kid` may belong to a rotated key. A token that
-passes the header checks while no current key set remains after the refresh
-attempt is refused as `KEY_SET_UNAVAILABLE`.
-"""
+"""Verification of RS256 tokens signed by a remote issuer's published keys."""
 
 from __future__ import annotations
 
@@ -70,11 +21,8 @@ from webauth._validation import (
     json_object,
     require_non_negative_whole_number,
 )
-from webauth.https_client import (
-    _MAX_KEY_SET_BYTES,
-    KeySetFetchError,
-    is_https_url,
-)
+from webauth.https_client import KeySetFetchError, is_https_url
+from webauth.https_client._client import MAX_KEY_SET_BYTES
 
 if TYPE_CHECKING:
     from webauth.ports import WallClock
@@ -129,7 +77,7 @@ class RejectionReason(StrEnum):
 
 
 @dataclass(frozen=True)
-class _VerifiedClaims:
+class VerifiedClaims:
     """A token whose signature, issuer, audience and time claims held, and whose
     `sub`, if present, is valid text.
 
@@ -147,7 +95,7 @@ class _VerifiedClaims:
 
 
 @dataclass(frozen=True)
-class _Rejected:
+class Rejected:
     reason: RejectionReason
 
 
@@ -168,7 +116,7 @@ class _RefreshFailure(StrEnum):
     # A refusal reason, not a credential
     SECRET_KEY_PUBLISHED = "secret-key-published"  # noqa: S105 - refusal reason not a credential
     DUPLICATE_KEY_ID = "duplicate-key-id"
-    NO_RS256_SIGNING_KEY = "no-rs256-signing-key"
+    NO_RS256_SIGNING_JWK = "no-rs256-signing-key"
     MALFORMED_KEY = "malformed-key"
     INVALID_RSA_KEY = "invalid-rsa-key"
     KEY_TOO_SHORT = "key-too-short"
@@ -189,11 +137,12 @@ class _KeySet:
     fetched_at: float
 
 
-class _JwtVerifier:
+class JwtVerifier:
     """Verifies RS256 tokens of one issuer for the audiences one caller accepts.
 
     Safe to share between request threads: the cached key set is an immutable
-    snapshot swapped in whole, and one refresh runs at a time.
+    snapshot swapped in whole, and one refresh runs at a time. A request with no
+    key set waits for a running refresh at most `refresh_wait_seconds`.
     """
 
     def __init__(
@@ -206,6 +155,7 @@ class _JwtVerifier:
         fetch_key_set: KeySetFetch,
         wall_clock: WallClock,
         monotonic_clock: MonotonicClock,
+        refresh_wait_seconds: float,
     ) -> None:
         if not isinstance(issuer, str) or not issuer:
             raise ValueError("the issuer must be one non-empty string")
@@ -228,6 +178,7 @@ class _JwtVerifier:
         self._fetch_key_set = fetch_key_set
         self._wall_clock = wall_clock
         self._monotonic_clock = monotonic_clock
+        self._refresh_wait_seconds = refresh_wait_seconds
         self._key_set: _KeySet | None = None
         self._last_refresh_at: float | None = None
         self._last_refresh_failed = False
@@ -239,7 +190,7 @@ class _JwtVerifier:
         *,
         expected_type: str | None = None,
         expected_media_types: frozenset[str] | None = None,
-    ) -> _VerifiedClaims | _Rejected:
+    ) -> VerifiedClaims | Rejected:
         """Verify ``token``; when ``expected_type`` is given, its header's
         ``typ`` must equal it exactly. ``expected_media_types`` instead compares
         ``typ`` as a media type (RFC 7515 section 4.1.9): an ASCII string whose
@@ -255,14 +206,14 @@ class _JwtVerifier:
         try:
             return self._verified_claims(token, expected_type, expected_media_types)
         except _VerificationRefusal as refusal:
-            return _Rejected(refusal.reason)
+            return Rejected(refusal.reason)
 
     def _verified_claims(
         self,
         token: str,
         expected_type: str | None,
         expected_media_types: frozenset[str] | None,
-    ) -> _VerifiedClaims:
+    ) -> VerifiedClaims:
         if len(token) > _MAX_TOKEN_CHARACTERS:
             raise _VerificationRefusal(RejectionReason.TOKEN_TOO_LONG)
         # RFC 7515's compact serialization is ASCII; PyJWT raises on a lone surrogate.
@@ -284,7 +235,7 @@ class _JwtVerifier:
         key_id = _header_key_id(header)
         claims = self._verified_payload(token, self._signing_key(key_id))
         expires_at, issued_at = self._checked_time_claims(claims)
-        return _VerifiedClaims(
+        return VerifiedClaims(
             subject=_subject(claims),
             issuer=self._issuer,
             audiences=_audiences(claims),
@@ -365,7 +316,7 @@ class _JwtVerifier:
         # a refresh is known to fail, so an issuer outage holds no threads
         # beyond its first attempt.
         acquired = (
-            self._refresh_lock.acquire(timeout=KEY_SET_REFRESH_WAIT_SECONDS)
+            self._refresh_lock.acquire(timeout=self._refresh_wait_seconds)
             if wait
             else self._refresh_lock.acquire(blocking=False)
         )
@@ -495,7 +446,7 @@ def _base64url_decode(segment: str) -> bytes:
 def _parse_key_set(
     document: bytes,
 ) -> tuple[Mapping[str, RSAPublicKey], RSAPublicKey | None]:
-    if len(document) > _MAX_KEY_SET_BYTES:
+    if len(document) > MAX_KEY_SET_BYTES:
         raise _InvalidKeySetError(_RefreshFailure.TOO_LARGE)
     parsed = json_object(document)
     if parsed is None:
@@ -524,7 +475,7 @@ def _rs256_verification_keys(
             raise _InvalidKeySetError(_RefreshFailure.DUPLICATE_KEY_ID)
         named[key_id] = last_key
     if not eligible:
-        raise _InvalidKeySetError(_RefreshFailure.NO_RS256_SIGNING_KEY)
+        raise _InvalidKeySetError(_RefreshFailure.NO_RS256_SIGNING_JWK)
     return named, last_key if eligible == 1 else None
 
 
@@ -534,11 +485,11 @@ def _rs256_verification_jwks(jwks: list[object]) -> Iterator[dict[str, object]]:
             raise _InvalidKeySetError(_RefreshFailure.KEY_NOT_AN_OBJECT)
         if _SECRET_KEY_MEMBERS & jwk.keys():
             raise _InvalidKeySetError(_RefreshFailure.SECRET_KEY_PUBLISHED)
-        if _is_rs256_verification_key(jwk):
+        if is_rs256_verification_key(jwk):
             yield jwk
 
 
-def _is_rs256_verification_key(jwk: Mapping[str, object]) -> bool:
+def is_rs256_verification_key(jwk: Mapping[str, object]) -> bool:
     """An RSA key may limit itself by `alg`, `use` and `key_ops`; each it
     names must allow verifying an RS256 signature."""
     key_operations = jwk.get("key_ops", ["verify"])

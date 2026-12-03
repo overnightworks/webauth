@@ -1,4 +1,4 @@
-"""Token checks of `_JwtVerifier.verify`: audience, type, hostile tokens, header bounds, leeway.
+"""Token checks of `JwtVerifier.verify`: audience, type, hostile tokens, header bounds, leeway.
 
 Every scenario hands the verifier a raw token string, the way a host's login or
 logout route will, against a fake key-set endpoint and fake clocks.
@@ -32,11 +32,8 @@ from tests.support.oidc_arrangement import (
     rsa_key,
     segment,
 )
-from webauth.jwt_verification import (
-    RejectionReason,
-    _Rejected,
-    _VerifiedClaims,
-)
+from webauth.jwt_verification import RejectionReason
+from webauth.jwt_verification._verifier import Rejected, VerifiedClaims
 
 MAX_HEADER_SEGMENT_CHARACTERS = 512
 MAX_KEY_ID_CHARACTERS = 128
@@ -120,7 +117,7 @@ def test_a_tokens_type_header_is_judged_against_the_expected_type_only_when_one_
     outcome = issuer.verifier.verify(issuer.token(header=header), expected_type=expected_type)
 
     assert outcome == (
-        issuer.verified() if accepted else _Rejected(RejectionReason.INVALID_TOKEN_TYPE)
+        issuer.verified() if accepted else Rejected(RejectionReason.INVALID_TOKEN_TYPE)
     )
 
 
@@ -309,7 +306,7 @@ def test_a_hostile_token_is_refused_with_its_reason(
     build_token: Callable[[IssuerScenario], str],
     reason: RejectionReason,
 ) -> None:
-    assert issuer.verifier.verify(build_token(issuer)) == _Rejected(reason)
+    assert issuer.verifier.verify(build_token(issuer)) == Rejected(reason)
 
 
 def _token_with_header_of_bytes(issuer: IssuerScenario, header_bytes: int) -> str:
@@ -322,7 +319,7 @@ def _token_with_header_of_bytes(issuer: IssuerScenario, header_bytes: int) -> st
 def test_a_token_of_exactly_the_character_limit_is_accepted(issuer: IssuerScenario) -> None:
     result = issuer.verifier.verify(_token_of_length(issuer, _TOKEN_CHARACTER_LIMIT))
 
-    assert isinstance(result, _VerifiedClaims)
+    assert isinstance(result, VerifiedClaims)
 
 
 @pytest.mark.parametrize(
@@ -341,7 +338,7 @@ def test_a_header_segment_over_the_bound_is_refused_before_it_is_parsed(
 ) -> None:
     token = _token_with_header_of_bytes(issuer, header_bytes)
 
-    expected = issuer.verified() if outcome is None else _Rejected(outcome)
+    expected = issuer.verified() if outcome is None else Rejected(outcome)
     assert issuer.verifier.verify(token) == expected
 
 
@@ -363,7 +360,7 @@ def test_the_deepest_header_the_bound_allows_does_not_crash_a_small_stack_thread
         threading.stack_size(previous_stack_size)
     worker.join()
 
-    assert outcomes == [_Rejected(RejectionReason.MALFORMED_TOKEN)]
+    assert outcomes == [Rejected(RejectionReason.MALFORMED_TOKEN)]
 
 
 @pytest.mark.parametrize("member", ["jwk", "jku", "x5u", "x5c"])
@@ -404,5 +401,5 @@ def test_time_claims_hold_exactly_the_configured_leeway_on_the_wall_clock(
 ) -> None:
     changes = {claim: int(issuer.wall_clock.now) + offset}
 
-    expected = issuer.verified(changes) if outcome is None else _Rejected(outcome)
+    expected = issuer.verified(changes) if outcome is None else Rejected(outcome)
     assert issuer.verifier.verify(issuer.token(changes)) == expected

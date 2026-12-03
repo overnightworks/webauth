@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 from starlette.requests import HTTPConnection
 
+from webauth._authorized_parties import require_authorized_parties
 from webauth._bearer_admission import bearer_admission, raise_for_bearer_admission
 from webauth._validation import is_method_token, is_scope_token_tuple
 from webauth._worker import on_worker
@@ -22,7 +23,6 @@ from webauth.policies import (
     AuthorizedParties,
     PathRules,
     PublicRule,
-    _require_authorized_parties,
 )
 from webauth.ports import AuthenticatedUser, BearerCaller
 
@@ -59,7 +59,7 @@ class MachinePaths:
     authorized_parties: AuthorizedParties
 
     def __post_init__(self) -> None:
-        _require_authorized_parties(self.authorized_parties)
+        require_authorized_parties(self.authorized_parties)
         if self.paths == PathRules():
             raise ValueError("machine paths must select at least one path")
 
@@ -79,7 +79,7 @@ class PersonPaths:
     authorized_parties: AuthorizedParties
 
     def __post_init__(self) -> None:
-        _require_authorized_parties(self.authorized_parties)
+        require_authorized_parties(self.authorized_parties)
         if self.paths == PathRules():
             raise ValueError("person paths must select at least one path")
 
@@ -192,7 +192,7 @@ class ProtectedResource:
     admits_client_audience: bool = False
 
     def __post_init__(self) -> None:
-        _require_authorized_parties(self.authorized_parties)
+        require_authorized_parties(self.authorized_parties)
         if not isinstance(self.marked_routes, frozenset) or not all(
             isinstance(route, MarkedRoute) for route in self.marked_routes
         ):
