@@ -441,9 +441,15 @@ def _set_role_returns_and_keeps_the_change(adapter: StoreAdapter) -> None:
 
     changed = adapter.accounts.set_role(subject, "admin")
 
-    _require(changed.role == "admin", "set_role did not return the asked role")
+    _require(
+        changed.id == subject and changed.role == "admin",
+        "set_role did not return the same account with the asked role",
+    )
     stored = adapter.accounts.get(subject)
-    _require(stored is not None and stored.role == "admin", "get did not see the role change")
+    _require(
+        stored is not None and stored.id == subject and stored.role == "admin",
+        "get did not see the role change",
+    )
 
 
 def _set_kind_returns_and_keeps_the_change(adapter: StoreAdapter) -> None:
@@ -451,10 +457,14 @@ def _set_kind_returns_and_keeps_the_change(adapter: StoreAdapter) -> None:
 
     changed = adapter.accounts.set_kind(subject, AccountKind.AGENT)
 
-    _require(changed.kind == AccountKind.AGENT, "set_kind did not return the asked kind")
+    _require(
+        changed.id == subject and changed.kind == AccountKind.AGENT,
+        "set_kind did not return the same account with the asked kind",
+    )
     stored = adapter.accounts.get(subject)
     _require(
-        stored is not None and stored.kind == AccountKind.AGENT, "get did not see the kind change"
+        stored is not None and stored.id == subject and stored.kind == AccountKind.AGENT,
+        "get did not see the kind change",
     )
 
 

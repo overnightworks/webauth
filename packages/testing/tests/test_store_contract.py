@@ -15,6 +15,8 @@ from tests.support.store_contract_arrangement import (
     FailsOnExit,
     FailsToBuild,
     FailsToEnter,
+    ReturnsAnotherAccountsKind,
+    ReturnsAnotherAccountsRole,
     a_correct_single_process_adapter,
     a_file_locked_adapter,
     a_session_adapter_that_changes_the_row_before_refusing,
@@ -23,8 +25,10 @@ from tests.support.store_contract_arrangement import (
     an_adapter_with_columns_that_fit_only_webauths_ids,
     an_adapter_with_other_process,
     an_adapter_with_unique_usernames,
+    with_accounts,
 )
 from webauth.ports import SignInTransaction
+from webauth.single_process_stores import SingleProcessAccountStore
 
 CROSS_PROCESS_CHECKS = [check for check in STORE_CHECKS if check.crosses_processes]
 IN_PROCESS_CHECKS = [check for check in STORE_CHECKS if not check.crosses_processes]
@@ -84,6 +88,24 @@ def test_a_refused_create_that_changed_any_field_of_the_row_fails_the_check() ->
 
     with pytest.raises(AssertionError):
         check.run(adapter)
+
+
+@pytest.mark.parametrize(
+    ("check_name", "accounts_class"),
+    [
+        ("set_role_returns_and_keeps_the_change", ReturnsAnotherAccountsRole),
+        ("set_kind_returns_and_keeps_the_change", ReturnsAnotherAccountsKind),
+    ],
+    ids=["set_role", "set_kind"],
+)
+def test_a_change_that_returns_another_accounts_record_fails_the_check(
+    check_name: str, accounts_class: Callable[[], SingleProcessAccountStore]
+) -> None:
+    """STORECHECK-03: the record a change returns carries the same id."""
+    (check,) = (c for c in IN_PROCESS_CHECKS if c.name == check_name)
+
+    with pytest.raises(AssertionError):
+        check.run(with_accounts(accounts_class)())
 
 
 @pytest.mark.parametrize(

@@ -1399,7 +1399,7 @@ webauth runs the store contract kit against the extra over a real Postgres, the 
   - `get` still finds the account after `delete_for_user`.
   - `touch` and `replace_refresh_token` answer `True` or `False` as `bool`, and write no row for a missing session.
   - `get` compares the subject exactly, with no case, accent, trailing-space or Unicode-normalization folding.
-  - `set_role` and `set_kind` on an existing account return the account with the asked role or kind, and a following `get` sees it.
+  - `set_role` and `set_kind` on an existing account return the same account (its id) with the asked role or kind, and a following `get` sees it.
   - `set_role`, `set_kind` and a session `create` for a missing account raise.
 - STORECHECK-04: Two `SignInTransaction` entries exclude each other across processes. The check holds one entry open in its own process, enters a second one in a child started with `spawn` that inherits no connection or lock, and fails when the child makes a store call inside its entry before the first one exits, or does not leave its entry cleanly once the first one has.
 - **Host duty:** for that check the host sets `StoreAdapter.transaction_in_another_process` to a picklable callable without arguments that builds its `SignInTransaction` in the child, for example a frozen dataclass that carries the database location.

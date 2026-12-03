@@ -300,6 +300,16 @@ class ReturnsTheOldKind(SingleProcessAccountStore):
         return replace(super().set_kind(user_id, kind), kind=AccountKind.PERSON)
 
 
+class ReturnsAnotherAccountsRole(SingleProcessAccountStore):
+    def set_role(self, user_id: str, role: str) -> StoredAccount:
+        return replace(super().set_role(user_id, role), id=f"other-{user_id}")
+
+
+class ReturnsAnotherAccountsKind(SingleProcessAccountStore):
+    def set_kind(self, user_id: str, kind: AccountKind) -> StoredAccount:
+        return replace(super().set_kind(user_id, kind), id=f"other-{user_id}")
+
+
 class RefusesARoleWebauthDoesNotWrite(SingleProcessAccountStore):
     def create_for_subject(
         self, subject: str, username: str, role: str, kind: AccountKind
@@ -358,7 +368,7 @@ def _with_sessions(
     return build
 
 
-def _with_accounts(
+def with_accounts(
     accounts_class: Callable[[], SingleProcessAccountStore],
 ) -> Callable[[], StoreAdapter]:
     def build() -> StoreAdapter:
@@ -453,11 +463,11 @@ class FailsToEnter:
 
 
 def an_adapter_with_unique_usernames() -> StoreAdapter:
-    return _with_accounts(RefusesATakenUsername)()
+    return with_accounts(RefusesATakenUsername)()
 
 
 def an_adapter_with_a_closed_role_type() -> StoreAdapter:
-    return _with_accounts(RefusesARoleWebauthDoesNotWrite)()
+    return with_accounts(RefusesARoleWebauthDoesNotWrite)()
 
 
 def a_session_adapter_that_changes_the_row_before_refusing() -> StoreAdapter:
@@ -519,9 +529,9 @@ BROKEN_ADAPTERS: dict[str, Callable[[], StoreAdapter]] = {
         MovesATouchedSessionAfterItsPeers
     ),
     "touch_and_replace_refresh_token_answer_a_bool": _with_sessions(AnswersWithRowCounts),
-    "get_compares_the_subject_exactly": _with_accounts(FoldsSubjects),
-    "a_write_on_a_missing_account_raises": _with_accounts(CreatesAMissingAccountOnWrite),
-    "set_role_returns_and_keeps_the_change": _with_accounts(ForgetsARoleChange),
-    "set_kind_returns_and_keeps_the_change": _with_accounts(ReturnsTheOldKind),
+    "get_compares_the_subject_exactly": with_accounts(FoldsSubjects),
+    "a_write_on_a_missing_account_raises": with_accounts(CreatesAMissingAccountOnWrite),
+    "set_role_returns_and_keeps_the_change": with_accounts(ForgetsARoleChange),
+    "set_kind_returns_and_keeps_the_change": with_accounts(ReturnsTheOldKind),
     "sign_in_entries_serialise_across_processes": a_lockless_adapter,
 }
