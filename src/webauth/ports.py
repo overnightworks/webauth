@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING, Final, Protocol
 
 from webauth import WebAuthError
 from webauth._export_json import export_json_of
-from webauth._validation import require_non_negative_whole_number
+from webauth._validation import non_negative_whole_number_rule
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -552,6 +552,11 @@ keys, and only a list or a tuple counts as a sequence. A float is finite."""
 _KIND_WORD: Final = re.compile(r"[a-z][a-z0-9_-]*")
 
 
+def _require_count(field: str, value: object, *, unit: str) -> None:
+    if (rule := non_negative_whole_number_rule(value, unit=unit)) is not None:
+        raise ValueError(f"{field} {rule}")
+
+
 def _require_kind_word(field: str, kind: object, *, reserved: Container[str] = ()) -> None:
     if not isinstance(kind, str) or _KIND_WORD.fullmatch(kind) is None:
         raise ValueError(f"{field} must be a lowercase word, [a-z][a-z0-9_-]*")
@@ -580,7 +585,7 @@ class Withheld:
 
     def __post_init__(self) -> None:
         _require_kind_word("Withheld.kind", self.kind, reserved=SessionSecretKind)
-        require_non_negative_whole_number("Withheld.count", self.count, unit="items")
+        _require_count("Withheld.count", self.count, unit="items")
 
 
 @dataclass(frozen=True)
@@ -615,7 +620,7 @@ class KindCount:
 
     def __post_init__(self) -> None:
         _require_kind_word("KindCount.kind", self.kind, reserved=(SESSION_KIND,))
-        require_non_negative_whole_number("KindCount.count", self.count, unit="items")
+        _require_count("KindCount.count", self.count, unit="items")
 
 
 class OthersAction(StrEnum):
@@ -638,7 +643,7 @@ class OthersCount:
 
     def __post_init__(self) -> None:
         _require_kind_word("OthersCount.kind", self.kind)
-        require_non_negative_whole_number("OthersCount.count", self.count, unit="items")
+        _require_count("OthersCount.count", self.count, unit="items")
 
 
 @dataclass(frozen=True)
@@ -666,7 +671,7 @@ class Leftover:
 
     def __post_init__(self) -> None:
         _require_kind_word("Leftover.kind", self.kind)
-        require_non_negative_whole_number("Leftover.count", self.count, unit="items")
+        _require_count("Leftover.count", self.count, unit="items")
         if (
             not isinstance(self.path, PurePosixPath)
             or self.path.is_absolute()

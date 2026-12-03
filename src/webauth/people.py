@@ -141,9 +141,7 @@ def _app_name_of(installed: InstalledWebAuth) -> str:
         raise WebAuthSettingError(
             "oidc", "must be an OidcSignIn: the people routes need its groups"
         )
-    if not isinstance(login_group, GroupPath):
-        raise WebAuthSettingError("oidc.groups.login_group", "must be a group path /apps/<name>")
-    segments = login_group.path.split("/")[1:]
+    segments = login_group.path.split("/")[1:] if isinstance(login_group, GroupPath) else []
     if len(segments) != 2 or segments[0] != _APPS_GROUP_SEGMENT:
         raise WebAuthSettingError("oidc.groups.login_group", "must be a group path /apps/<name>")
     return segments[1]

@@ -24,8 +24,8 @@ from webauth._bearer_admission import (
 from webauth._installed import installed_web_auth
 from webauth._media_types import prefers_html
 from webauth._origins import OriginVerdict, origin_verdict
-from webauth._paths import reads_as_another_host, requested_address, same_app_path
-from webauth._setting_error import WebAuthSettingError
+from webauth._paths import requested_address, same_app_path, same_origin_path_problem
+from webauth._setting_error import require_rule_kept
 from webauth.config import (
     SessionLifetime,
     WebAuthConfig,
@@ -64,9 +64,9 @@ class LoginRedirect:
     ``application/json`` by q-value — an API call, a fetch — still gets 401:
     only a browser navigation is redirected.
 
-    ``path`` must be a same-origin absolute path: browsers drop tab, CR and LF
-    and read a backslash as a slash, so ``/\\x`` and ``/<tab>/x`` lead off the
-    site exactly as ``//x`` does, and a path written like that is refused by a
+    ``path`` must be a same-origin absolute path, and may hold a query: browsers drop tab, CR
+    and LF and read a backslash as a slash, so ``/\\x`` and ``/<tab>/x`` lead off the site
+    exactly as ``//x`` does, and a path written like that is refused by a
     ``WebAuthSettingError`` naming ``path``, never its value.
     """
 
@@ -74,12 +74,7 @@ class LoginRedirect:
     redirect_query_param: str
 
     def __post_init__(self) -> None:
-        if not self.path.startswith("/") or reads_as_another_host(self.path):
-            raise WebAuthSettingError(
-                "path",
-                "must be a same-origin absolute path: "
-                "one leading '/', never '//' or a backslash form of it, and no scheme",
-            )
+        require_rule_kept("path", same_origin_path_problem(self.path))
 
 
 def current_user(request: Request) -> ports.AuthenticatedUser:

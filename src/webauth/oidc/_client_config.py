@@ -95,7 +95,7 @@ class OidcClientConfig:
         )
         if not isinstance(self.authorization_response_iss_parameter_supported, bool):
             raise WebAuthSettingError(
-                "authorization_response_iss_parameter_supported", "must be a bool"
+                "authorization_response_iss_parameter_supported", "must be True or False"
             )
 
     def _check_urls(self) -> None:
