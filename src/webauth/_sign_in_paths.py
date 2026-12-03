@@ -79,10 +79,10 @@ def signed_out_post_paths(paths: SignInPaths) -> frozenset[str]:
 
 
 def backchannel_paths(paths: SignInPaths) -> frozenset[str]:
+    """The back-channel logout route when served, else none."""
     if paths.backchannel_logout is None:
         return frozenset()
     return frozenset({paths.backchannel_logout})
-    return signed_out_post_paths(paths) - frozenset({paths.logout})
 
 
 def _require_sign_in_path(name: str, path: str) -> None:
