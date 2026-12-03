@@ -20,7 +20,7 @@ from webauth._validation import (
     is_whole_number,
     json_object,
 )
-from webauth.https_client import KeySetFetchError
+from webauth.https_client import KeySetFetchError, https_url_rule
 from webauth.https_client._client import MAX_KEY_SET_BYTES
 
 if TYPE_CHECKING:
@@ -514,3 +514,8 @@ def _public_signing_key(jwk: Mapping[str, object]) -> tuple[str | None, RSAPubli
 
 def _base64url_unsigned(value: str) -> int:
     return int.from_bytes(_base64url_decode(value), byteorder="big")
+
+
+def key_set_url_rule(url: object) -> str | None:
+    """The rule a key set URL breaks, or `None`: it is an https URL."""
+    return https_url_rule(url)
