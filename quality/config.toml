@@ -25,7 +25,7 @@ date = 2026-11-21
 reason = "webauth.web_auth names the HTTPS fetch and post as the defaults of IssuerCalls, so the contract is renamed and allows webauth.web_auth"
 
 [[gate.loosened]]
-what = 'import contract "webauth.admission imports no other webauth module and no third-party runtime dependency" renamed'
+what = 'import contract "webauth.admission imports no other webauth module and no third-party runtime dependency" removed'
 item = "#1047"
 date = 2026-12-03
-reason = "the operator ruled (VERDICT-52) that a refused group path names its field, so webauth.admission may import webauth._setting_error, a leaf a new contract keeps on the standard library"
+reason = "the operator ruled (item #1047, ruling A) that a refused group path names its field, so webauth.admission may import webauth._setting_error, a leaf a new contract keeps on the standard library"
