@@ -148,6 +148,22 @@ def test_a_group_path_lies_below_another_only_strictly_and_by_segment(
     assert GroupPath(path).lies_below(GroupPath(other)) is lies_below
 
 
+@pytest.mark.parametrize(
+    ("groups", "is_held"),
+    [
+        pytest.param(["/apps/notes"], True, id="the path itself"),
+        pytest.param(["/apps/notes/admin"], True, id="a path below it"),
+        pytest.param(["/apps/notes2"], False, id="a sibling that only shares its prefix"),
+        pytest.param([], False, id="no groups"),
+    ],
+)
+def test_a_group_path_is_held_by_itself_or_a_path_below_among_the_groups(
+    groups: list[str], is_held: bool
+) -> None:
+    """APP-38: `is_held_in` is true when the path itself or a path below it is among the groups."""
+    assert GroupPath("/apps/notes").is_held_in(groups) is is_held
+
+
 NOT_A_GROUP_PATH = [
     pytest.param("/apps/lab", id="a plain str, well formed"),
     pytest.param(None, id="none"),
