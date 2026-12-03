@@ -14,6 +14,7 @@ from tests.support.oidc_login_host import (
     NO_ADMINS,
     an_oidc_host,
 )
+from tests.support.setting_refusal import assert_refused_naming
 from webauth.admission import (
     AdmissionConfig,
     AppRole,
@@ -65,25 +66,27 @@ def test_a_well_formed_admission_config_is_accepted(
     )
 
 
-STARTS_WITH_A_SLASH = "a group path starts with / and has no empty segment, such as /apps/name"
-NO_WHITESPACE = "a group path has no whitespace around a segment"
-NO_CONTROL_CHARACTER = "a group path has no control, format or line-separator character"
-
-MALFORMED_GROUP_PATHS = [
-    pytest.param("", STARTS_WITH_A_SLASH, id="empty"),
-    pytest.param("apps/lab", STARTS_WITH_A_SLASH, id="no leading slash"),
-    pytest.param("/", STARTS_WITH_A_SLASH, id="a bare slash"),
-    pytest.param("/apps/lab/", STARTS_WITH_A_SLASH, id="a trailing slash"),
-    pytest.param("/apps//lab", STARTS_WITH_A_SLASH, id="an empty segment"),
-    pytest.param("/apps/ lab", NO_WHITESPACE, id="leading whitespace on a segment"),
-    pytest.param("/apps/lab ", NO_WHITESPACE, id="trailing whitespace on a segment"),
-    pytest.param("/apps/\tlab", NO_WHITESPACE, id="a tab at the start of a segment"),
-    pytest.param("/apps/la\x00b", NO_CONTROL_CHARACTER, id="a control character"),
-    pytest.param("/apps/la\nb", NO_CONTROL_CHARACTER, id="a newline"),
-    pytest.param("/apps/la\u200bb", NO_CONTROL_CHARACTER, id="a zero-width space"),
-    pytest.param("/apps/la\u2028b", NO_CONTROL_CHARACTER, id="a line separator"),
-    pytest.param("/apps/la\u2029b", NO_CONTROL_CHARACTER, id="a paragraph separator"),
-]
+MALFORMED_GROUP_PATHS_BY_RULE = {
+    "start or empty segment": {
+        "empty": "",
+        "no leading slash": "apps/lab",
+        "a bare slash": "/",
+        "a trailing slash": "/apps/lab/",
+        "an empty segment": "/apps//lab",
+    },
+    "whitespace": {
+        "leading whitespace on a segment": "/apps/ lab",
+        "trailing whitespace on a segment": "/apps/lab ",
+        "a tab at the start of a segment": "/apps/\tlab",
+    },
+    "character class": {
+        "a control character": "/apps/la\x00b",
+        "a newline": "/apps/la\nb",
+        "a zero-width space": "/apps/la\u200bb",
+        "a line separator": "/apps/la\u2028b",
+        "a paragraph separator": "/apps/la\u2029b",
+    },
+}
 
 
 def test_a_group_path_reads_back_as_the_text_it_was_built_from() -> None:
@@ -104,14 +107,47 @@ def test_group_paths_are_equal_by_value_and_never_equal_to_a_str() -> None:
     assert "/apps/lab" != twin
 
 
-@pytest.mark.parametrize(("path", "message"), MALFORMED_GROUP_PATHS)
-def test_a_malformed_group_path_is_refused_with_its_rule(path: str, message: str) -> None:
-    """APP-39: a malformed path is a `ValueError` whose text is the rule alone, never the value."""
+@pytest.mark.parametrize(
+    "path",
+    [
+        pytest.param(path, id=case)
+        for paths in MALFORMED_GROUP_PATHS_BY_RULE.values()
+        for case, path in paths.items()
+    ],
+)
+def test_a_malformed_group_path_is_refused_naming_path(path: str) -> None:
+    """APP-39, COMPOSE-36: a malformed path is a `WebAuthSettingError` naming `path`."""
 
-    with pytest.raises(ValueError) as refused:
-        GroupPath(path)
+    assert_refused_naming("path", lambda: GroupPath(path))
 
-    assert str(refused.value) == message
+
+def test_a_malformed_group_path_refusal_names_the_rule_broken() -> None:
+    """APP-39, COMPOSE-24: the rule is the rule broken, one per kind of malformation."""
+
+    rules_by_kind = {
+        kind: {
+            assert_refused_naming("path", lambda path=path: GroupPath(path)).rule
+            for path in paths.values()
+        }
+        for kind, paths in MALFORMED_GROUP_PATHS_BY_RULE.items()
+    }
+
+    assert all(len(rules) == 1 for rules in rules_by_kind.values())
+    assert len({next(iter(rules)) for rules in rules_by_kind.values()}) == len(rules_by_kind)
+
+
+@pytest.mark.parametrize(
+    ("path", "segment"),
+    [
+        pytest.param("/apps/secret-team/", "secret-team", id="a trailing slash"),
+        pytest.param("/apps/ secret-team", "secret-team", id="whitespace around a segment"),
+        pytest.param("/apps/secret\x00team", "secret", id="a control character"),
+    ],
+)
+def test_a_malformed_group_path_refusal_never_holds_the_value(path: str, segment: str) -> None:
+    """APP-39: the refusal names the rule and never the value."""
+
+    assert_refused_naming("path", lambda: GroupPath(path), value=segment)
 
 
 @pytest.mark.parametrize(
@@ -215,17 +251,21 @@ def test_an_admin_group_that_is_not_a_group_path_is_a_type_error(admin_group: ob
         pytest.param(GroupPath(str(LOGIN_GROUP).upper() + "/admin"), id="another case"),
     ],
 )
-def test_an_admin_group_outside_the_login_group_fails_at_construction(
+def test_an_admin_group_outside_the_login_group_is_refused_naming_admin_group(
     admin_group: GroupPath,
 ) -> None:
-    with pytest.raises(ValueError) as refused:
-        AdmissionConfig(
+    """APP-04, COMPOSE-36: an admin group not below the login group names `admin_group`."""
+
+    refusal = assert_refused_naming(
+        "admin_group",
+        lambda: AdmissionConfig(
             bound_issuer=BOUND_ISSUER,
             login_group=LOGIN_GROUP,
             admin_group=admin_group,
-        )
+        ),
+    )
 
-    assert str(refused.value) == "admin_group must lie below login_group"
+    assert str(refusal) == "admin_group must lie below login_group"
 
 
 @pytest.mark.parametrize(

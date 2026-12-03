@@ -118,19 +118,20 @@ The operator ruled the form of the call (build, then install), COMPOSE-05, COMPO
 - COMPOSE-20: `oidc` is a required keyword with no default, so a build that forgets it raises `TypeError`. A build with `oidc=None` constructs no relying party: `auth.relying_party` and `auth.admission` raise `RuntimeError` naming `oidc`.
 - COMPOSE-21: The install of such a handle registers no route and derives no rule: the routes are the host's own, and the session gate's public rules, the rate-limit rules and exemptions, the body-size rules, the CSRF exemptions and the cache-control rules are exactly the host's, so a path that is a sign-in path elsewhere is gated like any other. The stack and the readers behave as with OpenID Connect: security headers, path refusal, body size, rate limit, store outage, CSRF origin rule and session gate, and `current_user`, `admin_user` and `authenticate_websocket` over the installed handle. `admin_user` passes the stored role `admin`, which only the host writes.
 - COMPOSE-22: The install of such a handle refuses a `bearer` before the app changes, with a `WebAuthSettingError` naming `bearer`: a bearer gate verifies with the relying party.
-- COMPOSE-23: `WebAuthSettingError` is `webauth.config.WebAuthSettingError`, a `ValueError`; `build`, `install`, `web_auth_front`, `install_people_routes` and the calls COMPOSE-26, COMPOSE-27 and COMPOSE-30 to COMPOSE-35 list raise it for a value they refuse.
+- COMPOSE-23: `WebAuthSettingError` is `webauth.config.WebAuthSettingError`, a `ValueError`; `build`, `install`, `web_auth_front`, `install_people_routes` and the calls COMPOSE-26, COMPOSE-27 and COMPOSE-30 to COMPOSE-36 list raise it for a value they refuse.
 - COMPOSE-24: A `WebAuthSettingError` carries read-only `str` attributes `field` and `rule`, and `str(error)` is `f"{field} {rule}"`. `rule` is the rule broken, worded as a `must …` predicate after the field; neither holds the value.
 - COMPOSE-25: `field` is the path, from the host's call, of the value refused: the parameter that supplied it, dotted into a value that call checks. For a rule over two values it names the dependent one and `rule` the other.
 - COMPOSE-26: `OidcClientConfig` and, for its own arguments, `discover_oidc_client_config` name `issuer`, `authorization_endpoint`, `token_endpoint`, `jwks_url`, `end_session_endpoint`, `redirect_uri`, `post_logout_redirect_uri`, `client_id`, `client_secret`, `scopes`, `leeway_seconds` or `authorization_response_iss_parameter_supported`.
 - COMPOSE-27: `WebAuthConfig` names `session_secret`, `cookie_samesite`, `cookie_secure` or `allowed_hosts_exact`; `SessionLifetime` names `idle_seconds` or `absolute_max_age_seconds`; `TrustedProxies` names `unix_socket_peer`, and `TrustedProxies.parse` names `raw` (PROXY-11). A `session_secret` that is no `SecretStr` is refused naming `session_secret`, as one too short is.
 - COMPOSE-28: `build` names the values of COMPOSE-12; `install` names `bearer` or `bearer.machine_paths`; `web_auth_front` names `trusted_proxies`; `install_people_routes` names `oidc`, `oidc.groups.login_group` or `bearer.machine_paths`.
-- COMPOSE-29: A `field` value that COMPOSE-26 to COMPOSE-28 and COMPOSE-30 to COMPOSE-35 list is public; renaming one is breaking.
+- COMPOSE-29: A `field` value that COMPOSE-26 to COMPOSE-28 and COMPOSE-30 to COMPOSE-36 list is public; renaming one is breaking.
 - COMPOSE-30: `PathRules` names `exact`, `AuthorizedParties` `client_ids`, `BodySizeRule` and `PublicRule` `methods`, `BodySizePolicy` `start_send_seconds`, `CacheControlRule` and `ContentSecurityPolicyRule` `value`, and `SecurityHeadersPolicy` `content_security_policy` or `permissions_policy`. `RateLimitBudget` names `name`, `max_requests` or `window_seconds`, `RateLimitPolicy` `default` or `rules`, and `default_content_security_policy` `script_hashes` or `added_sources`.
 - COMPOSE-31: `SignInPaths` names `start`, `callback`, `logout` or `backchannel_logout`, `AppLanguages` `offered` or `default`, and `LogoutPageText` `language`. A refused entry of `offered` or `script_hashes` is named in `rule` by its position from 1, one of `added_sources` by its `CspDirective`.
 - COMPOSE-32: `MachinePaths` and `PersonPaths` name `paths`, `MarkedRoute` `method` or `template`, and `ProtectedResource` `url` or `scope`. `BearerGate` with no kind of credential stays a plain `ValueError`: no one field is at fault.
 - COMPOSE-33: Of two values a rule ties together, `SignInPaths` names the later of two equal paths, `AppLanguages` `default` when it is not one of `offered`, and `RateLimitPolicy` `default` when it repeats the `sign_in` budget's name, else `rules`.
 - COMPOSE-34: `SignInPageAddresses` names `signed_out` or `no_access`, and `no_access` when the two are equal; `PageShell.load_framed_sign_in_page` names `address`; `LoginRedirect` names `path`.
 - COMPOSE-35: `ServiceIdentity` names `issuer`, `audience`, `jwks_url`, `workload_role`, `group_claim` or `leeway_seconds`; `RegisteredApp` names `app`; `ServiceCallerCheck` names `registered_apps`.
+- COMPOSE-36: `GroupPath` names `path`; `AdmissionConfig` names `admin_group` when it does not lie below `login_group`.
 - **Host duty:** a host without OpenID Connect names its own public paths and its `LoginRedirect` in `gate`, and gives its proof routes their own `RateLimitRule`; the reserved `sign-in` budget stays unused.
 
 ## What every app gets
@@ -145,13 +146,13 @@ two values below. The details are in the sections that follow.
 - APP-03: Only members of the app's `login_group`, a `GroupPath` such as `GroupPath("/apps/notes")`, get in.
 - APP-04: Members of its `admin_group`, a `GroupPath` below it such as
   `GroupPath("/apps/notes/admin")`, are admins. An `admin_group` at, beside or outside the
-  `login_group` is a `ValueError`.
+  `login_group` is a `WebAuthSettingError` naming `admin_group`.
 - APP-38: `webauth.admission.GroupPath` is the one value for a group path, so a host
   checks its realm keys where it reads its settings. `path.is_held_in(groups)` is true
   only when a token's `str` groups hold the path or a path below it.
 - APP-39: A group path starts with `/` and has no empty segment, no whitespace around a
-  segment and no control, format or line-separator character, else `ValueError` naming the
-  rule and never the value.
+  segment and no control, format or line-separator character, else `WebAuthSettingError`
+  naming `path` and the rule, never the value.
 - APP-40: A non-`str` is a `TypeError`.
 - APP-41: A group path is equal by value and never equal to a `str`.
 - APP-42: `a.lies_below(b)` is true only for a path strictly below `b`, by segment, so

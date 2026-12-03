@@ -1,9 +1,9 @@
 """Who gets into an app and as which role: the admission vocabulary and the group-path rule.
 
-The module reads nothing but its arguments and imports only the standard library, so
-the sign-in steps, the bearer gate and a service all apply the same decision. A host
-states its ``AdmissionConfig`` and ``app_role`` answers whether a set of groups is a member
-and as which ``AppRole``.
+The module reads nothing but its arguments and imports only the standard library and the
+setting-error leaf, so the sign-in steps, the bearer gate and a service all apply the same
+decision. A host states its ``AdmissionConfig`` and ``app_role`` answers whether a set of
+groups is a member and as which ``AppRole``.
 """
 
 from __future__ import annotations
@@ -12,6 +12,8 @@ import unicodedata
 from dataclasses import dataclass
 from enum import Enum, StrEnum
 from typing import TYPE_CHECKING
+
+from webauth._setting_error import WebAuthSettingError
 
 if TYPE_CHECKING:
     from collections.abc import Collection
@@ -53,7 +55,7 @@ class GroupPath:
 
     It starts with ``/`` and has no empty segment (so no trailing ``/``), no whitespace
     around a segment, and no control, format or line-separator character. A path that
-    breaks a rule raises ``ValueError`` with a text that names the rule and never the
+    breaks a rule raises ``WebAuthSettingError`` naming ``path`` and the rule, never the
     value; a non-``str`` raises ``TypeError``. Whether the group exists at the issuer is
     not checked.
 
@@ -70,15 +72,17 @@ class GroupPath:
             raise TypeError("a group path is a str")
         segments = self.path.split("/")
         if segments[0] != "" or len(segments) < 2 or not all(segments[1:]):
-            raise ValueError(
-                "a group path starts with / and has no empty segment, such as /apps/name"
+            raise WebAuthSettingError(
+                "path", "must start with / and have no empty segment, such as /apps/name"
             )
         if any(segment != segment.strip() for segment in segments):
-            raise ValueError("a group path has no whitespace around a segment")
+            raise WebAuthSettingError("path", "must have no whitespace around a segment")
         if any(
             unicodedata.category(character) in _FORBIDDEN_PATH_CATEGORIES for character in self.path
         ):
-            raise ValueError("a group path has no control, format or line-separator character")
+            raise WebAuthSettingError(
+                "path", "must have no control, format or line-separator character"
+            )
 
     def __str__(self) -> str:
         return self.path
@@ -101,9 +105,9 @@ class AdmissionConfig:
 
     ``TypeError`` at construction names a ``login_group`` that is neither a
     ``GroupPath`` nor ``EverySubject``, and an ``admin_group`` that is neither a
-    ``GroupPath`` nor ``NoAdmins``: a plain ``str`` is refused. ``ValueError`` names
-    an ``admin_group`` that does not lie strictly below a ``login_group`` path, such as
-    ``/apps/notes/admin`` below ``/apps/notes``."""
+    ``GroupPath`` nor ``NoAdmins``: a plain ``str`` is refused. ``WebAuthSettingError``
+    naming ``admin_group`` refuses one that does not lie strictly below a ``login_group``
+    path, such as ``/apps/notes/admin`` below ``/apps/notes``."""
 
     bound_issuer: str
     login_group: GroupPath | EverySubject
@@ -119,7 +123,7 @@ class AdmissionConfig:
             and isinstance(self.admin_group, GroupPath)
             and not self.admin_group.lies_below(self.login_group)
         ):
-            raise ValueError("admin_group must lie below login_group")
+            raise WebAuthSettingError("admin_group", "must lie below login_group")
 
 
 def _is_below(group_path: str, group: str) -> bool:
