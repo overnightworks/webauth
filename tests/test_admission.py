@@ -93,7 +93,7 @@ def test_a_group_path_reads_back_as_the_text_it_was_built_from() -> None:
 
 
 def test_group_paths_are_equal_by_value_and_never_equal_to_a_str() -> None:
-    """APP-38: a group path is equal by value and never equal to a `str`."""
+    """APP-41: a group path is equal by value and never equal to a `str`."""
 
     twin = GroupPath("/apps/lab")
 
@@ -106,7 +106,7 @@ def test_group_paths_are_equal_by_value_and_never_equal_to_a_str() -> None:
 
 @pytest.mark.parametrize(("path", "message"), MALFORMED_GROUP_PATHS)
 def test_a_malformed_group_path_is_refused_with_its_rule(path: str, message: str) -> None:
-    """APP-38: a malformed path is a `ValueError` whose text is the rule alone, never the value."""
+    """APP-39: a malformed path is a `ValueError` whose text is the rule alone, never the value."""
 
     with pytest.raises(ValueError) as refused:
         GroupPath(path)
@@ -124,7 +124,7 @@ def test_a_malformed_group_path_is_refused_with_its_rule(path: str, message: str
     ],
 )
 def test_a_group_path_built_from_anything_but_a_str_is_a_type_error(path: object) -> None:
-    """APP-38: a non-`str` is a `TypeError`."""
+    """APP-40: a non-`str` is a `TypeError`."""
 
     with pytest.raises(TypeError, match="a group path is a str"):
         GroupPath(path)  # pyright: ignore[reportArgumentType] -- not a str on purpose
@@ -144,7 +144,7 @@ def test_a_group_path_built_from_anything_but_a_str_is_a_type_error(path: object
 def test_a_group_path_lies_below_another_only_strictly_and_by_segment(
     path: str, other: str, lies_below: bool
 ) -> None:
-    """APP-38: `lies_below` is true only strictly below, by segment."""
+    """APP-42: `lies_below` is true only strictly below, by segment."""
     assert GroupPath(path).lies_below(GroupPath(other)) is lies_below
 
 
@@ -161,7 +161,7 @@ def test_a_group_path_lies_below_another_only_strictly_and_by_segment(
 def test_a_group_path_is_held_by_itself_or_a_path_below_among_the_groups(
     groups: list[str], is_held: bool
 ) -> None:
-    """APP-38: `is_held_in` is true only when the path or a path below it is among the groups."""
+    """APP-43: `is_held_in` is true only when the path or a path below it is among the groups."""
     assert GroupPath("/apps/notes").is_held_in(groups) is is_held
 
 
@@ -174,6 +174,8 @@ NOT_A_GROUP_PATH = [
 
 @pytest.mark.parametrize("login_group", NOT_A_GROUP_PATH)
 def test_a_login_group_that_is_not_a_group_path_is_a_type_error(login_group: object) -> None:
+    """APP-44: a login group that is not a `GroupPath` or `EverySubject` is a `TypeError`."""
+
     with pytest.raises(TypeError, match="login_group must be a GroupPath or EverySubject"):
         AdmissionConfig(
             bound_issuer=BOUND_ISSUER,
@@ -190,6 +192,8 @@ def test_a_login_group_that_is_not_a_group_path_is_a_type_error(login_group: obj
     ],
 )
 def test_an_admin_group_that_is_not_a_group_path_is_a_type_error(admin_group: object) -> None:
+    """APP-44: an admin group that is not a `GroupPath` or `NoAdmins` is a `TypeError`."""
+
     with pytest.raises(TypeError, match="admin_group must be a GroupPath or NoAdmins"):
         AdmissionConfig(
             bound_issuer=BOUND_ISSUER,

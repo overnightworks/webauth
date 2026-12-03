@@ -134,16 +134,20 @@ two values below. The details are in the sections that follow.
   `GroupPath("/apps/notes/admin")`, are admins. An `admin_group` at, beside or outside the
   `login_group` is a `ValueError`.
 - APP-38: `webauth.admission.GroupPath` is the one value for a group path, so a host
-  checks its realm keys where it reads its settings. It starts with `/` and has no empty
-  segment, no whitespace around a segment and no control, format or line-separator
-  character, else `ValueError` naming the rule and never the value; a non-`str` is a `TypeError`.
-  It is equal by value, never equal to a `str`, and `str(path)` is the text. `a.lies_below(b)`
-  is true only for a path strictly below `b`, by segment, so `/apps/lab2` does not lie
-  below `/apps/lab`. `path.is_held_in(groups)` is true only when the `str` groups of a token hold the
-  path itself or a path below it. `login_group` and `admin_group` of an `AdmissionConfig` take
-  only a `GroupPath` (or `EverySubject` / `NoAdmins`), else `TypeError`. A group a token's `groups`
-  claim holds stays a `str`. A pydantic-settings field typed `GroupPath` carries `NoDecode`,
-  because settings JSON-decode a dataclass field before any validator runs.
+  checks its realm keys where it reads its settings. `str(path)` is the text. A
+  pydantic-settings field typed `GroupPath` carries `NoDecode`, because settings
+  JSON-decode a dataclass field first.
+- APP-39: A group path starts with `/` and has no empty segment, no whitespace around a
+  segment and no control, format or line-separator character, else `ValueError` naming the
+  rule and never the value.
+- APP-40: A non-`str` is a `TypeError`.
+- APP-41: A group path is equal by value and never equal to a `str`.
+- APP-42: `a.lies_below(b)` is true only for a path strictly below `b`, by segment, so
+  `/apps/lab2` does not lie below `/apps/lab`.
+- APP-43: `path.is_held_in(groups)` is true only when the `str` groups of a token hold the
+  path itself or a path below it. A group a token's `groups` claim holds stays a `str`.
+- APP-44: `login_group` and `admin_group` of an `AdmissionConfig` take only a `GroupPath`
+  (or `EverySubject` / `NoAdmins`), else `TypeError`.
 - APP-05: An `AdmissionConfig` binds the issuer whose groups count, and only that
   issuer's groups decide the role.
 - APP-06: Membership and role are decided again at every login, so a change in
