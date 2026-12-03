@@ -1,7 +1,0 @@
-claim_id = "6b987f0339ed443084b926abd3c10669"
-agent = "Claude dc9d89e5-c732-492b-86ef-00b88d5f79c1"
-role = "builder"
-base = "5f3b9a324532c49d14cdd7e15da0eb3d0847c76f"
-branch = "fix/page-shell-has-its-callers"
-scope = [".aco/ahead-of-caller.toml"]
-opened_commit = "d508b987a64cb2dc24c8ef175b50f15dfcf6c4ba"
