@@ -10,25 +10,14 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Final, TypeIs
 
-from webauth._setting_error import WebAuthSettingError
+from webauth._language_tag import is_language_tag, language_tag_rule
+from webauth._setting_error import WebAuthSettingError, require_rule_kept
 
 __all__ = ["AppLanguages", "is_language_tag", "resolve_language"]
 
-_LANGUAGE_TAG = re.compile(r"[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*")
-_LANGUAGE_TAG_RULE: Final = (
-    "must be a language tag: subtags of letters and digits joined by hyphens, "
-    "the first of 2 to 8 letters and each later one of 1 to 8"
-)
 _WEIGHT = re.compile(r"[qQ]=(0(?:\.\d{0,3})?|1(?:\.0{0,3})?)", re.ASCII)
 _OWS = " \t"
-
-
-def is_language_tag(value: object) -> TypeIs[str]:
-    """Whether ``value`` is a string of letters and digits joined by hyphens, the first subtag of
-    2 to 8 letters and each later one of 1 to 8 letters or digits."""
-    return isinstance(value, str) and _LANGUAGE_TAG.fullmatch(value) is not None
 
 
 @dataclass(frozen=True)
@@ -45,12 +34,9 @@ class AppLanguages:
     def __post_init__(self) -> None:
         object.__setattr__(self, "offered", tuple(self.offered))
         for position, tag in enumerate(self.offered, 1):
-            if not is_language_tag(tag):
-                raise WebAuthSettingError(
-                    "offered", f"{_LANGUAGE_TAG_RULE}; entry {position} is not one"
-                )
-        if not is_language_tag(self.default):
-            raise WebAuthSettingError("default", _LANGUAGE_TAG_RULE)
+            if (rule := language_tag_rule(tag)) is not None:
+                raise WebAuthSettingError("offered", f"{rule}; entry {position} is not one")
+        require_rule_kept("default", language_tag_rule(self.default))
         if self.default not in self.offered:
             raise WebAuthSettingError("default", "must be one of the offered languages")
         if len({tag.lower() for tag in self.offered}) != len(self.offered):

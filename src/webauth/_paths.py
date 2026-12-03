@@ -46,12 +46,20 @@ def reads_as_another_host(path: str) -> bool:
     return path.translate(_BROWSER_STRIPPED_CHARACTERS).startswith(_ANOTHER_HOST_PREFIXES)
 
 
-def route_path_problem(path: object) -> str | None:
-    """What is wrong with ``path`` as a route path, or ``None`` when nothing is."""
+def same_origin_path_problem(path: object) -> str | None:
+    """What is wrong with ``path`` as a same-origin absolute path, or ``None`` when nothing is."""
     if not isinstance(path, str) or not path.startswith("/"):
         return "must be an absolute path"
     if reads_as_another_host(path):
         return "must not read as another host"
+    return None
+
+
+def route_path_problem(path: object) -> str | None:
+    """What is wrong with ``path`` as a route path, or ``None`` when nothing is."""
+    if (problem := same_origin_path_problem(path)) is not None:
+        return problem
+    assert isinstance(path, str)
     if "?" in path or "#" in path:
         return "must not hold a query or a fragment"
     if has_dot_segment(path):

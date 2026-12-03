@@ -83,12 +83,6 @@ def non_negative_whole_number_rule(value: object, *, unit: str) -> str | None:
     return f"must be a whole number of {unit} from 0 up"
 
 
-def require_non_negative_whole_number(field: str, value: object, *, unit: str) -> None:
-    """Refuse a quantity that is not a whole number of ``unit`` from zero up."""
-    if (rule := non_negative_whole_number_rule(value, unit=unit)) is not None:
-        raise ValueError(f"{field} {rule}")
-
-
 def positive_whole_number_rule(value: object, *, unit: str) -> str | None:
     """The rule a quantity breaks unless it is a positive whole number of ``unit``.
 
