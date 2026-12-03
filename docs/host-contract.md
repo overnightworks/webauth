@@ -139,7 +139,7 @@ two values below. The details are in the sections that follow.
   character, else `ValueError` naming the rule and never the value; a non-`str` is a `TypeError`.
   It is equal by value, never equal to a `str`, and `str(path)` is the text. `a.lies_below(b)`
   is true only for a path strictly below `b`, by segment, so `/apps/lab2` does not lie
-  below `/apps/lab`. `path.is_held_in(groups)` is true when the `str` groups of a token hold the
+  below `/apps/lab`. `path.is_held_in(groups)` is true only when the `str` groups of a token hold the
   path itself or a path below it. `login_group` and `admin_group` of an `AdmissionConfig` take
   only a `GroupPath` (or `EverySubject` / `NoAdmins`), else `TypeError`. A group a token's `groups`
   claim holds stays a `str`. A pydantic-settings field typed `GroupPath` carries `NoDecode`,

@@ -60,7 +60,7 @@ class GroupPath:
     It is equal by value and never equal to a ``str``, so a configured path and the
     ``str`` group paths of a token stay apart: ``str(path)`` is the text a token's
     groups claim holds. ``path.lies_below(other)`` is true only for a path strictly
-    below ``other``, segment by segment. ``path.is_held_in(groups)`` is true when
+    below ``other``, segment by segment. ``path.is_held_in(groups)`` is true only when
     ``groups`` hold the path itself or a path below it."""
 
     path: str
