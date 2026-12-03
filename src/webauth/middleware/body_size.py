@@ -1,4 +1,4 @@
-"""Raw ASGI middleware: reject requests exceeding their body size budget."""
+"""The exception a streamed request body raises past its limit."""
 
 from __future__ import annotations
 
