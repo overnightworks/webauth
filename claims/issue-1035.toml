@@ -1,0 +1,7 @@
+claim_id = "f4afe201b9b64da0bdb2dec53d40fdc8"
+agent = "Claude dc9d89e5-c732-492b-86ef-00b88d5f79c1"
+role = "builder"
+base = "c24b6b8cec093583f0b291c32ee5c6c9444a5f40"
+branch = "claude/issue-1035-store-contract-persists-role-and-kind"
+scope = ["packages/testing/src/webauth_testing/store_contract.py", "packages/testing/tests/test_store_contract.py", "tests/support/store_contract_arrangement.py"]
+opened_commit = "3a717e9f25bd6ae4544b60d941c455e8336bff7a"
