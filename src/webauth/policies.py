@@ -438,7 +438,9 @@ def _validated_additions(
     additions: dict[CspDirective, tuple[str, ...]] = {}
     for directive, sources in added_sources.items():
         if not isinstance(directive, CspDirective):
-            raise TypeError(f"added_sources keys must be CspDirective members, not {directive!r}.")
+            raise TypeError(
+                f"added_sources keys must be CspDirective members, not {type(directive).__name__}."
+            )
         additions[directive] = tuple(
             _validated_source(directive, position, source)
             for position, source in enumerate(
