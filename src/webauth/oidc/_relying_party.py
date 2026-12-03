@@ -34,7 +34,7 @@ token outside `1*VSCHAR`, except that the token exchange never reads a
 `error` is `TOKEN_REQUEST_REFUSED`; the token exchange also reads it from a
 403. No token is decoded: judging its claims belongs to whoever receives it.
 
-The state, nonce and verifier are each `_PENDING_SECRET_BYTES` random bytes,
+The state, nonce and verifier are each `PENDING_SECRET_BYTES` random bytes,
 and the received state and nonce are compared in constant time. A pending
 login is stamped with the wall clock when it begins and stands for
 `PENDING_LOGIN_MAX_AGE_SECONDS`; one older than that, or dated in the future,
@@ -60,7 +60,8 @@ from pydantic import SecretStr
 from webauth._end_session_page import EndSessionForm
 from webauth._validation import is_scope_token_tuple, is_utf8, string_list_claim
 from webauth.admission import GroupPath
-from webauth.cookies import _PENDING_SECRET_BYTES, PendingLogin
+from webauth.cookies import PendingLogin
+from webauth.cookies._signed import PENDING_SECRET_BYTES
 from webauth.jwt_verification import (
     KeySetFetch,
     MonotonicClock,
@@ -240,9 +241,9 @@ class OidcRelyingParty:
         `PendingLogin`; `None` sends none. A string that is not a language tag in shape
         raises `ValueError`."""
         pending = PendingLogin(
-            state=secrets.token_urlsafe(_PENDING_SECRET_BYTES),
-            nonce=secrets.token_urlsafe(_PENDING_SECRET_BYTES),
-            code_verifier=secrets.token_urlsafe(_PENDING_SECRET_BYTES),
+            state=secrets.token_urlsafe(PENDING_SECRET_BYTES),
+            nonce=secrets.token_urlsafe(PENDING_SECRET_BYTES),
+            code_verifier=secrets.token_urlsafe(PENDING_SECRET_BYTES),
             issued_at=int(self._wall_clock()),
         )
         return AuthorizationRequest(

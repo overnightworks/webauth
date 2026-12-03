@@ -46,10 +46,7 @@ from tests.support.webauth_arrangement import (
 )
 from webauth.admission import AdmissionConfig, EverySubject, GroupPath, NoAdmins
 from webauth.config import WebAuthConfig, web_auth_config
-from webauth.cookies import (
-    _pending_login_cookie_name,
-    _pending_login_cookie_prefix,
-)
+from webauth.cookies._signed import _pending_login_cookie_name, _pending_login_cookie_prefix
 from webauth.dependencies import account_language_of_session, admin_user, current_user
 from webauth.jwt_verification import KeySetFetch
 from webauth.oidc import (

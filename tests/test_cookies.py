@@ -31,14 +31,16 @@ from webauth.config import SessionLifetime, WebAuthConfig
 from webauth.cookies import (
     MAX_SESSION_COOKIE_CHARS,
     PendingLogin,
-    _clear_session_cookies,
-    _cookie_name,
+    issue_session_cookies,
+    sign_session_id,
+)
+from webauth.cookies._signed import (
     _pending_login_cookie_name,
     _sign_pending_login,
     _verify_pending_login,
-    _verify_session_cookie,
-    issue_session_cookies,
-    sign_session_id,
+    clear_session_cookies,
+    cookie_name,
+    verify_session_cookie,
 )
 from webauth.dependencies import session_id_from_request
 from webauth.policies import (
@@ -73,13 +75,13 @@ def test_a_cookie_name_is_prefixed_only_when_secure(
     secure: bool,
     expected: str,
 ) -> None:
-    assert _cookie_name(plain_name, secure=secure) == expected
+    assert cookie_name(plain_name, secure=secure) == expected
 
 
 def test_sign_and_verify_session() -> None:
     signed = sign_session_id("my-session-token", _TEST_SECRET)
     assert "." in signed
-    assert _verify_session_cookie(signed, _TEST_SECRET) == "my-session-token"
+    assert verify_session_cookie(signed, _TEST_SECRET) == "my-session-token"
 
 
 LONGEST_SESSION_ID_THAT_FITS = "i" * (MAX_SESSION_COOKIE_CHARS - len(".") - 64)
@@ -121,27 +123,27 @@ def test_an_empty_session_id_is_not_issued() -> None:
 def test_a_cookie_signed_without_the_length_bound_is_accepted_at_normal_length() -> None:
     cookie = signed_without_bound("my-session-token", _TEST_SECRET)
 
-    assert _verify_session_cookie(cookie, _TEST_SECRET) == "my-session-token"
+    assert verify_session_cookie(cookie, _TEST_SECRET) == "my-session-token"
 
 
 def test_verify_rejects_tampered_signature() -> None:
     signed = sign_session_id("my-session-token", _TEST_SECRET)
     tampered = signed[:-4] + "XXXX"
-    assert _verify_session_cookie(tampered, _TEST_SECRET) is None
+    assert verify_session_cookie(tampered, _TEST_SECRET) is None
 
 
 def test_verify_rejects_no_dot() -> None:
-    assert _verify_session_cookie("no-dot-here", _TEST_SECRET) is None
+    assert verify_session_cookie("no-dot-here", _TEST_SECRET) is None
 
 
 def test_verify_rejects_empty_parts() -> None:
-    assert _verify_session_cookie(".abc", _TEST_SECRET) is None
-    assert _verify_session_cookie("abc.", _TEST_SECRET) is None
+    assert verify_session_cookie(".abc", _TEST_SECRET) is None
+    assert verify_session_cookie("abc.", _TEST_SECRET) is None
 
 
 def test_verify_rejects_another_secret() -> None:
     signed = sign_session_id("my-session-token", _TEST_SECRET)
-    assert _verify_session_cookie(signed, b"b" * 64) is None
+    assert verify_session_cookie(signed, b"b" * 64) is None
 
 
 @pytest.mark.parametrize(
@@ -156,7 +158,7 @@ def test_verify_rejects_another_secret() -> None:
 def test_a_signature_made_for_another_purpose_is_no_session_cookie(
     borrowed_cookie: str,
 ) -> None:
-    assert _verify_session_cookie(borrowed_cookie, _TEST_SECRET) is None
+    assert verify_session_cookie(borrowed_cookie, _TEST_SECRET) is None
 
 
 @pytest.mark.parametrize(
@@ -331,11 +333,11 @@ def a_cookie_app(
     @app.get("/session")
     def signed_in_session(request: Request) -> dict[str, str | None]:
         cookie = request.cookies.get(config.session_cookie_name, "")
-        return {"session_id": _verify_session_cookie(cookie, config.signing_key)}
+        return {"session_id": verify_session_cookie(cookie, config.signing_key)}
 
     @app.delete("/session")
     def clear(response: Response) -> dict[str, str]:
-        _clear_session_cookies(response, config)
+        clear_session_cookies(response, config)
         return {"status": "ok"}
 
     install_the_gated_stack(
@@ -359,7 +361,7 @@ def test_the_issued_cookie_carries_a_session_this_deployment_signed(
     response = cookie_app.issue()
 
     cookie = response.cookies[cookie_app.config.session_cookie_name]
-    assert _verify_session_cookie(cookie, cookie_app.config.signing_key) == SESSION_ID
+    assert verify_session_cookie(cookie, cookie_app.config.signing_key) == SESSION_ID
 
 
 def test_the_session_cookie_is_kept_from_scripts_and_from_other_sites(

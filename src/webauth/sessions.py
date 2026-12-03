@@ -21,9 +21,11 @@ from typing import TYPE_CHECKING, Final
 
 from logline import set_sub
 
-from webauth.config import _installed_web_auth
-from webauth.cookies import _clear_session_cookies, issue_session_cookies
-from webauth.dependencies import _renewed_expiry, _whole_second_now, session_id_from_request
+from webauth._installed import installed_web_auth
+from webauth.cookies import issue_session_cookies
+from webauth.cookies._signed import clear_session_cookies
+from webauth.dependencies import session_id_from_request
+from webauth.dependencies._session_readers import renewed_expiry, whole_second_now
 from webauth.policies import _NO_STORE
 
 if TYPE_CHECKING:
@@ -33,7 +35,8 @@ if TYPE_CHECKING:
     from starlette.requests import Request
     from starlette.responses import Response
 
-    from webauth.config import WebAuthConfig, _InstalledWebAuth
+    from webauth._installed import InstalledWebAuth
+    from webauth.config import WebAuthConfig
     from webauth.ports import SessionRecordStore, SignInStores, SignInTransaction
 
 __all__ = ["end_session", "new_session_id", "open_session"]
@@ -107,13 +110,13 @@ def end_session(request: Request, response: Response) -> str | None:
     session_id, _nothing = _end_session(
         request, installed.config, installed.sign_in, read_the_row=_read_nothing
     )
-    _clear_session_cookies(response, installed.config)
+    clear_session_cookies(response, installed.config)
     response.headers["Cache-Control"] = _NO_STORE
     return session_id
 
 
-def _own_proof_handle(request: Request, function: str) -> _InstalledWebAuth:
-    installed = _installed_web_auth(request.app)
+def _own_proof_handle(request: Request, function: str) -> InstalledWebAuth:
+    installed = installed_web_auth(request.app)
     if installed.uses_oidc:
         raise RuntimeError(
             f"{function} is for an app built with oidc=None: a host on the provider signs in "
@@ -142,7 +145,7 @@ def _open_session(
     replaced_session_id = session_id_from_request(request, config)
     with transaction() as stores:
         named = name_the_session(stores)
-        now = _whole_second_now(config)
+        now = whole_second_now(config)
         if replaced_session_id is not None:
             stores.sessions.delete(replaced_session_id)
         if max_sessions is not None:
@@ -151,7 +154,7 @@ def _open_session(
             named.account_id,
             session_id=new_session_id(),
             now=now,
-            expires_at=_renewed_expiry(config.session_lifetime, now=now, created_at=now),
+            expires_at=renewed_expiry(config.session_lifetime, now=now, created_at=now),
             refresh_token=named.refresh_token,
             id_token=named.id_token,
             account_language=named.account_language,

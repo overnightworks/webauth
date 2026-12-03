@@ -58,8 +58,8 @@ from tests.support.webauth_arrangement import (
     SESSION_IDLE_SECONDS,
     signed_without_bound,
 )
-from webauth.cookies import (
-    PendingLogin,
+from webauth.cookies import PendingLogin
+from webauth.cookies._signed import (
     _pending_login_cookie_prefix,
     _sign_pending_login,
     _verify_pending_login,

@@ -11,13 +11,12 @@ from webauth._bearer_admission import bearer_admission
 from webauth._paths import has_dot_segment
 from webauth._worker import on_worker
 from webauth.config import WebAuthConfig, web_auth_config
-from webauth.dependencies import (
-    ConnectionRefusal,
-    _GateAdmission,
-    _read_session_cookie,
-    _record_gate_admission,
-    _refusal_response,
-    admit_session,
+from webauth.dependencies import ConnectionRefusal, admit_session
+from webauth.dependencies._session_readers import (
+    GateAdmission,
+    read_session_cookie,
+    record_gate_admission,
+    refusal_response,
 )
 from webauth.middleware._refusal import RefusalMiddleware
 from webauth.middleware._route_path import route_path
@@ -56,10 +55,10 @@ class SessionGateMiddleware(RefusalMiddleware[SessionGate]):
         if bearer_admission(request) is not None:
             return None
         config = web_auth_config(request)
-        reading = _read_session_cookie(request, config)
+        reading = read_session_cookie(request, config)
         routed_path = route_path(request.scope)
         if self._is_public(routed_path, request.method):
-            _record_gate_admission(request, _GateAdmission(config, reading, None))
+            record_gate_admission(request, GateAdmission(config, reading, None))
             return None
         optional = self._is_optional(routed_path)
         if isinstance(reading, ConnectionRefusal):
@@ -76,8 +75,8 @@ class SessionGateMiddleware(RefusalMiddleware[SessionGate]):
         optional: bool,
     ) -> Response | None:
         if isinstance(admission, ConnectionRefusal) and not optional:
-            return _refusal_response(request, admission, self._policy.login_redirect)
-        _record_gate_admission(request, _GateAdmission(config, reading, admission))
+            return refusal_response(request, admission, self._policy.login_redirect)
+        record_gate_admission(request, GateAdmission(config, reading, admission))
         if isinstance(admission, AuthenticatedUser):
             set_sub(request.scope, admission.id)
         return None

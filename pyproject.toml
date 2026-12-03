@@ -87,7 +87,7 @@ select = ["E", "F", "W", "I", "B", "UP"]
 
 [tool.ruff.lint.flake8-bugbear]
 # fastapi.Depends returns a frozen dataclass (fastapi/params.py); the
-# Annotated[..., Depends()] form cannot resolve the closure-local callables in dependencies.py
+# Annotated[..., Depends()] form cannot resolve the closure-local callables in dependencies/_session_readers.py
 extend-immutable-calls = ["fastapi.Depends"]
 
 [tool.pytest.ini_options]

@@ -65,8 +65,8 @@ from webauth._account_provisioning import admit_account
 from webauth._end_session_page import end_session_page
 from webauth._media_types import media_type_of
 from webauth._paths import same_app_path
-from webauth.cookies import _begin_pending_login, _clear_session_cookies
-from webauth.dependencies import _is_admitted, _whole_second_now
+from webauth.cookies._signed import begin_pending_login, clear_session_cookies
+from webauth.dependencies._session_readers import is_admitted, whole_second_now
 from webauth.oidc import (
     PENDING_LOGIN_MAX_AGE_SECONDS,
     IdpErrorCode,
@@ -145,7 +145,7 @@ def _start_login(
     """
     authorization = relying_party.begin_login(ui_locales=ui_locales)
     pending = authorization.pending.returning_to(same_app_path(request, return_to))
-    _begin_pending_login(
+    begin_pending_login(
         request,
         response,
         pending,
@@ -200,7 +200,7 @@ def _log_out(
     )
     form = relying_party._end_session_form(id_token_hint=id_token)
     answer = end_session_page(form, language=language, button_label=button_label)
-    _clear_session_cookies(answer, config)
+    clear_session_cookies(answer, config)
     return answer
 
 
@@ -313,10 +313,10 @@ def _kept_after_grant(
     token when it does and differs from the one sent. A deleted session is never recreated."""
     with session_transaction() as sessions:
         record = sessions.load(session_id)
-        stands = record is not None and _is_admitted(
+        stands = record is not None and is_admitted(
             config.session_lifetime,
             record,
-            _whole_second_now(config),
+            whole_second_now(config),
         )
         if stands and rotated is not None and rotated != sent:
             stands = _stored(sessions, session_id, rotated)
@@ -371,10 +371,10 @@ def _evidence_of_standing_session(
 ) -> _StandingEvidence | AccessTokenRefusal:
     with session_transaction() as sessions:
         record = sessions.load(session_id)
-        if record is None or not _is_admitted(
+        if record is None or not is_admitted(
             config.session_lifetime,
             record,
-            _whole_second_now(config),
+            whole_second_now(config),
         ):
             return _SESSION_ENDED
         if record.refresh_token is None:

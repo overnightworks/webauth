@@ -1,18 +1,4 @@
-"""Turning a signed session cookie into the account that made the request.
-
-Every protected route asks for these dependencies; they read the ``stores.sessions`` that
-``WebAuth.install`` put on the application. Nothing here commits: the session renewal is
-durable when the entry of ``stores.sessions`` exits.
-Behind the gate, on a gated or optional path, `current_user` returns the
-gate's admission when it was made for the request's own session cookie, and
-on a public path it admits by itself; the gate committed its renewal through
-the host's `SessionTransaction` before the route ran, and a route that fails
-afterwards does not undo it.
-
-On a request the bearer gate admitted, `current_user` returns the account behind the
-token of a person path, or of a resource's entry point or marked route for its own method,
-and raises on a machine path, where a route asks for `bearer_caller` instead.
-"""
+"""Turning a signed session cookie into the account that made the request."""
 
 from __future__ import annotations
 
@@ -35,20 +21,17 @@ from webauth._bearer_admission import (
     require_admin,
     unauthenticated_without_redirect,
 )
+from webauth._installed import installed_web_auth
 from webauth._media_types import prefers_html
 from webauth._origins import OriginVerdict, origin_verdict
 from webauth._paths import reads_as_another_host, requested_address, same_app_path
 from webauth.config import (
     SessionLifetime,
     WebAuthConfig,
-    _installed_web_auth,
     web_auth_config,
 )
-from webauth.cookies import (
-    MAX_SESSION_COOKIE_CHARS,
-    _cookie_values,
-    _verify_session_cookie,
-)
+from webauth.cookies import MAX_SESSION_COOKIE_CHARS
+from webauth.cookies._signed import cookie_values, verify_session_cookie
 from webauth.ports import SessionRenewalStore
 
 __all__ = [
@@ -111,7 +94,7 @@ def current_user(request: Request) -> ports.AuthenticatedUser:
     replaces the identity behind it and behind ``admin_user``. A direct call, as a stream
     makes before it opens its own store, bypasses the overrides.
     """
-    with _installed_web_auth(request.app).sessions() as sessions:
+    with installed_web_auth(request.app).sessions() as sessions:
         user = _gate_or_own_admission(request, sessions)
     if isinstance(user, ConnectionRefusal):
         raise _http_refusal(request, user, None)
@@ -173,7 +156,7 @@ def authenticate_websocket(
     A host may wrap this function in its own dependency: FastAPI resolves an
     ``HTTPConnection`` parameter on a WebSocket route as well as on an HTTP one.
     """
-    opening = _installed_web_auth(connection.app).sessions
+    opening = installed_web_auth(connection.app).sessions
     origin_refusal = _origin_refusal(connection)
     if origin_refusal is not None:
         return origin_refusal
@@ -272,20 +255,20 @@ def session_id_from_request(connection: HTTPConnection, config: WebAuthConfig) -
     """
     if is_bearer_admitted(connection):
         return None
-    reading = _read_session_cookie(connection, config)
+    reading = read_session_cookie(connection, config)
     return None if isinstance(reading, ConnectionRefusal) else reading
 
 
-def _read_session_cookie(
+def read_session_cookie(
     connection: HTTPConnection,
     config: WebAuthConfig,
 ) -> str | ConnectionRefusal:
-    values = _cookie_values(connection, config.session_cookie_name)
+    values = cookie_values(connection, config.session_cookie_name)
     if len(values) > 1:
         return ConnectionRefusal.INVALID_SESSION
     if not values or not values[0] or len(values[0]) > MAX_SESSION_COOKIE_CHARS:
         return ConnectionRefusal.NO_SESSION
-    session_id = _verify_session_cookie(values[0], config.signing_key)
+    session_id = verify_session_cookie(values[0], config.signing_key)
     return ConnectionRefusal.INVALID_SESSION if session_id is None else session_id
 
 
@@ -298,7 +281,7 @@ def _http_refusal(
     return _unauthenticated(request, detail, login_redirect)
 
 
-def _refusal_response(
+def refusal_response(
     request: Request,
     refusal: ConnectionRefusal,
     login_redirect: LoginRedirect | None,
@@ -331,11 +314,11 @@ def _as_instant(stored: datetime) -> datetime:
     return stored.replace(tzinfo=timezone(offset))
 
 
-def _whole_second_now(config: WebAuthConfig) -> datetime:
+def whole_second_now(config: WebAuthConfig) -> datetime:
     return datetime.fromtimestamp(int(config.wall_clock()), UTC)
 
 
-def _renewed_expiry(
+def renewed_expiry(
     lifetime: SessionLifetime,
     *,
     now: datetime,
@@ -346,7 +329,7 @@ def _renewed_expiry(
     return now + min(idle, remaining_cap)
 
 
-def _is_admitted(
+def is_admitted(
     lifetime: SessionLifetime,
     record: ports.SessionRecord,
     now: datetime,
@@ -389,13 +372,13 @@ def admit_session(
     so it never outlives its cap.
     """
     record = sessions.load(session_id)
-    now = _whole_second_now(config)
-    if record is None or not _is_admitted(config.session_lifetime, record, now):
+    now = whole_second_now(config)
+    if record is None or not is_admitted(config.session_lifetime, record, now):
         return ConnectionRefusal.SESSION_ENDED_OR_EXPIRED
 
     renewed = sessions.touch(
         session_id,
-        expires_at=_renewed_expiry(
+        expires_at=renewed_expiry(
             config.session_lifetime,
             now=now,
             created_at=_as_instant(record.created_at),
@@ -435,9 +418,7 @@ def account_language_of_session(
     if session_id is None:
         return None
     record = sessions.load(session_id)
-    if record is None or not _is_admitted(
-        config.session_lifetime, record, _whole_second_now(config)
-    ):
+    if record is None or not is_admitted(config.session_lifetime, record, whole_second_now(config)):
         return None
     return record.account_language
 
@@ -453,7 +434,7 @@ def _resolve_session(
     answer.
     """
     config = web_auth_config(connection)
-    session_id = _read_session_cookie(connection, config)
+    session_id = read_session_cookie(connection, config)
     if isinstance(session_id, ConnectionRefusal):
         return session_id
     return admit_session(session_id, sessions=sessions, config=config)
@@ -463,7 +444,7 @@ _GATE_ADMISSION_SCOPE_KEY: Final = "webauth.session_gate"
 
 
 @dataclass(frozen=True)
-class _GateAdmission:
+class GateAdmission:
     """What the session gate decided for one request, and what it was decided from.
 
     ``admission`` is the account on a gated or optional path with a live
@@ -476,22 +457,22 @@ class _GateAdmission:
     admission: ports.AuthenticatedUser | ConnectionRefusal | None
 
 
-def _record_gate_admission(connection: HTTPConnection, record: _GateAdmission) -> None:
+def record_gate_admission(connection: HTTPConnection, record: GateAdmission) -> None:
     connection.scope[_GATE_ADMISSION_SCOPE_KEY] = record
 
 
-def _gate_admission(connection: HTTPConnection) -> _GateAdmission | None:
+def gate_admission(connection: HTTPConnection) -> GateAdmission | None:
     """The gate's decision, only when it was made for this very request.
 
     Same configuration instance and a session cookie that reads as the one
     admitted; anything else, a value other code wrote included, is no decision.
     """
     record = connection.scope.get(_GATE_ADMISSION_SCOPE_KEY)
-    if type(record) is not _GateAdmission:
+    if type(record) is not GateAdmission:
         return None
     if record.config is not web_auth_config(connection):
         return None
-    if record.cookie_reading != _read_session_cookie(connection, record.config):
+    if record.cookie_reading != read_session_cookie(connection, record.config):
         return None
     return record
 
@@ -503,7 +484,7 @@ def _gate_or_own_admission(
     person = admitted_token_person(connection)
     if person is not None:
         return person
-    decided = _gate_admission(connection)
+    decided = gate_admission(connection)
     if decided is None or decided.admission is None:
         return _resolve_session(connection, sessions)
     return decided.admission

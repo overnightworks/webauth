@@ -24,10 +24,12 @@ from fastapi import Depends, Request, Response
 from fastapi.responses import JSONResponse
 from logline import StepTimer
 
+from webauth._export_json import export_json_of
+from webauth._installed import installed_web_auth
 from webauth._route_order import answer_ahead_of_the_routes_of_the_host
 from webauth._worker import on_worker
 from webauth.admission import GroupPath
-from webauth.config import WebAuthSettingError, _installed_web_auth
+from webauth.config import WebAuthSettingError
 from webauth.middleware.bearer_gate import bearer_caller
 from webauth.ports import (
     SESSION_KIND,
@@ -36,7 +38,6 @@ from webauth.ports import (
     SessionSecretKind,
     StoreUnavailableError,
     WithheldReason,
-    _export_json_of,
 )
 
 if TYPE_CHECKING:
@@ -44,7 +45,7 @@ if TYPE_CHECKING:
 
     from fastapi import FastAPI
 
-    from webauth.config import _InstalledWebAuth
+    from webauth._installed import InstalledWebAuth
     from webauth.policies import PathRules
     from webauth.ports import (
         ExportValue,
@@ -109,7 +110,7 @@ def install_people_routes(app: FastAPI, *, holdings: PersonHoldings) -> None:
     machine paths that do not select both routes (``bearer.machine_paths``) and for a login group
     that is not ``/apps/<name>`` (``oidc.groups.login_group``).
     """
-    installed = _installed_web_auth(app)
+    installed = installed_web_auth(app)
     if getattr(app.state, _MOUNTED_STATE_ATTRIBUTE, False):
         raise RuntimeError("The people routes are mounted on this app already.")
     app_name = _app_name_of(installed)
@@ -134,7 +135,7 @@ def install_people_routes(app: FastAPI, *, holdings: PersonHoldings) -> None:
     setattr(app.state, _MOUNTED_STATE_ATTRIBUTE, True)
 
 
-def _app_name_of(installed: _InstalledWebAuth) -> str:
+def _app_name_of(installed: InstalledWebAuth) -> str:
     login_group = installed.login_group
     if login_group is None:
         raise WebAuthSettingError("oidc must be an OidcSignIn: the people routes need its groups")
@@ -156,7 +157,7 @@ def _require_machine_paths_that_select_both_routes(machine_paths: PathRules | No
 
 
 async def _answer_export(
-    installed: _InstalledWebAuth, holdings: PersonHoldings, app_name: str, subject: str
+    installed: InstalledWebAuth, holdings: PersonHoldings, app_name: str, subject: str
 ) -> Response:
     async with StepTimer("people_export.ended", _log) as step:
         exported = await on_worker(lambda: _export_of(installed, holdings, app_name, subject))
@@ -169,7 +170,7 @@ async def _answer_export(
 
 
 def _export_of(
-    installed: _InstalledWebAuth, holdings: PersonHoldings, app_name: str, subject: str
+    installed: InstalledWebAuth, holdings: PersonHoldings, app_name: str, subject: str
 ) -> _ExportedPerson:
     """Read the sessions in one sign-in entry, then ask the host, after the entry has exited."""
     with installed.sign_in() as stores:
@@ -181,8 +182,8 @@ def _export_of(
         "people_export": _EXPORT_VERSION,
         "app": app_name,
         "subject": subject,
-        "exported_at": _export_json_of("exported_at", exported_at),
-        "data": _export_json_of("the export data", _data_with(held, sessions)),
+        "exported_at": export_json_of("exported_at", exported_at),
+        "data": export_json_of("the export data", _data_with(held, sessions)),
         "files": [],
         "withheld": withheld,
     }
@@ -251,7 +252,7 @@ def _dry_run_in(request: Request) -> bool | None:
 
 
 async def _answer_erasure(
-    installed: _InstalledWebAuth,
+    installed: InstalledWebAuth,
     holdings: PersonHoldings,
     app_name: str,
     subject: str,
@@ -286,7 +287,7 @@ async def _answer_erasure(
 
 
 def _count_of(
-    installed: _InstalledWebAuth, holdings: PersonHoldings, app_name: str, subject: str
+    installed: InstalledWebAuth, holdings: PersonHoldings, app_name: str, subject: str
 ) -> _Erasure:
     """Read the sessions in one sign-in entry, then ask the host, after the entry has exited."""
     with installed.sign_in() as stores:
@@ -302,7 +303,7 @@ def _count_of(
 
 
 def _erase(
-    installed: _InstalledWebAuth, holdings: PersonHoldings, app_name: str, subject: str
+    installed: InstalledWebAuth, holdings: PersonHoldings, app_name: str, subject: str
 ) -> _Erasure:
     """Enter ``stop_work``; when no work is busy, end the sessions in one sign-in entry and call
     ``erase`` after the entry has exited; build the answer before the block lifts."""

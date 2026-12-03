@@ -18,11 +18,12 @@ from typing import TYPE_CHECKING
 
 from starlette.middleware import Middleware
 
+from webauth import _installed
 from webauth._outage import tracked_transactions
 from webauth._route_order import answer_ahead_of_the_routes_of_the_host
 from webauth._validation import require_positive_whole_number
 from webauth.admission import NoAdmins
-from webauth.config import WebAuthSettingError, _install_web_auth, _InstalledWebAuth
+from webauth.config import WebAuthSettingError
 from webauth.https_client import fetch_key_set_over_https
 from webauth.middleware import _bearer_gate, _stack
 from webauth.middleware._client_address import front_entries
@@ -352,7 +353,7 @@ class WebAuth:
             ),
         )
         self._installed = True
-        _install_web_auth(app, self._installed_record(sessions, sign_in, bearer))
+        _installed.install_web_auth(app, self._installed_record(sessions, sign_in, bearer))
         if built is not None:
             self._install_oidc_routes(app, built, sign_in, bearer)
 
@@ -361,9 +362,9 @@ class WebAuth:
         sessions: SessionTransaction,
         sign_in: SignInTransaction,
         bearer: BearerGate | None,
-    ) -> _InstalledWebAuth:
+    ) -> _installed.InstalledWebAuth:
         machine_paths = None if bearer is None else bearer.machine_paths
-        return _InstalledWebAuth(
+        return _installed.InstalledWebAuth(
             config=self._settings.config,
             sessions=sessions,
             sign_in=sign_in,
