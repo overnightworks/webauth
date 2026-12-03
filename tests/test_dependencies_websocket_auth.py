@@ -39,7 +39,7 @@ from webauth.config import (
     web_auth_config,
 )
 from webauth.cookies import MAX_SESSION_COOKIE_CHARS, sign_session_id
-from webauth.cookies._signed import _cookie_pairs, cookie_values
+from webauth.cookies._signed import cookie_values
 from webauth.dependencies import ConnectionRefusal, session_id_from_request
 from webauth.ports import AuthenticatedUser
 
@@ -458,12 +458,6 @@ def a_connection(connection_type: type[HTTPConnection], scope_type: str) -> HTTP
     ("function", "extra_arguments", "answer"),
     [
         pytest.param(web_auth_config, {}, CONFIG, id="web_auth_config"),
-        pytest.param(
-            _cookie_pairs,
-            {},
-            [(SESSION_COOKIE_NAME, sign_session_id(SESSION_ID, SIGNING_KEY))],
-            id="cookie_pairs",
-        ),
         pytest.param(
             cookie_values,
             {"name": SESSION_COOKIE_NAME},

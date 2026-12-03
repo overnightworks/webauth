@@ -209,7 +209,7 @@ def _client_from_chain(
     return None
 
 
-def _client_behind_trusted_peer(
+def client_behind_trusted_peer(
     peer: str,
     forwarded_for_fields: Sequence[str],
     trusted_proxies: TrustedProxies,
@@ -266,7 +266,7 @@ def record_client(connection: HTTPConnection, trusted_proxies: TrustedProxies) -
         peer = _peer_host(connection)
         peer_is_trusted = peer in trusted_proxies
     if peer_is_trusted:
-        address = _client_behind_trusted_peer(peer, forwarded_for, trusted_proxies)
+        address = client_behind_trusted_peer(peer, forwarded_for, trusted_proxies)
     else:
         address = _canonical_host(peer)
     https = connection.scope.get("scheme") in _HTTPS_SCHEMES

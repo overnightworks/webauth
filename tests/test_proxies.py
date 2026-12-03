@@ -18,7 +18,7 @@ from tests.support.unix_socket_peer_arrangement import (
 )
 from webauth import proxies
 from webauth.proxies import TrustedProxies
-from webauth.proxies._trust import _client_behind_trusted_peer, budget_address
+from webauth.proxies._trust import client_behind_trusted_peer, budget_address
 
 # -- Trusted proxies ---------------------------------------------------------
 
@@ -58,7 +58,7 @@ def test_parsing_rejects_a_zone_scoped_entry() -> None:
         TrustedProxies.parse("fe80::1%eth0")
 
 
-# -- _client_behind_trusted_peer ----------------------------------------------
+# -- client_behind_trusted_peer ----------------------------------------------
 
 _PROXY_NETWORK = "172.16.0.0/12"
 _TRUSTED_PEER = "172.18.0.1"
@@ -79,7 +79,7 @@ def _trusted_hops_still_resolving_the_client() -> int:
     trusted = TrustedProxies.parse(_PROXY_NETWORK)
     for trusted_hops in range(_HOPS_BEYOND_ANY_DEPLOYMENT):
         if (
-            _client_behind_trusted_peer(_TRUSTED_PEER, [_chain_of(trusted_hops)], trusted)
+            client_behind_trusted_peer(_TRUSTED_PEER, [_chain_of(trusted_hops)], trusted)
             != _CLIENT
         ):
             return trusted_hops - 1
@@ -162,7 +162,7 @@ def test_client_ip_behind_a_trusted_proxy(
     rate-limit budget.
     """
     trusted = TrustedProxies.parse(_PROXY_NETWORK)
-    assert _client_behind_trusted_peer(_TRUSTED_PEER, forwarded_for, trusted) == expected
+    assert client_behind_trusted_peer(_TRUSTED_PEER, forwarded_for, trusted) == expected
 
 
 def test_a_poisoned_prefix_cannot_move_a_client_onto_the_gateway_identity() -> None:
@@ -175,9 +175,9 @@ def test_a_poisoned_prefix_cannot_move_a_client_onto_the_gateway_identity() -> N
     request keys on the peer.
     """
     trusted = TrustedProxies.parse(_PROXY_NETWORK)
-    assert _client_behind_trusted_peer(_TRUSTED_PEER, [f"garbage, {_CLIENT}"], trusted) == _CLIENT
+    assert client_behind_trusted_peer(_TRUSTED_PEER, [f"garbage, {_CLIENT}"], trusted) == _CLIENT
     assert (
-        _client_behind_trusted_peer(_TRUSTED_PEER, [f"{_CLIENT}, garbage"], trusted)
+        client_behind_trusted_peer(_TRUSTED_PEER, [f"{_CLIENT}, garbage"], trusted)
         == _TRUSTED_PEER
     )
 
@@ -256,7 +256,7 @@ def test_a_huge_chain_costs_only_the_entries_it_reads(
     left of the answer are never cut out of the field at all."""
     header_field = _CountedChain(", ".join(chain))
     trusted = TrustedProxies.parse(_PROXY_NETWORK)
-    assert _client_behind_trusted_peer(_TRUSTED_PEER, [header_field], trusted) == expected
+    assert client_behind_trusted_peer(_TRUSTED_PEER, [header_field], trusted) == expected
     assert len(header_field.pieces) <= _TRUSTED_HOPS_AT_THE_BOUND + 2
 
 
@@ -268,7 +268,7 @@ def test_an_entry_too_long_to_be_an_address_is_refused_without_being_cut_into_pi
     header_field = _CountedChain("1." * _HOPS_BEYOND_ANY_DEPLOYMENT)
     trusted = TrustedProxies.parse(_PROXY_NETWORK)
 
-    assert _client_behind_trusted_peer(_TRUSTED_PEER, [header_field], trusted) == _TRUSTED_PEER
+    assert client_behind_trusted_peer(_TRUSTED_PEER, [header_field], trusted) == _TRUSTED_PEER
     assert header_field.entry_pieces == []
 
 
@@ -297,7 +297,7 @@ def test_a_chain_that_names_nobody_is_logged(
     the proxy should have written correctly is a fault to see, not a default."""
     trusted = TrustedProxies.parse(_PROXY_NETWORK)
     with caplog.at_level(logging.WARNING, logger="webauth.proxies"):
-        assert _client_behind_trusted_peer(_TRUSTED_PEER, forwarded_for, trusted) == _TRUSTED_PEER
+        assert client_behind_trusted_peer(_TRUSTED_PEER, forwarded_for, trusted) == _TRUSTED_PEER
     [record] = caplog.records
     assert (record.levelno, record.getMessage()) == (logging.WARNING, "forwarded_for.ignored")
     assert fields_of(record) == {"reason": reason}
@@ -309,7 +309,7 @@ def test_the_warning_for_a_nearest_entry_that_is_not_an_address_quotes_none_of_i
     """Header contents are never logged, however recognisable."""
     trusted = TrustedProxies.parse(_PROXY_NETWORK)
     with caplog.at_level(logging.WARNING, logger="webauth.proxies"):
-        _client_behind_trusted_peer(_TRUSTED_PEER, ["not-an-ip-SENTINEL"], trusted)
+        client_behind_trusted_peer(_TRUSTED_PEER, ["not-an-ip-SENTINEL"], trusted)
     assert caplog.records
     for record in caplog.records:
         logged = str(vars(record))
@@ -422,7 +422,7 @@ def test_visitors_behind_an_unlisted_proxy_share_its_rate_limit_budget() -> None
     ]
 
     budgets = {
-        budget_address(_client_behind_trusted_peer(_TRUSTED_PEER, [chain], trusted))
+        budget_address(client_behind_trusted_peer(_TRUSTED_PEER, [chain], trusted))
         for chain in chains
     }
 

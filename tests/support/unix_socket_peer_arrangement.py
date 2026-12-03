@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Literal
 from starlette.requests import HTTPConnection
 
 from tests.support.webauth_arrangement import an_http_scope, as_a_websocket_scope, drive
-from webauth.middleware._client_address import _ClientAddressMiddleware
+from webauth.middleware._client_address import ClientAddressMiddleware
 from webauth.proxies import TrustedProxies, client_address, request_is_https
 from webauth.web_auth import web_auth_front
 
@@ -55,7 +55,7 @@ def recorded_by_the_writer(trusted_proxies: TrustedProxies, scope: Scope) -> Rec
         connection = HTTPConnection(scope)
         seen.append(Recorded(client_address(connection), request_is_https(connection)))
 
-    writer = _ClientAddressMiddleware(app, trusted_proxies=trusted_proxies)
+    writer = ClientAddressMiddleware(app, trusted_proxies=trusted_proxies)
     _, raised = asyncio.run(drive(writer, scope))
     assert raised is None
     [recorded] = seen

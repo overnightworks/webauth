@@ -46,7 +46,7 @@ from tests.support.webauth_arrangement import (
 )
 from webauth.admission import AdmissionConfig, EverySubject, GroupPath, NoAdmins
 from webauth.config import WebAuthConfig, web_auth_config
-from webauth.cookies._signed import _pending_login_cookie_name, _pending_login_cookie_prefix
+from webauth.cookies._signed import pending_login_cookie_name, pending_login_cookie_prefix
 from webauth.dependencies import account_language_of_session, admin_user, current_user
 from webauth.jwt_verification import KeySetFetch
 from webauth.oidc import (
@@ -368,12 +368,12 @@ class OidcHost:
         return self.client.get(LANGUAGE_PATH).json()["language"]
 
     def pending_cookie_names(self) -> set[str]:
-        prefix = _pending_login_cookie_prefix(secure=self.config.cookie_secure)
+        prefix = pending_login_cookie_prefix(secure=self.config.cookie_secure)
         return {name for name in self.client.cookies if name.startswith(prefix)}
 
     def pending_cookie_name(self, query: str) -> str:
         [state] = urllib.parse.parse_qs(query)["state"]
-        return _pending_login_cookie_name(state, secure=self.config.cookie_secure)
+        return pending_login_cookie_name(state, secure=self.config.cookie_secure)
 
     def pending_cookie(self, query: str) -> str:
         """The ``name=value`` the browser holds for the login of ``query``."""

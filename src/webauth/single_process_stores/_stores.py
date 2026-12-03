@@ -1,13 +1,4 @@
-"""The accounts, sessions and sign-in transaction of a host that runs one worker.
-
-Everything lives in the memory of this process: one worker only, and a restart
-forgets every account and session. A host with more than one worker, or one that
-must keep its sessions across a restart, implements the ports over its database.
-
-`SingleProcessStores` builds the three adapters over one re-entrant guard and
-one set of tables, so a session and its account are both there or both gone for
-every reader. The library never imports this module; the host wires it.
-"""
+"""The in-memory tables and the three adapters over them."""
 
 from __future__ import annotations
 
@@ -73,7 +64,7 @@ class _Snapshot:
     rows: dict[str, _SessionRow]
 
 
-class _Tables:
+class Tables:
     """The accounts and session rows of one process, and the guard every access takes."""
 
     def __init__(self) -> None:
@@ -136,7 +127,7 @@ class SingleProcessAccountStore:
     """
 
     def __init__(self) -> None:
-        self._tables = _Tables()
+        self._tables = Tables()
 
     def get(self, user_id: str) -> StoredAccount | None:
         with self._tables.guard:
@@ -300,7 +291,7 @@ class _SignInEntry:
 
     def __init__(
         self,
-        tables: _Tables,
+        tables: Tables,
         accounts: SingleProcessAccountStore,
         sessions: SingleProcessSessionStore,
         audit: AuditSink,

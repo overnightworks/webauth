@@ -18,7 +18,7 @@
 - `redis` is imported only under `TYPE_CHECKING`, so a host without the `redis` extra imports every module.
 - `sqlalchemy` is imported only by `webauth.postgres`, and no module imports that, so a host without the `postgres` extra imports every other module.
 - Tests of `webauth.postgres` run against a real Postgres: `WEBAUTH_TEST_POSTGRES_URL` names it, and a local run without it skips them.
-- A name is private when it, or a module on its path, starts with `_`. Tests take public names, or the functions and classes a module defines, never its private values or the names it only imports.
+- A name is private when it, or a module on its path, starts with `_`. Tests take public names, or the functions and classes a module defines without a leading underscore, a private module's included; never a value outside its `__all__` or a name it only imports.
 - Tests arrange through the builders in `tests/support/` and `webauth_testing.FakeIssuer`, never through a second set of fakes: no class in `tests/support/` stands in for the issuer's token endpoint and key set together (`LoopbackHttpsServer`, `FakeTokenEndpoint` and `FakeKeySetEndpoint` serve canned answers).
 - `webauth_testing` takes only public names, never from a `_` module (`tests/test_webauth_public_api.py`); no `webauth` module imports it (`.importlinter`).
 - An allowance for a known secret false positive lives only in `quality/config.toml`.

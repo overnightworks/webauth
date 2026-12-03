@@ -35,9 +35,9 @@ from webauth.cookies import (
     sign_session_id,
 )
 from webauth.cookies._signed import (
-    _pending_login_cookie_name,
-    _sign_pending_login,
-    _verify_pending_login,
+    pending_login_cookie_name,
+    sign_pending_login,
+    verify_pending_login,
     clear_session_cookies,
     cookie_name,
     verify_session_cookie,
@@ -150,7 +150,7 @@ def test_verify_rejects_another_secret() -> None:
     "borrowed_cookie",
     [
         pytest.param(
-            f"oidc-pending:{_sign_pending_login(_PENDING, _TEST_SECRET)}",
+            f"oidc-pending:{sign_pending_login(_PENDING, _TEST_SECRET)}",
             id="a pending-login signature appended to its signing input",
         ),
     ],
@@ -169,27 +169,27 @@ def test_a_pending_login_cookie_is_named_after_a_digest_of_its_state(
 ) -> None:
     digest = hashlib.sha256(_PENDING.state.encode()).hexdigest()[:16]
 
-    assert _pending_login_cookie_name(_PENDING.state, secure=secure) == f"{prefix}{digest}"
+    assert pending_login_cookie_name(_PENDING.state, secure=secure) == f"{prefix}{digest}"
 
 
 def test_each_login_holds_a_signed_pending_cookie_of_its_own() -> None:
     """Each login has its own cookie name and a tampered cookie does not verify."""
     other = dataclasses.replace(_PENDING, state="another-state")
-    signed = _sign_pending_login(_PENDING, _TEST_SECRET)
+    signed = sign_pending_login(_PENDING, _TEST_SECRET)
     tampered = signed[:-1] + ("0" if signed[-1] != "0" else "1")
 
-    assert _pending_login_cookie_name(_PENDING.state, secure=True) != _pending_login_cookie_name(
+    assert pending_login_cookie_name(_PENDING.state, secure=True) != pending_login_cookie_name(
         other.state, secure=True
     )
-    assert _verify_pending_login(signed, _TEST_SECRET) == _PENDING
-    assert _verify_pending_login(tampered, _TEST_SECRET) is None
+    assert verify_pending_login(signed, _TEST_SECRET) == _PENDING
+    assert verify_pending_login(tampered, _TEST_SECRET) is None
 
 
 def test_a_signed_pending_login_verifies_to_the_same_pending_login() -> None:
-    signed = _sign_pending_login(_PENDING, _TEST_SECRET)
+    signed = sign_pending_login(_PENDING, _TEST_SECRET)
 
     assert signed.startswith("v2.")
-    assert _verify_pending_login(signed, _TEST_SECRET) == _PENDING
+    assert verify_pending_login(signed, _TEST_SECRET) == _PENDING
 
 
 @pytest.mark.parametrize(
@@ -203,20 +203,20 @@ def test_a_signed_pending_login_verifies_to_the_same_pending_login() -> None:
 def test_a_signed_pending_login_carries_its_return_path_within_the_cookie_cap(
     return_to: str,
 ) -> None:
-    signed = _sign_pending_login(
+    signed = sign_pending_login(
         dataclasses.replace(_PENDING, return_to=return_to),
         _TEST_SECRET,
     )
 
     assert len(signed) <= MAX_PENDING_LOGIN_COOKIE_CHARS
-    assert _verify_pending_login(signed, _TEST_SECRET) == dataclasses.replace(
+    assert verify_pending_login(signed, _TEST_SECRET) == dataclasses.replace(
         _PENDING,
         return_to=return_to,
     )
 
 
 def test_a_pending_login_cookie_with_another_return_path_than_signed_does_not_verify() -> None:
-    signed = _sign_pending_login(
+    signed = sign_pending_login(
         dataclasses.replace(_PENDING, return_to="/albums/42"),
         _TEST_SECRET,
     )
@@ -224,7 +224,7 @@ def test_a_pending_login_cookie_with_another_return_path_than_signed_does_not_ve
     other_path = base64.urlsafe_b64encode(b"/albums/43").decode().rstrip("=")
 
     assert return_path != other_path
-    assert _verify_pending_login(".".join([*fields, other_path, signature]), _TEST_SECRET) is None
+    assert verify_pending_login(".".join([*fields, other_path, signature]), _TEST_SECRET) is None
 
 
 _MINTED_SECRET = _PENDING.state
@@ -253,7 +253,7 @@ def test_a_pending_login_oidc_cannot_have_begun_is_refused_a_cookie(
     pending = dataclasses.replace(_PENDING, **changes)
 
     with pytest.raises(ValueError, match="does not fit"):
-        _sign_pending_login(pending, _TEST_SECRET)
+        sign_pending_login(pending, _TEST_SECRET)
 
 
 SESSION_ID = "session-1"

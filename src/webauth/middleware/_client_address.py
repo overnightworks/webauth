@@ -22,7 +22,7 @@ __all__: list[str] = []
 _CLIENT_SCOPES: Final = frozenset({"http", "websocket"})
 
 
-class _ClientAddressMiddleware:
+class ClientAddressMiddleware:
     """Record the client the trusted proxies resolve, and set the ``ip`` of the request line.
 
     The composition call places it immediately inside logline's ``RequestLineMiddleware`` for an
@@ -49,7 +49,7 @@ def front_entries(trusted_proxies: TrustedProxies) -> list[Middleware]:
     """The front, outermost first: logline's request line, then the client-address writer."""
     return [
         Middleware(RequestLineMiddleware),
-        Middleware(_ClientAddressMiddleware, trusted_proxies=trusted_proxies),
+        Middleware(ClientAddressMiddleware, trusted_proxies=trusted_proxies),
     ]
 
 
