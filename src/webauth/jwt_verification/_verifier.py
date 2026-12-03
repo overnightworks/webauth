@@ -20,8 +20,8 @@ from webauth._validation import (
     is_whole_number,
     json_object,
 )
-from webauth.https_client import KeySetFetchError, https_url_rule
-from webauth.https_client._client import MAX_KEY_SET_BYTES
+from webauth.https_client import KeySetFetchError
+from webauth.https_client._client import MAX_KEY_SET_BYTES, https_url_rule
 
 if TYPE_CHECKING:
     from webauth.ports import WallClock
