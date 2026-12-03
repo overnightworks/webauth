@@ -56,7 +56,8 @@ def test_every_check_is_paired_with_one_broken_adapter() -> None:
 def test_a_correct_adapter_passes_every_in_process_check(
     check: StoreCheck, build_adapter: Callable[[], StoreAdapter]
 ) -> None:
-    """STORECHECK-01, STORECHECK-02, STORECHECK-03, STORECHECK-07, MEMSTORE-02, MEMSTORE-03,
+    """STORECHECK-01, STORECHECK-02, STORECHECK-03, STORECHECK-07, STORECHECK-08, STORECHECK-09,
+    STORECHECK-10, STORECHECK-11, STORECHECK-12, STORECHECK-13, MEMSTORE-02, MEMSTORE-03,
     MEMSTORE-05, MEMSTORE-08, MEMSTORE-18: whatever a correct adapter arranges differently, a
     check gives each account a unique username and a role webauth writes, mints subjects of a
     uuid's length and session ids of sign-in's, and reads the sessions of an account oldest first
@@ -73,7 +74,8 @@ def test_the_file_lock_adapter_passes_the_cross_process_check(tmp_path: Path) ->
 
 @pytest.mark.parametrize("check", STORE_CHECKS, ids=attrgetter("name"))
 def test_each_check_refuses_its_broken_adapter(check: StoreCheck) -> None:
-    """STORECHECK-01, STORECHECK-03, STORECHECK-04, STORECHECK-07: a broken adapter fails it."""
+    """STORECHECK-01, STORECHECK-03, STORECHECK-04, STORECHECK-07, STORECHECK-08, STORECHECK-09,
+    STORECHECK-10, STORECHECK-11, STORECHECK-12, STORECHECK-13: a broken adapter fails it."""
     broken_adapter = BROKEN_ADAPTERS[check.name]()
 
     with pytest.raises(AssertionError):
@@ -81,7 +83,7 @@ def test_each_check_refuses_its_broken_adapter(check: StoreCheck) -> None:
 
 
 def test_a_refused_create_that_changed_any_field_of_the_row_fails_the_check() -> None:
-    """STORECHECK-03: a refused create leaves the whole stored row unchanged."""
+    """STORECHECK-08: a refused create leaves the whole stored row unchanged."""
     (check,) = (c for c in IN_PROCESS_CHECKS if c.name == "a_stored_id_is_refused_and_its_row_kept")
 
     adapter = a_session_adapter_that_changes_the_row_before_refusing()
@@ -101,11 +103,12 @@ def test_a_refused_create_that_changed_any_field_of_the_row_fails_the_check() ->
 def test_a_change_that_returns_another_accounts_record_fails_the_check(
     check_name: str, accounts_class: Callable[[], SingleProcessAccountStore]
 ) -> None:
-    """STORECHECK-03: the record a change returns carries the same id."""
+    """STORECHECK-12: the record a change returns carries the same id."""
     (check,) = (c for c in IN_PROCESS_CHECKS if c.name == check_name)
+    adapter = with_accounts(accounts_class)()
 
     with pytest.raises(AssertionError):
-        check.run(with_accounts(accounts_class)())
+        check.run(adapter)
 
 
 @pytest.mark.parametrize(
