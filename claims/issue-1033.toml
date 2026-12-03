@@ -1,0 +1,8 @@
+claim_id = "459cafcb9b5e4a0fb65ec3f08dbf6f24"
+agent = "Claude dc9d89e5-c732-492b-86ef-00b88d5f79c1"
+role = "builder"
+base = "1df01efc32e9fbcb49da19af58c95daa361468ec"
+branch = "claude/issue-1033-outbound-https-and-jwt-verification-live"
+scope = ["docs/ARCHITECTURE.md", "src/webauth/_authorized_parties.py", "src/webauth/_end_session_page.py", "src/webauth/_own_policy.py", "src/webauth/https_client", "src/webauth/https_client.py", "src/webauth/jwt_verification", "src/webauth/jwt_verification.py", "src/webauth/middleware", "src/webauth/oidc", "src/webauth/oidc_transport.py", "src/webauth/page_shell.py", "src/webauth/policies.py", "src/webauth/service_callers.py", "src/webauth/sessions", "tests"]
+opened_commit = "4825a12e7eb2760c19ab8208938043410da81357"
+whole_reason = "Two packages, the token defaults and the policy values share consumers' import blocks; split lanes would edit them repeatedly."
