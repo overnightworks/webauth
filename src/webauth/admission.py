@@ -60,7 +60,8 @@ class GroupPath:
     It is equal by value and never equal to a ``str``, so a configured path and the
     ``str`` group paths of a token stay apart: ``str(path)`` is the text a token's
     groups claim holds. ``path.lies_below(other)`` is true only for a path strictly
-    below ``other``, segment by segment."""
+    below ``other``, segment by segment. ``path.is_held_in(groups)`` is true only when
+    ``groups`` hold the path itself or a path below it."""
 
     path: str
 
@@ -84,6 +85,9 @@ class GroupPath:
 
     def lies_below(self, other: GroupPath) -> bool:
         return _is_below(other.path, self.path)
+
+    def is_held_in(self, groups: Collection[str]) -> bool:
+        return any(group == self.path or _is_below(self.path, group) for group in groups)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -122,10 +126,6 @@ def _is_below(group_path: str, group: str) -> bool:
     return group.startswith(group_path + "/")
 
 
-def _is_member_of(group_path: GroupPath, groups: Collection[str]) -> bool:
-    return any(group == group_path.path or _is_below(group_path.path, group) for group in groups)
-
-
 class AppRole(StrEnum):
     """The role an app's groups carry. Its values, ``"admin"`` and ``"user"``, are the
     strings webauth stores and checks."""
@@ -150,10 +150,10 @@ def app_role(groups: Collection[str], admission: AdmissionConfig) -> AppRole | N
     the ``frozenset`` that ``SessionGroups`` answers.
     """
     login_group = admission.login_group
-    if isinstance(login_group, GroupPath) and not _is_member_of(login_group, groups):
+    if isinstance(login_group, GroupPath) and not login_group.is_held_in(groups):
         return None
     admin_group = admission.admin_group
-    if isinstance(admin_group, GroupPath) and _is_member_of(admin_group, groups):
+    if isinstance(admin_group, GroupPath) and admin_group.is_held_in(groups):
         return AppRole.ADMIN
     return AppRole.USER
 
