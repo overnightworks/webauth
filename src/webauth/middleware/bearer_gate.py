@@ -3,47 +3,21 @@ person paths is the account behind the token."""
 
 from __future__ import annotations
 
-import logging
 import re
 from dataclasses import dataclass
-from enum import Enum, auto
 from functools import partial
-from typing import TYPE_CHECKING, Final
+from typing import Final
 from urllib.parse import urlsplit
 
-from logline import set_sub
 from starlette.requests import HTTPConnection
-from starlette.responses import JSONResponse
 
-from webauth._account_provisioning import admit_resource_holder, admit_token_holder
-from webauth._bearer_admission import (
-    ADMIN_REQUIRED_DETAIL,
-    AUTHENTICATION_REQUIRED_DETAIL,
-    PERSON_PATH_INSUFFICIENT_SCOPE,
-    bearer_admission,
-    mark_person_path,
-    raise_for_bearer_admission,
-    record_bearer_admission,
-)
+from webauth._bearer_admission import bearer_admission, raise_for_bearer_admission
 from webauth._validation import is_method_token, is_scope_token_tuple
 from webauth._worker import on_worker
-from webauth.admission import (
-    AdmissionRefusal,
-    AppRole,
-    GroupPath,
-    app_role,
-)
-from webauth.middleware._refusal import RefusalMiddleware
-from webauth.middleware._route_path import route_path
-from webauth.oidc import (
-    ExchangedAccess,
-    OidcRefusal,
-    OidcRefusalReason,
-    VerifiedAccessToken,
-)
+from webauth.admission import GroupPath
+from webauth.middleware._bearer_credential import credential_of
+from webauth.oidc import ExchangedAccess, OidcRefusal
 from webauth.oidc._client_config import PLAIN_AUTHORITY, is_endpoint_url
-from webauth.oidc._relying_party import names_another_audience
-from webauth.oidc._token_endpoint import ACCESS_TOKEN
 from webauth.policies import (
     AuthorizedParties,
     PathRules,
@@ -51,18 +25,6 @@ from webauth.policies import (
     _require_authorized_parties,
 )
 from webauth.ports import AuthenticatedUser, BearerCaller
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
-
-    from fastapi import FastAPI
-    from starlette.requests import Request
-    from starlette.responses import Response
-    from starlette.types import ASGIApp
-
-    from webauth.admission import AdmissionConfig
-    from webauth.oidc import OidcRelyingParty
-    from webauth.ports import SignInTransaction
 
 __all__ = [
     "BearerGate",
@@ -76,18 +38,11 @@ __all__ = [
     "resource_person",
 ]
 
-_LOGGER: Final = logging.getLogger(__name__)
-_REFUSED_EVENT: Final = "bearer.refused"
-_MACHINE_CHALLENGE: Final = ('realm="admin"',)
 _METADATA_PREFIX: Final = "/.well-known/oauth-protected-resource"
-_AUTH_SCHEME: Final = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+")
 _RESOURCE_PATH: Final = re.compile(r"(?:/[A-Za-z0-9._~-]+)+", re.ASCII)
 _LITERAL_SEGMENT: Final = re.compile(r"[A-Za-z0-9._~-]+", re.ASCII)
 _PARAMETER_SEGMENT: Final = re.compile(r"\{[A-Za-z_]\w*\}", re.ASCII)
 _DOT_SEGMENTS: Final = frozenset({".", ".."})
-_ONE_CREDENTIAL: Final = re.compile(r" +([^ \t,]+)")
-_BEARER_SCHEME: Final = "bearer"
-_ACCESS_TOKEN_QUERY_PARAMETER: Final = "access_token"  # noqa: S105 - query parameter name not a credential
 
 
 @dataclass(frozen=True)
@@ -326,278 +281,6 @@ class BearerGate:
             )
 
 
-class _Refusal(Enum):
-    """The cases the gate refuses, each with its status, challenge error and detail.
-
-    The first four refuse a machine path, which names its realm; the first three and
-    ``RESOURCE_INSUFFICIENT_SCOPE`` refuse the resource's entry point, which names its
-    metadata and scope; on a person path ``INVALID_REQUEST`` and ``INVALID_TOKEN`` carry
-    neither and ``NOT_A_MEMBER`` belongs to it alone; ``USERNAME_TAKEN`` answers it and the
-    resource's creation of an agent's account.
-    ``RESOURCE_NOT_ADMITTED`` is the entry point's answer to a token that holds but whose
-    person is unknown or outside the required group; a new sign-in cannot change it, so it
-    carries no challenge a client would answer with one.
-    """
-
-    NO_CREDENTIALS = (401, None, AUTHENTICATION_REQUIRED_DETAIL)
-    INVALID_REQUEST = (401, "invalid_request", "Invalid request")
-    INVALID_TOKEN = (401, "invalid_token", "Invalid token")
-    INSUFFICIENT_SCOPE = (403, "insufficient_scope", ADMIN_REQUIRED_DETAIL)
-    RESOURCE_INSUFFICIENT_SCOPE = (403, "insufficient_scope", "Insufficient scope")
-    RESOURCE_NOT_ADMITTED = (403, None, "Access denied")
-    NOT_A_MEMBER = (403, None, "No access")
-    USERNAME_TAKEN = (403, None, "Login failed")
-
-    def __init__(self, status_code: int, error: str | None, detail: str) -> None:
-        self.status_code = status_code
-        self.error = error
-        self.detail = detail
-
-    @property
-    def case(self) -> str:
-        return self.name.lower().replace("_", "-")
-
-    def challenge(self, kind_parameters: tuple[str, ...]) -> str | None:
-        if self is _Refusal.NOT_A_MEMBER:
-            return PERSON_PATH_INSUFFICIENT_SCOPE
-        parameters = list(kind_parameters)
-        if self.error is not None:
-            parameters.append(f'error="{self.error}"')
-        return f"Bearer {', '.join(parameters)}" if parameters else None
-
-    def response(self, kind_parameters: tuple[str, ...]) -> JSONResponse:
-        challenge = self.challenge(kind_parameters)
-        return JSONResponse(
-            {"detail": self.detail},
-            status_code=self.status_code,
-            headers=None if challenge is None else {"WWW-Authenticate": challenge},
-        )
-
-
-class _Continue(Enum):
-    """A marked route's request the resource does not decide: it goes on as if unmarked."""
-
-    AS_UNMARKED = auto()
-
-
-_REFUSAL_OF_ADMISSION: Final = {
-    AdmissionRefusal.NOT_A_MEMBER: _Refusal.NOT_A_MEMBER,
-    AdmissionRefusal.USERNAME_TAKEN: _Refusal.USERNAME_TAKEN,
-}
-
-
-class _BearerGateMiddleware(RefusalMiddleware[BearerGate]):
-    """Admit a request on a gated path only with a valid access token.
-
-    Every request the paths select is verified from its own ``Authorization``
-    header; the cookie, CSRF and the session gate decide nothing there. On a machine
-    path only an admin's token passes and the caller is recorded for
-    ``bearer_caller``. The resource's entry point is decided on every method, and a marked
-    route on its method, before CSRF and the session gate: a refusal carries the challenge of
-    its metadata, except a token that holds whose person is not admitted, which gets a plain
-    403; an admitted agent is the capped person. On a person path a bearer
-    credential is the account behind the token, recorded for the session readers; a request
-    with no bearer credential is decided by the session as it is outside the gate. Every
-    method is gated, HEAD and OPTIONS included.
-    """
-
-    def __init__(
-        self,
-        app: ASGIApp,
-        policy: BearerGate,
-        *,
-        relying_party: OidcRelyingParty,
-        admission: AdmissionConfig,
-        sign_in: SignInTransaction,
-    ) -> None:
-        super().__init__(app, policy)
-        self._relying_party = relying_party
-        self._admission = admission
-        self._sign_in = sign_in
-        resource = policy.resource
-        self._resource_verifier = (
-            None
-            if resource is None
-            else (
-                relying_party.resource_token_verifier(
-                    resource_url=resource.url,
-                    scope=resource.scope,
-                    authorized_parties=resource.authorized_parties,
-                    agent_group=resource.agent_group,
-                    admits_client_audience=resource.admits_client_audience,
-                )
-            )
-        )
-
-    async def _refusal(self, request: Request) -> Response | None:
-        path = route_path(request.scope)
-        machine_paths = self._policy.machine_paths
-        person_paths = self._policy.person_paths
-        if machine_paths is not None and machine_paths.paths.matches(path):
-            return await self._machine_refusal(request, machine_paths)
-        resource = self._policy.resource
-        verify = self._resource_verifier
-        if resource is not None and verify is not None:
-            on_entry_point = resource.entry_point_rule.matches(path)
-            if on_entry_point or resource.marks(request.method, path):
-                decided = await self._resource_refusal(
-                    request,
-                    resource,
-                    verify,
-                    on_marked_route=not on_entry_point,
-                )
-                if decided is not _Continue.AS_UNMARKED:
-                    return decided
-        if person_paths is not None and person_paths.paths.matches(path):
-            mark_person_path(request)
-            return await self._person_refusal(request, person_paths)
-        return None
-
-    async def _machine_refusal(
-        self,
-        request: Request,
-        machine_paths: MachinePaths,
-    ) -> Response | None:
-        credential = _credential_of(request)
-        if isinstance(credential, _Refusal):
-            return self._refused(credential, challenge=_MACHINE_CHALLENGE)
-        verified = await self._verified(credential, machine_paths.authorized_parties)
-        if isinstance(verified, OidcRefusal):
-            return self._refused(_Refusal.INVALID_TOKEN, verified, challenge=_MACHINE_CHALLENGE)
-        if app_role(verified.groups, self._admission) is not AppRole.ADMIN:
-            return self._refused(_Refusal.INSUFFICIENT_SCOPE, challenge=_MACHINE_CHALLENGE)
-        record_bearer_admission(request, BearerCaller(subject=verified.subject))
-        return None
-
-    async def _resource_refusal(
-        self,
-        request: Request,
-        resource: ProtectedResource,
-        verify: Callable[[str], VerifiedAccessToken | OidcRefusal],
-        *,
-        on_marked_route: bool,
-    ) -> JSONResponse | _Continue | None:
-        challenge = resource.challenge_parameters
-        credential = _credential_of(request)
-        if isinstance(credential, _Refusal):
-            if on_marked_route and credential is _Refusal.NO_CREDENTIALS:
-                return _Continue.AS_UNMARKED
-            return self._refused(credential, challenge=challenge)
-        verified = await on_worker(partial(verify, credential))
-        if isinstance(verified, OidcRefusal):
-            if on_marked_route and names_another_audience(verified):
-                return _Continue.AS_UNMARKED
-            refusal = (
-                _Refusal.RESOURCE_INSUFFICIENT_SCOPE
-                if verified.reason is OidcRefusalReason.INSUFFICIENT_SCOPE
-                else _Refusal.INVALID_TOKEN
-            )
-            return self._refused(refusal, verified, challenge=challenge)
-        person = await on_worker(
-            partial(
-                admit_resource_holder,
-                self._sign_in,
-                verified,
-                required_group=resource.required_group,
-                admission=self._admission,
-            ),
-        )
-        if isinstance(person, AdmissionRefusal):
-            return self._refused(_REFUSAL_OF_ADMISSION[person])
-        if person is None:
-            return self._refused(_Refusal.RESOURCE_NOT_ADMITTED)
-        record_bearer_admission(
-            request,
-            person,
-            resource_method=request.method,
-            token_exchange=self._relying_party._token_exchange,
-        )
-        set_sub(request.scope, person.id)
-        return None
-
-    async def _person_refusal(
-        self,
-        request: Request,
-        person_paths: PersonPaths,
-    ) -> Response | None:
-        credential = _credential_of(request)
-        if credential is _Refusal.NO_CREDENTIALS:
-            return None
-        if isinstance(credential, _Refusal):
-            return self._refused(credential)
-        verified = await self._verified(credential, person_paths.authorized_parties)
-        if isinstance(verified, OidcRefusal):
-            return self._refused(_Refusal.INVALID_TOKEN, verified)
-        person = await on_worker(
-            partial(
-                admit_token_holder,
-                self._sign_in,
-                verified,
-                admission=self._admission,
-            ),
-        )
-        if isinstance(person, AdmissionRefusal):
-            return self._refused(_REFUSAL_OF_ADMISSION[person])
-        record_bearer_admission(request, person)
-        set_sub(request.scope, person.id)
-        return None
-
-    async def _verified(
-        self,
-        credential: str,
-        authorized_parties: AuthorizedParties,
-    ) -> VerifiedAccessToken | OidcRefusal:
-        return await on_worker(
-            partial(
-                self._relying_party.verify_access_token,
-                credential,
-                authorized_parties=authorized_parties,
-            ),
-        )
-
-    def _refused(
-        self,
-        refusal: _Refusal,
-        reason: OidcRefusal | None = None,
-        *,
-        challenge: tuple[str, ...] = (),
-    ) -> JSONResponse:
-        fields: dict[str, str] = {"reason": refusal.case}
-        if reason is not None:
-            fields["oidc_reason"] = reason.reason.value
-            if reason.token_rejection is not None:
-                fields["token_rejection"] = reason.token_rejection.value
-        level = logging.INFO if refusal is _Refusal.NO_CREDENTIALS else logging.WARNING
-        _LOGGER.log(level, _REFUSED_EVENT, extra=fields)
-        return refusal.response(challenge)
-
-
-def _credential_of(request: HTTPConnection) -> str | _Refusal:
-    """The bearer credential of the one ``Authorization`` line, or why there is none.
-
-    The first rule that applies decides: no or empty value; repeated line; no
-    auth-scheme; another scheme; not exactly one credential; a second method
-    (``access_token`` in the query); not a b64token.
-    """
-    lines = request.headers.getlist("authorization")
-    if len(lines) > 1:
-        return _Refusal.INVALID_REQUEST
-    value = lines[0].strip(" \t") if lines else ""
-    if not value:
-        return _Refusal.NO_CREDENTIALS
-    scheme = _AUTH_SCHEME.match(value)
-    if scheme is None:
-        return _Refusal.INVALID_REQUEST
-    if scheme.group().lower() != _BEARER_SCHEME:
-        return _Refusal.NO_CREDENTIALS
-    credential = _ONE_CREDENTIAL.fullmatch(value, scheme.end())
-    if credential is None or _ACCESS_TOKEN_QUERY_PARAMETER in request.query_params:
-        return _Refusal.INVALID_REQUEST
-    if ACCESS_TOKEN.fullmatch(credential.group(1)) is None:
-        return _Refusal.INVALID_TOKEN
-    return credential.group(1)
-
-
 def bearer_caller(connection: HTTPConnection) -> BearerCaller:
     """The caller the bearer gate admitted for this request: ``Depends(bearer_caller)``.
 
@@ -660,7 +343,7 @@ async def exchanged_access_token(
     """
     admitted = _resource_person_admitted(connection) is not None
     admission = bearer_admission(connection)
-    credential = None if admission is None else _credential_of(connection)
+    credential = None if admission is None else credential_of(connection)
     if (
         not admitted
         or admission is None
@@ -690,22 +373,3 @@ def is_resource_admission(connection: HTTPConnection) -> bool:
         raise_for_bearer_admission(connection)
         return False
     return _resource_person_admitted(connection) is not None
-
-
-def _install_resource_metadata(app: FastAPI, resource: ProtectedResource, *, issuer: str) -> None:
-    """Register ``GET`` of the resource's metadata path (RFC 9728) on ``app``: the resource,
-    its one authorization server ``issuer`` and its one scope.
-
-    Install it ahead of any catch-all route. ``WebAuth.install`` lists ``resource.public_rule`` in
-    the session gate's public rules so a client without a session reads it.
-    """
-    document = {
-        "resource": resource.url,
-        "authorization_servers": [issuer],
-        "scopes_supported": [resource.scope],
-    }
-
-    def metadata() -> dict[str, object]:
-        return document
-
-    app.add_api_route(resource.metadata_path, metadata, methods=["GET"], include_in_schema=False)

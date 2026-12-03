@@ -57,14 +57,14 @@ from tests.support.webauth_arrangement import (
 )
 from webauth.dependencies import LoginRedirect
 from webauth.middleware import BearerGate, MachinePaths, SessionGate
+from webauth.middleware._bearer_gate import BearerGateMiddleware
+from webauth.middleware._body_size import BodySizeLimitMiddleware
 from webauth.middleware._csrf import CsrfOriginMiddleware
 from webauth.middleware._path_refusal import PathRefusalMiddleware
 from webauth.middleware._rate_limit import IpRateLimitMiddleware
+from webauth.middleware._security_headers import SecurityHeadersMiddleware
+from webauth.middleware._session_gate import SessionGateMiddleware
 from webauth.middleware._store_outage import StoreOutageMiddleware
-from webauth.middleware.bearer_gate import _BearerGateMiddleware
-from webauth.middleware.body_size import _BodySizeLimitMiddleware
-from webauth.middleware.security_headers import _SecurityHeadersMiddleware
-from webauth.middleware.session_gate import _SessionGateMiddleware
 from webauth.policies import (
     AuthorizedParties,
     CsrfPolicy,
@@ -371,14 +371,14 @@ class TestRefusedInstallation:
             front=ServedBehind.SHARED_FRONT,
         )
         assert [entry.cls for entry in app.user_middleware][1:] == [
-            _SecurityHeadersMiddleware,
+            SecurityHeadersMiddleware,
             PathRefusalMiddleware,
-            _BodySizeLimitMiddleware,
+            BodySizeLimitMiddleware,
             IpRateLimitMiddleware,
             StoreOutageMiddleware,
-            _BearerGateMiddleware,
+            BearerGateMiddleware,
             CsrfOriginMiddleware,
-            _SessionGateMiddleware,
+            SessionGateMiddleware,
         ]
 
     def test_refused_repeat_leaves_the_budget_charged_once(self) -> None:
