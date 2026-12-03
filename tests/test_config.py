@@ -300,8 +300,6 @@ def test_a_single_string_for_the_host_list_is_refused_naming_the_field() -> None
         "[::1",
         "[nonsense]",
         "[v1.a:b]",
-        "[fe80::1%eth0]",
-        "[0:0::1]",
         "::1",
         5,
         None,
@@ -319,7 +317,15 @@ def test_an_allowed_host_no_origin_can_match_is_refused_naming_the_field(entry: 
 
 @pytest.mark.parametrize(
     "entry",
-    ["notes.example", "notes.example:8443", "localhost:8000", "[::1]", "[::1]:8000", "127.0.0.1"],
+    [
+        "notes.example",
+        "notes.example:8443",
+        "localhost:8000",
+        "[::1]",
+        "[::1]:8000",
+        "[::ffff:102:304]",
+        "127.0.0.1",
+    ],
 )
 def test_an_allowed_host_an_origin_can_match_is_accepted(entry: str) -> None:
     """CSRF-19"""

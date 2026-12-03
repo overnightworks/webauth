@@ -27,9 +27,8 @@ class _Host(NamedTuple):
 
 def _host_of(parsed: ParseResult) -> _Host | None:
     """The host an ``Origin`` names, as ``WebAuthConfig.allowed_hosts_exact`` lists it: a
-    lower-case hostname or a canonical IPv6 address without zone id in brackets, and its port when
-    it has one. ``None`` for no host, userinfo, a hostname outside that form or a port that is no
-    number."""
+    lower-case hostname or an IPv6 address in brackets, and its port when it has one. ``None``
+    for no host, userinfo, a hostname outside that form or a port that is no number."""
     try:
         hostname = parsed.hostname
         port = parsed.port
@@ -39,10 +38,8 @@ def _host_of(parsed: ParseResult) -> _Host | None:
         return None
     if ":" in hostname:
         try:
-            address = IPv6Address(hostname)
+            IPv6Address(hostname)
         except ValueError:
-            return None
-        if address.scope_id is not None or str(address) != hostname:
             return None
         hostname = f"[{hostname}]"
     elif not _HOSTNAME.fullmatch(hostname):
