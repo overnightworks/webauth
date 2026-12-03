@@ -15,6 +15,7 @@ from starlette.middleware.cors import CORSMiddleware
 
 from tests.support.client_address_arrangement import TRUSTED_PROXIES
 from tests.support.full_stack_arrangement import HEADERS_POLICY
+from tests.support.log_records import WEBAUTH_LOGGER
 from tests.support.oidc_login_host import SIGN_IN_PATHS
 from tests.support.request_line_arrangement import (
     FORWARDED_CLIENT,
@@ -101,7 +102,7 @@ def test_proxy_08_a_header_the_writer_ignores_is_logged_once_for_a_request_throu
     worlds = two_signed_in_worlds()
     shared = a_shared_front_host(worlds.first, worlds.second)
 
-    with caplog.at_level(logging.WARNING, logger="webauth.proxies"):
+    with caplog.at_level(logging.WARNING, logger=WEBAUTH_LOGGER):
         response = shared.client_at(host).get(API_PATH, headers=an_unparseable_forward())
 
     assert response.status_code == 200

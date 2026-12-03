@@ -50,8 +50,7 @@ __all__ = [
     "SignInRefusal",
 ]
 
-# Hosts read the sign-in lines by this name, which the host contract fixes.
-_LOGGER: Final = logging.getLogger("webauth.sign_in_routes")
+_LOGGER: Final = logging.getLogger(__name__)
 _REFUSED_EVENT: Final = "sign_in.refused"
 _COMPLETED_EVENT: Final = "sign_in.completed"
 _SET_COOKIE = b"set-cookie"

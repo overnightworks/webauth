@@ -14,7 +14,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.support.log_records import fields_of
+from tests.support.log_records import fields_of, lines_of
 from tests.support.rate_limit_arrangement import (
     AlwaysFailingRateLimitBackend,
     SwitchableRateLimitBackend,
@@ -189,11 +189,8 @@ class TestLimiterOutageLogging:
 
     @staticmethod
     def records_of(caplog: pytest.LogCaptureFixture, level: int) -> list[logging.LogRecord]:
-        return [
-            record
-            for record in caplog.records
-            if record.levelno == level and record.name == "webauth.middleware._rate_limit"
-        ]
+        lines = lines_of(caplog, "rate_limit_backend.failed", "rate_limit_backend.recovered")
+        return [record for record in lines if record.levelno == level]
 
     @staticmethod
     def get_concurrently(client: TestClient, count: int) -> list[httpx.Response]:

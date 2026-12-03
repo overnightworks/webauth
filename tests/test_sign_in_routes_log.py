@@ -11,7 +11,7 @@ from fastapi import Request  # noqa: TC002  # the hook's annotation is read by t
 from starlette.responses import Response
 
 from tests.support.account_arrangement import FakeUser
-from tests.support.log_records import fields_of
+from tests.support.log_records import fields_of, lines_of
 from tests.support.oidc_login_host import (
     SUBJECT,
     OidcHost,
@@ -28,7 +28,6 @@ if TYPE_CHECKING:
 
     from webauth.sign_in_routes import SignInRefusal
 
-_LOGGER_NAME = "webauth.sign_in_routes"
 _OTHER_IDP_ERROR = IdpErrorCode.OTHER.value
 
 
@@ -38,8 +37,7 @@ type _Line = tuple[str, int, dict[str, object]]
 def _lines(caplog: pytest.LogCaptureFixture) -> list[_Line]:
     return [
         (record.getMessage(), record.levelno, fields_of(record))
-        for record in caplog.records
-        if record.name == _LOGGER_NAME
+        for record in lines_of(caplog, "sign_in.refused", "sign_in.completed")
     ]
 
 

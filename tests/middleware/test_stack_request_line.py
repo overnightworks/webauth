@@ -29,6 +29,7 @@ from tests.support.gate_arrangement import (
     an_interactive_agent_token,
     bearing,
 )
+from tests.support.log_records import WEBAUTH_LOGGER
 from tests.support.oidc_arrangement import OPERATOR_SUBJECT
 from tests.support.oidc_login_host import CALLBACK_PATH, SUBJECT, an_oidc_host
 from tests.support.person_paths_arrangement import MEMBER_TOKEN, a_lena, a_person_app
@@ -269,7 +270,7 @@ def test_a_malformed_forwarding_header_is_logged_as_ignored_once(
     app = a_gated_app()
 
     with (
-        caplog.at_level(logging.WARNING, logger="webauth.proxies"),
+        caplog.at_level(logging.WARNING, logger=WEBAUTH_LOGGER),
         a_client_behind_the_proxy(app.app) as client,
     ):
         client.get("/me", headers=an_unparseable_forward())

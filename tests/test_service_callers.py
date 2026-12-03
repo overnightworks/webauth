@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 from webauth_testing import ABSENT
 
+from tests.support.log_records import webauth_records
 from tests.support.oidc_arrangement import (
     ACCESS_TOKEN_LEEWAY_SECONDS,
     ACCESS_TOKEN_LIFETIME_SECONDS,
@@ -316,9 +317,7 @@ def test_nothing_taken_from_a_token_appears_in_a_repr_message_or_log(
 
     assert [text for text in shown if any(canary in text for canary in CANARIES)] == []
     assert [text for text in shown if SECRET_PATH in text] == []
-    assert [
-        record for record in caplog.records if record.name.startswith("webauth.service_callers")
-    ] == []
+    assert webauth_records(caplog) == []
 
 
 def test_a_workload_with_a_person_is_admitted_with_the_persons_identity_and_role() -> None:
@@ -658,6 +657,4 @@ def test_nothing_taken_from_either_token_appears_in_a_repr_or_log(
     shown = [repr(admitted), repr(admitted.principal), *map(repr, refusals), caplog.text]
 
     assert [text for text in shown if any(canary in text for canary in CANARIES)] == []
-    assert [
-        record for record in caplog.records if record.name.startswith("webauth.service_callers")
-    ] == []
+    assert webauth_records(caplog) == []
