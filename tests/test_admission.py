@@ -66,21 +66,17 @@ def test_a_well_formed_admission_config_is_accepted(
     )
 
 
-MALFORMED_GROUP_PATHS = [
-    pytest.param("", id="empty"),
-    pytest.param("apps/lab", id="no leading slash"),
-    pytest.param("/", id="a bare slash"),
-    pytest.param("/apps/lab/", id="a trailing slash"),
-    pytest.param("/apps//lab", id="an empty segment"),
-    pytest.param("/apps/ lab", id="leading whitespace on a segment"),
-    pytest.param("/apps/lab ", id="trailing whitespace on a segment"),
-    pytest.param("/apps/\tlab", id="a tab at the start of a segment"),
-    pytest.param("/apps/la\x00b", id="a control character"),
-    pytest.param("/apps/la\nb", id="a newline"),
-    pytest.param("/apps/la\u200bb", id="a zero-width space"),
-    pytest.param("/apps/la\u2028b", id="a line separator"),
-    pytest.param("/apps/la\u2029b", id="a paragraph separator"),
-]
+MALFORMED_GROUP_PATHS_BY_RULE = {
+    "start or empty segment": ["", "apps/lab", "/", "/apps/lab/", "/apps//lab"],
+    "whitespace": ["/apps/ lab", "/apps/lab ", "/apps/\tlab"],
+    "character class": [
+        "/apps/la\x00b",
+        "/apps/la\nb",
+        "/apps/la\u200bb",
+        "/apps/la\u2028b",
+        "/apps/la\u2029b",
+    ],
+}
 
 
 def test_a_group_path_reads_back_as_the_text_it_was_built_from() -> None:
@@ -101,25 +97,43 @@ def test_group_paths_are_equal_by_value_and_never_equal_to_a_str() -> None:
     assert "/apps/lab" != twin
 
 
-@pytest.mark.parametrize("path", MALFORMED_GROUP_PATHS)
+@pytest.mark.parametrize(
+    "path",
+    [path for paths in MALFORMED_GROUP_PATHS_BY_RULE.values() for path in paths],
+    ids=repr,
+)
 def test_a_malformed_group_path_is_refused_naming_path(path: str) -> None:
     """APP-39, COMPOSE-36: a malformed path is a `WebAuthSettingError` naming `path`."""
 
     assert_refused_naming("path", lambda: GroupPath(path))
 
 
+def test_a_malformed_group_path_refusal_names_the_rule_broken() -> None:
+    """APP-39, COMPOSE-24: the rule is the rule broken, one per kind of malformation."""
+
+    rules_by_kind = {
+        kind: {
+            assert_refused_naming("path", lambda path=path: GroupPath(path)).rule for path in paths
+        }
+        for kind, paths in MALFORMED_GROUP_PATHS_BY_RULE.items()
+    }
+
+    assert all(len(rules) == 1 for rules in rules_by_kind.values())
+    assert len({next(iter(rules)) for rules in rules_by_kind.values()}) == len(rules_by_kind)
+
+
 @pytest.mark.parametrize(
-    "path",
+    ("path", "segment"),
     [
-        pytest.param("/apps/secret-team/", id="a trailing slash"),
-        pytest.param("/apps/ secret-team", id="whitespace around a segment"),
-        pytest.param("/apps/secret\x00team", id="a control character"),
+        pytest.param("/apps/secret-team/", "secret-team", id="a trailing slash"),
+        pytest.param("/apps/ secret-team", "secret-team", id="whitespace around a segment"),
+        pytest.param("/apps/secret\x00team", "secret", id="a control character"),
     ],
 )
-def test_a_malformed_group_path_refusal_never_holds_the_value(path: str) -> None:
+def test_a_malformed_group_path_refusal_never_holds_the_value(path: str, segment: str) -> None:
     """APP-39: the refusal names the rule and never the value."""
 
-    assert_refused_naming("path", lambda: GroupPath(path), value=path)
+    assert_refused_naming("path", lambda: GroupPath(path), value=segment)
 
 
 @pytest.mark.parametrize(
