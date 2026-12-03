@@ -1,4 +1,4 @@
-"""The sign-in callback writes one line for each outcome (LOG-07)."""
+"""The sign-in callback writes one line for each outcome, and logout writes none (LOG-07)."""
 
 from __future__ import annotations
 
@@ -11,12 +11,16 @@ from fastapi import Request  # noqa: TC002  # the hook's annotation is read by t
 from starlette.responses import Response
 
 from tests.support.account_arrangement import FakeUser
-from tests.support.log_records import fields_of, lines_of
+from tests.support.log_records import fields_of, lines_of, webauth_records
 from tests.support.oidc_login_host import (
+    BACKCHANNEL_LOGOUT_PATH,
+    LOGOUT_PATH,
+    SAME_ORIGIN_FORM,
     SUBJECT,
     OidcHost,
     StoreDown,
     TransactionKind,
+    after_signing_in,
     an_oidc_host,
 )
 from webauth.admission import AdmissionRefusal
@@ -25,6 +29,8 @@ from webauth.oidc import IdpErrorCode, OidcRefusalReason
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    from httpx import Response as HttpxResponse
 
     from webauth.sign_in_routes import SignInRefusal
 
@@ -257,3 +263,37 @@ def test_a_sign_in_that_fails_to_commit_writes_no_sign_in_line(
 
     assert response.status_code == 500
     assert _lines(caplog) == []
+
+
+def _the_logout_post(host: OidcHost) -> HttpxResponse:
+    return host.client.post(LOGOUT_PATH, headers=SAME_ORIGIN_FORM, follow_redirects=False)
+
+
+def _the_back_channel_logout(host: OidcHost) -> HttpxResponse:
+    return host.client.post(
+        BACKCHANNEL_LOGOUT_PATH,
+        data={"logout_token": host.issuer.logout_token(SUBJECT)},
+    )
+
+
+@pytest.mark.parametrize(
+    ("request_of", "status_code"),
+    [
+        pytest.param(_the_logout_post, 200, id="the logout post"),
+        pytest.param(_the_back_channel_logout, 200, id="the back-channel logout"),
+    ],
+)
+def test_a_logout_writes_no_line_of_its_own(
+    request_of: Callable[[OidcHost], HttpxResponse],
+    status_code: int,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """LOG-07: logout and back-channel logout write no line of their own."""
+    host = after_signing_in(an_oidc_host())
+    caplog.clear()
+    caplog.set_level(logging.DEBUG)
+
+    response = request_of(host)
+
+    assert response.status_code == status_code
+    assert webauth_records(caplog) == []
