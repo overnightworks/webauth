@@ -253,7 +253,8 @@ def test_a_code_whose_verifier_failed_is_consumed(scenario: Scenario) -> None:
 
     answer = scenario.issuer.post_token_request(request)
 
-    assert (answer.status, members_of(answer)) == (400, {"error": "invalid_grant"})
+    assert (answer.status, members_of(answer)["error"]) == (400, "invalid_grant")
+    assert members_of(answer)["error_description"]
 
 
 @pytest.mark.parametrize(
@@ -267,10 +268,12 @@ def test_a_code_whose_verifier_failed_is_consumed(scenario: Scenario) -> None:
 def test_a_code_is_answered_once_and_only_to_its_verifier(
     scenario: Scenario, spoil: Callable[[Scenario, TokenRequest], TokenRequest]
 ) -> None:
-    """FAKEISSUER-16: an unknown, used or unproven code is 400 `invalid_grant`."""
+    """FAKEISSUER-16 and FAKEISSUER-36: an unknown, used or unproven code is 400 `invalid_grant`
+    with an `error_description`."""
     answer = scenario.issuer.post_token_request(spoil(scenario, scenario.code_request()))
 
-    assert (answer.status, members_of(answer)) == (400, {"error": "invalid_grant"})
+    assert (answer.status, members_of(answer)["error"]) == (400, "invalid_grant")
+    assert members_of(answer)["error_description"]
 
 
 def test_issued_id_tokens_lists_the_id_token_of_every_answer_in_order(scenario: Scenario) -> None:
@@ -347,7 +350,25 @@ def test_the_token_endpoint_refuses_a_grant_it_does_not_serve(
 
     answer = scenario.issuer.post_token_request(a_request(**form))
 
-    assert (answer.status, members_of(answer)) == (400, {"error": error})
+    assert (answer.status, members_of(answer)["error"]) == (400, error)
+
+
+def test_the_refusal_of_an_unsupported_grant_type_carries_an_error_description(
+    scenario: Scenario,
+) -> None:
+    """FAKEISSUER-36: the refusal of a grant type carries an `error_description`."""
+    answer = scenario.issuer.post_token_request(a_request(grant_type="password"))
+
+    assert members_of(answer)["error_description"]
+
+
+def test_the_workload_refusal_carries_no_error_description(scenario: Scenario) -> None:
+    """FAKEISSUER-37: the refusal of a client without service accounts carries only `error`."""
+    scenario.issuer.service_accounts_enabled = False
+
+    answer = scenario.issuer.post_token_request(a_request(grant_type="client_credentials"))
+
+    assert members_of(answer) == {"error": "unauthorized_client"}
 
 
 @pytest.mark.parametrize(

@@ -30,6 +30,17 @@ _OPENID_CONNECT_PATH = "/protocol/openid-connect"
 _ID_TOKEN_LIFETIME_SECONDS = 300
 _ACCESS_TOKEN_LIFETIME_SECONDS = 300
 _LOGOUT_TOKEN_LIFETIME_SECONDS = 60
+# The error_description of each refusal, as Keycloak 26.8.2 answers it.
+# AuthorizationCodeGrantType.process: an unknown or used code.
+_CODE_NOT_VALID = "Code not valid"
+# PkceUtils.verifyCodeVerifier: a verifier that does not prove the code challenge.
+_PKCE_VERIFIER_MISMATCH = "PKCE verification failed: Code mismatch"
+# TokenManager.validateTokenReuse: a refresh token an earlier use replaced.
+_STALE_REFRESH_DESCRIPTION = "Stale token"
+# TokenManager.verifyRefreshToken: a refresh token that is no token Keycloak issued.
+_UNKNOWN_REFRESH_DESCRIPTION = "Invalid refresh token"
+# TokenEndpoint.newUnsupportedGrantTypeException.
+_UNSUPPORTED_GRANT_TYPE = "Unsupported grant_type"
 # An identifier fixed by OpenID Connect Back-Channel Logout 1.0 section 2.4, never fetched.
 _BACKCHANNEL_LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout"  # NOSONAR(S5332)
 
@@ -59,8 +70,11 @@ def _answer(status: int, members: Mapping[str, object]) -> TokenEndpointAnswer:
     return TokenEndpointAnswer(status, json.dumps(members).encode())
 
 
-def _refusal(error: str) -> TokenEndpointAnswer:
-    return _answer(400, {"error": error})
+def _refusal(error: str, error_description: str | None = None) -> TokenEndpointAnswer:
+    members = {"error": error}
+    if error_description is not None:
+        members["error_description"] = error_description
+    return _answer(400, members)
 
 
 class FakeIssuer:
@@ -94,6 +108,7 @@ class FakeIssuer:
         self.provider_metadata_fetches: list[str] = []
         self.issued_id_tokens: list[str] = []
         self.refresh_tokens: dict[str, str] = {}
+        self._spent_refresh_tokens: set[str] = set()
         self.subject_claims: dict[str, dict[str, object]] = defaultdict(dict)
         self.code_answer_members: dict[str, object] = {}
         self.refresh_answer_members: dict[str, object] = {}
@@ -174,6 +189,7 @@ class FakeIssuer:
 
     def end_sso_session(self) -> None:
         self.refresh_tokens.clear()
+        self._spent_refresh_tokens.clear()
 
     def logout_token(self, subject: str, *, claims: Mapping[str, object] | None = None) -> str:
         issued_at = int(self._clock())
@@ -202,7 +218,7 @@ class FakeIssuer:
                 return self._refreshed(request)
             case "client_credentials":
                 return self._workload()
-        return _refusal("unsupported_grant_type")
+        return _refusal("unsupported_grant_type", _UNSUPPORTED_GRANT_TYPE)
 
     def _client_authenticated(self, request: TokenRequest) -> bool:
         if self._client_secret is None:
@@ -258,8 +274,10 @@ class FakeIssuer:
         with self._codes_lock:
             issued = self._codes.pop(request.form.get("code", ""), None)
         verifier = request.form.get("code_verifier", "")
-        if issued is None or _s256_code_challenge(verifier) != issued.code_challenge:
-            return _refusal("invalid_grant")
+        if issued is None:
+            return _refusal("invalid_grant", _CODE_NOT_VALID)
+        if _s256_code_challenge(verifier) != issued.code_challenge:
+            return _refusal("invalid_grant", _PKCE_VERIFIER_MISMATCH)
         return self._answer_of_a_grant_that_issues_tokens(
             issued.subject,
             self._id_token(issued.subject, nonce=issued.nonce),
@@ -274,7 +292,14 @@ class FakeIssuer:
             else self.refresh_tokens.get(presented)
         )
         if subject is None:
-            return _refusal("invalid_grant")
+            return _refusal(
+                "invalid_grant",
+                _STALE_REFRESH_DESCRIPTION
+                if presented in self._spent_refresh_tokens
+                else _UNKNOWN_REFRESH_DESCRIPTION,
+            )
+        if self.revoke_refresh_tokens:
+            self._spent_refresh_tokens.add(presented)
         return self._answer_of_a_grant_that_issues_tokens(
             subject, self._id_token(subject), self.refresh_answer_members
         )
