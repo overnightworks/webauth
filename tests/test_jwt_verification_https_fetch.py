@@ -18,10 +18,8 @@ from tests.support.loopback_arrangement import (
     loopback_https_server,
 )
 from webauth.https_client import fetch_key_set_over_https
-from webauth.jwt_verification import (
-    RejectionReason,
-    _Rejected,
-)
+from webauth.jwt_verification import RejectionReason
+from webauth.jwt_verification._verifier import Rejected
 
 
 @pytest.fixture
@@ -59,5 +57,5 @@ def test_a_request_during_a_stalled_key_set_fetch_waits_and_is_refused_when_it_f
         assert not done
 
         https_key_set_server.release_silent_request.set()
-        assert waiting.result(timeout=10) == _Rejected(RejectionReason.KEY_SET_UNAVAILABLE)
-        assert refreshing.result(timeout=10) == _Rejected(RejectionReason.KEY_SET_UNAVAILABLE)
+        assert waiting.result(timeout=10) == Rejected(RejectionReason.KEY_SET_UNAVAILABLE)
+        assert refreshing.result(timeout=10) == Rejected(RejectionReason.KEY_SET_UNAVAILABLE)

@@ -578,8 +578,8 @@ def test_the_test_distribution_takes_only_public_names(module: Path) -> None:
         ),
         (
             "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n"
-            "    from webauth.jwt_verification import _JwtVerifier",
-            [("webauth.jwt_verification", "_JwtVerifier", "not in __all__")],
+            "    from webauth.jwt_verification import JwtVerifier",
+            [("webauth.jwt_verification", "JwtVerifier", "not in __all__")],
         ),
         (
             "import webauth\nwebauth._validation.is_whole_number",

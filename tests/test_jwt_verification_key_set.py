@@ -1,4 +1,4 @@
-"""How `_JwtVerifier` reads a published key set: defective sets, the key bound, key purposes,
+"""How `JwtVerifier` reads a published key set: defective sets, the key bound, key purposes,
 `key_ops`, duplicate members and the last good snapshot.
 """
 
@@ -32,10 +32,8 @@ from tests.support.oidc_arrangement import (
     weak_public_jwk,
 )
 from webauth.https_client import KeySetFetchError
-from webauth.jwt_verification import (
-    RejectionReason,
-    _Rejected,
-)
+from webauth.jwt_verification import RejectionReason
+from webauth.jwt_verification._verifier import Rejected
 
 
 def _signing_keys(count: int) -> list[dict[str, Any]]:
@@ -262,7 +260,7 @@ def _logged_refresh_failures(caplog: pytest.LogCaptureFixture) -> list[object]:
     return [
         fields_of(record)["reason"]
         for record in caplog.records
-        if record.name == "webauth.jwt_verification"
+        if record.name == "webauth.jwt_verification._verifier"
         and record.levelno == logging.WARNING
         and record.getMessage() == "key_set_refresh.failed"
     ]
@@ -277,10 +275,10 @@ def test_a_defective_key_set_is_refused_as_a_whole(
 ) -> None:
     issuer.serve(response)
 
-    with caplog.at_level(logging.WARNING, logger="webauth.jwt_verification"):
+    with caplog.at_level(logging.WARNING, logger="webauth.jwt_verification._verifier"):
         refused = issuer.verifier.verify(issuer.token())
 
-    assert refused == _Rejected(RejectionReason.KEY_SET_UNAVAILABLE)
+    assert refused == Rejected(RejectionReason.KEY_SET_UNAVAILABLE)
     assert _logged_refresh_failures(caplog) == ([] if failure is None else [failure])
 
 
@@ -318,8 +316,8 @@ def test_the_key_bound_admits_that_many_eligible_keys_named_or_not(
 
     unfamiliar = issuer.verifier.verify(issuer.token(header={"kid": "x"}))
 
-    assert kidless == _Rejected(RejectionReason.INVALID_KEY_ID)
-    assert unfamiliar == _Rejected(RejectionReason.UNKNOWN_KEY_ID)
+    assert kidless == Rejected(RejectionReason.INVALID_KEY_ID)
+    assert unfamiliar == Rejected(RejectionReason.UNKNOWN_KEY_ID)
 
 
 @pytest.mark.parametrize(
@@ -345,7 +343,7 @@ def test_a_refused_key_set_keeps_the_last_good_snapshot(
     unfamiliar = issuer.verifier.verify(issuer.token(header={"kid": "rotated-key"}))
     known = issuer.verifier.verify(issuer.token())
 
-    assert unfamiliar == _Rejected(RejectionReason.KEY_SET_UNAVAILABLE)
+    assert unfamiliar == Rejected(RejectionReason.KEY_SET_UNAVAILABLE)
     assert known == issuer.verified()
 
 
@@ -366,7 +364,7 @@ def test_the_measured_key_set_of_two_unlabelled_signing_keys_among_thirteen_veri
         issuer.verifier.verify(issuer.token(header={"kid": "other-key"}, sign=other_signature))
         == issuer.verified()
     )
-    assert issuer.verifier.verify(issuer.token(sign=other_signature)) == _Rejected(
+    assert issuer.verifier.verify(issuer.token(sign=other_signature)) == Rejected(
         RejectionReason.INVALID_SIGNATURE
     )
 
@@ -407,7 +405,7 @@ def test_keys_published_for_other_purposes_beside_the_signing_key_are_passed_ove
     )
 
     assert issuer.verifier.verify(issuer.token()) == issuer.verified()
-    assert issuer.verifier.verify(issuer.token(header={"kid": "encryption-key"})) == _Rejected(
+    assert issuer.verifier.verify(issuer.token(header={"kid": "encryption-key"})) == Rejected(
         RejectionReason.UNKNOWN_KEY_ID
     )
 
@@ -438,7 +436,7 @@ def test_a_failed_refresh_keeps_the_last_valid_key_set_until_its_ttl(
     issuer.serve(response)
     issuer.after_cooldown()
 
-    with caplog.at_level(logging.WARNING, logger="webauth.jwt_verification"):
+    with caplog.at_level(logging.WARNING, logger="webauth.jwt_verification._verifier"):
         refreshing = issuer.verifier.verify(issuer.token(header={"kid": "rotated-key"}))
     assert _logged_refresh_failures(caplog) == ([] if failure is None else [failure])
     cooling_down = issuer.verifier.verify(issuer.token(header={"kid": "rotated-key"}))
@@ -446,10 +444,10 @@ def test_a_failed_refresh_keeps_the_last_valid_key_set_until_its_ttl(
     issuer.monotonic_clock.now += KEY_SET_TTL_SECONDS
     expired = issuer.verifier.verify(issuer.token())
 
-    assert refreshing == _Rejected(RejectionReason.KEY_SET_UNAVAILABLE)
-    assert cooling_down == _Rejected(RejectionReason.KEY_SET_UNAVAILABLE)
+    assert refreshing == Rejected(RejectionReason.KEY_SET_UNAVAILABLE)
+    assert cooling_down == Rejected(RejectionReason.KEY_SET_UNAVAILABLE)
     assert still_cached == issuer.verified()
-    assert expired == _Rejected(RejectionReason.KEY_SET_UNAVAILABLE)
+    assert expired == Rejected(RejectionReason.KEY_SET_UNAVAILABLE)
     assert len(issuer.endpoint.fetched_urls) == 3
 
 
@@ -466,6 +464,6 @@ def test_an_unknown_kid_is_forged_again_once_a_refresh_succeeds_after_a_failed_o
     after_recovery = issuer.verifier.verify(issuer.token(header={"kid": "rotated-key"}))
     cooling_down = issuer.verifier.verify(issuer.token(header={"kid": "rotated-key"}))
 
-    assert during_outage == _Rejected(RejectionReason.KEY_SET_UNAVAILABLE)
-    assert after_recovery == _Rejected(RejectionReason.UNKNOWN_KEY_ID)
-    assert cooling_down == _Rejected(RejectionReason.UNKNOWN_KEY_ID)
+    assert during_outage == Rejected(RejectionReason.KEY_SET_UNAVAILABLE)
+    assert after_recovery == Rejected(RejectionReason.UNKNOWN_KEY_ID)
+    assert cooling_down == Rejected(RejectionReason.UNKNOWN_KEY_ID)

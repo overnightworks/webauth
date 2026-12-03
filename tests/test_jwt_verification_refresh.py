@@ -27,12 +27,9 @@ from tests.support.oidc_arrangement import (
     served_key_set,
     weak_public_jwk,
 )
-from webauth import jwt_verification
 from webauth.https_client import KeySetFetchError, fetch_key_set_over_https
-from webauth.jwt_verification import (
-    RejectionReason,
-    _Rejected,
-)
+from webauth.jwt_verification import RejectionReason
+from webauth.jwt_verification._verifier import Rejected
 
 # Canary whose recognisable text is the point
 _URL_SECRET = "s3cr3t-in-the-url"  # noqa: S105
@@ -69,7 +66,7 @@ def test_a_failed_refresh_is_logged_by_its_cause_code_alone(
     verifier = issuer.verifier_with(jwks_url=_SECRET_BEARING_JWKS_URL)
     issuer.serve(response)
 
-    with caplog.at_level(logging.WARNING, logger="webauth.jwt_verification"):
+    with caplog.at_level(logging.WARNING, logger="webauth.jwt_verification._verifier"):
         verifier.verify(issuer.token())
 
     [warning] = caplog.records
@@ -91,7 +88,7 @@ def test_an_unreachable_key_set_origin_logs_the_fetch_and_no_refresh_failure(
 
     refused = verifier.verify(issuer.token())
 
-    assert refused == _Rejected(RejectionReason.KEY_SET_UNAVAILABLE)
+    assert refused == Rejected(RejectionReason.KEY_SET_UNAVAILABLE)
     assert [record.getMessage() for record in caplog.records] == ["key_set_fetch.ended"]
 
 
@@ -107,7 +104,7 @@ def test_the_key_set_is_cached_on_the_monotonic_clock_until_its_ttl(
     refetched = issuer.verifier.verify(issuer.token())
 
     assert cached == issuer.verified()
-    assert refetched == _Rejected(RejectionReason.UNKNOWN_KEY_ID)
+    assert refetched == Rejected(RejectionReason.UNKNOWN_KEY_ID)
 
 
 def test_an_unknown_kid_refreshes_at_most_once_per_cooldown(issuer: IssuerScenario) -> None:
@@ -165,7 +162,7 @@ def test_parallel_unknown_kids_share_one_fetch_and_each_fails_closed(
         release_fetch.set()
         outcomes = [refreshing.result(timeout=10), *while_refreshing]
 
-    assert outcomes == [_Rejected(RejectionReason.UNKNOWN_KEY_ID)] * 8
+    assert outcomes == [Rejected(RejectionReason.UNKNOWN_KEY_ID)] * 8
     assert len(issuer.endpoint.fetched_urls) == 2
 
 
@@ -294,7 +291,7 @@ def test_callers_waiting_for_a_failing_refresh_are_refused_after_one_fetch(
             release_fetch.set()
             outcomes = [refreshing.result(timeout=10), waiting.result(timeout=10)]
 
-    assert outcomes == [_Rejected(RejectionReason.KEY_SET_UNAVAILABLE)] * 2
+    assert outcomes == [Rejected(RejectionReason.KEY_SET_UNAVAILABLE)] * 2
     assert len(issuer.endpoint.fetched_urls) == 1
 
 
@@ -312,22 +309,22 @@ def test_a_caller_does_not_wait_once_the_last_refresh_failed(issuer: IssuerScena
             release_fetch.set()
             refreshing.result(timeout=10)
 
-    assert refused_at_once == _Rejected(RejectionReason.KEY_SET_UNAVAILABLE)
+    assert refused_at_once == Rejected(RejectionReason.KEY_SET_UNAVAILABLE)
 
 
 def test_a_wait_ends_with_a_refusal_once_the_bound_passed(
-    issuer: IssuerScenario, monkeypatch: pytest.MonkeyPatch
+    issuer: IssuerScenario,
 ) -> None:
     """CALLER-34: a refresh that outlasts KEY_SET_REFRESH_WAIT_SECONDS refuses the waiter."""
     bound = 0.5
-    monkeypatch.setattr(jwt_verification, "KEY_SET_REFRESH_WAIT_SECONDS", bound)
+    verifier = issuer.verifier_with(refresh_wait_seconds=bound)
     with _held_fetch(issuer) as (fetch_started, release_fetch):
         with ThreadPoolExecutor(max_workers=2) as pool:
-            refreshing = pool.submit(issuer.verifier.verify, issuer.token())
+            refreshing = pool.submit(verifier.verify, issuer.token())
             assert fetch_started.wait(timeout=10)
             started = time.monotonic()
-            waiting = pool.submit(issuer.verifier.verify, issuer.token())
-            assert waiting.result(timeout=10) == _Rejected(RejectionReason.KEY_SET_UNAVAILABLE)
+            waiting = pool.submit(verifier.verify, issuer.token())
+            assert waiting.result(timeout=10) == Rejected(RejectionReason.KEY_SET_UNAVAILABLE)
             assert time.monotonic() - started >= bound
             release_fetch.set()
             refreshing.result(timeout=10)
@@ -349,4 +346,4 @@ def test_a_forged_token_is_refused_by_its_signature_after_the_wait(
             refreshing.result(timeout=10)
             outcome = waiting.result(timeout=10)
 
-    assert outcome == _Rejected(RejectionReason.INVALID_SIGNATURE)
+    assert outcome == Rejected(RejectionReason.INVALID_SIGNATURE)

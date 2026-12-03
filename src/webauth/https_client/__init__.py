@@ -24,8 +24,8 @@ fill with what it was sent.
 
 `fetch_key_set_over_https` is the production `KeySetFetch` of
 `webauth.jwt_verification` and `fetch_provider_metadata_over_https` the production
-`ProviderMetadataFetch` of `webauth.oidc`; `webauth.https_client._client.post_form_over_https` is the transport under the
-production `TokenRequestPost`, which `webauth.oidc_transport` fits to that port.
+`ProviderMetadataFetch` of `webauth.oidc`; the private `post_form_over_https` is the transport
+under the production `TokenRequestPost`, which `webauth.oidc_transport` fits to that port.
 """
 
 from __future__ import annotations

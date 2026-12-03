@@ -28,13 +28,12 @@ from webauth._validation import (
 )
 from webauth.admission import AdmissionConfig, AppRole, app_role
 from webauth.jwt_verification import (
+    KEY_SET_REFRESH_WAIT_SECONDS,
     KeySetFetch,
     MonotonicClock,
     RejectionReason,
-    _JwtVerifier,
-    _Rejected,
-    _VerifiedClaims,
 )
+from webauth.jwt_verification._verifier import JwtVerifier, Rejected, VerifiedClaims
 from webauth.ports import WallClock
 
 __all__ = [
@@ -182,7 +181,7 @@ class ServiceCallerCheck:
         _require_registry(registered_apps, identity.issuer)
         self._identity = identity
         self._registered_apps: Mapping[str, RegisteredApp] = MappingProxyType(dict(registered_apps))
-        self._verifier = _JwtVerifier(
+        self._verifier = JwtVerifier(
             issuer=identity.issuer,
             audiences=(identity.audience,),
             jwks_url=identity.jwks_url,
@@ -190,6 +189,7 @@ class ServiceCallerCheck:
             fetch_key_set=fetch_key_set,
             wall_clock=wall_clock,
             monotonic_clock=monotonic_clock,
+            refresh_wait_seconds=KEY_SET_REFRESH_WAIT_SECONDS,
         )
 
     def person_caller(
@@ -231,15 +231,15 @@ class ServiceCallerCheck:
             role=role,
         )
 
-    def _verified(self, token: str | None) -> _VerifiedClaims | CallerRefusal:
+    def _verified(self, token: str | None) -> VerifiedClaims | CallerRefusal:
         if not token:
             return CallerRefusal(CallerRefusalReason.MISSING_TOKEN, None)
         verified = self._verifier.verify(token)
-        if isinstance(verified, _Rejected):
+        if isinstance(verified, Rejected):
             return _verifier_refusal(verified.reason)
         return verified
 
-    def _identified(self, verified: _VerifiedClaims) -> _Identity | CallerRefusal:
+    def _identified(self, verified: VerifiedClaims) -> _Identity | CallerRefusal:
         subject = verified.subject
         if subject is None:
             return CallerRefusal(CallerRefusalReason.INVALID_SUBJECT, None)
@@ -248,7 +248,7 @@ class ServiceCallerCheck:
             return CallerRefusal(CallerRefusalReason.MALFORMED_GROUPS, None)
         return _Identity(Principal(issuer=verified.issuer, subject=subject), groups)
 
-    def _workload(self, verified: _VerifiedClaims) -> _Workload | CallerRefusal:
+    def _workload(self, verified: VerifiedClaims) -> _Workload | CallerRefusal:
         claims = verified.claims
         if not _has_role(claims, self._identity.workload_role):
             return CallerRefusal(CallerRefusalReason.NOT_A_WORKLOAD, None)

@@ -52,7 +52,7 @@ class OidcClientConfig:
     differ in whether they keep a `Secure` cookie over http on a loopback host,
     so a stack that must work in each sets `cookie_secure=False` on its
     `WebAuthConfig`. `scopes` includes `openid`. `leeway_seconds`
-    is checked by the `_JwtVerifier` the relying party builds from it.
+    is checked by the `JwtVerifier` the relying party builds from it.
     `authorization_response_iss_parameter_supported` says whether the issuer sends
     `iss` in every authorization response (RFC 9207); when it does, a callback
     without `iss` is refused. Its default is the RFC's default for an issuer that
