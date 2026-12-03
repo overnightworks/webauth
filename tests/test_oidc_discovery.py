@@ -203,9 +203,14 @@ def test_an_endpoint_the_configuration_refuses_is_refused_naming_the_document_me
     """DISCOVERY-05 and DISCOVERY-14."""
     metadata = FakeKeySetEndpoint(a_provider_metadata(REALM_ISSUER, **{member: url}))
 
-    with pytest.raises(OidcDiscoveryError, match=f"^the metadata document's {member} ") as refused:
+    with pytest.raises(WebAuthSettingError) as configuration_refusal:
+        a_realm_client_config(**{"jwks_url" if member == "jwks_uri" else member: url})
+    with pytest.raises(OidcDiscoveryError) as refused:
         _discover(metadata)
 
+    assert str(refused.value) == (
+        f"the metadata document's {member} {configuration_refusal.value.rule}"
+    )
     assert url not in str(refused.value)
 
 
