@@ -660,7 +660,7 @@ def test_forwarded_addresses_behind_a_unix_socket_hold_budgets_of_their_own(
 
 @pytest.mark.parametrize("flag", [1, "yes", None])
 def test_a_flag_that_is_not_a_bool_is_refused_naming_it(flag: object) -> None:
-    """PROXY-10: a wrong type would pass silently, so construction refuses it."""
+    """PROXY-10, COMPOSE-27: a wrong type would pass silently, so construction refuses it."""
     with pytest.raises(WebAuthSettingError) as refusal:
         TrustedProxies(unix_socket_peer=flag)  # type: ignore[arg-type]
 
