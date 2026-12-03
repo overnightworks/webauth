@@ -300,6 +300,8 @@ def test_a_single_string_for_the_host_list_is_refused_naming_the_field() -> None
         "[::1",
         "[nonsense]",
         "[v1.a:b]",
+        "[fe80::1%eth0]",
+        "[0:0::1]",
         "::1",
         5,
         None,
