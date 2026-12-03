@@ -69,6 +69,10 @@ def test_a_login_redirect_refuses_a_path_that_is_not_same_origin(path: str) -> N
     )
 
 
+def test_a_login_redirect_admits_a_path_holding_a_query() -> None:
+    assert LoginRedirect(path="/login?x=1", redirect_query_param="next").path == "/login?x=1"
+
+
 def test_a_signed_cookie_names_the_account_behind_the_request(auth_app: AuthApp) -> None:
     response = auth_app.get("/me", cookie=auth_app.signed_cookie())
 
