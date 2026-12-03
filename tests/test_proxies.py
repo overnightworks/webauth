@@ -18,7 +18,7 @@ from tests.support.unix_socket_peer_arrangement import (
 )
 from webauth import proxies
 from webauth.proxies import TrustedProxies
-from webauth.proxies._trust import client_behind_trusted_peer, budget_address
+from webauth.proxies._trust import budget_address, client_behind_trusted_peer
 
 # -- Trusted proxies ---------------------------------------------------------
 
@@ -78,10 +78,7 @@ def _trusted_hops_still_resolving_the_client() -> int:
     found by outcome: the library's bound is not restated."""
     trusted = TrustedProxies.parse(_PROXY_NETWORK)
     for trusted_hops in range(_HOPS_BEYOND_ANY_DEPLOYMENT):
-        if (
-            client_behind_trusted_peer(_TRUSTED_PEER, [_chain_of(trusted_hops)], trusted)
-            != _CLIENT
-        ):
+        if client_behind_trusted_peer(_TRUSTED_PEER, [_chain_of(trusted_hops)], trusted) != _CLIENT:
             return trusted_hops - 1
     raise AssertionError("no hop bound: a chain of any length still resolves the client")
 
@@ -177,8 +174,7 @@ def test_a_poisoned_prefix_cannot_move_a_client_onto_the_gateway_identity() -> N
     trusted = TrustedProxies.parse(_PROXY_NETWORK)
     assert client_behind_trusted_peer(_TRUSTED_PEER, [f"garbage, {_CLIENT}"], trusted) == _CLIENT
     assert (
-        client_behind_trusted_peer(_TRUSTED_PEER, [f"{_CLIENT}, garbage"], trusted)
-        == _TRUSTED_PEER
+        client_behind_trusted_peer(_TRUSTED_PEER, [f"{_CLIENT}, garbage"], trusted) == _TRUSTED_PEER
     )
 
 

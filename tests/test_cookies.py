@@ -35,11 +35,11 @@ from webauth.cookies import (
     sign_session_id,
 )
 from webauth.cookies._signed import (
+    clear_session_cookies,
+    cookie_name,
     pending_login_cookie_name,
     sign_pending_login,
     verify_pending_login,
-    clear_session_cookies,
-    cookie_name,
     verify_session_cookie,
 )
 from webauth.dependencies import session_id_from_request

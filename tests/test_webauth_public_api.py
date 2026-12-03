@@ -120,10 +120,32 @@ def _bound_names(target: ast.expr) -> Iterator[str]:
             yield from _bound_names(value)
 
 
-def _assigned_names(statement: ast.Assign | ast.AnnAssign) -> Iterator[str]:
+def _defined_value_names(statement: ast.TypeAlias | ast.Assign | ast.AnnAssign) -> Iterator[str]:
+    if isinstance(statement, ast.TypeAlias):
+        yield statement.name.id
+        return
     targets = statement.targets if isinstance(statement, ast.Assign) else [statement.target]
     for target in targets:
         yield from _bound_names(target)
+
+
+def _record_guarded_imports(
+    guard: ast.If, imported: dict[str, str], redundant: dict[str, int]
+) -> list[int]:
+    unreadable_lines: list[int] = []
+    for inner in guard.body:
+        if isinstance(inner, ast.Import | ast.ImportFrom):
+            _record_import(inner, imported, redundant)
+        else:
+            unreadable_lines.append(inner.lineno)
+    return unreadable_lines
+
+
+def _record_import(
+    statement: ast.Import | ast.ImportFrom, imported: dict[str, str], redundant: dict[str, int]
+) -> None:
+    imported.update(_imported_names(statement))
+    redundant.update(_redundant_reexports(statement))
 
 
 @dataclass(frozen=True)
@@ -164,23 +186,14 @@ def _surface_of_source(source: str) -> ModuleSurface:
                 public = {ast.literal_eval(element): element.lineno for element in elements}
             continue
         match statement:
-            case ast.FunctionDef(name=name) | ast.AsyncFunctionDef(name=name):
-                callables[name] = statement.lineno
-            case ast.ClassDef(name=name):
-                callables[name] = statement.lineno
-            case ast.TypeAlias():
-                values[statement.name.id] = statement.lineno
-            case ast.Assign() | ast.AnnAssign():
-                values.update(dict.fromkeys(_assigned_names(statement), statement.lineno))
+            case ast.FunctionDef() | ast.AsyncFunctionDef() | ast.ClassDef():
+                callables[statement.name] = statement.lineno
+            case ast.TypeAlias() | ast.Assign() | ast.AnnAssign():
+                values.update(dict.fromkeys(_defined_value_names(statement), statement.lineno))
             case ast.Import() | ast.ImportFrom():
-                imported.update(_imported_names(statement))
-                redundant.update(_redundant_reexports(statement))
+                _record_import(statement, imported, redundant)
             case ast.If() if _is_type_checking_guard(statement):
-                imports = [s for s in statement.body if isinstance(s, ast.Import | ast.ImportFrom)]
-                for inner in imports:
-                    imported.update(_imported_names(inner))
-                    redundant.update(_redundant_reexports(inner))
-                unreadable_lines.extend(s.lineno for s in statement.body if s not in imports)
+                unreadable_lines.extend(_record_guarded_imports(statement, imported, redundant))
             case ast.Expr():
                 pass
             case _:
@@ -408,9 +421,7 @@ def test_the_guard_accepts_one_public_forward_of_a_private_definition(
 ) -> None:
     surfaces = {name: _surface_of_source(source) for name, source in sources.items()}
 
-    assert (
-        _is_defined_or_forwarded_from_own_submodule("front", "Thing", surfaces) is forwarded
-    )
+    assert _is_defined_or_forwarded_from_own_submodule("front", "Thing", surfaces) is forwarded
 
 
 def test_a_module_without_all_is_reported_as_declaring_none() -> None:
