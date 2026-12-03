@@ -243,7 +243,7 @@ def _a_used_code(scenario: Scenario, request: TokenRequest) -> TokenRequest:
 
 
 def _an_unproven_code(_scenario: Scenario, request: TokenRequest) -> TokenRequest:
-    return a_request(**{**request.form, "code_verifier": "another-verifier"})
+    return a_request(**{**request.form, "code_verifier": "a" * 43})
 
 
 def test_a_code_whose_verifier_failed_is_consumed(scenario: Scenario) -> None:
@@ -274,6 +274,29 @@ def test_a_code_is_answered_once_and_only_to_its_verifier(
 
     assert (answer.status, members_of(answer)["error"]) == (400, "invalid_grant")
     assert members_of(answer)["error_description"]
+
+
+@pytest.mark.parametrize(
+    ("verifier", "description"),
+    [
+        pytest.param("a" * 43, "PKCE verification failed: Code mismatch", id="well-formed-wrong"),
+        pytest.param("wrong", "PKCE verification failed: Invalid code verifier", id="malformed"),
+        pytest.param(None, "PKCE code verifier not specified", id="missing"),
+    ],
+)
+def test_a_wrong_verifier_is_refused_with_the_description_of_its_kind(
+    scenario: Scenario, verifier: str | None, description: str
+) -> None:
+    """FAKEISSUER-36: Keycloak answers a different `error_description` for a well-formed verifier
+    that fails the challenge, a malformed one and a missing one."""
+    form = dict(scenario.code_request().form)
+    form.pop("code_verifier")
+    if verifier is not None:
+        form["code_verifier"] = verifier
+
+    answer = scenario.issuer.post_token_request(a_request(**form))
+
+    assert members_of(answer) == {"error": "invalid_grant", "error_description": description}
 
 
 def test_issued_id_tokens_lists_the_id_token_of_every_answer_in_order(scenario: Scenario) -> None:
@@ -328,47 +351,44 @@ def test_the_workload_grant_answers_an_access_token_with_its_lifetime_and_no_ref
 
 
 @pytest.mark.parametrize(
-    ("form", "service_accounts_enabled", "error"),
+    ("form", "service_accounts_enabled", "error", "has_description"),
     [
         pytest.param(
             {"grant_type": "client_credentials"},
             False,
             "unauthorized_client",
-            id="no-service-account",
+            False,
+            id="no-service-account-carries-no-description",
         ),
         pytest.param(
-            {"grant_type": "password"}, True, "unsupported_grant_type", id="another-grant"
+            {"grant_type": "password"},
+            True,
+            "unsupported_grant_type",
+            True,
+            id="another-grant-carries-a-description",
         ),
     ],
 )
 def test_the_token_endpoint_refuses_a_grant_it_does_not_serve(
-    scenario: Scenario, form: dict[str, str], service_accounts_enabled: bool, error: str
+    scenario: Scenario,
+    form: dict[str, str],
+    service_accounts_enabled: bool,
+    error: str,
+    has_description: bool,
 ) -> None:
-    """FAKEISSUER-27: `unauthorized_client` while service accounts are off, and
-    `unsupported_grant_type` for any other grant."""
+    """FAKEISSUER-27, FAKEISSUER-36 and FAKEISSUER-37: `unauthorized_client` while service
+    accounts are off, carrying only `error`; `unsupported_grant_type` for any other grant, with
+    an `error_description`."""
     scenario.issuer.service_accounts_enabled = service_accounts_enabled
 
     answer = scenario.issuer.post_token_request(a_request(**form))
 
-    assert (answer.status, members_of(answer)["error"]) == (400, error)
-
-
-def test_the_refusal_of_an_unsupported_grant_type_carries_an_error_description(
-    scenario: Scenario,
-) -> None:
-    """FAKEISSUER-36: the refusal of a grant type carries an `error_description`."""
-    answer = scenario.issuer.post_token_request(a_request(grant_type="password"))
-
-    assert members_of(answer)["error_description"]
-
-
-def test_the_workload_refusal_carries_no_error_description(scenario: Scenario) -> None:
-    """FAKEISSUER-37: the refusal of a client without service accounts carries only `error`."""
-    scenario.issuer.service_accounts_enabled = False
-
-    answer = scenario.issuer.post_token_request(a_request(grant_type="client_credentials"))
-
-    assert members_of(answer) == {"error": "unauthorized_client"}
+    members = members_of(answer)
+    assert (answer.status, members["error"], "error_description" in members) == (
+        400,
+        error,
+        has_description,
+    )
 
 
 @pytest.mark.parametrize(
