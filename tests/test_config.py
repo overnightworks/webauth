@@ -53,6 +53,10 @@ def test_a_setting_error_reads_as_its_field_then_its_rule_and_survives_a_copy() 
         "must be an https URL",
     )
 
+    for attribute in ("field", "rule"):
+        with pytest.raises(AttributeError):
+            setattr(error, attribute, "changed")
+
 
 def test_a_secret_at_the_floor_is_accepted() -> None:
     secret = a_web_auth_config().session_secret
