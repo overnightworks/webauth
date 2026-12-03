@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.session_store_arrangement import SessionRecordsInMemory
+from tests.support.setting_refusal import assert_refused_naming
 from tests.support.webauth_arrangement import a_web_auth_config
 from webauth.policies import (
     BodySizePolicy,
@@ -85,8 +86,12 @@ class TestPathRules:
         assert PathRules().matches("/anything") is False
 
     def test_a_single_string_for_exact_is_refused(self) -> None:
-        with pytest.raises(ValueError, match=r"PathRules\.exact"):
-            PathRules(exact="/hooks/stripe")  # type: ignore[arg-type]
+        """COMPOSE-30"""
+        assert_refused_naming(
+            "exact",
+            lambda: PathRules(exact="/hooks/stripe"),  # type: ignore[arg-type]
+            value="/hooks/stripe",
+        )
 
     @pytest.mark.parametrize(("path", "expected"), [("/hooks/stripe", True), ("/", False)])
     def test_a_frozenset_of_one_path_selects_that_path_only(
@@ -169,17 +174,25 @@ class TestRateLimitPolicy:
             "ä",
         ],
     )
-    def test_a_budget_name_outside_the_grammar_is_refused(self, name: str) -> None:
-        with pytest.raises(ValueError, match=re.escape(repr(name))):
-            RateLimitBudget(name, max_requests=1, window_seconds=60)
+    def test_a_budget_name_outside_the_grammar_is_refused_without_showing_it(
+        self, name: str
+    ) -> None:
+        """COMPOSE-30"""
+        assert_refused_naming(
+            "name",
+            lambda: RateLimitBudget(name, max_requests=1, window_seconds=60),
+            value=name or None,
+        )
 
     @pytest.mark.parametrize("name", ["a", "api", "bulk-2", "up_load"])
     def test_a_budget_name_inside_the_grammar_is_accepted(self, name: str) -> None:
         assert RateLimitBudget(name, max_requests=1, window_seconds=60).name == name
 
     def test_a_budget_name_is_judged_before_its_numbers(self) -> None:
-        with pytest.raises(ValueError, match="Rate-limit budget name"):
-            RateLimitBudget("API", max_requests=1, window_seconds=0)
+        """COMPOSE-30"""
+        assert_refused_naming(
+            "name", lambda: RateLimitBudget("API", max_requests=1, window_seconds=0)
+        )
 
     @pytest.mark.parametrize("field", ["max_requests", "window_seconds"])
     @pytest.mark.parametrize(
@@ -199,13 +212,12 @@ class TestRateLimitPolicy:
         field: str,
         value: object,
     ) -> None:
+        """COMPOSE-30"""
         fields = {"max_requests": 1, "window_seconds": 60, field: value}
 
-        with pytest.raises(
-            ValueError,
-            match=re.escape(f"RateLimitBudget 'api' {field} must be a positive whole number"),
-        ):
-            RateLimitBudget("api", **fields)
+        error = assert_refused_naming(field, lambda: RateLimitBudget("api", **fields))
+
+        assert "api" not in error.rule
 
     @pytest.mark.parametrize(("max_requests", "window_seconds"), [(1, 1), (300, 3600)])
     def test_a_budget_with_positive_whole_numbers_is_accepted(
@@ -218,26 +230,33 @@ class TestRateLimitPolicy:
         assert (budget.max_requests, budget.window_seconds) == (max_requests, window_seconds)
 
     @pytest.mark.parametrize(
-        ("default", "rules", "expected"),
+        ("default", "rules", "field", "entry"),
         [
             (
                 _DEFAULT,
                 (RateLimitRule(PathRules(), _BULK), RateLimitRule(PathRules(), _BULK)),
-                "bulk",
+                "rules",
+                "entry 2",
             ),
-            (_DEFAULT, (RateLimitRule(PathRules(), _a_budget("default", 99)),), "default"),
-            (_DEFAULT, (RateLimitRule(PathRules(), _DEFAULT),), "default"),
+            (_DEFAULT, (RateLimitRule(PathRules(), _a_budget("default", 99)),), "rules", "entry 1"),
+            (_DEFAULT, (RateLimitRule(PathRules(), _DEFAULT),), "rules", "entry 1"),
+            (_a_budget("sign-in"), (), "default", None),
         ],
-        ids=["two-rules", "rule-and-default", "equal-limits"],
+        ids=["two-rules", "rule-and-default", "equal-limits", "default-and-sign-in"],
     )
-    def test_a_repeated_budget_name_is_refused_and_named(
+    def test_a_repeated_budget_name_is_refused_naming_the_later_budget(
         self,
         default: RateLimitBudget,
         rules: tuple[RateLimitRule, ...],
-        expected: str,
+        field: str,
+        entry: str | None,
     ) -> None:
-        with pytest.raises(ValueError, match=rf"repeated: {expected}\."):
-            RateLimitPolicy(default=default, rules=rules)
+        """COMPOSE-30, COMPOSE-33"""
+        error = assert_refused_naming(
+            field, lambda: RateLimitPolicy(default=default, rules=rules), value=default.name
+        )
+
+        assert entry is None or entry in error.rule
 
 
 METHOD_RULES = [PublicRule, partial(BodySizeRule, max_bytes=1)]
@@ -248,8 +267,8 @@ A_PATH = PathRules(exact=frozenset({"/x"}))
 class TestAMethodsField:
     @pytest.mark.parametrize("methods", ["POST", "XPOST"])
     def test_a_single_string_is_refused(self, rule: Callable[..., Any], methods: str) -> None:
-        with pytest.raises(ValueError, match="methods"):
-            rule(A_PATH, methods=methods)
+        """COMPOSE-30"""
+        assert_refused_naming("methods", lambda: rule(A_PATH, methods=methods), value=methods)
 
     @pytest.mark.parametrize(
         "methods",
@@ -261,8 +280,8 @@ class TestAMethodsField:
         rule: Callable[..., Any],
         methods: frozenset[str],
     ) -> None:
-        with pytest.raises(ValueError, match=r"methods must hold only upper-case"):
-            rule(A_PATH, methods=methods)
+        """COMPOSE-30"""
+        assert_refused_naming("methods", lambda: rule(A_PATH, methods=methods))
 
     @pytest.mark.parametrize(
         ("methods", "applies_to_get"),
@@ -327,8 +346,11 @@ class TestBodySizePolicy:
         self,
         seconds: float,
     ) -> None:
-        with pytest.raises(ValueError, match="start_send_seconds"):
-            BodySizePolicy(default_max_bytes=1_000, start_send_seconds=seconds)
+        """COMPOSE-30"""
+        assert_refused_naming(
+            "start_send_seconds",
+            lambda: BodySizePolicy(default_max_bytes=1_000, start_send_seconds=seconds),
+        )
 
 
 RAW_HEADER_VALUE_FIELDS = [
@@ -421,8 +443,12 @@ class TestSecurityHeadersPolicy:
         field: str,
         refused: str,
     ) -> None:
-        with pytest.raises(ValueError, match=field):
-            a_policy_with_raw_header_value(field, refused)
+        """COMPOSE-30"""
+        assert_refused_naming(
+            field.rpartition(".")[2],
+            lambda: a_policy_with_raw_header_value(field, refused),
+            value=refused.strip() or None,
+        )
 
     @pytest.mark.parametrize("field", RAW_HEADER_VALUE_FIELDS)
     @pytest.mark.parametrize("value", ["camera=()\tmicrophone=()", "no-store, no-cache", "a"])

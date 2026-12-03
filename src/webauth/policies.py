@@ -17,10 +17,11 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Final
 
+from webauth._setting_error import WebAuthSettingError, require_rule_kept
 from webauth._validation import (
-    require_collection_not_one_string,
-    require_method_tokens,
-    require_positive_whole_number,
+    collection_not_one_string_rule,
+    method_tokens_rule,
+    positive_whole_number_rule,
 )
 
 __all__ = [
@@ -73,7 +74,7 @@ class PathRules:
     patterns: tuple[re.Pattern[str], ...] = ()
 
     def __post_init__(self) -> None:
-        require_collection_not_one_string("PathRules.exact", self.exact, noun="path")
+        require_rule_kept("exact", collection_not_one_string_rule(self.exact, noun="path"))
 
     def matches(self, path: str) -> bool:
         return (
@@ -89,8 +90,8 @@ class AuthorizedParties:
     """The OAuth clients whose access tokens the host admits, by their ``azp``.
 
     ``client_ids`` is a non-empty ``frozenset`` of non-empty ``str``; a ``str``
-    or a mutable ``set`` is refused with ``ValueError``. The value comes from
-    the host's configuration.
+    or a mutable ``set`` is refused with a ``WebAuthSettingError`` naming ``client_ids``.
+    The value comes from the host's configuration.
     """
 
     client_ids: frozenset[str]
@@ -101,7 +102,9 @@ class AuthorizedParties:
             or not self.client_ids
             or not all(isinstance(client_id, str) and client_id for client_id in self.client_ids)
         ):
-            raise ValueError("client_ids must be a non-empty frozenset of non-empty strings")
+            raise WebAuthSettingError(
+                "client_ids", "must be a non-empty frozenset of non-empty strings"
+            )
 
     def admits(self, authorized_party: object) -> bool:
         """Whether a token's ``azp`` claim names one of the clients, exactly."""
@@ -128,16 +131,16 @@ class RateLimitBudget:
 
     def __post_init__(self) -> None:
         if not _BUDGET_NAME.fullmatch(self.name):
-            raise ValueError(
-                f"Rate-limit budget name {self.name!r} must start with a lowercase letter "
-                "and hold only lowercase letters, digits, '-' and '_'.",
+            raise WebAuthSettingError(
+                "name",
+                "must start with a lowercase letter and hold only lowercase letters, "
+                "digits, '-' and '_'",
             )
-        label = f"RateLimitBudget {self.name!r}"
-        require_positive_whole_number(f"{label} max_requests", self.max_requests, unit="requests")
-        require_positive_whole_number(
-            f"{label} window_seconds",
-            self.window_seconds,
-            unit="seconds",
+        require_rule_kept(
+            "max_requests", positive_whole_number_rule(self.max_requests, unit="requests")
+        )
+        require_rule_kept(
+            "window_seconds", positive_whole_number_rule(self.window_seconds, unit="seconds")
         )
 
 
@@ -149,6 +152,16 @@ class RateLimitRule:
     budget: RateLimitBudget
 
 
+def _repeated_budget_refusal(position: int) -> WebAuthSettingError:
+    """The refusal of the budget at ``position`` of sign-in, default and the rules, which repeats
+    the name of an earlier one: one counter would carry two windows."""
+    if position == 1:
+        return WebAuthSettingError("default", "must not carry the name of the sign_in budget")
+    return WebAuthSettingError(
+        "rules", f"must give each budget its own name; entry {position - 1} repeats an earlier one"
+    )
+
+
 @dataclass(frozen=True)
 class RateLimitPolicy:
     """Which budget each request spends from, and how large each budget is.
@@ -158,7 +171,8 @@ class RateLimitPolicy:
 
     ``sign_in`` is the budget the installer spends on the sign-in paths ahead of
     ``rules``: 40 requests per 10 minutes, two for each complete sign-in. Its name,
-    ``"sign-in"`` by default, is reserved: neither ``default`` nor a rule may carry it.
+    ``"sign-in"`` by default, is reserved: neither ``default`` nor a rule may carry it. A repeated
+    name raises a ``WebAuthSettingError`` naming ``default`` or ``rules``, whichever comes later.
     """
 
     default: RateLimitBudget = RateLimitBudget("default", 600, 60)
@@ -169,12 +183,9 @@ class RateLimitPolicy:
 
     def __post_init__(self) -> None:
         names = [self.sign_in.name, self.default.name, *(rule.budget.name for rule in self.rules)]
-        repeated = sorted({name for name in names if names.count(name) > 1})
-        if repeated:
-            raise ValueError(
-                "Each rate-limit budget needs its own name, or one counter would carry "
-                f"two windows; repeated: {', '.join(repeated)}.",
-            )
+        for position, name in enumerate(names[1:], 1):
+            if name in names[:position]:
+                raise _repeated_budget_refusal(position)
 
     def is_exempt(self, path: str) -> bool:
         return self.exempt.matches(path)
@@ -220,7 +231,7 @@ class BodySizeRule:
     method as given; ``None`` means every method."""
 
     def __post_init__(self) -> None:
-        require_method_tokens("BodySizeRule.methods", self.methods)
+        require_rule_kept("methods", method_tokens_rule(self.methods))
 
     def applies_to(self, path: str, method: str) -> bool:
         if self.methods is not None and method not in self.methods:
@@ -238,7 +249,7 @@ class PublicRule:
     given; ``None`` means every method."""
 
     def __post_init__(self) -> None:
-        require_method_tokens("PublicRule.methods", self.methods)
+        require_rule_kept("methods", method_tokens_rule(self.methods))
 
     def applies_to(self, path: str, method: str) -> bool:
         if self.methods is not None and method not in self.methods:
@@ -257,7 +268,7 @@ class BodySizePolicy:
 
     def __post_init__(self) -> None:
         if not 0 < self.start_send_seconds < math.inf:
-            raise ValueError("start_send_seconds must be positive and finite.")
+            raise WebAuthSettingError("start_send_seconds", "must be positive and finite")
 
     def max_bytes(self, path: str, method: str) -> int:
         """The budget for this request; the first matching rule wins."""
@@ -275,7 +286,7 @@ class CacheControlRule:
     value: str
 
     def __post_init__(self) -> None:
-        _require_header_field_value("CacheControlRule.value", self.value)
+        _require_header_field_value("value", self.value)
 
 
 @dataclass(frozen=True)
@@ -286,7 +297,7 @@ class ContentSecurityPolicyRule:
     value: str
 
     def __post_init__(self) -> None:
-        _require_header_field_value("ContentSecurityPolicyRule.value", self.value)
+        _require_header_field_value("value", self.value)
 
 
 _DEFAULT_PERMISSIONS_POLICY: Final = "camera=(), microphone=(), geolocation=(), display-capture=()"
@@ -303,7 +314,8 @@ class SecurityHeadersPolicy:
     ``ContentSecurityPolicyRule`` may hold visible ASCII, and space and tab only
     between visible characters; anything else, such as an empty value, a space
     or tab at either end, CR, LF, NUL, DEL or a non-ASCII character, is refused
-    when the policy or the rule is built.
+    when the policy or the rule is built, with a ``WebAuthSettingError`` naming
+    ``content_security_policy``, ``permissions_policy`` or the rule's ``value``.
     """
 
     content_security_policy: str
@@ -371,17 +383,21 @@ _HEADER_FIELD_VALUE: Final = re.compile(r"[\x21-\x7e](?:[\t\x20-\x7e]*[\x21-\x7e
 _FIXED_DIRECTIVES: Final = ("default-src 'none'", "base-uri 'self'")
 
 
-def _require_header_field_value(name: str, value: str) -> None:
+def _require_header_field_value(field: str, value: str) -> None:
     if not _HEADER_FIELD_VALUE.fullmatch(value):
-        raise ValueError(
-            f"{name} must be visible ASCII with space and tab only between visible "
+        raise WebAuthSettingError(
+            field,
+            "must be visible ASCII with space and tab only between visible "
             "characters, and not empty: any other value either breaks every response "
-            "it is sent on or enforces nothing.",
+            "it is sent on or enforces nothing",
         )
 
 
-def _require_source_list(owner: str, sources: object) -> Sequence[str]:
-    require_collection_not_one_string(owner, sources, noun="source")
+def _require_source_list(
+    owner: CspDirective, sources: object, *, field: str, qualifier: str = ""
+) -> Sequence[str]:
+    if (rule := collection_not_one_string_rule(sources, noun="source")) is not None:
+        raise WebAuthSettingError(field, f"{rule}{qualifier}")
     if isinstance(sources, _BYTES_LIKE) or not isinstance(sources, Sequence):
         raise TypeError(
             f"{owner}: sources must be a sequence of str, not {type(sources).__name__}.",
@@ -392,20 +408,22 @@ def _require_source_list(owner: str, sources: object) -> Sequence[str]:
     return sources
 
 
-def _validated_hash(script_hash: str) -> str:
+def _validated_hash(position: int, script_hash: str) -> str:
     if not _BARE_HASH.fullmatch(script_hash):
-        raise ValueError(
-            f"{CspDirective.SCRIPT_SRC}: {script_hash!r} is not a bare sha256-, sha384- or "
-            "sha512- hash with a base64 value.",
+        raise WebAuthSettingError(
+            "script_hashes",
+            "must hold only bare sha256-, sha384- or sha512- hashes with a base64 value; "
+            f"entry {position} is not one",
         )
     return f"'{script_hash}'"
 
 
-def _validated_source(directive: CspDirective, source: str) -> str:
+def _validated_source(directive: CspDirective, position: int, source: str) -> str:
     if not _SOURCE_TOKEN.fullmatch(source):
-        raise ValueError(
-            f"{directive}: {source!r} must be one token of printable ASCII without "
-            "space, ';' or ','.",
+        raise WebAuthSettingError(
+            "added_sources",
+            "must hold only sources of one token of printable ASCII without space, ';' or ','; "
+            f"entry {position} under {directive} is not one",
         )
     return source
 
@@ -422,8 +440,13 @@ def _validated_additions(
         if not isinstance(directive, CspDirective):
             raise TypeError(f"added_sources keys must be CspDirective members, not {directive!r}.")
         additions[directive] = tuple(
-            _validated_source(directive, source)
-            for source in _require_source_list(directive, sources)
+            _validated_source(directive, position, source)
+            for position, source in enumerate(
+                _require_source_list(
+                    directive, sources, field="added_sources", qualifier=f" (under {directive})"
+                ),
+                1,
+            )
         )
     return additions
 
@@ -465,10 +488,9 @@ def default_content_security_policy(
     allows no framer it sends ``DENY``.
     A source is one token of printable ASCII without space, ``;`` or ``,`` and
     is kept verbatim; anything else, and one string in place of a
-    list of sources, is a ``ValueError`` and any other wrong type a
-    ``TypeError``, raised before any policy is built. The library does not
-    check that a token is a valid CSP source, so ``'selff'`` is emitted as
-    written.
+    list of sources, is a ``WebAuthSettingError`` naming ``script_hashes`` or ``added_sources``
+    and any other wrong type a ``TypeError``, raised before any policy is built. The library
+    does not check that a token is a valid CSP source, so ``'selff'`` is emitted as written.
 
     A framework that writes style attributes needs ``'unsafe-inline'`` in
     ``style-src``; that is the host's choice, so the host names it. A form that
@@ -480,8 +502,10 @@ def default_content_security_policy(
     well: the origin, not a path, because a path is ignored after a redirect.
     """
     quoted_hashes = tuple(
-        _validated_hash(script_hash)
-        for script_hash in _require_source_list(CspDirective.SCRIPT_SRC, script_hashes)
+        _validated_hash(position, script_hash)
+        for position, script_hash in enumerate(
+            _require_source_list(CspDirective.SCRIPT_SRC, script_hashes, field="script_hashes"), 1
+        )
     )
     additions = _validated_additions(added_sources)
     directives = (

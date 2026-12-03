@@ -49,6 +49,7 @@ from tests.support.oidc_arrangement import (
     an_access_token,
 )
 from tests.support.session_store_arrangement import SessionRecordsInMemory
+from tests.support.setting_refusal import assert_refused_naming
 from tests.support.webauth_arrangement import a_web_auth_config
 from webauth.middleware import (
     ProtectedResource,
@@ -676,11 +677,11 @@ def test_a_url_is_the_resource_only_inside_the_resource_url_rule_and_its_path_is
     url: str,
     entry_point: str | None,
 ) -> None:
-    """RESOURCE-02: an endpoint URL with a plain host, an optional port and unreserved segments
-    is the resource and its path is the entry point; any other `url` is a `ValueError`."""
+    """RESOURCE-02, RESOURCE-88, RESOURCE-89, COMPOSE-32: an endpoint URL with a plain host, an
+    optional port and unreserved segments is the resource and its path is the entry point; any
+    other `url` is refused naming `url`."""
     if entry_point is None:
-        with pytest.raises(ValueError, match="url"):
-            a_resource(url)
+        assert_refused_naming("url", lambda: a_resource(url))
     else:
         assert a_resource(url).entry_point == entry_point
 
@@ -701,14 +702,16 @@ def test_a_url_is_the_resource_only_inside_the_resource_url_rule_and_its_path_is
     ],
 )
 def test_a_scope_is_one_scope_token(scope: object) -> None:
-    """RESOURCE-03: a `scope` that is one scope token is taken, anything else is a
-    `ValueError`."""
+    """RESOURCE-03, COMPOSE-32: a `scope` that is one scope token is taken, anything else is
+    refused naming `scope`."""
     resource = a_resource()
     if scope in {"mcp:tools", "read", "tools/read"}:
         assert replace(resource, scope=scope).scope == scope  # type: ignore[arg-type]
     else:
-        with pytest.raises(ValueError, match="scope"):
-            replace(resource, scope=scope)  # type: ignore[arg-type]
+        assert_refused_naming(
+            "scope",
+            lambda: replace(resource, scope=scope),  # type: ignore[arg-type]
+        )
 
 
 def test_a_gate_needs_one_kind_of_path_and_the_resource_counts_as_one() -> None:

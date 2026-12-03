@@ -47,6 +47,7 @@ from tests.support.oidc_arrangement import (
     OPERATOR_SUBJECT,
     an_access_token,
 )
+from tests.support.setting_refusal import assert_refused_naming
 from tests.support.webauth_arrangement import (
     HTTPS_TEST_SERVER,
     LOGIN_REDIRECT,
@@ -502,16 +503,16 @@ class TestAGateIsBuiltFromSoundParts:
             BearerGate()
 
     def test_machine_paths_without_a_path_are_refused_at_construction(self) -> None:
+        """COMPOSE-32"""
         no_path = PathRules()
 
-        with pytest.raises(ValueError, match="at least one path"):
-            MachinePaths(no_path, HAL_ONLY)
+        assert_refused_naming("paths", lambda: MachinePaths(no_path, HAL_ONLY))
 
     def test_person_paths_without_a_path_are_refused_at_construction(self) -> None:
+        """COMPOSE-32"""
         no_path = PathRules()
 
-        with pytest.raises(ValueError, match="at least one path"):
-            PersonPaths(no_path, HAL_ONLY)
+        assert_refused_naming("paths", lambda: PersonPaths(no_path, HAL_ONLY))
 
     @pytest.mark.parametrize("bare_set", [frozenset({"hal"}), frozenset()], ids=["set", "empty"])
     @pytest.mark.parametrize(

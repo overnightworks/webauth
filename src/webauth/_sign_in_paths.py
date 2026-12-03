@@ -6,6 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from webauth._paths import route_path_problem
+from webauth._setting_error import WebAuthSettingError, require_rule_kept
 from webauth.dependencies import LoginRedirect
 
 __all__ = ["SignInPaths"]
@@ -18,8 +19,9 @@ class SignInPaths:
     """Where the sign-in routes live, mount-relative like every webauth policy path.
 
     Every path must be absolute, name nothing a browser reads as another host, hold no
-    dot segment, ``?`` or ``#``, and differ from the others; ``ValueError`` at
-    construction, before any route is registered, names the first that is not.
+    dot segment, ``?`` or ``#``, and differ from the others; a ``WebAuthSettingError`` at
+    construction, before any route is registered, names the first that is not, or the later
+    of two equal paths, and never the path.
     ``logout`` is ``None`` for a host that serves no logout route, and
     ``backchannel_logout`` for one that serves no back-channel logout route.
     ``WebAuth.install`` derives the policies for exactly these paths.
@@ -33,11 +35,11 @@ class SignInPaths:
     def __post_init__(self) -> None:
         named = named_sign_in_paths(self)
         for name, path in named:
-            _require_sign_in_path(name, path)
-        paths = [path for _, path in named]
-        if len(set(paths)) != len(paths):
-            names = ", ".join(f"SignInPaths.{name}" for name, _ in named)
-            raise ValueError(f"{names} must differ")
+            require_rule_kept(name, route_path_problem(path))
+        for position, (name, path) in enumerate(named):
+            for earlier_name, earlier_path in named[:position]:
+                if path == earlier_path:
+                    raise WebAuthSettingError(name, f"must differ from {earlier_name}")
 
     @property
     def login_redirect(self) -> LoginRedirect:
@@ -83,9 +85,3 @@ def backchannel_paths(paths: SignInPaths) -> frozenset[str]:
     if paths.backchannel_logout is None:
         return frozenset()
     return frozenset({paths.backchannel_logout})
-
-
-def _require_sign_in_path(name: str, path: str) -> None:
-    problem = route_path_problem(path)
-    if problem is not None:
-        raise ValueError(f"SignInPaths.{name} {problem}: {path!r}")

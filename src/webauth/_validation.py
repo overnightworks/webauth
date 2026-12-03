@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping
-from typing import TypeGuard
+from typing import Final, TypeGuard
 
 __all__: list[str] = []
 
@@ -32,6 +32,13 @@ def is_method_token(method: object) -> TypeGuard[str]:
     return isinstance(method, str) and _METHOD_TOKEN.fullmatch(method) is not None
 
 
+LANGUAGE_TAG_RULE: Final = (
+    "must be a language tag: subtags of letters and digits joined by hyphens, "
+    "the first of 2 to 8 letters and each later one of 1 to 8"
+)
+"""The rule a value breaks that is no ``webauth.languages.is_language_tag``."""
+
+
 def is_utf8(text: str) -> bool:
     """Whether ``text`` encodes as UTF-8, so it holds no lone surrogate.
 
@@ -49,17 +56,6 @@ def require_non_empty_string(field: str, value: object) -> None:
     """Refuse a non-string or empty value, naming the field and never the value."""
     if not isinstance(value, str) or not value:
         raise ValueError(f"{field} must be a non-empty string")
-
-
-def require_method_tokens(field: str, methods: frozenset[str] | None) -> None:
-    """Refuse one string or a method that is not an upper-case token, naming the field.
-
-    Requests are compared with the method as the server gives it, so a rule
-    built with ``"post"`` would silently never apply.
-    """
-    require_collection_not_one_string(field, methods, noun="method")
-    if methods is not None and not all(is_method_token(method) for method in methods):
-        raise ValueError(f"{field} must hold only upper-case HTTP method tokens")
 
 
 def is_whole_number(value: object) -> TypeGuard[int]:
@@ -110,12 +106,6 @@ def positive_whole_number_rule(value: object, *, unit: str) -> str | None:
     return f"must be a positive whole number of {unit}"
 
 
-def require_positive_whole_number(field: str, value: object, *, unit: str) -> None:
-    """Refuse a quantity that is not a positive whole number of ``unit``."""
-    if (rule := positive_whole_number_rule(value, unit=unit)) is not None:
-        raise ValueError(f"{field} {rule}")
-
-
 def collection_not_one_string_rule(
     value: object,
     *,
@@ -135,13 +125,14 @@ def collection_not_one_string_rule(
     )
 
 
-def require_collection_not_one_string(
-    field: str,
-    value: object,
-    *,
-    noun: str,
-    example: str | None = None,
-) -> None:
-    """Refuse one string where a collection of ``noun`` belongs."""
-    if (rule := collection_not_one_string_rule(value, noun=noun, example=example)) is not None:
-        raise ValueError(f"{field} {rule}")
+def method_tokens_rule(methods: frozenset[str] | None) -> str | None:
+    """The rule one string or a method that is not an upper-case token breaks, or `None`.
+
+    Requests are compared with the method as the server gives it, so a rule
+    built with ``"post"`` would silently never apply.
+    """
+    if (rule := collection_not_one_string_rule(methods, noun="method")) is not None:
+        return rule
+    if methods is not None and not all(is_method_token(method) for method in methods):
+        return "must hold only upper-case HTTP method tokens"
+    return None

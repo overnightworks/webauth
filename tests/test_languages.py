@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import pytest
 
+from tests.support.setting_refusal import assert_refused_naming
 from webauth.languages import AppLanguages, resolve_language
 
 
@@ -43,9 +44,21 @@ def _answer(
 def test_an_offered_tag_or_default_not_in_shape_is_refused_when_the_app_languages_are_built(
     bad_tag: str,
 ) -> None:
-    """LANGUAGE-01: each offered tag and the default is a tag in shape, else `ValueError`."""
-    with pytest.raises(ValueError, match="language tag"):
-        AppLanguages(offered=("en", bad_tag), default="en")
+    """LANGUAGE-01, COMPOSE-31, COMPOSE-34: each offered tag and the default is a tag in shape,
+    else the refusal names `offered` and the entry, or `default`."""
+    offered = assert_refused_naming(
+        "offered", lambda: AppLanguages(offered=("en", bad_tag), default="en")
+    )
+    assert_refused_naming("default", lambda: AppLanguages(offered=("en",), default=bad_tag))
+
+    assert "entry 2" in offered.rule
+
+
+def test_a_refused_tag_is_not_shown() -> None:
+    """COMPOSE-31"""
+    assert_refused_naming(
+        "offered", lambda: AppLanguages(offered=("en", "zz_probe"), default="en"), value="zz_probe"
+    )
 
 
 @pytest.mark.parametrize(
@@ -56,9 +69,9 @@ def test_an_offered_tag_or_default_not_in_shape_is_refused_when_the_app_language
 def test_the_default_is_one_of_the_offered_tags_exactly_as_spelled(
     offered: tuple[str, ...], default: str
 ) -> None:
-    """LANGUAGE-02: `default` is one of `offered` as spelled, else `ValueError`, even if none."""
-    with pytest.raises(ValueError):
-        AppLanguages(offered=offered, default=default)
+    """LANGUAGE-02, COMPOSE-31, COMPOSE-34: `default` is one of `offered` as spelled, else the
+    refusal names `default`, even if none is offered."""
+    assert_refused_naming("default", lambda: AppLanguages(offered=offered, default=default))
 
 
 @pytest.mark.parametrize(
@@ -67,9 +80,9 @@ def test_the_default_is_one_of_the_offered_tags_exactly_as_spelled(
 def test_two_offered_tags_equal_ignoring_case_are_refused_when_the_app_languages_are_built(
     offered: tuple[str, ...],
 ) -> None:
-    """LANGUAGE-03: offered tags equal ignoring case, one tag twice included, raise `ValueError`."""
-    with pytest.raises(ValueError):
-        AppLanguages(offered=offered, default="en")
+    """LANGUAGE-03, COMPOSE-31: offered tags equal ignoring case, one tag twice included, are
+    refused naming `offered`."""
+    assert_refused_naming("offered", lambda: AppLanguages(offered=offered, default="en"))
 
 
 @pytest.mark.parametrize(

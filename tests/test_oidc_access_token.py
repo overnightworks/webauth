@@ -27,6 +27,7 @@ from tests.support.oidc_arrangement import (
     an_access_token,
     served_key_set,
 )
+from tests.support.setting_refusal import assert_refused_naming
 from webauth.https_client import KeySetFetchError
 from webauth.jwt_verification import KEY_SET_REFRESH_WAIT_SECONDS, RejectionReason
 from webauth.jwt_verification._verifier import JwtVerifier
@@ -224,9 +225,8 @@ def test_an_authorized_party_the_host_did_not_allow_is_refused(authorized_party:
     ],
 )
 def test_authorized_parties_refuse_what_is_not_a_set_of_client_ids(client_ids: Any) -> None:
-    """TOKEN-27: `AuthorizedParties` refuses an empty set, so no empty set admits anybody."""
-    with pytest.raises(ValueError):
-        AuthorizedParties(client_ids)
+    """TOKEN-27, COMPOSE-32: `AuthorizedParties` refuses an empty set, so none admits anybody."""
+    assert_refused_naming("client_ids", lambda: AuthorizedParties(client_ids))
 
 
 @pytest.mark.parametrize("parties", ["hal", frozenset({"hal"})], ids=["string", "frozenset"])
