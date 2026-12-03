@@ -36,6 +36,7 @@ from webauth.https_client._client import (
     ProviderMetadataFetchError,
     fetch_key_set_over_https,
     fetch_provider_metadata_over_https,
+    https_url_rule,
     is_https_url,
 )
 
@@ -45,5 +46,6 @@ __all__ = [
     "ProviderMetadataFetchError",
     "fetch_key_set_over_https",
     "fetch_provider_metadata_over_https",
+    "https_url_rule",
     "is_https_url",
 ]
