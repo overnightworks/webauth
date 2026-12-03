@@ -534,9 +534,8 @@ def test_people_13_the_export_writes_one_line_that_names_neither_subject_nor_cal
 
     host.exporting(PERSON.id)
 
-    lines = lines_of(caplog, "people_export.ended")
-    assert [line.getMessage() for line in lines] == ["people_export.ended"]
-    written = fields_of(lines[0])
+    (line,) = lines_of(caplog, "people_export.ended")
+    written = fields_of(line)
     assert {name: written[name] for name in fields} == fields
     assert not [
         value

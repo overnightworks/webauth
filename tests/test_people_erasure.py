@@ -497,9 +497,8 @@ def test_people_13_each_erasure_writes_one_line_that_names_neither_subject_nor_c
 
     host.erasing(PERSON.id, query)
 
-    lines = lines_of(caplog, "people_erasure.ended")
-    assert [line.getMessage() for line in lines] == ["people_erasure.ended"]
-    written = fields_of(lines[0])
+    (line,) = lines_of(caplog, "people_erasure.ended")
+    written = fields_of(line)
     assert {name: written[name] for name in fields} == fields
     assert ("dry_run" in written) == ("dry_run" in fields)
     assert not [
