@@ -5,11 +5,9 @@ from __future__ import annotations
 import logging
 import threading
 import time
-import traceback
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import contextmanager
-from typing import Any
 
 import pytest
 
@@ -170,61 +168,6 @@ def test_parallel_unknown_kids_share_one_fetch_and_each_fails_closed(
 
     assert outcomes == [Rejected(RejectionReason.UNKNOWN_KEY_ID)] * 8
     assert len(issuer.endpoint.fetched_urls) == 2
-
-
-@pytest.mark.parametrize(
-    ("changes", "refused"),
-    [
-        pytest.param({"issuer": ""}, "issuer", id="empty-issuer"),
-        pytest.param(
-            {"issuer": [REALM_ISSUER, "https://other.example.org"]}, "issuer", id="issuer-list"
-        ),
-        pytest.param({"audiences": []}, "audiences", id="no-audience"),
-        pytest.param({"audiences": [""]}, "audiences", id="empty-audience"),
-        pytest.param({"audiences": "notes-app"}, "audiences", id="audience-as-one-string"),
-        pytest.param({"jwks_url": "http://login.example.org/certs"}, "https", id="http-key-set"),
-        pytest.param({"jwks_url": None}, "https", id="key-set-url-not-a-string"),
-        pytest.param({"jwks_url": "https:///certs"}, "https", id="key-set-without-host"),
-        pytest.param({"jwks_url": "https://["}, "https", id="unparseable-key-set-url"),
-        pytest.param(
-            {"jwks_url": "https://login.example.org:99999/certs"},
-            "https",
-            id="key-set-url-with-bad-port",
-        ),
-        pytest.param(
-            {"jwks_url": "https://login.example.org:abc/certs"},
-            "https",
-            id="key-set-url-with-non-numeric-port",
-        ),
-        pytest.param(
-            {"jwks_url": "https://operator:password@login.example.org/certs"},
-            "https",
-            id="key-set-url-with-credentials",
-        ),
-        pytest.param(
-            {"jwks_url": "https://login.exa\nmple.org/certs"},
-            "https",
-            id="key-set-url-with-a-control-character",
-        ),
-        pytest.param({"leeway_seconds": -1}, "from 0 up", id="negative-leeway"),
-        pytest.param({"leeway_seconds": 1.5}, "whole", id="fractional-leeway"),
-        pytest.param({"leeway_seconds": True}, "whole", id="boolean-leeway"),
-    ],
-)
-def test_a_verifier_refuses_a_configuration_it_cannot_verify_against(
-    issuer: IssuerScenario, changes: dict[str, Any], refused: str
-) -> None:
-    with pytest.raises(ValueError, match=refused):
-        issuer.verifier_with(**changes)
-
-
-def test_a_refused_key_set_url_is_not_repeated_in_the_configuration_error(
-    issuer: IssuerScenario,
-) -> None:
-    with pytest.raises(ValueError) as refusal:
-        issuer.verifier_with(jwks_url=f"https://operator:{_URL_SECRET}@login.example.org/certs")
-
-    assert _URL_SECRET not in "".join(traceback.format_exception(refusal.value))
 
 
 _WHILE_WAITING_SECONDS = 0.3

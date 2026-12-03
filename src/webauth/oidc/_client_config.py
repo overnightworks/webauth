@@ -9,7 +9,11 @@ from dataclasses import dataclass
 from pydantic import SecretStr
 
 from webauth._setting_error import WebAuthSettingError, require_rule_kept
-from webauth._validation import is_scope_token_tuple, non_negative_whole_number_rule
+from webauth._validation import (
+    is_scope_token_tuple,
+    non_empty_string_rule,
+    non_negative_whole_number_rule,
+)
 from webauth.https_client import is_https_url
 
 __all__ = ["OPENID_SCOPE", "OidcClientConfig"]
@@ -76,8 +80,7 @@ class OidcClientConfig:
 
     def __post_init__(self) -> None:
         self._check_urls()
-        if not isinstance(self.client_id, str) or not self.client_id:
-            raise WebAuthSettingError("client_id", "must be a non-empty string")
+        require_rule_kept("client_id", non_empty_string_rule(self.client_id))
         if (
             not isinstance(self.client_secret, SecretStr)
             or not self.client_secret.get_secret_value()

@@ -34,6 +34,7 @@ __all__ = [
     "ProviderMetadataFetchError",
     "fetch_key_set_over_https",
     "fetch_provider_metadata_over_https",
+    "https_url_rule",
     "is_https_url",
 ]
 
@@ -64,14 +65,17 @@ class ProviderMetadataFetchError(_DocumentFetchError):
     broken off, or past its size limit."""
 
 
+_HTTPS_URL = (
+    "an https URL naming a host, a valid port if any,"
+    " and no control character, space or credentials"
+)
+
+
 class ExchangeFailure(StrEnum):
     """Why an HTTPS exchange brought back no usable answer, in words this
     module owns."""
 
-    NOT_AN_HTTPS_URL = (
-        "refusing the request: not an https URL naming a host, a valid port if any,"
-        " and no control character, space or credentials"
-    )
+    NOT_AN_HTTPS_URL = f"refusing the request: not {_HTTPS_URL}"
     UNREACHABLE = "the origin could not be reached"
     TLS_FAILED = "the TLS handshake with the origin failed or its certificate is not trusted"
     TIMED_OUT = "the origin did not answer within the timeout"
@@ -190,8 +194,7 @@ def _fetch_document(
 ) -> _HttpsAnswer:
     if not is_https_url(url):
         raise document.error_type(
-            f"refusing to fetch the {document.name}: not an https URL naming a host,"
-            " a valid port if any, and no control character, space or credentials",
+            f"refusing to fetch the {document.name}: not {_HTTPS_URL}",
             ExchangeFailure.NOT_AN_HTTPS_URL,
         )
     try:
@@ -269,6 +272,11 @@ def post_form_over_https(
     if answer.exceeds_limit:
         raise HttpsExchangeError(ExchangeFailure.TOO_LARGE)
     return answer
+
+
+def https_url_rule(url: object) -> str | None:
+    """The rule a URL breaks unless it is an https URL, or `None`."""
+    return None if is_https_url(url) else f"must be {_HTTPS_URL}"
 
 
 def is_https_url(url: object) -> TypeGuard[str]:
