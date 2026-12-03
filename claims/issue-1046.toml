@@ -1,0 +1,8 @@
+claim_id = "a1a15fb063df4624b74e234d0d3cc620"
+agent = "Claude dc9d89e5-c732-492b-86ef-00b88d5f79c1"
+role = "builder"
+base = "0cead2007e179f6b424f9d6a6e3c41de90bc85b0"
+branch = "claude/issue-1046-songmaker-setting-refusals-name-field"
+scope = ["docs/host-contract.md", "src/webauth/_origins.py", "src/webauth/_sign_in_paths.py", "src/webauth/_validation.py", "src/webauth/config.py", "src/webauth/languages.py", "src/webauth/middleware/bearer_gate.py", "src/webauth/policies.py", "src/webauth/sign_in_routes/_routes.py", "tests/middleware/test_bearer_gate.py", "tests/middleware/test_bearer_gate_marked_routes.py", "tests/middleware/test_bearer_gate_resource.py", "tests/support", "tests/test_config.py", "tests/test_languages.py", "tests/test_oidc_access_token.py", "tests/test_oidc_login_logout.py", "tests/test_policies.py", "tests/test_policies_default_content_security_policy.py", "tests/test_sign_in_routes_derived_policies.py"]
+opened_commit = "05fafd04563e680cf3f11c72410b71f988e79065"
+whole_reason = "One error shape across the refusals of the calls songmaker constructs, with the two silent settings, their tests and contract rules, in 8 production files."
