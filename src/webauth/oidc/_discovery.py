@@ -7,6 +7,7 @@ from collections.abc import Callable
 from pydantic import SecretStr
 
 from webauth import WebAuthError
+from webauth._setting_error import WebAuthSettingError
 from webauth._validation import json_object
 from webauth.oidc._authorization_url import CODE_CHALLENGE_METHOD
 from webauth.oidc._client_config import OPENID_SCOPE, OidcClientConfig, require_endpoint_url
@@ -25,6 +26,7 @@ _ENDPOINT_MEMBERS = {
     "jwks_uri": "jwks_url",
     "end_session_endpoint": "end_session_endpoint",
 }
+_MEMBER_OF_ENDPOINT_FIELD = {field_name: member for member, field_name in _ENDPOINT_MEMBERS.items()}
 
 
 class OidcDiscoveryError(WebAuthError):
@@ -55,10 +57,11 @@ def discover_oidc_client_config(
     does not. If it lists `code_challenge_methods_supported`,
     that list must hold `S256`, the one method the library sends.
 
-    Raises the `ValueError` of `OidcClientConfig` for an issuer it refuses before any
-    fetch, the fetch's own error when the document cannot be fetched,
-    `OidcDiscoveryError` when it is not a JSON object or lacks or misstates a
-    member, and the `ValueError` of `OidcClientConfig` for a URL or value it refuses."""
+    Raises the `WebAuthSettingError` of `OidcClientConfig` for an issuer or any other
+    argument it refuses (before any fetch for the issuer), the fetch's own error when
+    the document cannot be fetched, and `OidcDiscoveryError` when the document is not a
+    JSON object, lacks or misstates a member, or holds an endpoint the configuration
+    refuses."""
     require_endpoint_url("issuer", issuer)
     metadata = json_object(fetch_provider_metadata(f"{issuer.removesuffix('/')}{_WELL_KNOWN_PATH}"))
     if metadata is None:
@@ -70,17 +73,24 @@ def discover_oidc_client_config(
         field_name: _string_member(metadata, member)
         for member, field_name in _ENDPOINT_MEMBERS.items()
     }
-    return OidcClientConfig(
-        issuer=issuer,
-        **endpoints,
-        client_id=client_id,
-        client_secret=client_secret,
-        redirect_uri=redirect_uri,
-        post_logout_redirect_uri=post_logout_redirect_uri,
-        scopes=scopes,
-        leeway_seconds=leeway_seconds,
-        authorization_response_iss_parameter_supported=_iss_parameter_supported(metadata),
-    )
+    iss_parameter_supported = _iss_parameter_supported(metadata)
+    try:
+        return OidcClientConfig(
+            issuer=issuer,
+            **endpoints,
+            client_id=client_id,
+            client_secret=client_secret,
+            redirect_uri=redirect_uri,
+            post_logout_redirect_uri=post_logout_redirect_uri,
+            scopes=scopes,
+            leeway_seconds=leeway_seconds,
+            authorization_response_iss_parameter_supported=iss_parameter_supported,
+        )
+    except WebAuthSettingError as refusal:
+        member = _MEMBER_OF_ENDPOINT_FIELD.get(refusal.field)
+        if member is None:
+            raise
+        raise OidcDiscoveryError(f"the metadata document's {member} {refusal.rule}") from None
 
 
 def _string_member(metadata: dict[str, object], member: str) -> str:

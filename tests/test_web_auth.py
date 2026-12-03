@@ -571,14 +571,14 @@ def _oidc_with(world: HostWorld, **changes: object) -> Composition:
 def test_compose_12_an_early_value_is_refused_at_build_naming_the_field_never_the_value(
     field: str, composition_of: Callable[[HostWorld, object], Composition], value: object
 ) -> None:
-    """COMPOSE-12, COMPOSE-23"""
+    """COMPOSE-12, COMPOSE-23, COMPOSE-25, COMPOSE-28"""
     composition = composition_of(a_host_world(), value)
 
     with pytest.raises(WebAuthSettingError) as refusal:
         composition.build()
 
     assert isinstance(refusal.value, ValueError)
-    assert field in str(refusal.value)
+    assert refusal.value.field == field
     assert str(value) not in str(refusal.value)
 
 
@@ -632,9 +632,10 @@ def test_compose_14_a_bearer_that_is_no_bearer_gate_is_refused_before_the_app_ch
     the_routes_of(world)(app, auth)
     before = the_app_as_it_stands(app)
 
-    with pytest.raises(WebAuthSettingError, match=r"bearer") as refusal:
+    with pytest.raises(WebAuthSettingError) as refusal:
         auth.install(app, bearer="a secret-looking string")  # type: ignore[arg-type]
 
+    assert refusal.value.field == "bearer"
     assert "secret-looking" not in str(refusal.value)
     assert the_app_as_it_stands(app) == before
 
@@ -648,9 +649,10 @@ def test_compose_14_machine_paths_without_admins_are_refused_before_the_app_chan
     before = the_app_as_it_stands(app)
     machine_paths = MachinePaths(PathRules(prefixes=("/api/admin/",)), HAL_ONLY)
 
-    with pytest.raises(WebAuthSettingError, match=r"bearer\.machine_paths"):
+    with pytest.raises(WebAuthSettingError) as refusal:
         auth.install(app, bearer=BearerGate(machine_paths=machine_paths))
 
+    assert refusal.value.field == "bearer.machine_paths"
     assert the_app_as_it_stands(app) == before
 
 

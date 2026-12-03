@@ -3,7 +3,7 @@
 `discover_oidc_client_config` runs once at host startup. Its fetch is injected, so
 the document's content is served by `FakeKeySetEndpoint`; one scenario runs it on
 the production fetch against a loopback TLS server. Every refusal is loud and names
-the field it concerns, never the document's value. The production fetch,
+the field or document member it concerns, never the document's value. The production fetch,
 `fetch_provider_metadata_over_https`, has the transport scenarios of its own at the end,
 beside the shared ones of `test_https_client`.
 """
@@ -35,6 +35,7 @@ from tests.support.provider_metadata import (
     a_provider_metadata,
 )
 from webauth import WebAuthError
+from webauth.config import WebAuthSettingError
 from webauth.https_client import (
     ExchangeFailure,
     ProviderMetadataFetchError,
@@ -171,40 +172,62 @@ def test_an_endpoint_missing_or_not_a_string_is_refused_naming_the_field(
 
 
 @pytest.mark.parametrize(
-    ("field_name", "refused_field", "url"),
+    ("member", "url"),
     [
         pytest.param(
-            "authorization_endpoint",
             "authorization_endpoint",
             "http://login.example.org/auth",
             id="authorization-endpoint-over-http",
         ),
         pytest.param(
             "token_endpoint",
-            "token_endpoint",
             f"{REALM_ISSUER}/token?client_secret=leak",
             id="token-endpoint-with-query",
         ),
+        pytest.param("jwks_uri", "https://user:pass@login.example.org/certs", id="jwks-uri"),
         pytest.param(
-            "jwks_uri", "jwks_url", "https://user:pass@login.example.org/certs", id="jwks-uri"
-        ),
-        pytest.param(
-            "end_session_endpoint",
             "end_session_endpoint",
             "https://login.example.org:99999/logout",
             id="end-session-endpoint-with-a-bad-port",
         ),
+        pytest.param(
+            "end_session_endpoint",
+            "https://login.example.org;x/logout",
+            id="end-session-endpoint-with-no-plain-authority",
+        ),
     ],
 )
-def test_an_endpoint_the_configuration_refuses_is_refused_with_the_configurations_error(
-    field_name: str, refused_field: str, url: str
+def test_an_endpoint_the_configuration_refuses_is_refused_naming_the_document_member(
+    member: str, url: str
 ) -> None:
-    """DISCOVERY-05."""
-    metadata = FakeKeySetEndpoint(a_provider_metadata(REALM_ISSUER, **{field_name: url}))
+    """DISCOVERY-05 and DISCOVERY-14."""
+    metadata = FakeKeySetEndpoint(a_provider_metadata(REALM_ISSUER, **{member: url}))
 
-    with pytest.raises(ValueError, match=f"^{refused_field} must be an https URL") as refused:
+    with pytest.raises(OidcDiscoveryError, match=f"^the metadata document's {member} ") as refused:
         _discover(metadata)
 
+    assert url not in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    ("field_name", "url"),
+    [
+        pytest.param("redirect_uri", "http://example.test/auth/callback", id="redirect-uri"),
+        pytest.param(
+            "post_logout_redirect_uri", "http://example.test/signed-out", id="post-logout"
+        ),
+    ],
+)
+def test_an_app_url_the_configuration_refuses_is_refused_naming_the_hosts_parameter(
+    field_name: str, url: str
+) -> None:
+    """DISCOVERY-05, COMPOSE-26."""
+    metadata = FakeKeySetEndpoint(a_provider_metadata(REALM_ISSUER))
+
+    with pytest.raises(WebAuthSettingError) as refused:
+        _discover(metadata, **{field_name: url})
+
+    assert refused.value.field == field_name
     assert url not in str(refused.value)
 
 
@@ -216,15 +239,16 @@ def test_an_endpoint_the_configuration_refuses_is_refused_with_the_configuration
         pytest.param(REALM_ISSUER.replace("https:", "http:"), id="not-https"),
     ],
 )
-def test_a_malformed_issuer_is_refused_with_the_configurations_error_before_any_fetch(
+def test_a_malformed_issuer_is_refused_with_the_setting_error_before_any_fetch(
     issuer: str,
 ) -> None:
-    """DISCOVERY-11."""
+    """DISCOVERY-11, COMPOSE-26."""
     metadata = FakeKeySetEndpoint(a_provider_metadata(issuer))
 
-    with pytest.raises(ValueError, match="^issuer must be an https URL") as refused:
+    with pytest.raises(WebAuthSettingError) as refused:
         _discover(metadata, issuer)
 
+    assert refused.value.field == "issuer"
     assert issuer not in str(refused.value)
     assert metadata.fetched_urls == []
 

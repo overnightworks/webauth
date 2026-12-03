@@ -99,15 +99,16 @@ def test_compose_21_a_path_that_is_a_sign_in_path_elsewhere_is_gated_like_any_ot
 
 
 def test_compose_22_a_bearer_is_refused_before_the_app_changes_naming_bearer() -> None:
-    """COMPOSE-22, COMPOSE-23"""
+    """COMPOSE-22, COMPOSE-23, COMPOSE-28"""
     world = a_host_world()
     host = a_composed_host(world, a_composition(world, oidc=None), installed=False)
     before = the_app_as_it_stands(host.app)
     bearer = a_resource_and_person_paths()(host.auth)
 
-    with pytest.raises(WebAuthSettingError, match="bearer"):
+    with pytest.raises(WebAuthSettingError) as refusal:
         host.auth.install(host.app, bearer=bearer)
 
+    assert refusal.value.field == "bearer"
     assert the_app_as_it_stands(host.app) == before
 
 

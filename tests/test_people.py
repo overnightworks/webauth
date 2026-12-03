@@ -619,13 +619,14 @@ def _an_installed_host_without_oidc(world: HostWorld) -> ComposedHost:
 def test_people_02_a_composition_it_cannot_serve_is_refused_before_the_app_changes(
     host_of: Callable[[HostWorld], ComposedHost], setting: str
 ) -> None:
-    """PEOPLE-02: `WebAuthSettingError` names the setting, never a value."""
+    """PEOPLE-02, COMPOSE-28: `WebAuthSettingError` names the setting, never a value."""
     composed = host_of(a_host_world(PERSON))
     before = the_app_as_it_stands(composed.app)
 
-    with pytest.raises(WebAuthSettingError, match=re.escape(setting)):
+    with pytest.raises(WebAuthSettingError) as refusal:
         install_people_routes(composed.app, holdings=HoldingsInMemory())
 
+    assert refusal.value.field == setting
     assert the_app_as_it_stands(composed.app) == before
 
 

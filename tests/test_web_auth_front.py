@@ -247,6 +247,8 @@ def test_proxy_07_an_app_built_with_trusted_proxies_writes_its_own_line_with_the
 
 
 def test_proxy_07_a_front_refuses_proxies_that_are_not_trusted_proxies() -> None:
-    """PROXY-07, COMPOSE-23"""
-    with pytest.raises(WebAuthSettingError, match="trusted_proxies"):
+    """PROXY-07, COMPOSE-23, COMPOSE-28"""
+    with pytest.raises(WebAuthSettingError) as refusal:
         web_auth_front(FastAPI(), trusted_proxies="10.0.0.0/8")  # pyright: ignore[reportArgumentType]
+
+    assert refusal.value.field == "trusted_proxies"

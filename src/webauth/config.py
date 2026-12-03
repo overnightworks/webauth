@@ -15,9 +15,10 @@ from typing import TYPE_CHECKING, Final, get_args
 from starlette.requests import HTTPConnection
 
 from webauth._installed import installed_web_auth
+from webauth._setting_error import WebAuthSettingError, require_rule_kept
 from webauth._validation import (
-    require_collection_not_one_string,
-    require_positive_whole_number,
+    collection_not_one_string_rule,
+    positive_whole_number_rule,
 )
 from webauth.cookies import CookieSameSite
 from webauth.cookies._signed import (
@@ -49,14 +50,6 @@ _MAX_SESSION_LIFETIME_SECONDS: Final = 400 * 24 * 60 * 60
 """Browsers cap a cookie's lifetime at 400 days, so no session may be configured longer."""
 
 
-class WebAuthSettingError(ValueError):
-    """A value the host handed to a composition call is refused.
-
-    ``WebAuth.build``, ``WebAuth.install``, ``web_auth_front`` and ``install_people_routes`` raise
-    it. The message names the field and never the value.
-    """
-
-
 @dataclass(frozen=True)
 class SessionLifetime:
     """How long a session stands: idle between requests, and at most from creation."""
@@ -65,20 +58,22 @@ class SessionLifetime:
     absolute_max_age_seconds: int
 
     def __post_init__(self) -> None:
-        require_positive_whole_number("idle_seconds", self.idle_seconds, unit="seconds")
-        require_positive_whole_number(
+        require_rule_kept(
+            "idle_seconds", positive_whole_number_rule(self.idle_seconds, unit="seconds")
+        )
+        require_rule_kept(
             "absolute_max_age_seconds",
-            self.absolute_max_age_seconds,
-            unit="seconds",
+            positive_whole_number_rule(self.absolute_max_age_seconds, unit="seconds"),
         )
         if self.absolute_max_age_seconds > _MAX_SESSION_LIFETIME_SECONDS:
-            raise ValueError(
-                "absolute_max_age_seconds must not exceed "
-                f"{_MAX_SESSION_LIFETIME_SECONDS} seconds (400 days)",
+            raise WebAuthSettingError(
+                "absolute_max_age_seconds",
+                f"must not exceed {_MAX_SESSION_LIFETIME_SECONDS} seconds (400 days)",
             )
         if self.idle_seconds > self.absolute_max_age_seconds:
-            raise ValueError(
-                "idle_seconds must not exceed absolute_max_age_seconds; "
+            raise WebAuthSettingError(
+                "idle_seconds",
+                "must not exceed absolute_max_age_seconds; "
                 "a session cannot idle longer than it may live",
             )
 
@@ -135,29 +130,32 @@ class WebAuthConfig:
 
     def __post_init__(self) -> None:
         if len(self.session_secret.get_secret_value()) < _MIN_SESSION_SECRET_CHARS:
-            raise ValueError(
-                "The session secret is too short — it signs every session cookie and "
-                f"must be at least {_MIN_SESSION_SECRET_CHARS} characters.",
+            raise WebAuthSettingError(
+                "session_secret",
+                "is too short: it signs every session cookie and "
+                f"must be at least {_MIN_SESSION_SECRET_CHARS} characters",
             )
         if self.cookie_samesite not in get_args(CookieSameSite):
-            raise ValueError(
-                "cookie_samesite must be 'strict' or 'lax'; a cross-site cookie "
-                "is not what this library issues",
+            raise WebAuthSettingError(
+                "cookie_samesite",
+                "must be 'strict' or 'lax'; a cross-site cookie is not what this library issues",
             )
         if not isinstance(self.cookie_secure, bool):
-            raise ValueError(
-                "cookie_secure must be True or False; it alone decides whether the "
+            raise WebAuthSettingError(
+                "cookie_secure",
+                "must be True or False; it alone decides whether the "
                 "cookies carry Secure and responses carry HSTS",
             )
-        require_collection_not_one_string(
+        require_rule_kept(
             "allowed_hosts_exact",
-            self.allowed_hosts_exact,
-            noun="host",
-            example='{"notes.example"}',
+            collection_not_one_string_rule(
+                self.allowed_hosts_exact, noun="host", example='{"notes.example"}'
+            ),
         )
         if not self.allowed_hosts_exact:
-            raise ValueError(
-                "allowed_hosts_exact is empty, so no Origin would be admitted; "
+            raise WebAuthSettingError(
+                "allowed_hosts_exact",
+                "is empty, so no Origin would be admitted; "
                 "list the hosts this application serves. "
                 'To admit local development, use allowed_hosts_exact={"localhost", '
                 '"127.0.0.1"}',

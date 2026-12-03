@@ -86,20 +86,53 @@ def string_list_claim(claims: Mapping[str, object], claim_name: str) -> list[str
     return value
 
 
+def non_negative_whole_number_rule(value: object, *, unit: str) -> str | None:
+    """The rule a quantity breaks unless it is a whole number of ``unit`` from zero up."""
+    if is_whole_number(value) and value >= 0:
+        return None
+    return f"must be a whole number of {unit} from 0 up"
+
+
 def require_non_negative_whole_number(field: str, value: object, *, unit: str) -> None:
     """Refuse a quantity that is not a whole number of ``unit`` from zero up."""
-    if not is_whole_number(value) or value < 0:
-        raise ValueError(f"{field} must be a whole number of {unit} from 0 up, not {value!r}")
+    if (rule := non_negative_whole_number_rule(value, unit=unit)) is not None:
+        raise ValueError(f"{field} {rule}")
 
 
-def require_positive_whole_number(field: str, value: object, *, unit: str) -> None:
-    """Refuse a quantity that is not a positive whole number of ``unit``.
+def positive_whole_number_rule(value: object, *, unit: str) -> str | None:
+    """The rule a quantity breaks unless it is a positive whole number of ``unit``.
 
     A zero or negative lifetime or window would not fail loudly later: it
     would expire every session at once, or make a limiter admit every request.
     """
-    if not is_whole_number(value) or value <= 0:
-        raise ValueError(f"{field} must be a positive whole number of {unit}, not {value!r}")
+    if is_whole_number(value) and value > 0:
+        return None
+    return f"must be a positive whole number of {unit}"
+
+
+def require_positive_whole_number(field: str, value: object, *, unit: str) -> None:
+    """Refuse a quantity that is not a positive whole number of ``unit``."""
+    if (rule := positive_whole_number_rule(value, unit=unit)) is not None:
+        raise ValueError(f"{field} {rule}")
+
+
+def collection_not_one_string_rule(
+    value: object,
+    *,
+    noun: str,
+    example: str | None = None,
+) -> str | None:
+    """The rule one string breaks where a collection of ``noun`` belongs, or `None`.
+
+    Membership in a string is a substring test, so ``"/hooks/stripe"`` would
+    admit ``"/"`` and ``"XPOST"`` would admit ``"POST"``.
+    """
+    if not isinstance(value, str):
+        return None
+    hint = f", for example {example}" if example else ""
+    return (
+        f"must be a collection of {noun}s, not one string; list each {noun} in a collection{hint}"
+    )
 
 
 def require_collection_not_one_string(
@@ -109,14 +142,6 @@ def require_collection_not_one_string(
     noun: str,
     example: str | None = None,
 ) -> None:
-    """Refuse one string where a collection of ``noun`` belongs.
-
-    Membership in a string is a substring test, so ``"/hooks/stripe"`` would
-    admit ``"/"`` and ``"XPOST"`` would admit ``"POST"``.
-    """
-    if isinstance(value, str):
-        hint = f", for example {example}" if example else ""
-        raise ValueError(
-            f"{field} must be a collection of {noun}s, not one string; "
-            f"list each {noun} in a collection{hint}",
-        )
+    """Refuse one string where a collection of ``noun`` belongs."""
+    if (rule := collection_not_one_string_rule(value, noun=noun, example=example)) is not None:
+        raise ValueError(f"{field} {rule}")

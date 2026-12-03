@@ -21,9 +21,9 @@ from starlette.middleware import Middleware
 from webauth import _installed
 from webauth._outage import tracked_transactions
 from webauth._route_order import answer_ahead_of_the_routes_of_the_host
-from webauth._validation import require_positive_whole_number
+from webauth._setting_error import WebAuthSettingError, require_rule_kept
+from webauth._validation import positive_whole_number_rule
 from webauth.admission import NoAdmins
-from webauth.config import WebAuthSettingError
 from webauth.https_client import fetch_key_set_over_https
 from webauth.middleware import _bearer_gate, _stack
 from webauth.middleware._client_address import front_entries
@@ -59,10 +59,6 @@ __all__ = [
 ]
 
 
-def _refuse(field: str, problem: str) -> WebAuthSettingError:
-    return WebAuthSettingError(f"{field} {problem}")
-
-
 class ServedBehind(Enum):
     """The front an app is built for when it has none of its own.
 
@@ -83,7 +79,7 @@ def web_auth_front(app: ASGIApp, *, trusted_proxies: TrustedProxies) -> ASGIApp:
     fails on its first request.
     """
     if not isinstance(trusted_proxies, TrustedProxies):
-        raise _refuse("trusted_proxies", "must be TrustedProxies")
+        raise WebAuthSettingError("trusted_proxies", "must be TrustedProxies")
     for entry in reversed(front_entries(trusted_proxies)):
         app = entry.cls(app, *entry.args, **entry.kwargs)
     return app
@@ -162,7 +158,7 @@ def _require_middleware_slot(field: str, entries: tuple[Middleware, ...]) -> Non
     if not isinstance(entries, tuple) or not all(
         isinstance(entry, Middleware) for entry in entries
     ):
-        raise _refuse(field, "must be a tuple of starlette.middleware.Middleware")
+        raise WebAuthSettingError(field, "must be a tuple of starlette.middleware.Middleware")
 
 
 def _require_early_values(
@@ -176,30 +172,27 @@ def _require_early_values(
     if oidc is not None:
         _require_early_oidc_values(oidc)
     if settings.max_sessions is not None:
-        try:
-            require_positive_whole_number("max_sessions", settings.max_sessions, unit="sessions")
-        except ValueError:
-            raise _refuse(
-                "settings.max_sessions",
-                "must be a positive whole number of sessions or None",
-            ) from None
+        require_rule_kept(
+            "settings.max_sessions",
+            positive_whole_number_rule(settings.max_sessions, unit="sessions"),
+        )
     if not isinstance(front, TrustedProxies | ServedBehind):
-        raise _refuse("front", "must be TrustedProxies or ServedBehind.SHARED_FRONT")
+        raise WebAuthSettingError("front", "must be TrustedProxies or ServedBehind.SHARED_FRONT")
     _require_middleware_slot("outside", outside)
     _require_middleware_slot("inside", inside)
 
 
 def _require_early_oidc_values(oidc: OidcSignIn) -> None:
     if not isinstance(oidc, OidcSignIn):
-        raise _refuse("oidc", "must be an OidcSignIn or None")
+        raise WebAuthSettingError("oidc", "must be an OidcSignIn or None")
     if oidc.groups.bound_issuer != oidc.client.issuer:
-        raise _refuse("oidc.groups.bound_issuer", "must be the issuer of oidc.client")
+        raise WebAuthSettingError("oidc.groups.bound_issuer", "must be the issuer of oidc.client")
     if not isinstance(oidc.keeps_id_token, bool):
-        raise _refuse("oidc.keeps_id_token", "must be True or False")
+        raise WebAuthSettingError("oidc.keeps_id_token", "must be True or False")
     try:
         _routes.require_logout_path_with_page_text(oidc.sign_in_paths, oidc.pages.logout_page_text)
     except ValueError:
-        raise _refuse(
+        raise WebAuthSettingError(
             "oidc.pages.logout_page_text",
             "must be given exactly when oidc.sign_in_paths.logout is",
         ) from None
@@ -398,13 +391,15 @@ class WebAuth:
         if bearer is None:
             return
         if not isinstance(bearer, BearerGate):
-            raise _refuse("bearer", "must be a BearerGate or None")
+            raise WebAuthSettingError("bearer", "must be a BearerGate or None")
         if self._oidc is None:
-            raise _refuse("bearer", "needs oidc: a bearer gate verifies with the relying party")
+            raise WebAuthSettingError(
+                "bearer", "needs oidc: a bearer gate verifies with the relying party"
+            )
         if bearer.machine_paths is not None and isinstance(
             self._oidc.sign_in.groups.admin_group, NoAdmins
         ):
-            raise _refuse(
+            raise WebAuthSettingError(
                 "bearer.machine_paths",
                 "needs groups with an admin group: no token could pass there",
             )
