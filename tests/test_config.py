@@ -299,6 +299,7 @@ def test_a_single_string_for_the_host_list_is_refused_naming_the_field() -> None
         "notes.example\n",
         "[::1",
         "[nonsense]",
+        "[v1.a:b]",
         "::1",
         5,
         None,
