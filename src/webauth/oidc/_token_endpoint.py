@@ -32,7 +32,7 @@ __all__ = [
     "TokenRequestPost",
 ]
 
-_MAX_TOKEN_RESPONSE_BYTES = 64 * 1024
+MAX_TOKEN_RESPONSE_BYTES = 64 * 1024
 
 # A strict subset of RFC 6749's error code characters: every registered code
 # fits, and nothing that could carry markup or a sentence does.
@@ -43,11 +43,11 @@ _REFRESH_TOKEN = re.compile(r"[\x20-\x7e]+")
 # `Authorization` header without a CR, LF or space.
 ACCESS_TOKEN = re.compile(r"[A-Za-z0-9\-._~+/]+=*")
 _BEARER_TOKEN_TYPE = "bearer"  # noqa: S105 - token type not a credential
-_TOKEN_ERROR_STATUSES = frozenset({HTTPStatus.BAD_REQUEST, HTTPStatus.UNAUTHORIZED})
+TOKEN_ERROR_STATUSES = frozenset({HTTPStatus.BAD_REQUEST, HTTPStatus.UNAUTHORIZED})
 # Keycloak refuses a token exchange its client may not make with 403 and `access_denied`.
-_EXCHANGE_ERROR_STATUSES = _TOKEN_ERROR_STATUSES | {HTTPStatus.FORBIDDEN}
-_TOKEN_EXCHANGE_GRANT = "urn:ietf:params:oauth:grant-type:token-exchange"  # noqa: S105 - grant type
-_ACCESS_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:access_token"  # noqa: S105 - token type
+EXCHANGE_ERROR_STATUSES = TOKEN_ERROR_STATUSES | {HTTPStatus.FORBIDDEN}
+TOKEN_EXCHANGE_GRANT = "urn:ietf:params:oauth:grant-type:token-exchange"  # noqa: S105 - grant type
+ACCESS_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:access_token"  # noqa: S105 - token type
 
 
 @dataclass(frozen=True)
@@ -145,13 +145,13 @@ class OidcRefusal:
     token_rejection: RejectionReason | None = None
 
 
-class _RefusalError(Exception):
+class RefusalError(Exception):
     def __init__(self, refusal: OidcRefusal) -> None:
         super().__init__(refusal.reason)
         self.refusal = refusal
 
 
-def _idp_error_code(error: str) -> IdpErrorCode | None:
+def idp_error_code(error: str) -> IdpErrorCode | None:
     if not _IDP_ERROR_CODE.fullmatch(error):
         return None
     try:
@@ -160,32 +160,32 @@ def _idp_error_code(error: str) -> IdpErrorCode | None:
         return IdpErrorCode.OTHER
 
 
-def _token_answer_document(body: bytes) -> Mapping[str, object]:
+def token_answer_document(body: bytes) -> Mapping[str, object]:
     """The answer's JSON object, or an empty one for an answer too large, not
     JSON, or not an object.
 
     The production transport refuses an oversize body first (`TOO_LARGE`); the
     size check here guards an injected `TokenRequestPost`, which may return any
     body."""
-    if len(body) > _MAX_TOKEN_RESPONSE_BYTES:
+    if len(body) > MAX_TOKEN_RESPONSE_BYTES:
         return {}
     return json_object(body) or {}
 
 
-def _is_refresh_token(value: object) -> TypeGuard[str]:
+def is_refresh_token(value: object) -> TypeGuard[str]:
     return isinstance(value, str) and _REFRESH_TOKEN.fullmatch(value) is not None
 
 
-def _issued_refresh_token(document: Mapping[str, object]) -> SecretStr | None:
+def issued_refresh_token(document: Mapping[str, object]) -> SecretStr | None:
     if "refresh_token" not in document:
         return None
     refresh_token = document["refresh_token"]
-    if not _is_refresh_token(refresh_token):
-        raise _RefusalError(OidcRefusal(OidcRefusalReason.TOKEN_ENDPOINT_FAILED))
+    if not is_refresh_token(refresh_token):
+        raise RefusalError(OidcRefusal(OidcRefusalReason.TOKEN_ENDPOINT_FAILED))
     return SecretStr(refresh_token)
 
 
-def _bearer_access_token(document: Mapping[str, object]) -> SecretStr:
+def bearer_access_token(document: Mapping[str, object]) -> SecretStr:
     token_type = document.get("token_type")
     access_token = document.get("access_token")
     if (
@@ -195,11 +195,11 @@ def _bearer_access_token(document: Mapping[str, object]) -> SecretStr:
         or not isinstance(access_token, str)
         or not ACCESS_TOKEN.fullmatch(access_token)
     ):
-        raise _RefusalError(OidcRefusal(OidcRefusalReason.TOKEN_ENDPOINT_FAILED))
+        raise RefusalError(OidcRefusal(OidcRefusalReason.TOKEN_ENDPOINT_FAILED))
     return SecretStr(access_token)
 
 
-def _lifetime_seconds(document: Mapping[str, object]) -> int | None:
+def lifetime_seconds(document: Mapping[str, object]) -> int | None:
     """The `expires_in` of a grant's answer when it is a whole number of seconds of at
     least 1, else `None`."""
     expires_in = document.get("expires_in")
@@ -208,17 +208,17 @@ def _lifetime_seconds(document: Mapping[str, object]) -> int | None:
     return expires_in
 
 
-def _exchanged_lifetime_seconds(document: Mapping[str, object]) -> int:
+def exchanged_lifetime_seconds(document: Mapping[str, object]) -> int:
     """The lifetime of an exchange's answer, which must be of the access-token type and
     carry a usable `expires_in`."""
-    lifetime = _lifetime_seconds(document)
-    if document.get("issued_token_type") != _ACCESS_TOKEN_TYPE or lifetime is None:
-        raise _RefusalError(OidcRefusal(OidcRefusalReason.TOKEN_ENDPOINT_FAILED))
+    lifetime = lifetime_seconds(document)
+    if document.get("issued_token_type") != ACCESS_TOKEN_TYPE or lifetime is None:
+        raise RefusalError(OidcRefusal(OidcRefusalReason.TOKEN_ENDPOINT_FAILED))
     return lifetime
 
 
-def _raw_id_token_of(document: Mapping[str, object]) -> str:
+def raw_id_token_of(document: Mapping[str, object]) -> str:
     id_token = document.get("id_token")
     if not isinstance(id_token, str):
-        raise _RefusalError(OidcRefusal(OidcRefusalReason.TOKEN_ENDPOINT_FAILED))
+        raise RefusalError(OidcRefusal(OidcRefusalReason.TOKEN_ENDPOINT_FAILED))
     return id_token

@@ -74,24 +74,24 @@ from webauth.oidc._authorization_url import authorization_url
 from webauth.oidc._client_config import OidcClientConfig
 from webauth.oidc._locale_claim import account_language_claim
 from webauth.oidc._token_endpoint import (
-    _ACCESS_TOKEN_TYPE,
-    _EXCHANGE_ERROR_STATUSES,
-    _TOKEN_ERROR_STATUSES,
-    _TOKEN_EXCHANGE_GRANT,
+    ACCESS_TOKEN_TYPE,
+    EXCHANGE_ERROR_STATUSES,
+    TOKEN_ERROR_STATUSES,
+    TOKEN_EXCHANGE_GRANT,
     OidcRefusal,
     OidcRefusalReason,
+    RefusalError,
     TokenEndpointError,
     TokenRequest,
     TokenRequestPost,
-    _bearer_access_token,
-    _exchanged_lifetime_seconds,
-    _idp_error_code,
-    _is_refresh_token,
-    _issued_refresh_token,
-    _lifetime_seconds,
-    _raw_id_token_of,
-    _RefusalError,
-    _token_answer_document,
+    bearer_access_token,
+    exchanged_lifetime_seconds,
+    idp_error_code,
+    is_refresh_token,
+    issued_refresh_token,
+    lifetime_seconds,
+    raw_id_token_of,
+    token_answer_document,
 )
 from webauth.oidc._workload_token_reuse import WorkloadTokenReuse
 from webauth.policies import AuthorizedParties, _require_authorized_parties
@@ -274,7 +274,7 @@ class OidcRelyingParty:
         twice keeps its last value."""
         try:
             return self._identity(pending, callback_query)
-        except _RefusalError as refusal:
+        except RefusalError as refusal:
             return refusal.refusal
 
     def _identity(self, pending: PendingLogin, callback_query: str) -> OidcIdentity:
@@ -282,28 +282,28 @@ class OidcRelyingParty:
         raw_id_token, refresh_token = self._exchanged_tokens(pending, code)
         id_token = self._verified_id_token(raw_id_token)
         if not _is_same_secret(id_token.claims.get("nonce"), pending.nonce):
-            raise _RefusalError(OidcRefusal(OidcRefusalReason.NONCE_MISMATCH))
+            raise RefusalError(OidcRefusal(OidcRefusalReason.NONCE_MISMATCH))
         if not self._is_authorized_party(id_token):
-            raise _RefusalError(OidcRefusal(OidcRefusalReason.AUTHORIZED_PARTY_MISMATCH))
+            raise RefusalError(OidcRefusal(OidcRefusalReason.AUTHORIZED_PARTY_MISMATCH))
         return _identity_of(id_token, raw_id_token, refresh_token)
 
     def _authorization_code(self, pending: PendingLogin, callback: Mapping[str, str]) -> str:
         if not _is_same_secret(callback.get("state"), pending.state):
-            raise _RefusalError(OidcRefusal(OidcRefusalReason.STATE_MISMATCH))
+            raise RefusalError(OidcRefusal(OidcRefusalReason.STATE_MISMATCH))
         if not self._is_unexpired(pending):
-            raise _RefusalError(OidcRefusal(OidcRefusalReason.PENDING_LOGIN_EXPIRED))
+            raise RefusalError(OidcRefusal(OidcRefusalReason.PENDING_LOGIN_EXPIRED))
         if not self._is_from_the_issuer(callback):
-            raise _RefusalError(OidcRefusal(OidcRefusalReason.ISSUER_MISMATCH))
+            raise RefusalError(OidcRefusal(OidcRefusalReason.ISSUER_MISMATCH))
         if "error" in callback:
-            raise _RefusalError(
+            raise RefusalError(
                 OidcRefusal(
                     OidcRefusalReason.AUTHORIZATION_DENIED,
-                    idp_error=_idp_error_code(callback["error"]),
+                    idp_error=idp_error_code(callback["error"]),
                 )
             )
         code = callback.get("code")
         if not code or len(code) > _MAX_AUTHORIZATION_CODE_CHARS:
-            raise _RefusalError(OidcRefusal(OidcRefusalReason.MALFORMED_CALLBACK))
+            raise RefusalError(OidcRefusal(OidcRefusalReason.MALFORMED_CALLBACK))
         return code
 
     def _is_from_the_issuer(self, callback: Mapping[str, str]) -> bool:
@@ -324,16 +324,16 @@ class OidcRelyingParty:
         no longer accepts."""
         try:
             return self._renewed_access(refresh_token.get_secret_value())
-        except _RefusalError as refusal:
+        except RefusalError as refusal:
             return refusal.refusal
 
     def _renewed_access(self, refresh_token: str) -> RenewedAccess:
         document = self._refresh_answer(refresh_token)
-        return RenewedAccess(_bearer_access_token(document), _issued_refresh_token(document))
+        return RenewedAccess(bearer_access_token(document), issued_refresh_token(document))
 
     def _refresh_answer(self, refresh_token: str) -> Mapping[str, object]:
-        if not _is_refresh_token(refresh_token):
-            raise _RefusalError(OidcRefusal(OidcRefusalReason.TOKEN_ENDPOINT_FAILED))
+        if not is_refresh_token(refresh_token):
+            raise RefusalError(OidcRefusal(OidcRefusalReason.TOKEN_ENDPOINT_FAILED))
         return self._token_answer(
             self._grant_request({"grant_type": "refresh_token", "refresh_token": refresh_token})
         )
@@ -352,30 +352,30 @@ class OidcRelyingParty:
         started_at = int(self._wall_clock())
         try:
             document = self._refresh_answer(refresh_token.get_secret_value())
-            rotated = _issued_refresh_token(document)
-        except _RefusalError as refusal:
+            rotated = issued_refresh_token(document)
+        except RefusalError as refusal:
             return refusal.refusal
         try:
             groups = self._refreshed_id_token_groups(document, subject, started_at)
-        except _RefusalError as refusal:
+        except RefusalError as refusal:
             groups = refusal.refusal
         return _RefreshedGroups(rotated, groups)
 
     def _refreshed_id_token_groups(
         self, document: Mapping[str, object], subject: str, started_at: int
     ) -> tuple[str, ...]:
-        id_token = self._verified_id_token(_raw_id_token_of(document))
+        id_token = self._verified_id_token(raw_id_token_of(document))
         if "nonce" in id_token.claims:
-            raise _RefusalError(OidcRefusal(OidcRefusalReason.NONCE_MISMATCH))
+            raise RefusalError(OidcRefusal(OidcRefusalReason.NONCE_MISMATCH))
         if not self._is_authorized_party(id_token):
-            raise _RefusalError(OidcRefusal(OidcRefusalReason.AUTHORIZED_PARTY_MISMATCH))
+            raise RefusalError(OidcRefusal(OidcRefusalReason.AUTHORIZED_PARTY_MISMATCH))
         if id_token.subject != subject:
-            raise _RefusalError(OidcRefusal(OidcRefusalReason.SUBJECT_MISMATCH))
+            raise RefusalError(OidcRefusal(OidcRefusalReason.SUBJECT_MISMATCH))
         if id_token.issued_at + self._config.leeway_seconds < started_at:
-            raise _RefusalError(OidcRefusal(OidcRefusalReason.STALE_ID_TOKEN))
+            raise RefusalError(OidcRefusal(OidcRefusalReason.STALE_ID_TOKEN))
         groups = _group_paths(id_token.claims)
         if groups is None:
-            raise _RefusalError(OidcRefusal(OidcRefusalReason.INVALID_IDENTITY_CLAIM))
+            raise RefusalError(OidcRefusal(OidcRefusalReason.INVALID_IDENTITY_CLAIM))
         return groups
 
     def workload_access_token(self, *, scopes: tuple[str, ...]) -> SecretStr | OidcRefusal:
@@ -405,8 +405,8 @@ class OidcRelyingParty:
             document = self._token_answer(
                 self._grant_request({"grant_type": "client_credentials", "scope": " ".join(scopes)})
             )
-            return _bearer_access_token(document), _lifetime_seconds(document)
-        except _RefusalError as refusal:
+            return bearer_access_token(document), lifetime_seconds(document)
+        except RefusalError as refusal:
             return refusal.refusal
 
     def _token_exchange(
@@ -424,19 +424,19 @@ class OidcRelyingParty:
             document = self._token_answer(
                 self._grant_request(
                     {
-                        "grant_type": _TOKEN_EXCHANGE_GRANT,
+                        "grant_type": TOKEN_EXCHANGE_GRANT,
                         "subject_token": subject_token,
-                        "subject_token_type": _ACCESS_TOKEN_TYPE,
-                        "requested_token_type": _ACCESS_TOKEN_TYPE,
+                        "subject_token_type": ACCESS_TOKEN_TYPE,
+                        "requested_token_type": ACCESS_TOKEN_TYPE,
                         "scope": " ".join(scopes),
                     }
                 ),
-                error_statuses=_EXCHANGE_ERROR_STATUSES,
+                error_statuses=EXCHANGE_ERROR_STATUSES,
             )
             return ExchangedAccess(
-                _bearer_access_token(document), started_at + _exchanged_lifetime_seconds(document)
+                bearer_access_token(document), started_at + exchanged_lifetime_seconds(document)
             )
-        except _RefusalError as refusal:
+        except RefusalError as refusal:
             return refusal.refusal
 
     def _grant_request(self, form: Mapping[str, str]) -> TokenRequest:
@@ -456,29 +456,29 @@ class OidcRelyingParty:
             }
         )
         document = self._token_answer(request)
-        return _raw_id_token_of(document), _issued_refresh_token(document)
+        return raw_id_token_of(document), issued_refresh_token(document)
 
     def _token_answer(
         self,
         request: TokenRequest,
         *,
-        error_statuses: frozenset[HTTPStatus] = _TOKEN_ERROR_STATUSES,
+        error_statuses: frozenset[HTTPStatus] = TOKEN_ERROR_STATUSES,
     ) -> Mapping[str, object]:
         try:
             answer = self._post_token_request(request)
         except TokenEndpointError as error:
-            raise _RefusalError(OidcRefusal(OidcRefusalReason.TOKEN_ENDPOINT_FAILED)) from error
-        document = _token_answer_document(answer.body)
+            raise RefusalError(OidcRefusal(OidcRefusalReason.TOKEN_ENDPOINT_FAILED)) from error
+        document = token_answer_document(answer.body)
         if answer.status == HTTPStatus.OK:
             return document
         if answer.status in error_statuses and isinstance(error := document.get("error"), str):
-            raise _RefusalError(
+            raise RefusalError(
                 OidcRefusal(
                     OidcRefusalReason.TOKEN_REQUEST_REFUSED,
-                    idp_error=_idp_error_code(error),
+                    idp_error=idp_error_code(error),
                 )
             )
-        raise _RefusalError(OidcRefusal(OidcRefusalReason.TOKEN_ENDPOINT_FAILED))
+        raise RefusalError(OidcRefusal(OidcRefusalReason.TOKEN_ENDPOINT_FAILED))
 
     def verify_logout_token(self, logout_token: str) -> VerifiedLogout | OidcRefusal:
         """The subject whose sessions end, or the refusal.
@@ -616,7 +616,7 @@ class OidcRelyingParty:
     def _verified_id_token(self, id_token: str) -> _VerifiedClaims:
         outcome = self._jwt_verifier.verify(id_token)
         if isinstance(outcome, _Rejected):
-            raise _RefusalError(
+            raise RefusalError(
                 OidcRefusal(OidcRefusalReason.ID_TOKEN_REJECTED, token_rejection=outcome.reason)
             )
         return outcome
@@ -635,7 +635,7 @@ def _require_scopes(scopes: object) -> None:
         raise ValueError("scopes must be a non-empty tuple of RFC 6749 scope tokens")
 
 
-def _callback_state(callback_query: str) -> str | OidcRefusal:
+def callback_state(callback_query: str) -> str | OidcRefusal:
     """The state a callback query names once, non-empty and decodable, or the
     refusal `complete_login` answers for a query that names no such state.
 
@@ -652,7 +652,7 @@ def _callback_state(callback_query: str) -> str | OidcRefusal:
         return states[0]
     try:
         _callback_parameters(callback_query)
-    except _RefusalError as refusal:
+    except RefusalError as refusal:
         return refusal.refusal
     return OidcRefusal(OidcRefusalReason.STATE_MISMATCH)
 
@@ -694,10 +694,10 @@ def _callback_parameters(callback_query: str) -> Mapping[str, str]:
             callback_query, keep_blank_values=True, strict_parsing=True, errors="strict"
         )
     except ValueError as error:
-        raise _RefusalError(OidcRefusal(OidcRefusalReason.MALFORMED_CALLBACK)) from error
+        raise RefusalError(OidcRefusal(OidcRefusalReason.MALFORMED_CALLBACK)) from error
     parameters = dict(pairs)
     if len(parameters) != len(pairs):
-        raise _RefusalError(OidcRefusal(OidcRefusalReason.MALFORMED_CALLBACK))
+        raise RefusalError(OidcRefusal(OidcRefusalReason.MALFORMED_CALLBACK))
     return parameters
 
 
@@ -706,7 +706,7 @@ def _identity_of(
 ) -> OidcIdentity:
     groups = _group_paths(id_token.claims)
     if id_token.subject is None or groups is None:
-        raise _RefusalError(OidcRefusal(OidcRefusalReason.INVALID_IDENTITY_CLAIM))
+        raise RefusalError(OidcRefusal(OidcRefusalReason.INVALID_IDENTITY_CLAIM))
     return OidcIdentity(
         subject=id_token.subject,
         issuer=id_token.issuer,
@@ -748,5 +748,5 @@ def _holds_scope(claims: Mapping[str, object], scope: str) -> bool:
 def _optional_string_claim(claims: Mapping[str, object], name: str) -> str | None:
     value = claims.get(name)
     if value is not None and not isinstance(value, str):
-        raise _RefusalError(OidcRefusal(OidcRefusalReason.INVALID_IDENTITY_CLAIM))
+        raise RefusalError(OidcRefusal(OidcRefusalReason.INVALID_IDENTITY_CLAIM))
     return value

@@ -96,7 +96,7 @@ sequenceDiagram
     X-->>H: Session id, cookie and no-store set on the response
     H-->>Browser: The host's answer + session cookie
 ```
-Successful-login ownership for the changing engineer, from [`oidc_login`](../src/webauth/oidc_login.py), [`oidc`](../src/webauth/oidc/), [`jwt_verification`](../src/webauth/jwt_verification.py), [`cookies`](../src/webauth/cookies/) and the [host callback](../tests/e2e/oidc/host_app.py).
+Successful-login ownership for the changing engineer, from [`oidc_login`](../src/webauth/oidc_login/), [`oidc`](../src/webauth/oidc/), [`jwt_verification`](../src/webauth/jwt_verification.py), [`cookies`](../src/webauth/cookies/) and the [host callback](../tests/e2e/oidc/host_app.py).
 
 ### The store decides every request
 
@@ -199,8 +199,8 @@ To report a vulnerability, see [SECURITY.md](../.github/SECURITY.md).
 - The library never commits: durability belongs to the host, so each host decides what a failure keeps ([host contract](host-contract.md#the-sign-in-routes)).
 - It caches no session: the store decides every request, so a session the host ended is refused on its next request ([`SessionRenewalStore`](../src/webauth/ports.py)).
 - One install order: the gates sit in a fixed order, each placed for what it must see first, and the install puts the rules derived from the host's `SignInPaths` and the bearer gate's resource ahead of the host's own; an app that already holds another handle's stack is refused untouched. No host reaches the installers or the stack classes: `WebAuth.build` and `auth.install` are the only way in, so the order is one the library owns ([`stack`](../src/webauth/middleware/_stack.py)).
-- The store is bound to one issuer: an account's `id` is the issuer's subject, so moving issuers is a migration of the host's accounts ([`oidc_login`](../src/webauth/oidc_login.py)).
-- The pending login lives in its own signed cookie, one per login, so two tabs never overwrite each other and the library keeps no server-side store ([`oidc_login`](../src/webauth/oidc_login.py)).
+- The store is bound to one issuer: an account's `id` is the issuer's subject, so moving issuers is a migration of the host's accounts ([`oidc_login`](../src/webauth/oidc_login/)).
+- The pending login lives in its own signed cookie, one per login, so two tabs never overwrite each other and the library keeps no server-side store ([`oidc_login`](../src/webauth/oidc_login/)).
 - ASGI owns HTTP framing (h11 and httptools may legally differ), so the body-size limit counts streamed bytes and never re-parses framing.
 - Outbound calls are https only, bounded and without redirects, because the issuer is trusted only over TLS ([Trust](#trust)).
 - A host without the `redis` or `postgres` extra imports every module but `webauth.postgres`, so each extra stays optional ([`AGENTS.md`](../AGENTS.md)).

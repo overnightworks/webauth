@@ -39,7 +39,7 @@ from webauth.admission import (
 from webauth.oidc import (
     OidcIdentity,
 )
-from webauth.oidc_login import _decide_admission
+from webauth.oidc_login._steps import decide_admission
 from webauth.ports import (
     AccountEventKind,
     AccountKind,
@@ -72,7 +72,7 @@ class Host:
         identity: OidcIdentity,
         admission: AdmissionConfig = ADMISSION,
     ) -> UserRecord | AdmissionRefusal:
-        decided = _decide_admission(identity, admission=admission)
+        decided = decide_admission(identity, admission=admission)
         if isinstance(decided, AdmissionRefusal):
             return decided
         with self.lock.hold():

@@ -1,17 +1,4 @@
-"""The session a host opens after its own proof, and the sign-out that ends it.
-
-For an app the operator ruled off the OpenID Connect provider, built with ``oidc=None``: the host
-checks who someone is itself, then ``open_session`` gives the account a session and ``end_session``
-takes it back. webauth runs no proof and stores no device binding. Both functions are synchronous
-and enter the ``SignInTransaction`` of the installed ``WebAuth``; call them from a worker thread or
-a plain ``def`` route, never on the event loop and never inside a transaction the host holds open
-over the same stores, and from a state-changing route, never a GET. On a handle built with OpenID
-Connect both raise ``RuntimeError``: such a host signs in through its callback and out through its
-logout.
-
-The OpenID Connect callback and logout route run the same private bodies, so the sequence of
-opening and ending a session exists once. Nothing here commits: the host's transaction does.
-"""
+"""The sequence of opening and ending a session, shared by the public functions and sign-in."""
 
 from __future__ import annotations
 
@@ -50,7 +37,7 @@ def new_session_id() -> str:
 
 
 @dataclass(frozen=True)
-class _NewSession:
+class NewSession:
     """What a sign-in names inside its entry: the account, and what the new row keeps."""
 
     account_id: str
@@ -60,7 +47,7 @@ class _NewSession:
 
 
 @dataclass(frozen=True)
-class _SignedIn:
+class SignedIn:
     """What one sign-in wrote: the new session's id and the account it belongs to."""
 
     session_id: str
@@ -85,13 +72,13 @@ def open_session(request: Request, response: Response, account_id: str) -> str:
     with OpenID Connect.
     """
     installed = _own_proof_handle(request, "open_session")
-    return _open_session(
+    return open_session_with(
         request,
         response,
         installed.config,
         installed.sign_in,
         max_sessions=installed.max_sessions,
-        name_the_session=lambda _stores: _NewSession(account_id),
+        name_the_session=lambda _stores: NewSession(account_id),
     ).session_id
 
 
@@ -107,7 +94,7 @@ def end_session(request: Request, response: Response) -> str | None:
     Connect.
     """
     installed = _own_proof_handle(request, "end_session")
-    session_id, _nothing = _end_session(
+    session_id, _nothing = end_session_with(
         request, installed.config, installed.sign_in, read_the_row=_read_nothing
     )
     clear_session_cookies(response, installed.config)
@@ -125,15 +112,15 @@ def _own_proof_handle(request: Request, function: str) -> InstalledWebAuth:
     return installed
 
 
-def _open_session(
+def open_session_with(
     request: Request,
     response: Response,
     config: WebAuthConfig,
     transaction: SignInTransaction,
     *,
     max_sessions: int | None,
-    name_the_session: Callable[[SignInStores], _NewSession],
-) -> _SignedIn:
+    name_the_session: Callable[[SignInStores], NewSession],
+) -> SignedIn:
     """The whole opening of a session, shared by ``open_session`` and the OpenID Connect callback.
 
     ``name_the_session`` runs first inside the entry and names the account and what the row keeps.
@@ -159,14 +146,14 @@ def _open_session(
             id_token=named.id_token,
             account_language=named.account_language,
         )
-        signed_in = _SignedIn(session_id=session.id, person_id=named.account_id)
+        signed_in = SignedIn(session_id=session.id, person_id=named.account_id)
     issue_session_cookies(response, signed_in.session_id, config)
     response.headers["Cache-Control"] = _NO_STORE
     set_sub(request.scope, signed_in.person_id)
     return signed_in
 
 
-def _end_session[ReadT](
+def end_session_with[ReadT](
     request: Request,
     config: WebAuthConfig,
     transaction: SignInTransaction,
