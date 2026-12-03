@@ -6,7 +6,7 @@ import logging
 import threading
 import time
 import traceback
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from typing import Any
@@ -20,6 +20,8 @@ from tests.support.jwt_issuer import (
 from tests.support.log_records import fields_of
 from tests.support.oidc_arrangement import (
     REALM_ISSUER,
+    a_relying_party,
+    an_access_token,
     key_set_document,
     public_jwk,
     rs256,
@@ -27,9 +29,13 @@ from tests.support.oidc_arrangement import (
     served_key_set,
     weak_public_jwk,
 )
+from tests.support.service_caller_arrangement import a_check, a_person_token, a_workload_token
 from webauth.https_client import KeySetFetchError, fetch_key_set_over_https
 from webauth.jwt_verification import RejectionReason
 from webauth.jwt_verification._verifier import Rejected
+from webauth.oidc import OidcRefusal
+from webauth.policies import AuthorizedParties
+from webauth.service_callers import CallerRefusal
 
 # Canary whose recognisable text is the point
 _URL_SECRET = "s3cr3t-in-the-url"  # noqa: S105
@@ -310,6 +316,51 @@ def test_a_caller_does_not_wait_once_the_last_refresh_failed(issuer: IssuerScena
             refreshing.result(timeout=10)
 
     assert refused_at_once == Rejected(RejectionReason.KEY_SET_UNAVAILABLE)
+
+
+def _relying_party_admits(issuer: IssuerScenario) -> Callable[[], bool]:
+    relying_party = a_relying_party(
+        fetch_key_set=issuer.endpoint,
+        wall_clock=issuer.wall_clock,
+        monotonic_clock=issuer.monotonic_clock,
+    )
+    parties = AuthorizedParties(frozenset({"hal"}))
+    return lambda: (
+        not isinstance(
+            relying_party.verify_access_token(an_access_token(), authorized_parties=parties),
+            OidcRefusal,
+        )
+    )
+
+
+def _service_caller_check_admits(issuer: IssuerScenario) -> Callable[[], bool]:
+    check = a_check(fetch_key_set=issuer.endpoint, monotonic_clock=issuer.monotonic_clock)
+    return lambda: (
+        not isinstance(check.person_caller(a_workload_token(), a_person_token()), CallerRefusal)
+    )
+
+
+@pytest.mark.parametrize(
+    "admits_for",
+    [_relying_party_admits, _service_caller_check_admits],
+    ids=["relying-party", "service-caller-check"],
+)
+def test_the_production_callers_wait_for_the_running_refresh(
+    issuer: IssuerScenario, admits_for: Callable[[IssuerScenario], Callable[[], bool]]
+) -> None:
+    """CALLER-34: a relying party and a service caller check wait for the running refresh."""
+    admits = admits_for(issuer)
+    with _held_fetch(issuer) as (fetch_started, release_fetch):
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            refreshing = pool.submit(admits)
+            assert fetch_started.wait(timeout=10)
+            waiting = pool.submit(admits)
+            done, _ = wait([waiting], timeout=_WHILE_WAITING_SECONDS)
+            assert not done
+            release_fetch.set()
+            outcomes = [refreshing.result(timeout=10), waiting.result(timeout=10)]
+
+    assert outcomes == [True, True]
 
 
 def test_a_wait_ends_with_a_refusal_once_the_bound_passed(
