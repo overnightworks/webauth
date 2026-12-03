@@ -1,8 +1,0 @@
-claim_id = "8aff00daf3ed4950bf4f04305ef5f270"
-agent = "Claude dc9d89e5-c732-492b-86ef-00b88d5f79c1"
-role = "builder"
-base = "f7c18ccd8e98e718084ff5786fa8cdc15c9465a1"
-branch = "claude/issue-1021-discovery-document-one-owner"
-scope = ["packages/testing/src/webauth_testing/_issuer.py", "tests/support/oidc_arrangement.py", "tests/support/oidc_login_host.py", "tests/support/provider_metadata.py"]
-opened_commit = "5683c8d639670acc92af1bc750b97b978203d19a"
-whole_reason = "The builder and the two modules that read the realm path through it change together; splitting would leave the path constant with a caller."
