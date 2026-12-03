@@ -6,7 +6,7 @@ authors = [{ name = "Flex0r (Felix Hummert)", email = "felix.hummert@gmail.com" 
 license = "MIT"
 requires-python = ">=3.14"
 dependencies = [
-    "overnightworks-webauth==0.51.0",
+    "overnightworks-webauth==0.52.0",
     "cryptography",
     "pyjwt[crypto]",
     "pydantic>=2.12,<3",
