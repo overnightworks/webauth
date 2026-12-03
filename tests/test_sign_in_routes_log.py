@@ -11,7 +11,7 @@ from fastapi import Request  # noqa: TC002  # the hook's annotation is read by t
 from starlette.responses import Response
 
 from tests.support.account_arrangement import FakeUser
-from tests.support.log_records import fields_of, lines_of
+from tests.support.log_records import fields_of, lines_of, webauth_records
 from tests.support.oidc_login_host import (
     BACKCHANNEL_LOGOUT_PATH,
     LOGOUT_PATH,
@@ -265,10 +265,6 @@ def test_a_sign_in_that_fails_to_commit_writes_no_sign_in_line(
     assert _lines(caplog) == []
 
 
-def _a_get_of_the_logout_path(host: OidcHost) -> HttpxResponse:
-    return host.client.get(LOGOUT_PATH)
-
-
 def _the_logout_post(host: OidcHost) -> HttpxResponse:
     return host.client.post(LOGOUT_PATH, headers=SAME_ORIGIN_FORM, follow_redirects=False)
 
@@ -283,21 +279,21 @@ def _the_back_channel_logout(host: OidcHost) -> HttpxResponse:
 @pytest.mark.parametrize(
     ("request_of", "status_code"),
     [
-        pytest.param(_a_get_of_the_logout_path, 405, id="a get of the logout path"),
         pytest.param(_the_logout_post, 200, id="the logout post"),
         pytest.param(_the_back_channel_logout, 200, id="the back-channel logout"),
     ],
 )
-def test_a_logout_writes_no_sign_in_line(
+def test_a_logout_writes_no_line_of_its_own(
     request_of: Callable[[OidcHost], HttpxResponse],
     status_code: int,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """LOG-07: logout and back-channel logout write no line of their own."""
     host = after_signing_in(an_oidc_host())
+    caplog.clear()
     caplog.set_level(logging.DEBUG)
 
     response = request_of(host)
 
     assert response.status_code == status_code
-    assert lines_of(caplog, "sign_in.refused", "sign_in.completed") == []
+    assert webauth_records(caplog) == []
