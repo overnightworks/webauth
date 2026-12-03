@@ -5,27 +5,21 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from webauth_testing import ABSENT
+from webauth_testing import ABSENT, FakeIssuer
 
 OPENID_CONNECT_PATH = "/protocol/openid-connect"
 METADATA_LIMIT_BYTES = 64 * 1024
 
 
 def a_provider_metadata(realm_issuer: str, /, **changes: Any) -> bytes:
-    """The discovery document of the realm at `realm_issuer` as Keycloak serves it: the members
-    the relying party reads, `code_challenge_methods_supported` and
-    `authorization_response_iss_parameter_supported`; `changes` replace or,
-    with `ABSENT`, remove members."""
-    members = {
-        "issuer": realm_issuer,
-        "authorization_endpoint": f"{realm_issuer}{OPENID_CONNECT_PATH}/auth",
-        "token_endpoint": f"{realm_issuer}{OPENID_CONNECT_PATH}/token",
-        "jwks_uri": f"{realm_issuer}{OPENID_CONNECT_PATH}/certs",
-        "end_session_endpoint": f"{realm_issuer}{OPENID_CONNECT_PATH}/logout",
-        "code_challenge_methods_supported": ["plain", "S256"],
-        "authorization_response_iss_parameter_supported": True,
-        **changes,
-    }
+    """The discovery document of the realm at `realm_issuer` as `FakeIssuer` serves it;
+    `changes` replace or, with `ABSENT`, remove members."""
+    document = json.loads(
+        FakeIssuer(issuer=realm_issuer, client_id="unused").fetch_provider_metadata(
+            f"{realm_issuer}/.well-known/openid-configuration"
+        )
+    )
+    members = {**document, **changes}
     return json.dumps(
         {name: value for name, value in members.items() if value is not ABSENT}
     ).encode()
