@@ -174,7 +174,7 @@ def _require_early_values(
     if settings.max_sessions is not None:
         require_rule_kept(
             "settings.max_sessions",
-            positive_whole_number_rule(settings.max_sessions, unit="sessions"),
+            positive_whole_number_rule(settings.max_sessions, unit="sessions or None"),
         )
     if not isinstance(front, TrustedProxies | ServedBehind):
         raise WebAuthSettingError("front", "must be TrustedProxies or ServedBehind.SHARED_FRONT")
