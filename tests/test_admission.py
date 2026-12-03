@@ -87,7 +87,7 @@ MALFORMED_GROUP_PATHS = [
 
 
 def test_a_group_path_reads_back_as_the_text_it_was_built_from() -> None:
-    """APP-38: `str()` of a group path is the text it was built from."""
+    """APP-43: `str()` of a group path is the text it was built from."""
 
     assert str(GroupPath("/apps/lab")) == "/apps/lab"
 
@@ -161,7 +161,7 @@ def test_a_group_path_lies_below_another_only_strictly_and_by_segment(
 def test_a_group_path_is_held_by_itself_or_a_path_below_among_the_groups(
     groups: list[str], is_held: bool
 ) -> None:
-    """APP-43: `is_held_in` is true only when the path or a path below it is among the groups."""
+    """APP-38: `is_held_in` is true only when the path or a path below it is among the groups."""
     assert GroupPath("/apps/notes").is_held_in(groups) is is_held
 
 
