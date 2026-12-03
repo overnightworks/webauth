@@ -1,8 +1,0 @@
-claim_id = "22b2ab226ea34492bfb88da35b9bc758"
-agent = "Claude dc9d89e5-c732-492b-86ef-00b88d5f79c1"
-role = "builder"
-base = "5f3b9a324532c49d14cdd7e15da0eb3d0847c76f"
-branch = "claude/issue-1025-the-middleware-modules-that-list-no-publ"
-scope = ["docs/ARCHITECTURE.md", "docs/host-contract.md", "src/webauth/_outage.py", "src/webauth/middleware", "src/webauth/proxies", "src/webauth/proxies.py", "src/webauth/sign_in_routes.py", "src/webauth/web_auth.py", "tests/middleware", "tests/support/client_address_arrangement.py", "tests/support/unix_socket_peer_arrangement.py", "tests/test_proxies.py", "tests/test_rate_limit_redis.py"]
-opened_commit = "5ce02089acbe6f9a91e6b0d5777a6d2f81808473"
-whole_reason = "Six middleware renames, the proxies package and their consumers share import blocks in _stack.py and web_auth.py; split lanes would edit those blocks twice."
