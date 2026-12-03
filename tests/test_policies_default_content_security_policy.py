@@ -102,7 +102,7 @@ class TestDefaultContentSecurityPolicy:
     def test_refuses_a_script_hash_outside_the_grammar_naming_its_entry(
         self, script_hash: str
     ) -> None:
-        """COMPOSE-30, COMPOSE-34"""
+        """COMPOSE-30, COMPOSE-31"""
         error = assert_refused_naming(
             "script_hashes",
             lambda: default_content_security_policy(["sha256-abc", script_hash]),
@@ -194,7 +194,7 @@ class TestDefaultContentSecurityPolicy:
         directive: CspDirective,
         source: str,
     ) -> None:
-        """COMPOSE-30, COMPOSE-35"""
+        """COMPOSE-30, COMPOSE-31"""
         error = assert_refused_naming(
             "added_sources",
             lambda: default_content_security_policy(added_sources={directive: [source]}),
@@ -385,7 +385,7 @@ class TestDefaultContentSecurityPolicy:
         kwargs: dict[str, object],
         owner: str,
     ) -> None:
-        """COMPOSE-30, COMPOSE-34, COMPOSE-35"""
+        """COMPOSE-30, COMPOSE-31"""
         error = assert_refused_naming(
             next(iter(kwargs)),
             lambda: default_content_security_policy(**kwargs),  # type: ignore[arg-type]

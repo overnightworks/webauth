@@ -118,19 +118,17 @@ The operator ruled the form of the call (build, then install), COMPOSE-05, COMPO
 - COMPOSE-20: `oidc` is a required keyword with no default, so a build that forgets it raises `TypeError`. A build with `oidc=None` constructs no relying party: `auth.relying_party` and `auth.admission` raise `RuntimeError` naming `oidc`.
 - COMPOSE-21: The install of such a handle registers no route and derives no rule: the routes are the host's own, and the session gate's public rules, the rate-limit rules and exemptions, the body-size rules, the CSRF exemptions and the cache-control rules are exactly the host's, so a path that is a sign-in path elsewhere is gated like any other. The stack and the readers behave as with OpenID Connect: security headers, path refusal, body size, rate limit, store outage, CSRF origin rule and session gate, and `current_user`, `admin_user` and `authenticate_websocket` over the installed handle. `admin_user` passes the stored role `admin`, which only the host writes.
 - COMPOSE-22: The install of such a handle refuses a `bearer` before the app changes, with a `WebAuthSettingError` naming `bearer`: a bearer gate verifies with the relying party.
-- COMPOSE-23: `WebAuthSettingError` is `webauth.config.WebAuthSettingError`, a `ValueError`; `build`, `install`, `web_auth_front`, `install_people_routes` and the calls COMPOSE-26, COMPOSE-27 and COMPOSE-30 to COMPOSE-32 list raise it for a value they refuse.
+- COMPOSE-23: `WebAuthSettingError` is `webauth.config.WebAuthSettingError`, a `ValueError`; `build`, `install`, `web_auth_front`, `install_people_routes` and the calls COMPOSE-26, COMPOSE-27 and COMPOSE-30 to COMPOSE-33 list raise it for a value they refuse.
 - COMPOSE-24: A `WebAuthSettingError` carries read-only `str` attributes `field` and `rule`, and `str(error)` is `f"{field} {rule}"`. `rule` is the rule broken, worded as a predicate after the field; neither holds the value.
 - COMPOSE-25: `field` is the path, from the host's call, of the value refused: the parameter that supplied it, dotted into a value that call checks. For a rule over two values it names the dependent one and `rule` the other.
 - COMPOSE-26: `OidcClientConfig` and, for its own arguments, `discover_oidc_client_config` name `issuer`, `authorization_endpoint`, `token_endpoint`, `jwks_url`, `end_session_endpoint`, `redirect_uri`, `post_logout_redirect_uri`, `client_id`, `client_secret`, `scopes`, `leeway_seconds` or `authorization_response_iss_parameter_supported`.
 - COMPOSE-27: `WebAuthConfig` names `session_secret`, `cookie_samesite`, `cookie_secure` or `allowed_hosts_exact`; `SessionLifetime` names `idle_seconds` or `absolute_max_age_seconds`; `TrustedProxies` names `unix_socket_peer`, and `TrustedProxies.parse` names `raw` (PROXY-11). A `session_secret` that is no `SecretStr` is refused naming `session_secret`, as one too short is.
 - COMPOSE-28: `build` names the values of COMPOSE-12; `install` names `bearer` or `bearer.machine_paths`; `web_auth_front` names `trusted_proxies`; `install_people_routes` names `oidc`, `oidc.groups.login_group` or `bearer.machine_paths`.
-- COMPOSE-29: A `field` value that COMPOSE-26 to COMPOSE-28 and COMPOSE-30 to COMPOSE-32 list is public; renaming one is breaking.
+- COMPOSE-29: A `field` value that COMPOSE-26 to COMPOSE-28 and COMPOSE-30 to COMPOSE-33 list is public; renaming one is breaking.
 - COMPOSE-30: `PathRules` names `exact`, `AuthorizedParties` `client_ids`, `BodySizeRule` and `PublicRule` `methods`, `BodySizePolicy` `start_send_seconds`, `CacheControlRule` and `ContentSecurityPolicyRule` `value`, and `SecurityHeadersPolicy` `content_security_policy` or `permissions_policy`. `RateLimitBudget` names `name`, `max_requests` or `window_seconds`, `RateLimitPolicy` `default` or `rules`, and `default_content_security_policy` `script_hashes` or `added_sources`.
-- COMPOSE-31: `SignInPaths` names `start`, `callback`, `logout` or `backchannel_logout`, `AppLanguages` `offered` or `default`, and `LogoutPageText` `language`.
+- COMPOSE-31: `SignInPaths` names `start`, `callback`, `logout` or `backchannel_logout`, `AppLanguages` `offered` or `default`, and `LogoutPageText` `language`. A refused entry of `offered` or `script_hashes` is named in `rule` by its position from 1, one of `added_sources` by its `CspDirective`.
 - COMPOSE-32: `MachinePaths` and `PersonPaths` name `paths`, `MarkedRoute` `method` or `template`, and `ProtectedResource` `url` or `scope`. `BearerGate` with no kind of credential stays a plain `ValueError`: no one field is at fault.
-- COMPOSE-33: Of two values a rule ties together, `SignInPaths` names the later of two equal paths, and `RateLimitPolicy` names `default` when it repeats the `sign_in` budget's name, else `rules`.
-- COMPOSE-34: `AppLanguages` names `default` when it is not one of `offered`. A refused entry of `offered` or `script_hashes` is named in `rule` by its position, counted from 1.
-- COMPOSE-35: A refused entry of `added_sources` is named in `rule` by its `CspDirective`. No `rule` holds the value, a budget's name included.
+- COMPOSE-33: Of two values a rule ties together, `SignInPaths` names the later of two equal paths, `AppLanguages` `default` when it is not one of `offered`, and `RateLimitPolicy` `default` when it repeats the `sign_in` budget's name, else `rules`.
 - **Host duty:** a host without OpenID Connect names its own public paths and its `LoginRedirect` in `gate`, and gives its proof routes their own `RateLimitRule`; the reserved `sign-in` budget stays unused.
 
 ## What every app gets
@@ -727,14 +725,14 @@ from `webauth.dependencies` answers the account's tag for the request, from the 
 
 A host that serves its build through `webauth.page_shell` leaves the `<html lang>` write to it (SHELL-03); a host's own write is page-shell behaviour, and its copy does not grow (see "The page shell").
 
-- LANGUAGE-01: `AppLanguages` raises a `WebAuthSettingError` naming `offered` or `default` when built if an
-  offered tag or the default is not a language tag in shape, the shape `SIGNIN-14` gives.
+- LANGUAGE-01: `AppLanguages` raises `ValueError` when built if an offered tag or the default is not a
+  language tag in shape, the shape `SIGNIN-14` gives.
 
-- LANGUAGE-02: `AppLanguages` raises a `WebAuthSettingError` naming `default` when built if `default` is
-  not one of `offered` exactly as spelled, which includes an empty `offered`.
+- LANGUAGE-02: `AppLanguages` raises `ValueError` when built if `default` is not one of `offered` exactly
+  as spelled, which includes an empty `offered`.
 
-- LANGUAGE-03: `AppLanguages` raises a `WebAuthSettingError` naming `offered` when built if two offered tags
-  are equal ignoring case, the same tag included.
+- LANGUAGE-03: `AppLanguages` raises `ValueError` when built if two offered tags are equal ignoring case,
+  the same tag included.
 
 - LANGUAGE-04: The answer is the first of these that finds an offered tag: the account's tag, then each
   language range of the header by descending weight, then `default`.
@@ -830,10 +828,10 @@ A host that serves an MCP-style resource names it in `ProtectedResource(url, sco
 it as `BearerGate(resource=...)`.
 
 - RESOURCE-01: A gate needs one kind of path, and the resource counts as one.
-- RESOURCE-02: `url` is the resource's identifier: an endpoint URL with a plain host, an optional port and a path of one or more segments, none being `.` or `..`, with no trailing slash.
-- RESOURCE-88: A segment holds RFC 3986 unreserved characters (letters, digits, `-`, `.`, `_`, `~`) only, and the path is the entry point.
-- RESOURCE-89: Any other `url` is refused with a `WebAuthSettingError` naming `url`.
-- RESOURCE-03: `scope` is one scope token, else a `WebAuthSettingError` naming `scope`.
+- RESOURCE-02: `url` is the resource's identifier, an endpoint URL with a plain host, an optional port and a path of
+  one or more segments of RFC 3986 unreserved characters (letters, digits, `-`, `.`, `_`, `~`), none
+  being `.` or `..`, with no trailing slash; its path is the entry point. Any other `url` is a `ValueError`.
+- RESOURCE-03: `scope` is one scope token, else `ValueError`.
 - RESOURCE-04: `authorized_parties` is an `AuthorizedParties`, else `TypeError`.
 - RESOURCE-05: `required_group` and `agent_group` are a `GroupPath`, else `TypeError`.
 - `scope` is the scope the challenge asks for and a token must hold. `authorized_parties` are the clients whose token
@@ -937,10 +935,10 @@ At the entry point, on every method and the exact path only:
 
 - RESOURCE-39: `marked_routes` is a `frozenset` of `MarkedRoute(method, template)`, else `TypeError`.
 - RESOURCE-40: It is empty by default, so a resource has only its entry point.
-- RESOURCE-41: `method` is one upper-case HTTP method token, else a `WebAuthSettingError` naming `method`.
+- RESOURCE-41: `method` is one upper-case HTTP method token, else `ValueError`.
 - RESOURCE-42: `template` is one or more `/`-separated segments, each a literal of unreserved characters
   or one `{name}` filling the whole segment.
-- RESOURCE-43: Any other `template` is refused with a `WebAuthSettingError` naming `template`: a converter, a partial parameter, an empty segment, a
+- RESOURCE-43: Any other `template` is a `ValueError`: a converter, a partial parameter, an empty segment, a
   trailing slash, a missing leading `/`, a literal `.` or `..` segment or a literal of other characters.
 - RESOURCE-44: The match is exact, on the route path: the method equals, the segment count equals, each literal equals, each parameter is one non-empty segment other than `.` and `..`.
 - RESOURCE-45: A trailing slash, `HEAD` on a marked `GET`, a longer path below a template and a decoded `/` in a parameter do not match.
@@ -1160,7 +1158,7 @@ So the host lists the paths once. `login_redirect` is browser-absolute, so it is
 - SIGNIN-11: with the page's text from the host's `logout_page_text`, read per request:
 - SIGNIN-12: a `LogoutPageText` whose `button_label` is the title and the button,
 - SIGNIN-13: and whose `language` is the page's `<html lang>`;
-- SIGNIN-14: `language` is a BCP 47 tag, validated in shape when the record is built; a break raises a `WebAuthSettingError` naming `language`.
+- SIGNIN-14: `language` is a BCP 47 tag, validated in shape when the record is built.
 - **Host duty:** a single-page app logs out by a top-level form POST to that route.
 - **Host duty:** the host never lists the logout path in `CsrfPolicy.exempt`.
 
