@@ -11,7 +11,7 @@ from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 
 from tests.support.client_address_arrangement import add_the_client_address_writer
-from tests.support.log_records import fields_of
+from tests.support.log_records import WEBAUTH_LOGGER, fields_of
 from tests.support.unix_socket_peer_arrangement import (
     UNIX_SOCKET_PATH,
     a_connection_scope,
@@ -301,7 +301,7 @@ def test_a_chain_that_names_nobody_is_logged(
     """LOG-04: keying on the peer pools unrelated visitors into one budget, so a chain
     the proxy should have written correctly is a fault to see, not a default."""
     trusted = TrustedProxies.parse(_PROXY_NETWORK)
-    with caplog.at_level(logging.WARNING, logger="webauth.proxies"):
+    with caplog.at_level(logging.WARNING, logger=WEBAUTH_LOGGER):
         assert client_behind_trusted_peer(_TRUSTED_PEER, forwarded_for, trusted) == _TRUSTED_PEER
     [record] = caplog.records
     assert (record.levelno, record.getMessage()) == (logging.WARNING, "forwarded_for.ignored")
@@ -313,7 +313,7 @@ def test_the_warning_for_a_nearest_entry_that_is_not_an_address_quotes_none_of_i
 ) -> None:
     """Header contents are never logged, however recognisable."""
     trusted = TrustedProxies.parse(_PROXY_NETWORK)
-    with caplog.at_level(logging.WARNING, logger="webauth.proxies"):
+    with caplog.at_level(logging.WARNING, logger=WEBAUTH_LOGGER):
         client_behind_trusted_peer(_TRUSTED_PEER, ["not-an-ip-SENTINEL"], trusted)
     assert caplog.records
     for record in caplog.records:

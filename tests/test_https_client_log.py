@@ -14,7 +14,7 @@ from collections.abc import Callable
 
 import pytest
 
-from tests.support.log_records import fields_of
+from tests.support.log_records import fields_of, lines_of
 from tests.support.loopback_arrangement import (
     LoopbackHttpsServer,
 )
@@ -38,7 +38,9 @@ pytestmark = pytest.mark.usefixtures("every_log_record")
 
 
 def _ended_lines(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
-    return [record for record in caplog.records if record.name == "webauth.https_client._client"]
+    return lines_of(
+        caplog, "key_set_fetch.ended", "provider_metadata_fetch.ended", "token_request.ended"
+    )
 
 
 def _fields_besides_the_duration(line: logging.LogRecord) -> dict[str, object]:

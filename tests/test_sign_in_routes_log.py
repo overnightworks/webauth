@@ -11,7 +11,7 @@ from fastapi import Request  # noqa: TC002  # the hook's annotation is read by t
 from starlette.responses import Response
 
 from tests.support.account_arrangement import FakeUser
-from tests.support.log_records import fields_of
+from tests.support.log_records import fields_of, lines_of
 from tests.support.oidc_login_host import (
     SUBJECT,
     OidcHost,
@@ -28,7 +28,6 @@ if TYPE_CHECKING:
 
     from webauth.sign_in_routes import SignInRefusal
 
-_LOGGER_NAME = "webauth.sign_in_routes"
 _OTHER_IDP_ERROR = IdpErrorCode.OTHER.value
 
 
@@ -38,8 +37,7 @@ type _Line = tuple[str, int, dict[str, object]]
 def _lines(caplog: pytest.LogCaptureFixture) -> list[_Line]:
     return [
         (record.getMessage(), record.levelno, fields_of(record))
-        for record in caplog.records
-        if record.name == _LOGGER_NAME
+        for record in lines_of(caplog, "sign_in.refused", "sign_in.completed")
     ]
 
 
@@ -139,7 +137,7 @@ def test_each_refusal_writes_one_sign_in_refused_line_at_info(
     fields: dict[str, object],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """SIGNIN-72, LOG-07: the event and its fields, at INFO, for every kind of refusal."""
+    """SIGNIN-72, LOG-07, LOG-09: the event and its fields, at INFO, for every kind of refusal."""
     refused_host = host()
     query = returned_query(refused_host, refused_host.sign_in_at_issuer())
     caplog.set_level(logging.DEBUG)
@@ -166,7 +164,7 @@ def test_a_missing_pending_login_writes_one_sign_in_refused_line(
 def test_a_refused_line_holds_no_value_a_visitor_or_the_person_supplied(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """REFUSE-27: the identity, the username, the tokens and the return path stay out."""
+    """REFUSE-27, LOG-10: the identity, the username, the tokens and the return path stay out."""
     visitor_chosen_code = "visitor_chosen_code"
     return_path = "/albums/secret-return-path"
     host = an_oidc_host(groups_claim=())
@@ -190,6 +188,7 @@ def test_a_refused_line_holds_no_value_a_visitor_or_the_person_supplied(
 def test_the_refused_line_is_written_before_the_hook_runs(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
+    """LOG-11: the refused line is on record when the host's hook is called."""
     host = an_oidc_host(groups_claim=())
     written_before_the_hook: list[list[str]] = []
 
@@ -208,7 +207,7 @@ def test_the_refused_line_is_written_before_the_hook_runs(
 def test_a_hook_that_raises_leaves_one_refused_line_and_the_500(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """SIGNIN-31: the line stands once, the answer is the plain 500."""
+    """SIGNIN-31, LOG-11: the line stands once, the answer is the plain 500."""
     host = an_oidc_host(groups_claim=())
 
     def raising_hook(_request: Request, _refusal: SignInRefusal) -> Response:
@@ -234,7 +233,7 @@ def test_a_completed_sign_in_writes_one_line_at_info_with_the_sub_alone(
     users: tuple[FakeUser, ...],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """SIGNIN-72, LOG-07: the completed line carries the `sub` and nothing else."""
+    """SIGNIN-72, LOG-07, LOG-10: the completed line carries the `sub` and nothing else."""
     host = an_oidc_host(*users)
     query = host.sign_in_at_issuer(return_to="/albums/secret-return-path")
     caplog.set_level(logging.DEBUG)
@@ -248,7 +247,7 @@ def test_a_completed_sign_in_writes_one_line_at_info_with_the_sub_alone(
 def test_a_sign_in_that_fails_to_commit_writes_no_sign_in_line(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A failure that becomes the plain 500 is neither a refusal nor a completed sign-in."""
+    """LOG-11: a failure that becomes the plain 500 is neither a refusal nor a completed sign-in."""
     host = an_oidc_host(transaction_kind=TransactionKind.ROLLING_BACK)
     host.sessions.commit_failure = StoreDown()
     query = host.sign_in_at_issuer()

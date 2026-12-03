@@ -22,7 +22,7 @@ from tests.support.jwt_issuer import (
     passed_over_keys,
     token_without_kid,
 )
-from tests.support.log_records import fields_of
+from tests.support.log_records import WEBAUTH_LOGGER, fields_of, lines_of
 from tests.support.oidc_arrangement import (
     key_set_document,
     public_jwk,
@@ -259,10 +259,8 @@ def _defective_key_sets() -> list[Any]:
 def _logged_refresh_failures(caplog: pytest.LogCaptureFixture) -> list[object]:
     return [
         fields_of(record)["reason"]
-        for record in caplog.records
-        if record.name == "webauth.jwt_verification._verifier"
-        and record.levelno == logging.WARNING
-        and record.getMessage() == "key_set_refresh.failed"
+        for record in lines_of(caplog, "key_set_refresh.failed")
+        if record.levelno == logging.WARNING
     ]
 
 
@@ -275,7 +273,7 @@ def test_a_defective_key_set_is_refused_as_a_whole(
 ) -> None:
     issuer.serve(response)
 
-    with caplog.at_level(logging.WARNING, logger="webauth.jwt_verification._verifier"):
+    with caplog.at_level(logging.WARNING, logger=WEBAUTH_LOGGER):
         refused = issuer.verifier.verify(issuer.token())
 
     assert refused == Rejected(RejectionReason.KEY_SET_UNAVAILABLE)
@@ -436,7 +434,7 @@ def test_a_failed_refresh_keeps_the_last_valid_key_set_until_its_ttl(
     issuer.serve(response)
     issuer.after_cooldown()
 
-    with caplog.at_level(logging.WARNING, logger="webauth.jwt_verification._verifier"):
+    with caplog.at_level(logging.WARNING, logger=WEBAUTH_LOGGER):
         refreshing = issuer.verifier.verify(issuer.token(header={"kid": "rotated-key"}))
     assert _logged_refresh_failures(caplog) == ([] if failure is None else [failure])
     cooling_down = issuer.verifier.verify(issuer.token(header={"kid": "rotated-key"}))

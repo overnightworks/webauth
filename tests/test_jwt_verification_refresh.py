@@ -17,7 +17,7 @@ from tests.support.jwt_issuer import (
     KEY_SET_TTL_SECONDS,
     IssuerScenario,
 )
-from tests.support.log_records import fields_of
+from tests.support.log_records import WEBAUTH_LOGGER, fields_of
 from tests.support.oidc_arrangement import (
     REALM_ISSUER,
     a_relying_party,
@@ -72,7 +72,7 @@ def test_a_failed_refresh_is_logged_by_its_cause_code_alone(
     verifier = issuer.verifier_with(jwks_url=_SECRET_BEARING_JWKS_URL)
     issuer.serve(response)
 
-    with caplog.at_level(logging.WARNING, logger="webauth.jwt_verification._verifier"):
+    with caplog.at_level(logging.WARNING, logger=WEBAUTH_LOGGER):
         verifier.verify(issuer.token())
 
     [warning] = caplog.records

@@ -30,7 +30,7 @@ from tests.support.gate_arrangement import (
     a_bearer_gate,
     assert_answers_no_store,
 )
-from tests.support.log_records import fields_of
+from tests.support.log_records import fields_of, lines_of
 from tests.support.oidc_login_host import (
     ADMISSION,
     LEGACY_ADMIN,
@@ -482,7 +482,7 @@ def test_people_06_a_value_that_slips_past_the_held_export_answers_the_plain_500
     assert response.status_code == 500
     assert response.headers["content-type"] != "application/zip"
     assert_answers_no_store(response)
-    (line,) = [record for record in caplog.records if record.name == "webauth.people"]
+    (line,) = lines_of(caplog, "people_export.ended")
     assert fields_of(line)["outcome"] == "failed"
 
 
@@ -534,9 +534,8 @@ def test_people_13_the_export_writes_one_line_that_names_neither_subject_nor_cal
 
     host.exporting(PERSON.id)
 
-    lines = [record for record in caplog.records if record.name == "webauth.people"]
-    assert [line.getMessage() for line in lines] == ["people_export.ended"]
-    written = fields_of(lines[0])
+    (line,) = lines_of(caplog, "people_export.ended")
+    written = fields_of(line)
     assert {name: written[name] for name in fields} == fields
     assert not [
         value

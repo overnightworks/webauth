@@ -42,7 +42,7 @@ from tests.support.gate_arrangement import (
     assert_no_store_and_no_cookie,
     bearing,
 )
-from tests.support.log_records import fields_of
+from tests.support.log_records import fields_of, lines_of, webauth_records
 from tests.support.oidc_arrangement import (
     OPERATOR_SUBJECT,
     an_access_token,
@@ -59,7 +59,6 @@ from webauth.middleware import BearerGate, MachinePaths, PersonPaths, ProtectedR
 from webauth.policies import PathRules, PathShape, PublicRule
 
 HEALTH_PATH = "/health"
-GATE_LOGGER = "webauth.middleware._bearer_gate"
 
 
 @dataclass(frozen=True)
@@ -285,7 +284,7 @@ def test_every_refusal_is_logged_once_with_its_case_or_reason(
 
 
 def gate_records(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
-    return [record for record in caplog.records if record.name == GATE_LOGGER]
+    return lines_of(caplog, "bearer.refused")
 
 
 SCHEMES = {"bearer", "basic"}
@@ -328,9 +327,7 @@ def assert_nothing_leaks(
         f"{name}: {value}" for response in responses for name, value in response.headers.items()
     ]
     library_log = "\n".join(
-        f"{caplog.handler.format(record)} {fields_of(record)}"
-        for record in caplog.records
-        if record.name.split(".")[0] == "webauth"
+        f"{caplog.handler.format(record)} {fields_of(record)}" for record in webauth_records(caplog)
     )
     haystacks = (library_log, *(response.text for response in responses), *headers)
     assert [secret for secret in secrets for haystack in haystacks if secret in haystack] == []

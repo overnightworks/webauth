@@ -20,6 +20,7 @@ from tests.support.full_stack_arrangement import (
     a_fresh_app,
     install_full_stack,
 )
+from tests.support.log_records import WEBAUTH_LOGGER
 from tests.support.request_line_arrangement import (
     FORWARDED_CLIENT,
     TRUSTED_PEER,
@@ -78,7 +79,7 @@ def test_the_accessor_only_reads_what_the_writer_recorded(
     client = a_client_behind_the_proxy(app)
 
     with (
-        caplog.at_level(logging.WARNING, logger="webauth.proxies"),
+        caplog.at_level(logging.WARNING, logger=WEBAUTH_LOGGER),
         client,
         pytest.raises(RuntimeError, match="web_auth_front"),
     ):
