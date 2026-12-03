@@ -43,7 +43,7 @@ host configures them; `WebAuthConfig` carries none.
   and a scope whose `server` is `None` (the form hypercorn and daphne give a unix socket) is never
   trusted as a unix peer and reads `unknown`. A trusted unix-socket peer that sends no usable
   `X-Forwarded-For` reads `unknown`. The flag is keyword-only, `TrustedProxies.parse` has no token
-  for it, and a value that is not a `bool` raises `ValueError` naming it.
+  for it, and a value that is not a `bool` raises a `WebAuthSettingError` naming `unix_socket_peer` (COMPOSE-27).
 - **Host duty:** every process that can open the socket may name any client. Under uvicorn's `--uds`
   the socket itself is world-writable (mode `0o666`), so the boundary is its directory, which only
   the app's user and the proxy can enter, or a pre-bound `0600` socket handed to uvicorn with
@@ -118,12 +118,12 @@ The operator ruled the form of the call (build, then install), COMPOSE-05, COMPO
 - COMPOSE-20: `oidc` is a required keyword with no default, so a build that forgets it raises `TypeError`. A build with `oidc=None` constructs no relying party: `auth.relying_party` and `auth.admission` raise `RuntimeError` naming `oidc`.
 - COMPOSE-21: The install of such a handle registers no route and derives no rule: the routes are the host's own, and the session gate's public rules, the rate-limit rules and exemptions, the body-size rules, the CSRF exemptions and the cache-control rules are exactly the host's, so a path that is a sign-in path elsewhere is gated like any other. The stack and the readers behave as with OpenID Connect: security headers, path refusal, body size, rate limit, store outage, CSRF origin rule and session gate, and `current_user`, `admin_user` and `authenticate_websocket` over the installed handle. `admin_user` passes the stored role `admin`, which only the host writes.
 - COMPOSE-22: The install of such a handle refuses a `bearer` before the app changes, with a `WebAuthSettingError` naming `bearer`: a bearer gate verifies with the relying party.
-- COMPOSE-23: `WebAuthSettingError` is `webauth.config.WebAuthSettingError`, a `ValueError`; `build`, `install`, `web_auth_front`, `install_people_routes` and the constructors COMPOSE-24 lists raise it for a value they refuse.
+- COMPOSE-23: `WebAuthSettingError` is `webauth.config.WebAuthSettingError`, a `ValueError`; `build`, `install`, `web_auth_front`, `install_people_routes` and the calls COMPOSE-26 and COMPOSE-27 list raise it for a value they refuse.
 - COMPOSE-24: A `WebAuthSettingError` carries read-only `str` attributes `field` and `rule`, and `str(error)` is `f"{field} {rule}"`. `rule` is the rule broken, worded as a predicate after the field; neither holds the value.
 - COMPOSE-25: `field` is the path, from the host's call, of the value refused: the parameter that supplied it, dotted into a value that call checks. For a rule over two values it names the dependent one and `rule` the other.
 - COMPOSE-26: `OidcClientConfig` and, for its own arguments, `discover_oidc_client_config` name `issuer`, `authorization_endpoint`, `token_endpoint`, `jwks_url`, `end_session_endpoint`, `redirect_uri`, `post_logout_redirect_uri`, `client_id`, `client_secret`, `scopes`, `leeway_seconds` or `authorization_response_iss_parameter_supported`.
-- COMPOSE-27: `WebAuthConfig` names `session_secret`, `cookie_samesite`, `cookie_secure` or `allowed_hosts_exact`; `SessionLifetime` names `idle_seconds` or `absolute_max_age_seconds`.
-- COMPOSE-28: `build` names the values of COMPOSE-12 and `settings.max_sessions`; `install` names `bearer` or `bearer.machine_paths`; `web_auth_front` names `trusted_proxies`; `install_people_routes` names `oidc`, `oidc.groups.login_group` or `bearer.machine_paths`.
+- COMPOSE-27: `WebAuthConfig` names `session_secret`, `cookie_samesite`, `cookie_secure` or `allowed_hosts_exact`; `SessionLifetime` names `idle_seconds` or `absolute_max_age_seconds`; `TrustedProxies` names `unix_socket_peer`, and `TrustedProxies.parse` names `raw` (PROXY-11).
+- COMPOSE-28: `build` names the values of COMPOSE-12; `install` names `bearer` or `bearer.machine_paths`; `web_auth_front` names `trusted_proxies`; `install_people_routes` names `oidc`, `oidc.groups.login_group` or `bearer.machine_paths`.
 - COMPOSE-29: A `field` value that COMPOSE-26 to COMPOSE-28 list is public; renaming one is breaking.
 - **Host duty:** a host without OpenID Connect names its own public paths and its `LoginRedirect` in `gate`, and gives its proof routes their own `RateLimitRule`; the reserved `sign-in` budget stays unused.
 
@@ -1101,7 +1101,7 @@ No sentence of this section is ruled by the operator.
 - DISCOVERY-02: The document's `issuer` must equal `issuer` exactly (section 4.3); a trailing slash on one side only is a refusal.
 - DISCOVERY-03: A document that lists `code_challenge_methods_supported` must list `S256`, the one method webauth sends; a document without the member is accepted.
 - DISCOVERY-04: Each of the four members must be a string; a missing or non-string member is refused, and the error names it.
-- DISCOVERY-05: `OidcClientConfig` judges every URL, so a URL it refuses raises its `WebAuthSettingError` naming the parameter, as COMPOSE-24 lists, except a URL the document supplies (DISCOVERY-14). The check stays the one URL check.
+- DISCOVERY-05: `OidcClientConfig` judges every URL, so a URL it refuses raises its `WebAuthSettingError` naming the parameter, as COMPOSE-26 lists, except a URL the document supplies (DISCOVERY-14). The check stays the one URL check.
 - DISCOVERY-06: A body that is not a JSON object, a missing or unequal `issuer`, a bad member (DISCOVERY-04), a method list without `S256` and a non-boolean `authorization_response_iss_parameter_supported` raise `OidcDiscoveryError`, a `WebAuthError`, whose message names the member and never repeats the document's value.
 - DISCOVERY-07: `fetch_provider_metadata_over_https` is the production `fetch_provider_metadata`: the posture of the key-set fetch (https only under the system's trusted certificates, a timeout per operation and a total deadline, no redirect, no retry) and a bound of 64 KiB enforced as a refusal, valid JSON included. A failure raises `ProviderMetadataFetchError`, a `WebAuthError` whose `failure` names why; the error and the `provider_metadata_fetch.ended` line (LOG-05) carry no part of the URL. An exception other than an `OSError` that the host's propagator raises is no such failure: it propagates unchanged; an `OSError` fails the fetch like a transport error (LOG-05's reason by its class, `broken-off` for most).
 - DISCOVERY-08: A failure of the fetch propagates unchanged from `discover_oidc_client_config`.
