@@ -1,0 +1,8 @@
+claim_id = "fb6394ab3aaa46e7b810c48ef0dd2011"
+agent = "Claude dc9d89e5-c732-492b-86ef-00b88d5f79c1"
+role = "builder"
+base = "59c63240184fc54b71504abe6168e4afb5347b4e"
+branch = "claude/issue-1065-language-tag-path-rule-owners"
+scope = ["docs/ARCHITECTURE.md", "src/webauth/_language_tag.py", "src/webauth/_paths.py", "src/webauth/_validation.py", "src/webauth/dependencies/_session_readers.py", "src/webauth/languages.py", "src/webauth/oidc/_client_config.py", "src/webauth/people.py", "src/webauth/ports.py", "src/webauth/sign_in_routes/_routes.py", "tests/test_dependencies.py", "tests/test_languages.py", "tests/test_paths.py"]
+opened_commit = "71138b17a46dd3a1471bdec8c577d74a9adf817a"
+whole_reason = "Five follow-ups of one audit, each a few lines in files the others do not need, too small to land apart."
