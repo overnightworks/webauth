@@ -1,7 +1,0 @@
-claim_id = "7a079b3649f54e10802f4e7397bcca27"
-agent = "Claude dc9d89e5-c732-492b-86ef-00b88d5f79c1"
-role = "builder"
-base = "0cead2007e179f6b424f9d6a6e3c41de90bc85b0"
-branch = "claude/issue-1051-logout-writes-no-sign-in-line"
-scope = ["tests/test_sign_in_routes_log.py"]
-opened_commit = "4c7865d3ab8033ea8d75fd03f34bdf39a5ee638b"
