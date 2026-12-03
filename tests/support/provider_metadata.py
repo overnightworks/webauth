@@ -7,7 +7,6 @@ from typing import Any
 
 from webauth_testing import ABSENT, FakeIssuer
 
-OPENID_CONNECT_PATH = "/protocol/openid-connect"
 METADATA_LIMIT_BYTES = 64 * 1024
 
 

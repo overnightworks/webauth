@@ -27,9 +27,7 @@ from jwt.algorithms import RSAAlgorithm
 from pydantic import SecretStr
 from webauth_testing import ABSENT, FakeIssuer
 
-from tests.support.provider_metadata import (
-    OPENID_CONNECT_PATH,
-)
+from tests.support.provider_metadata import a_provider_metadata
 from webauth.jwt_verification import KeySetFetch, MonotonicClock
 from webauth.oidc import (
     OidcClientConfig,
@@ -209,13 +207,14 @@ class FakeTokenEndpoint:
 
 
 REALM_ISSUER = "https://login.example.org/realms/workshop"
-REALM_JWKS_URL = f"{REALM_ISSUER}{OPENID_CONNECT_PATH}/certs"
+REALM_DISCOVERY = json.loads(a_provider_metadata(REALM_ISSUER))
+REALM_JWKS_URL = REALM_DISCOVERY["jwks_uri"]
 APP_CLIENT_ID = "notes-app"
 # Canary whose recognisable text is the point
 CLIENT_SECRET = "client-s3cr3t-value"  # noqa: S105
-AUTHORIZATION_ENDPOINT = f"{REALM_ISSUER}{OPENID_CONNECT_PATH}/auth"
-TOKEN_ENDPOINT = f"{REALM_ISSUER}{OPENID_CONNECT_PATH}/token"
-END_SESSION_ENDPOINT = f"{REALM_ISSUER}{OPENID_CONNECT_PATH}/logout"
+AUTHORIZATION_ENDPOINT = REALM_DISCOVERY["authorization_endpoint"]
+TOKEN_ENDPOINT = REALM_DISCOVERY["token_endpoint"]
+END_SESSION_ENDPOINT = REALM_DISCOVERY["end_session_endpoint"]
 REDIRECT_URI = "https://notes.example.org/auth/callback"
 POST_LOGOUT_REDIRECT_URI = "https://notes.example.org/"
 OPERATOR_SUBJECT = "operator-account-1"
