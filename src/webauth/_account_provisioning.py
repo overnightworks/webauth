@@ -105,7 +105,7 @@ def admit_resource_holder(
     """
     if _admission.app_role(verified.groups, admission) is None:
         return None
-    if not _admission._is_member_of(required_group, verified.groups):
+    if not required_group.is_held_in(verified.groups):
         return None
     try:
         with transaction() as stores:
