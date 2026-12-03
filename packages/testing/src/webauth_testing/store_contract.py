@@ -436,6 +436,38 @@ def _get_compares_the_subject_exactly(adapter: StoreAdapter) -> None:
         _require(adapter.accounts.get(asked) is None, f"get folded the subject ({kind})")
 
 
+def _set_role_returns_and_keeps_the_change(adapter: StoreAdapter) -> None:
+    subject = _an_account(adapter)
+
+    changed = adapter.accounts.set_role(subject, "admin")
+
+    _require(
+        changed.id == subject and changed.role == "admin",
+        "set_role did not return the same account with the asked role",
+    )
+    stored = adapter.accounts.get(subject)
+    _require(
+        stored is not None and stored.role == "admin",
+        "get did not see the role change",
+    )
+
+
+def _set_kind_returns_and_keeps_the_change(adapter: StoreAdapter) -> None:
+    subject = _an_account(adapter)
+
+    changed = adapter.accounts.set_kind(subject, AccountKind.AGENT)
+
+    _require(
+        changed.id == subject and changed.kind == AccountKind.AGENT,
+        "set_kind did not return the same account with the asked kind",
+    )
+    stored = adapter.accounts.get(subject)
+    _require(
+        stored is not None and stored.kind == AccountKind.AGENT,
+        "get did not see the kind change",
+    )
+
+
 def _a_write_on_a_missing_account_raises(adapter: StoreAdapter) -> None:
     missing = _a_subject()
     session_id = _a_session_id()
@@ -553,6 +585,8 @@ STORE_CHECKS: Final = (
         _touch_and_replace_refresh_token_answer_a_bool,
     ),
     StoreCheck("get_compares_the_subject_exactly", _get_compares_the_subject_exactly),
+    StoreCheck("set_role_returns_and_keeps_the_change", _set_role_returns_and_keeps_the_change),
+    StoreCheck("set_kind_returns_and_keeps_the_change", _set_kind_returns_and_keeps_the_change),
     StoreCheck("a_write_on_a_missing_account_raises", _a_write_on_a_missing_account_raises),
     StoreCheck(
         "sign_in_entries_serialise_across_processes",
