@@ -102,7 +102,7 @@ class OidcClientConfig:
         for name in _ENDPOINT_URL_FIELDS:
             require_endpoint_url(name, getattr(self, name))
         for name in _APP_URL_FIELDS:
-            if not _is_app_url(getattr(self, name)):
+            if not is_endpoint_or_loopback_http_url(getattr(self, name)):
                 raise WebAuthSettingError(
                     name,
                     "must be an https URL, or an http URL whose host is"
@@ -123,7 +123,7 @@ def is_endpoint_url(url: object) -> bool:
     return is_https_url(url) and "?" not in url and "#" not in url
 
 
-def _is_app_url(url: object) -> bool:
+def is_endpoint_or_loopback_http_url(url: object) -> bool:
     """An endpoint URL, or the same shape over http on a loopback host.
 
     The http form is judged by `is_https_url` with its scheme swapped, so the

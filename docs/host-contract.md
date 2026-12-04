@@ -874,7 +874,8 @@ it as `BearerGate(resource=...)`.
 - RESOURCE-01: A gate needs one kind of path, and the resource counts as one.
 - RESOURCE-02: `url` is the resource's identifier, an endpoint URL with a plain host, an optional port and a path of
   one or more segments of RFC 3986 unreserved characters (letters, digits, `-`, `.`, `_`, `~`), none
-  being `.` or `..`, with no trailing slash; its path is the entry point. Any other `url` is a `ValueError`.
+  being `.` or `..`, with no trailing slash, or the same over http when the host is exactly `localhost`, `127.0.0.1` or `[::1]`, as
+  for the app's own URLs; its path is the entry point. Any other `url` is a `ValueError` naming `url`.
 - RESOURCE-03: `scope` is one scope token, else `ValueError`.
 - RESOURCE-04: `authorized_parties` is an `AuthorizedParties`, else `TypeError`.
 - RESOURCE-05: `required_group` and `agent_group` are a `GroupPath`, else `TypeError`.

@@ -19,7 +19,7 @@ from webauth._worker import on_worker
 from webauth.admission import GroupPath
 from webauth.middleware._bearer_credential import credential_of
 from webauth.oidc import ExchangedAccess, OidcRefusal
-from webauth.oidc._client_config import PLAIN_AUTHORITY, is_endpoint_url
+from webauth.oidc._client_config import PLAIN_AUTHORITY, is_endpoint_or_loopback_http_url
 from webauth.policies import (
     AuthorizedParties,
     PathRules,
@@ -208,10 +208,11 @@ class ProtectedResource:
             raise TypeError("ProtectedResource.required_group must be a GroupPath")
         if not isinstance(self.agent_group, GroupPath):
             raise TypeError("ProtectedResource.agent_group must be a GroupPath")
-        if not is_endpoint_url(self.url) or not _is_resource_url(self.url):
+        if not is_endpoint_or_loopback_http_url(self.url) or not _is_resource_url(self.url):
             raise WebAuthSettingError(
                 "url",
-                "must be an endpoint URL with a plain host and a path of unreserved segments",
+                "must be an endpoint URL, or the same over http on a loopback host, with a plain"
+                " host and a path of unreserved segments",
             )
         if not is_scope_token_tuple((self.scope,)):
             raise WebAuthSettingError("scope", "must be one scope token")
