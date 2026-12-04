@@ -65,8 +65,8 @@ from tests.support.web_auth_host_arrangement import (
 )
 from webauth.admission import EverySubject, GroupPath
 from webauth.middleware import BearerGate, PersonPaths
-from webauth.people import install_people_routes
-from webauth.policies import PathRules, PathShape
+from webauth.people import PEOPLE_PATH_PREFIX, install_people_routes
+from webauth.policies import CacheControlRule, PathRules, PathShape, SecurityHeadersPolicy
 from webauth.ports import (
     AccountKind,
     HeldExport,
@@ -77,6 +77,8 @@ from webauth.ports import (
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    from httpx import Response
 
     from tests.support.web_auth_host_arrangement import ComposedHost, HostWorld
 
@@ -415,6 +417,33 @@ def test_people_01_an_earlier_catch_all_route_does_not_shadow_the_export() -> No
     assert response.headers["content-type"] == "application/zip"
 
 
+@pytest.mark.parametrize(
+    "answer",
+    [
+        pytest.param(lambda host: host.exporting(PERSON.id), id="export"),
+        pytest.param(lambda host: host.erasing(PERSON.id), id="erasure"),
+    ],
+)
+def test_people_14_a_host_cache_rule_for_the_people_paths_does_not_replace_no_store(
+    answer: Callable[[PeopleHost], Response],
+) -> None:
+    """PEOPLE-14: every answer is `no-store` whatever the host's `cache_control_rules` say."""
+    world = a_host_world(PERSON)
+    composition = a_composition(world)
+    host_policy = SecurityHeadersPolicy(
+        content_security_policy=composition.settings.security_headers.content_security_policy,
+        cache_control_rules=(
+            CacheControlRule(PathRules(prefixes=(PEOPLE_PATH_PREFIX,)), "public, max-age=3600"),
+        ),
+    )
+    settings = replace(composition.settings, security_headers=host_policy)
+    host = a_people_host(world, composition=replace(composition, settings=settings))
+
+    response = answer(host)
+
+    assert_answers_no_store(response)
+
+
 def test_people_01_head_on_the_export_route_answers_405_without_a_body_and_asks_no_host() -> None:
     """PEOPLE-01: the route answers `GET` only."""
     host = a_people_host()
@@ -589,7 +618,7 @@ def _an_installed_host_without_oidc(world: HostWorld) -> ComposedHost:
         ),
         pytest.param(
             _an_installed_host_with(
-                a_bearer_gate(paths=PathRules(shapes=(PathShape("/api/admin/people/", "/export"),)))
+                a_bearer_gate(paths=PathRules(shapes=(PathShape(PEOPLE_PATH_PREFIX, "/export"),)))
             ),
             "bearer.machine_paths",
             id="machine-paths-that-select-only-the-export",
@@ -681,7 +710,8 @@ def test_people_05_the_sessions_of_a_person_come_from_the_postgres_store(
 def test_people_02_a_machine_pattern_that_matches_only_the_probe_leaves_the_route_closed() -> None:
     """PEOPLE-02: the probe is one subject; a request the gate does not select as machine
     answers 500 at `bearer_caller`, and no host code runs."""
-    only_the_probe = PathRules(patterns=(re.compile(r"/api/admin/people/subject(/export)?"),))
+    probe_pattern = re.compile(f"{re.escape(PEOPLE_PATH_PREFIX)}subject(/export)?")
+    only_the_probe = PathRules(patterns=(probe_pattern,))
     world = a_host_world(PERSON)
     composed = an_installed_host(world, bearer=a_bearer_gate(paths=only_the_probe))
     holdings = HoldingsInMemory()

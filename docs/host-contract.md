@@ -516,7 +516,7 @@ decides the admin role by the handle's `oidc.groups` (COMPOSE-19).
 
 `webauth.people.install_people_routes(app, holdings=...)` answers platform's `GET /api/admin/people/{subject}/export` and `DELETE /api/admin/people/{subject}` for an app that keeps data about people. [Platform's `docs/people.md`](https://github.com/overnightworks/platform/blob/main/docs/people.md) owns every shape the routes answer; this section restates none. webauth writes the routes, their caller check, the ZIP with its `export.json`, both erasure bodies and the person's sessions. The host supplies everything else it holds about the person through `webauth.ports.PersonHoldings`. The call registers both routes together. The operator ruled none of this section's sentences.
 
-**Host duty:** call `install_people_routes(app, holdings=...)` once, after `auth.install(app, bearer=...)`. The `BearerGate` needs `MachinePaths` that select `/api/admin/people/` and whose authorized parties name the client platform's people command uses. A host whose configuration has no such client does not call it, and the routes do not exist.
+**Host duty:** call `install_people_routes(app, holdings=...)` once, after `auth.install(app, bearer=...)`. The `BearerGate` needs `MachinePaths` that select `PEOPLE_PATH_PREFIX` and whose authorized parties name the client platform's people command uses. A host whose configuration has no such client does not call it, and the routes do not exist.
 
 **Host duty:** a host that holds a person's files does not mount the routes yet. The export lists no file (`files` is `[]`), and `docs/people.md` forbids leaving data out silently.
 
@@ -533,6 +533,7 @@ decides the admin role by the handle's `oidc.groups` (COMPOSE-19).
 - PEOPLE-11: An erase answers 503 (STACK-16) for a `StoreUnavailableError` only before work was blocked or cancelled: in a dry run, in `census` and in `stop_work`'s entry. A later failure answers the plain 500, since a 503 promises that nothing changed.
 - PEOPLE-12: A host's words are lowercase (`[a-z][a-z0-9_-]*`) and none that webauth writes itself, and the records raise `ValueError` at construction for a break, so a host's own tests fail before an irreversible erasure runs.
 - PEOPLE-13: Each call writes one `people_export.ended` or `people_erasure.ended` line that carries neither the subject nor the caller, and the routes take no host audit of the call.
+- PEOPLE-14: `webauth.people.PEOPLE_PATH_PREFIX` owns `/api/admin/people/`, the prefix the routes mount below; a host builds `bearer.machine_paths` from it. Every answer is `no-store`, ahead of the host's `cache_control_rules`, which need no `no-store` rule for these paths.
 - **Host duty:** PEOPLE-H1: for an unknown subject `export` answers empty data and no withheld kinds, `census` and `erase` answer zero counts, and none creates an account.
 - **Host duty:** PEOPLE-H2: `census` and `erase` count only what still names the person, so a second dry run after a complete erasure reads zero.
 - **Host duty:** PEOPLE-H3: `erase` deletes the files before the rows that locate them, or keeps them findable through a per-person directory. The order of everything else, the account included, is the host's.
