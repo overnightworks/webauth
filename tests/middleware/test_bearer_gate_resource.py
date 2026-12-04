@@ -682,8 +682,8 @@ def test_a_url_is_the_resource_only_inside_the_resource_url_rule_and_its_path_is
     entry_point: str | None,
 ) -> None:
     """RESOURCE-02, COMPOSE-32: an endpoint URL with a plain host, an
-    optional port and unreserved segments is the resource and its path is the entry point; any
-    other `url` is refused naming `url`."""
+    optional port and unreserved segments (or an http URL on a loopback host) is the resource
+    and its path is the entry point; any other `url` is refused naming `url`."""
     if entry_point is None:
         assert_refused_naming("url", lambda: a_resource(url))
     else:
