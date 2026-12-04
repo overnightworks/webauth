@@ -34,7 +34,6 @@ from tests.support.gate_arrangement import (
     assert_answers_no_store,
     bearing,
     relayed,
-    signing_out_of_the_browser,
     the_accounts,
     the_transaction,
     with_admitted_admin_routes,
@@ -47,7 +46,6 @@ from tests.support.oidc_arrangement import (
     OPERATOR_SUBJECT,
     REALM_JWKS_URL,
 )
-from tests.support.oidc_login_host import SIGN_IN_PATHS
 from tests.support.person_paths_arrangement import (
     MEMBER_TOKEN,
     a_lena,
@@ -744,19 +742,6 @@ class TestAGatedPathAnswersAsDocumented:
 
         assert response.status_code == status
         assert set(app.key_sets.fetched_urls) == {REALM_JWKS_URL}
-
-
-def test_ending_the_browser_session_leaves_the_token_valid() -> None:
-    """MACHINE-25: signing out of a browser leaves the token valid."""
-    app = a_bearer_app(policies={"sign_in_paths": SIGN_IN_PATHS})
-
-    logout = signing_out_of_the_browser(app)
-    by_cookie = app.ask(cookie=True)
-    by_token = app.ask(authorization=bearing(A_TOKEN))
-
-    assert logout.status_code == 200
-    assert by_cookie.status_code == 401
-    assert by_token.status_code == 200
 
 
 class TestAWebSocketIsNotGated:

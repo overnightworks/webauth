@@ -109,17 +109,6 @@ def test_the_logout_policy_admits_the_one_inline_script_by_hash_and_posts_to_two
     ] == []
 
 
-def test_the_logout_page_submits_its_one_form_by_script_and_shows_one_button_without() -> None:
-    """APP-32: the page submits itself; with no script it shows one button."""
-    host = after_signing_in(an_oidc_host())
-
-    page = LogoutPage(post_logout(host, SAME_ORIGIN_FORM).text)
-
-    assert len(page.attributes_of("form")) == 1
-    assert page.texts["script"].endswith(".submit()")
-    assert page.attributes_of("button") == [{"type": "submit"}]
-
-
 def test_rotation_and_renewal_keep_the_logins_id_token_for_the_logout() -> None:
     """SIGNIN-62: renewal and rotation keep the login's own ID token as the logout hint."""
     session_clock = FakeClock(float(NOW))

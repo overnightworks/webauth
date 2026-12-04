@@ -10,6 +10,10 @@ must do and prove itself. A sentence with neither an ID nor a label explains.
 
 ## Trusted proxies
 
+Ruled by the operator.
+
+The operator ruled PROXY-07 and PROXY-10; no other sentence of this section is ruled.
+
 `TrustedProxies.parse("10.0.0.0/8")` names the trusted proxy addresses for the host, as the `front`
 of the composition call or the `trusted_proxies` of `web_auth_front`. Those are the two places a
 host configures them; `WebAuthConfig` carries none.
@@ -91,9 +95,11 @@ host configures them; `WebAuthConfig` carries none.
 
 ## The composition call
 
-`WebAuth.build(settings, oidc=, stores=, front=, gate=, outside=, inside=)` runs before the host's routes and `auth.install(app, bearer=)` after the last one; `auth.relying_party`, `auth.config` and `auth.admission` serve the host's routes. `oidc` has no default: an `OidcSignIn`, the host's OpenID Connect settings (`client`, `sign_in_paths`, `keeps_id_token`, `groups`, `pages` and `issuer_calls`, `None` for the HTTPS calls), or `None` for an app the operator ruled off the provider (see "A session after the host's own proof"). The readers `current_user`, `admin_user` and `authenticate_websocket` are module functions in `webauth.dependencies` over the installed handle. The host fills `WebAuthSettings` from its environment; webauth reads none. `front` is the `TrustedProxies` the client-address writer believes, or `ServedBehind.SHARED_FRONT` for an app a `web_auth_front` serves (PROXY-07), and `outside` and `inside` are tuples of Starlette `Middleware`, outermost first.
+Ruled by the operator.
 
 The operator ruled the form of the call (build, then install), COMPOSE-05, COMPOSE-06, COMPOSE-08, COMPOSE-12, COMPOSE-14, COMPOSE-15, COMPOSE-16 and COMPOSE-17, and that the OpenID Connect settings are one optional block, without which the build makes no relying party and the install mounts no sign-in route; no other sentence of this section is ruled.
+
+`WebAuth.build(settings, oidc=, stores=, front=, gate=, outside=, inside=)` runs before the host's routes and `auth.install(app, bearer=)` after the last one; `auth.relying_party`, `auth.config` and `auth.admission` serve the host's routes. `oidc` has no default: an `OidcSignIn`, the host's OpenID Connect settings (`client`, `sign_in_paths`, `keeps_id_token`, `groups`, `pages` and `issuer_calls`, `None` for the HTTPS calls), or `None` for an app the operator ruled off the provider (see "A session after the host's own proof"). The readers `current_user`, `admin_user` and `authenticate_websocket` are module functions in `webauth.dependencies` over the installed handle. The host fills `WebAuthSettings` from its environment; webauth reads none. `front` is the `TrustedProxies` the client-address writer believes, or `ServedBehind.SHARED_FRONT` for an app a `web_auth_front` serves (PROXY-07), and `outside` and `inside` are tuples of Starlette `Middleware`, outermost first.
 
 - COMPOSE-01: With `front=TrustedProxies`, the install places logline's `RequestLineMiddleware` outermost and the client-address writer for `front` immediately inside it; with `SHARED_FRONT` it places neither (PROXY-07). A request the stack refuses (the 400 for a path, the CSRF 403, the 429) writes exactly one request line whose `ip` is the forwarded client, and carries the security headers.
 - COMPOSE-02: The `outside` entries sit between the writer and the library stack. A request an `outside` layer answers itself, such as a CORS preflight, writes one line with the forwarded `ip` and never reaches the stack.
@@ -135,6 +141,8 @@ The operator ruled the form of the call (build, then install), COMPOSE-05, COMPO
 - **Host duty:** a host without OpenID Connect names its own public paths and its `LoginRedirect` in `gate`, and gives its proof routes their own `RateLimitRule`; the reserved `sign-in` budget stays unused.
 
 ## What every app gets
+
+Ruled by the operator.
 
 The operator ruled APP-20, APP-21, APP-22, APP-34, APP-35, APP-36 and APP-37; no other sentence of this section is ruled.
 
@@ -256,6 +264,8 @@ for the mechanism and its trust boundaries.
 
 ## Where the host's own middleware goes
 
+Decided by the head.
+
 - STACK-01: Named in `inside`, or added to the app before `auth.install`, a host middleware
   sits inside the library stack, so a request the library refuses early (400 for a malformed path,
   413 by `Content-Length`, 429, 503, the CSRF 403s, the session gate's 302 and 401) never
@@ -304,6 +314,8 @@ What a host adds to the security headers:
 
 ## What webauth logs
 
+Decided by the head.
+
 Every line webauth writes goes through the standard-library logger `webauth` or one below it, with a literal `<noun>.<verb_past>` event as the message and its values as scalar fields in `extra=`, as the fleet logging standard of [logline](https://github.com/overnightworks/logline) asks. A host sets the level of webauth's lines on `webauth` and tells one line from another by its event; the names below `webauth` follow webauth's modules and are no contract. A host that calls logline's `configure` gets each line as one JSON record. webauth depends on `overnightworks-logline` as a version range by name, so the host pins its git tag and the tag must lie in that range. No line webauth writes carries a traceback, a message, an address, a path, a header, a token or a key; the request line below is logline's own.
 
 - LOG-01: `rate_limit_backend.failed` (ERROR) carries `error_type`, the exception's class name; `rate_limit_backend.recovered` (INFO) carries `refused_count`, the requests refused meanwhile.
@@ -320,6 +332,10 @@ Every line webauth writes goes through the standard-library logger `webauth` or 
 
 ## What an issuer call carries
 
+Ruled by the operator.
+
+The operator ruled TRACE-01; no other sentence of this section is ruled.
+
 The key-set fetch, the provider-metadata fetch and every token-endpoint POST carry the caller's trace context, so the issuer's side of a sign-in, a refresh or a workload grant joins the trace.
 
 - TRACE-01: Inside a trace each call carries `traceparent`, and `tracestate` when the context has one; outside a trace nothing is added and the request is the one it was before. logline's `configure` (1.11 or later) carries it on every outgoing `http.client` request, which urllib3 sends through; webauth sets no propagator, creates no span and injects nothing, so a host that never calls `configure` sends no trace context or baggage on issuer calls.
@@ -330,6 +346,8 @@ The key-set fetch, the provider-metadata fetch and every token-endpoint POST car
 What the carrier writes beside the headers webauth fixes, and what a propagator that raises does, are logline's: see "Outgoing calls" in [logline's README](https://github.com/overnightworks/logline#outgoing-calls).
 
 ## CSRF origin
+
+Ruled by the operator.
 
 The operator ruled CSRF-01, CSRF-03, CSRF-04, CSRF-05, CSRF-06, CSRF-07, CSRF-08, CSRF-09, CSRF-10, CSRF-11, CSRF-12, CSRF-13, CSRF-14, CSRF-15, CSRF-16 and CSRF-17; no other sentence of this section is ruled.
 
@@ -368,6 +386,8 @@ The operator ruled CSRF-01, CSRF-03, CSRF-04, CSRF-05, CSRF-06, CSRF-07, CSRF-08
   port, as an `Origin`'s host reads; an empty entry, `*`, an origin, a path or userinfo is none.
 
 ## Signed out and refused
+
+Ruled by the operator.
 
 The operator ruled the opening paragraph and the host duty after it, REFUSE-01, REFUSE-02, REFUSE-03, the first sentence of the ruled deviation after REFUSE-03, REFUSE-04 and the host duty after it, REFUSE-05, REFUSE-06, REFUSE-07, REFUSE-08, the lead-in of the machine table, REFUSE-09, REFUSE-10, REFUSE-11, REFUSE-12, REFUSE-22 and the host duty after it, REFUSE-23 and the host duty after it, REFUSE-24, REFUSE-25, REFUSE-26, REFUSE-27, REFUSE-28, the host duty after it that names page choice and presentation, and the paragraph that closes the section; no other sentence of this section is ruled.
 
@@ -457,6 +477,8 @@ stores no session, so signing out from "no access" follows the missing-ID-token 
 
 ## The host's machine routes
 
+Ruled by the operator.
+
 The operator ruled MACHINE-01 to MACHINE-06, MACHINE-24 and MACHINE-25; no other sentence of this section is ruled.
 
 hal is the operator's CLI for calling an app's machine routes with a bearer
@@ -514,7 +536,11 @@ decides the admin role by the handle's `oidc.groups` (COMPOSE-19).
 
 ## The people routes
 
-`webauth.people.install_people_routes(app, holdings=...)` answers platform's `GET /api/admin/people/{subject}/export` and `DELETE /api/admin/people/{subject}` for an app that keeps data about people. [Platform's `docs/people.md`](https://github.com/overnightworks/platform/blob/main/docs/people.md) owns every shape the routes answer; this section restates none. webauth writes the routes, their caller check, the ZIP with its `export.json`, both erasure bodies and the person's sessions. The host supplies everything else it holds about the person through `webauth.ports.PersonHoldings`. The call registers both routes together. The operator ruled none of this section's sentences.
+Ruled by the operator.
+
+The operator ruled PEOPLE-05, PEOPLE-07, PEOPLE-09, PEOPLE-10, PEOPLE-11, PEOPLE-12, PEOPLE-13, PEOPLE-H3, PEOPLE-H4, PEOPLE-H5 and PEOPLE-H7, with the "in detail" paragraphs of those IDs; no other sentence of this section is ruled.
+
+`webauth.people.install_people_routes(app, holdings=...)` answers platform's `GET /api/admin/people/{subject}/export` and `DELETE /api/admin/people/{subject}` for an app that keeps data about people. [Platform's `docs/people.md`](https://github.com/overnightworks/platform/blob/main/docs/people.md) owns every shape the routes answer; this section restates none. webauth writes the routes, their caller check, the ZIP with its `export.json`, both erasure bodies and the person's sessions. The host supplies everything else it holds about the person through `webauth.ports.PersonHoldings`. The call registers both routes together.
 
 **Host duty:** call `install_people_routes(app, holdings=...)` once, after `auth.install(app, bearer=...)`. The `BearerGate` needs `MachinePaths` that select `PEOPLE_PATH_PREFIX` and whose authorized parties name the client platform's people command uses. A host whose configuration has no such client does not call it, and the routes do not exist.
 
@@ -559,6 +585,8 @@ decides the admin role by the handle's `oidc.groups` (COMPOSE-19).
 **PEOPLE-13, in detail.** The line comes from logline's `StepTimer` (LOG-05): `duration_ms`, `outcome`, `error_type` for a failure, and for an exported one `sessions`, `withheld` and `archive_bytes`, the counts of sessions and withheld entries and the size of the ZIP. A call whose `dry_run` is bad writes the line with `outcome` `refused` and `reason` `dry_run`, and no `dry_run` field. An erasure line otherwise carries `dry_run`, `sessions`, `items` and `others` (the totals of the host's kinds and of its `affects_others`), `busy` for a 409 (`outcome` `refused`) and `leftovers` for an incomplete erasure (`outcome` `failed`). The MACHINE host duty "The host audits the admitted call itself" does not apply here, because `docs/people.md` says the app's record "names neither the caller nor the person".
 
 ## The person's token on the app's API
+
+Ruled by the operator.
 
 The operator ruled TOKEN-01, TOKEN-02, TOKEN-06, TOKEN-07, TOKEN-08, TOKEN-09 and TOKEN-10; no other sentence of this section is ruled.
 
@@ -644,6 +672,10 @@ it as `BearerGate(person_paths=...)`.
 
 ## A person's current groups
 
+Ruled by the operator.
+
+The operator ruled GROUPS-01 and GROUPS-09; no other sentence of this section is ruled.
+
 - GROUPS-01: `current_groups(relying_party, session_id, *, session_transaction, config)` answers the
   group paths the issuer holds for the person a session signs in, from the ID token of a
   refresh grant made in that call.
@@ -718,6 +750,10 @@ budget, is judged against groups that are fresh and verified, not those of the l
     its own answer and names the group it checks.
 
 ## A person's language
+
+Ruled by the operator.
+
+The operator ruled LANGUAGE-04; no other sentence of this section is ruled.
 
 `resolve_language(languages, *, account_tag, accept_language)` from `webauth.languages` answers
 one of the app's own languages for a request. `languages` is an `AppLanguages(offered, default)`
@@ -827,6 +863,10 @@ the resolver's answer into `<html lang>`, never an account's tag as received.
 a host that names no language (`lambda request: None`).
 
 ## The protected resource
+
+Ruled by the operator.
+
+The operator ruled RESOURCE-08 to RESOURCE-10, RESOURCE-70 to RESOURCE-80 and RESOURCE-86; no other sentence of this section is ruled.
 
 A host that serves an MCP-style resource names it in `ProtectedResource(url, scope, required_group, agent_group, authorized_parties, marked_routes, admits_client_audience)` and passes
 it as `BearerGate(resource=...)`.
@@ -992,6 +1032,10 @@ On a marked route:
 
 ## The exchange of an admitted token
 
+Ruled by the operator.
+
+The operator ruled the sentence that says the call exists for every app and names the delegation policy: the issuer grants an exchanged scope only when the realm offers it to the app's client, and the service alone checks that the principal is in its group. No other sentence here is ruled.
+
 An app whose protected resource admitted a caller's token acts for that caller at another service by exchanging the token at the issuer (RFC 8693).
 `await webauth.middleware.exchanged_access_token(connection, scopes=...)` answers an `ExchangedAccess` (`access_token`, a `SecretStr`, and `expires_at`, whole wall-clock seconds) or an `OidcRefusal`.
 
@@ -1015,9 +1059,11 @@ An app whose protected resource admitted a caller's token acts for that caller a
 - **Host duty:** A resource whose token must be exchangeable declares `admits_client_audience=True` (RESOURCE-18).
 - **Host duty:** A host's test passes its own `post_token_request` in `IssuerCalls` and answers this grant type there (beside HOSTTEST-04).
 
-The operator ruled the sentence that says the call exists for every app and names the delegation policy: the issuer grants an exchanged scope only when the realm offers it to the app's client, and the service alone checks that the principal is in its group. No other sentence here is ruled.
-
 ## The app's own token
+
+Ruled by the operator.
+
+The operator ruled WORKLOAD-07; no other sentence of this section is ruled.
 
 An app that calls a service on its own authority asks `OidcRelyingParty.workload_access_token(scopes=...)` for the client's own token, a `client_credentials` grant (RFC 6749 section 4.4). The call answers a `SecretStr` or an `OidcRefusal`. The grant issues no refresh token, so a new grant is the renewal, and the relying party reuses the token until shortly before it expires.
 
@@ -1035,6 +1081,10 @@ An app that calls a service on its own authority asks `OidcRelyingParty.workload
 EXCHANGE-05 stays true for the exchange: it caches nothing and locks nothing.
 
 ## A service's callers
+
+Ruled by the operator.
+
+The operator ruled CALLER-06, CALLER-20 and CALLER-26; no other sentence of this section is ruled.
 
 A service that is not a browser app (no sessions, no sign-in) admits an app acting for a person, with
 `ServiceCallerCheck` of `webauth.service_callers`. The service builds one per process from a
@@ -1108,7 +1158,7 @@ By class: `UNAVAILABLE` (503) is `KEY_SET_UNAVAILABLE`; `UNAUTHENTICATED` (401) 
 
 ## The client configuration
 
-No sentence of this section is ruled by the operator.
+Decided by the head.
 
 `webauth.oidc.discover_oidc_client_config` builds the `OidcClientConfig` of one client from the issuer's OpenID Connect Discovery 1.0 document, so a host names the issuer and its own values and not the issuer's endpoint layout. The README's quick start shows the call.
 
@@ -1131,6 +1181,8 @@ No sentence of this section is ruled by the operator.
 - **Host duty:** a host's test passes its own `fetch_provider_metadata` that answers the document, beside HOSTTEST-04.
 
 ## The sign-in routes
+
+Ruled by the operator.
 
 The operator ruled the host duty that a single-page app logs out by a top-level form POST; SIGNIN-58; the host duty that a host serving no logout route passes `False`; SIGNIN-60; SIGNIN-61; no other sentence of this section is ruled.
 
@@ -1223,6 +1275,15 @@ The back-channel logout route:
 - SIGNIN-43: Only that exact path is exempt from the origin check, and logout is never exempt;
 - SIGNIN-44: only that exact path is exempt from the rate limit, and logout is never exempt.
 
+A logout token verifies only when it carries all of:
+
+- SIGNIN-73: an RS256 signature of the configured issuer's keys, the header type `logout+jwt` and the configured issuer as `iss`;
+- SIGNIN-74: the client ID as its one audience, so a token naming a further audience is refused;
+- SIGNIN-75: a non-empty `sub`, so a token naming only a `sid` is refused, and webauth never reads a `sid` because it stores no session id;
+- SIGNIN-76: an `events` object whose only member is the back-channel logout event, itself an object;
+- SIGNIN-77: no `nonce`, not even as `null`;
+- SIGNIN-78: an integer `iat` no more than the leeway in the future and no more than 120 seconds plus the leeway in the past, an `exp` after its `iat`, and checked before its `exp` plus the leeway.
+
 The answers are, in order:
 
 - SIGNIN-45: 413 for a declared `Content-Length` over the bound, before the body is read;
@@ -1239,15 +1300,6 @@ The answers are, in order:
 - SIGNIN-53: and one `BACKCHANNEL_LOGOUT` event with `actor_id=None` is recorded when at least one session ended.
 - SIGNIN-54: The route clears no cookie
 - SIGNIN-55: and calls no issuer endpoint beyond the key fetch of verification.
-
-A logout token verifies only when it carries all of:
-
-- SIGNIN-73: an RS256 signature of the configured issuer's keys, the header type `logout+jwt` and the configured issuer as `iss`;
-- SIGNIN-74: the client ID as its one audience, so a token naming a further audience is refused;
-- SIGNIN-75: a non-empty `sub`, so a token naming only a `sid` is refused, and webauth never reads a `sid` because it stores no session id;
-- SIGNIN-76: an `events` object whose only member is the back-channel logout event, itself an object;
-- SIGNIN-77: no `nonce`, not even as `null`;
-- SIGNIN-78: an integer `iat` no more than the leeway in the future and no more than 120 seconds plus the leeway in the past, an `exp` after its `iat`, and checked before its `exp` plus the leeway.
 
 - **Host duty:** the host's transaction rolls back when the back-channel block raises, also when the audit
   sink fails after the deletion.
@@ -1268,6 +1320,8 @@ The back-channel route is open to anyone who can reach it, and the token is its 
 - SIGNIN-63: and the choice of a row that keeps none.
 
 ## The page shell
+
+Ruled by the operator.
 
 The operator ruled that the page shell is a fleet standard that webauth owns, the apps it covers and its trigger; no other sentence of this section is ruled. The standard is no rule webauth promises and no host duty its code relies on; the rules and host duties of `webauth.page_shell` below are.
 
@@ -1340,11 +1394,13 @@ The build is `index.html` (the shell) and `_app/` (its assets). Its sign-in page
 
 ## A session after the host's own proof
 
+Ruled by the operator.
+
+The operator ruled that webauth offers a public session opener and a public provider-free sign-out for an app he ruled off the provider, sharing one sequence with the OpenID Connect callback so that no second copy exists; the names and every other sentence of this section are not ruled.
+
 For an app the operator ruled off the OpenID Connect provider: the host builds with `oidc=None` (COMPOSE-20 to COMPOSE-22), checks who someone is itself, and then `webauth.sessions.open_session(request, response, account_id) -> str` gives the account its session and `end_session(request, response) -> str | None` ends it. webauth runs no proof and holds no device binding: no passkey code, no challenge, no credential port, no slot for a host value on the session. The account must exist in the host's store: `open_session` provisions none and checks none, and the store's `create` raises for a missing account.
 
 Both functions are synchronous and enter `stores.sign_in` of the installed handle, so a store outage answers the library's 503 as elsewhere and a handle that was never installed raises as COMPOSE-17 says. The OpenID Connect callback and logout route run the same private bodies, with the callback's account step and tokens inside the same entry.
-
-The operator ruled that webauth offers a public session opener and a public provider-free sign-out for an app he ruled off the provider, sharing one sequence with the OpenID Connect callback so that no second copy exists; the names and every other sentence of this section are not ruled.
 
 - OWNPROOF-01: `open_session` opens a session for the account with a fresh id, which it returns. The session expires one idle period after one wall-clock reading and holds no refresh token, no ID token and no account language. The response carries the session cookie that names that id and `Cache-Control: no-store`, and the request line carries the account as `sub`.
 - OWNPROOF-02: `open_session` ends the session the request's cookie names, whoever it belongs to; a missing, forged, oversized or duplicated cookie ends none.
@@ -1363,6 +1419,8 @@ The operator ruled that webauth offers a public session opener and a public prov
 - **Host duty:** what a per-call host keeps when the entry or its exit fails is what SIGNIN-24 to SIGNIN-27 state for the callback.
 
 ## The single-process stores
+
+Decided by the head.
 
 `webauth.single_process_stores` implements the account, session and sign-in transaction ports in the memory of one process, for a host that runs one worker.
 
@@ -1395,6 +1453,10 @@ The adapter has no public guard, no write-lock class and no `SessionTransaction`
 
 ## The Postgres session store
 
+Ruled by the operator.
+
+The operator ruled the introduction, PGSTORE-01, PGSTORE-02, PGSTORE-04 and PGSTORE-09; no other sentence of this section is ruled.
+
 `webauth.postgres`, from the `postgres` extra (`overnightworks-webauth[postgres]`, which adds SQLAlchemy 2; the host brings its driver), implements the session half of the ports over a SQLAlchemy `Connection` the host has opened inside its own transaction. The host keeps its accounts table, its `SubjectUserStore` and its `AuditSink`.
 
 - **Host duty:** the host's Alembic creates the table. `session_table(metadata, accounts.c.id)` puts `sessions` on the host's `MetaData`, referencing the host's account id column, and runs no DDL. A release that changes the table names the host's migration in its notes.
@@ -1420,6 +1482,8 @@ webauth runs the store contract kit against the extra over a real Postgres, the 
 
 ## Proving a store adapter
 
+Decided by the head.
+
 `webauth_testing.store_contract` holds the duties of the account, session and sign-in transaction ports as checks, for a host that implements them over its database. It ships in `overnightworks-webauth-testing`, which the host pins in its dev group as [Install](../README.md#install) says, and needs no test framework.
 
 - **Host duty:** a store, or a transaction's entry or exit, raises `webauth.ports.StoreUnavailableError` when it cannot reach its backing store, with a text that names no statement, parameter, id, token or subject, and every other failure stays as it is (STACK-16). No check covers it: a host proves it by stopping its database.
@@ -1444,6 +1508,8 @@ webauth runs the store contract kit against the extra over a real Postgres, the 
 webauth runs the kit against `SingleProcessStores` for every check but the cross-process one, against a file-lock adapter and its lockless twin for the cross-process one, and against a broken adapter for each check. The kit takes over the proof of MEMSTORE-02 (create and load), MEMSTORE-03, the raising of MEMSTORE-04, MEMSTORE-05 and MEMSTORE-08 for any adapter; `SingleProcessStores` keeps its tests for the rest of its rows.
 
 ## Testing a host
+
+Decided by the head.
 
 A test that needs a signed-in person needs no issuer:
 
