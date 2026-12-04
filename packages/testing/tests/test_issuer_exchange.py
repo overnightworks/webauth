@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
-from webauth_testing import ABSENT
+from webauth_testing import ABSENT, FakeIssuer
 
 from tests.support.exchange_arrangement import ACCESS_TOKEN_TYPE
 from tests.support.fake_issuer_scenario import (
@@ -13,6 +15,7 @@ from tests.support.fake_issuer_scenario import (
     assert_refused,
     members_of,
 )
+from tests.support.oidc_arrangement import APP_CLIENT_ID, REALM_ISSUER
 
 
 def test_the_exchange_answers_a_new_access_token_of_the_access_token_type_with_its_lifetime(
@@ -87,6 +90,57 @@ def test_a_subject_token_the_fake_did_not_issue_is_refused(
     """FAKEISSUER-41: 400 `invalid_request` with an `error_description`, and no token is issued."""
     assert_refused(scenario.exchange(subject_token), 400, "invalid_request")
     assert scenario.issuer.issued_access_tokens == []
+
+
+def test_a_resource_token_the_host_signed_through_the_fake_is_exchanged_and_not_logged(
+    scenario: Scenario,
+) -> None:
+    """FAKEISSUER-38: a JWT `FakeIssuer.sign` signed with the issuer's `iss`, unexpired by the
+    fake's clock, answers 200, and `issued_access_tokens` lists only the answered token."""
+    answer = scenario.exchange(scenario.resource_token())
+
+    assert answer.status == 200
+    assert scenario.issuer.issued_access_tokens == [members_of(answer)["access_token"]]
+
+
+@pytest.mark.parametrize(
+    "claim_changes",
+    [
+        pytest.param({}, id="unexpired"),
+        pytest.param({"exp": ABSENT}, id="without-an-expiry"),
+    ],
+)
+def test_a_signed_token_whose_expiry_has_not_passed_is_exchanged(
+    scenario: Scenario, claim_changes: dict[str, Any]
+) -> None:
+    """FAKEISSUER-38: only a passed `exp` makes a token the fake signed unknown."""
+    assert scenario.exchange(scenario.resource_token(claim_changes)).status == 200
+
+
+def test_a_signed_token_whose_expiry_has_passed_is_refused(scenario: Scenario) -> None:
+    """FAKEISSUER-41: a JWT the fake signed is unknown once its `exp` is behind the fake's clock."""
+    token = scenario.resource_token()
+    scenario.clock.now += LIFETIME_SECONDS + 1
+
+    assert_refused(scenario.exchange(token), 400, "invalid_request")
+
+
+@pytest.mark.parametrize(
+    ("signer", "claim_changes"),
+    [
+        pytest.param(
+            FakeIssuer(issuer=REALM_ISSUER, client_id=APP_CLIENT_ID), {}, id="signed-by-another-key"
+        ),
+        pytest.param(None, {"iss": "https://other.example.org"}, id="another-issuer"),
+    ],
+)
+def test_a_signed_token_of_another_key_or_issuer_is_refused(
+    scenario: Scenario, signer: FakeIssuer | None, claim_changes: dict[str, Any]
+) -> None:
+    """FAKEISSUER-41: a JWT that does not verify against the fake's key and issuer is unknown."""
+    token = scenario.resource_token(claim_changes, signer=signer)
+
+    assert_refused(scenario.exchange(token), 400, "invalid_request")
 
 
 def test_issued_access_tokens_lists_the_access_token_of_every_answer_in_order(

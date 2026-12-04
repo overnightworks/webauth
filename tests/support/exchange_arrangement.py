@@ -50,6 +50,8 @@ from webauth.oidc import (
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from webauth.web_auth import IssuerCalls
+
 ACCESS_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:access_token"  # noqa: S105
 
 
@@ -188,9 +190,11 @@ def an_exchange_app(
     *,
     issuer_url: str = REALM_ISSUER,
     inner_middleware: tuple[Middleware, ...] = (),
+    issuer_calls: IssuerCalls | None = None,
 ) -> ExchangeApp:
     """An app whose resource admits `an_interactive_agent_token`s and whose gate exchanges at
-    `issuer_url`, which answers `answer` (default `an_exchange_answer()`).
+    `issuer_url`, which answers `answer` (default `an_exchange_answer()`), or through
+    `issuer_calls` when given, which then replace the answering endpoint and the key set.
 
     `SCENARIO.path` is a marked route of the resource, `SCENARIO.person_path` is on a person
     path, `SCENARIO.machine_path` on a machine path and `SCENARIO.socket_path` is a WebSocket; each
@@ -212,7 +216,7 @@ def an_exchange_app(
             "client": a_realm_client_config(
                 issuer=issuer_url, token_endpoint=_token_endpoint_of(issuer_url)
             ),
-            "issuer_calls": an_issuer_called_through(issuer, key_sets),
+            "issuer_calls": issuer_calls or an_issuer_called_through(issuer, key_sets),
         },
     )
     relying_party = app.auth.web_auth.relying_party

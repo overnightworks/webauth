@@ -16,6 +16,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Final
 
+import jwt
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from jwt.algorithms import RSAAlgorithm
@@ -365,10 +366,31 @@ class FakeIssuer:
             "expires_in": _ACCESS_TOKEN_LIFETIME_SECONDS,
         }
 
+    def _is_subject_token(self, token: str | None) -> bool:
+        if token in self.issued_access_tokens:
+            return True
+        try:
+            claims = jwt.decode(
+                token or "",
+                self._key.public_key(),
+                algorithms=["RS256"],
+                issuer=self._issuer,
+                options={
+                    "verify_exp": False,
+                    "verify_aud": False,
+                    "verify_iat": False,
+                    "verify_nbf": False,
+                },
+            )
+        except jwt.InvalidTokenError:
+            return False
+        expires_at = claims.get("exp")
+        return expires_at is None or float(expires_at) > self._clock()
+
     def _token_exchange(self, request: TokenRequest) -> TokenEndpointAnswer:
         if not self.standard_token_exchange_enabled:
             return _refusal("invalid_request", _EXCHANGE_NOT_ENABLED_DESCRIPTION)
-        if request.form.get("subject_token") not in self.issued_access_tokens:
+        if not self._is_subject_token(request.form.get("subject_token")):
             return _refusal("invalid_request", _SUBJECT_TOKEN_INVALID_DESCRIPTION)
         members = {**self._bearer_members(), "issued_token_type": _ACCESS_TOKEN_TYPE}
         return _answer(200, self._answered_members(members, self.exchange_answer_members))

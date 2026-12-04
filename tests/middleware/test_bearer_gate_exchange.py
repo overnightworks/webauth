@@ -17,7 +17,7 @@ from fastapi import FastAPI
 from pydantic import SecretStr
 from starlette.middleware import Middleware
 from starlette.requests import HTTPConnection
-from webauth_testing import ABSENT
+from webauth_testing import ABSENT, FakeIssuer
 
 from tests.support.exchange_arrangement import (
     ACCESS_TOKEN_TYPE,
@@ -26,12 +26,17 @@ from tests.support.exchange_arrangement import (
     an_exchange_answer,
     an_exchange_app,
 )
+from tests.support.fake_issuer_scenario import claims_of
 from tests.support.gate_arrangement import RewritingTheRequest, a_token
 from tests.support.oidc_arrangement import (
     ACCESS_TOKEN_NOW,
+    APP_CLIENT_ID,
+    REALM_ISSUER,
+    FakeClock,
     FakeTokenEndpoint,
     GrantHeldUntilReleased,
     a_relying_party,
+    an_issuer_called_through,
     token_endpoint_answer,
 )
 from webauth.middleware import exchanged_access_token
@@ -179,6 +184,24 @@ def test_the_exchange_posts_the_token_exchange_form_authenticated_as_the_gates_c
         "scope": "calendar:read calendar:write notes:read",
     }
     assert exchanged.authorization == workload.authorization
+
+
+def test_a_resource_token_the_fake_issuer_signed_is_exchanged_through_the_fake_issuer() -> None:
+    """EXCHANGE-05: the token the gate admitted, signed through `FakeIssuer.sign`, is the
+    `subject_token` the fake answers with an access token it logs."""
+    fake = FakeIssuer(
+        issuer=REALM_ISSUER, client_id=APP_CLIENT_ID, clock=FakeClock(float(ACCESS_TOKEN_NOW))
+    )
+    exchange = an_exchange_app(
+        issuer_calls=an_issuer_called_through(fake.post_token_request, fake.fetch_key_set)
+    )
+    signed = fake.sign(claims_of(exchange.admitted_token()), header={"typ": "at+jwt"})
+
+    exchange.exchange(token=signed)
+
+    [outcome] = exchange.outcomes
+    assert isinstance(outcome, ExchangedAccess)
+    assert [outcome.access_token.get_secret_value()] == fake.issued_access_tokens
 
 
 def test_the_post_runs_off_the_event_loop() -> None:
