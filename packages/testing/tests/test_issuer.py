@@ -248,6 +248,14 @@ def _an_unproven_code(_scenario: Scenario, request: TokenRequest) -> TokenReques
     return a_request(**{**request.form, "code_verifier": "a" * 43})
 
 
+def _a_code_with_a_malformed_verifier(_scenario: Scenario, request: TokenRequest) -> TokenRequest:
+    return a_request(**{**request.form, "code_verifier": "wrong"})
+
+
+def _a_code_without_a_verifier(_scenario: Scenario, request: TokenRequest) -> TokenRequest:
+    return a_request(**{k: v for k, v in request.form.items() if k != "code_verifier"})
+
+
 def test_a_code_whose_verifier_failed_is_consumed(scenario: Scenario) -> None:
     """FAKEISSUER-32: the right verifier answers 400 `invalid_grant` after a wrong one."""
     request = scenario.code_request()
@@ -263,14 +271,16 @@ def test_a_code_whose_verifier_failed_is_consumed(scenario: Scenario) -> None:
     [
         pytest.param(_an_unknown_code, id="an-unknown-code"),
         pytest.param(_a_used_code, id="a-used-code"),
-        pytest.param(_an_unproven_code, id="a-code-without-its-verifier"),
+        pytest.param(_an_unproven_code, id="a-well-formed-verifier-of-another-challenge"),
+        pytest.param(_a_code_with_a_malformed_verifier, id="a-malformed-verifier"),
+        pytest.param(_a_code_without_a_verifier, id="no-verifier"),
     ],
 )
 def test_a_code_is_answered_once_and_only_to_its_verifier(
     scenario: Scenario, spoil: Callable[[Scenario, TokenRequest], TokenRequest]
 ) -> None:
-    """FAKEISSUER-16 and FAKEISSUER-36: an unknown, used or unproven code is 400 `invalid_grant`
-    with an `error_description`."""
+    """FAKEISSUER-16 and FAKEISSUER-36: an unknown, used or unproven code, a malformed verifier
+    and a missing one are each 400 `invalid_grant` with an `error_description`."""
     answer = scenario.issuer.post_token_request(spoil(scenario, scenario.code_request()))
 
     assert_refused(answer, 400, "invalid_grant")
@@ -472,14 +482,13 @@ def test_provider_metadata_fetches_are_recorded_in_order_also_while_down(
 
 def test_a_hook_sees_each_request_before_its_grant_is_answered(scenario: Scenario) -> None:
     """FAKEISSUER-29: `before_exchange` receives the `TokenRequest`, and nothing is answered yet."""
-    identity = scenario.signed_in()
-    assert identity.refresh_token is not None
+    refresh_token = scenario.signed_in_refresh_token()
     seen: list[tuple[TokenRequest, int]] = []
     scenario.issuer.before_exchange = lambda request: seen.append(
         (request, len(scenario.issuer.issued_id_tokens))
     )
 
-    scenario.refresh(identity.refresh_token.get_secret_value())
+    scenario.refresh(refresh_token)
 
     [(request, issued_before)] = seen
     assert request.form["grant_type"] == "refresh_token"
@@ -488,15 +497,14 @@ def test_a_hook_sees_each_request_before_its_grant_is_answered(scenario: Scenari
 
 def test_a_hook_holds_one_grant_type_while_another_is_answered(scenario: Scenario) -> None:
     """FAKEISSUER-29: a hook holds one grant type, for example only `refresh_token`."""
-    identity = scenario.signed_in()
-    assert identity.refresh_token is not None
+    refresh_token = scenario.signed_in_refresh_token()
     held = GrantHeldUntilReleased(GRANT_DEADLINE_SECONDS)
     scenario.issuer.before_exchange = lambda request: (
         held(request) if request.form["grant_type"] == "refresh_token" else None
     )
 
     with ThreadPoolExecutor(max_workers=1) as pool:
-        refresh = pool.submit(scenario.refresh, identity.refresh_token.get_secret_value())
+        refresh = pool.submit(scenario.refresh, refresh_token)
         held.wait_until_reached()
         workload = scenario.issuer.post_token_request(a_request(grant_type="client_credentials"))
         held.release()
