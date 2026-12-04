@@ -1,8 +1,0 @@
-claim_id = "61bb33400f1444d8a99ed9383aadef1d"
-agent = "Claude dc9d89e5-c732-492b-86ef-00b88d5f79c1"
-role = "builder"
-base = "51629234c3840d695ed171b9d7d51865997e6f17"
-branch = "claude/issue-1068-fakeissuer-refusals-carry-description"
-scope = ["docs/host-contract.md", "packages/testing/src/webauth_testing/_issuer.py", "packages/testing/tests/test_issuer.py", "packages/testing/tests/test_issuer_refresh.py"]
-opened_commit = "abec96f609730ffa18d2dd531af66dd370018364"
-whole_reason = "The refusal descriptions, their contract line and their tests change together, and the issuer's refusals live in one file."
