@@ -187,8 +187,8 @@ def test_the_exchange_posts_the_token_exchange_form_authenticated_as_the_gates_c
 
 
 def test_a_resource_token_the_fake_issuer_signed_is_exchanged_through_the_fake_issuer() -> None:
-    """EXCHANGE-05: the token the gate admitted, signed through `FakeIssuer.sign`, is the
-    `subject_token` the fake answers with an access token it logs."""
+    """FAKEISSUER-38, FAKEISSUER-42: the token the gate admitted, signed through `FakeIssuer.sign`,
+    is the `subject_token` the fake answers with an access token it logs."""
     fake = FakeIssuer(
         issuer=REALM_ISSUER, client_id=APP_CLIENT_ID, clock=FakeClock(float(ACCESS_TOKEN_NOW))
     )
