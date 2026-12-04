@@ -40,8 +40,11 @@ def result_rows(request: pytest.FixtureRequest) -> list[str]:
     finally:
         for number, handler in handlers.items():
             signal.signal(number, handler)
+        proof_directory = Path(__file__).parent.resolve()
         for name in set(sys.modules) - modules_before:
-            del sys.modules[name]
+            module_file = getattr(sys.modules[name], "__file__", None)
+            if module_file and Path(module_file).resolve().is_relative_to(proof_directory):
+                del sys.modules[name]
     return (Path(scratch) / "evidence" / "result-table.txt").read_text().splitlines()
 
 
