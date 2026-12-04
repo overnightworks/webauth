@@ -9,7 +9,7 @@ from collections.abc import Callable, Collection, Iterator, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from types import MappingProxyType
-from typing import TYPE_CHECKING, TypeGuard, cast
+from typing import TYPE_CHECKING, Final, TypeGuard, cast
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey, RSAPublicNumbers
@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from webauth.ports import WallClock
 
 _log = logging.getLogger(__name__)
-_REFRESH_FAILED_EVENT = "key_set_refresh.failed"
+_REFRESH_FAILED_EVENT: Final[str] = "key_set_refresh.failed"
 
 _MAX_TOKEN_CHARACTERS = 8 * 1024
 _MAX_HEADER_SEGMENT_CHARACTERS = 512
