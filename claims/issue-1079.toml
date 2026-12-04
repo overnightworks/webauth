@@ -1,8 +1,0 @@
-claim_id = "f3702b00509a4b929d7a24fb1e922a00"
-agent = "Claude dc9d89e5-c732-492b-86ef-00b88d5f79c1"
-role = "builder"
-base = "2359d54a96eb848cf7c8433cc2617c880e9ce513"
-branch = "claude/issue-1079-people-path-prefix"
-scope = ["docs/host-contract.md", "src/webauth/people.py", "tests/test_people.py", "tests/test_webauth_public_api.py"]
-opened_commit = "df5f18a40b83e9c5c45f8147f91e8bf615a6f743"
-whole_reason = "One exported constant: its owner module, its public-API pin, its test and its contract line."
