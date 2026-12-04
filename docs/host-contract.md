@@ -516,7 +516,7 @@ decides the admin role by the handle's `oidc.groups` (COMPOSE-19).
 
 `webauth.people.install_people_routes(app, holdings=...)` answers platform's `GET /api/admin/people/{subject}/export` and `DELETE /api/admin/people/{subject}` for an app that keeps data about people. [Platform's `docs/people.md`](https://github.com/overnightworks/platform/blob/main/docs/people.md) owns every shape the routes answer; this section restates none. webauth writes the routes, their caller check, the ZIP with its `export.json`, both erasure bodies and the person's sessions. The host supplies everything else it holds about the person through `webauth.ports.PersonHoldings`. The call registers both routes together. The operator ruled none of this section's sentences.
 
-**Host duty:** call `install_people_routes(app, holdings=...)` once, after `auth.install(app, bearer=...)`. The `BearerGate` needs `MachinePaths` that select `/api/admin/people/` and whose authorized parties name the client platform's people command uses. A host whose configuration has no such client does not call it, and the routes do not exist.
+**Host duty:** call `install_people_routes(app, holdings=...)` once, after `auth.install(app, bearer=...)`. The `BearerGate` needs `MachinePaths` that select `PEOPLE_PATH_PREFIX` and whose authorized parties name the client platform's people command uses. A host whose configuration has no such client does not call it, and the routes do not exist.
 
 **Host duty:** a host that holds a person's files does not mount the routes yet. The export lists no file (`files` is `[]`), and `docs/people.md` forbids leaving data out silently.
 

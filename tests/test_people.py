@@ -618,7 +618,7 @@ def _an_installed_host_without_oidc(world: HostWorld) -> ComposedHost:
         ),
         pytest.param(
             _an_installed_host_with(
-                a_bearer_gate(paths=PathRules(shapes=(PathShape("/api/admin/people/", "/export"),)))
+                a_bearer_gate(paths=PathRules(shapes=(PathShape(PEOPLE_PATH_PREFIX, "/export"),)))
             ),
             "bearer.machine_paths",
             id="machine-paths-that-select-only-the-export",
@@ -710,7 +710,8 @@ def test_people_05_the_sessions_of_a_person_come_from_the_postgres_store(
 def test_people_02_a_machine_pattern_that_matches_only_the_probe_leaves_the_route_closed() -> None:
     """PEOPLE-02: the probe is one subject; a request the gate does not select as machine
     answers 500 at `bearer_caller`, and no host code runs."""
-    only_the_probe = PathRules(patterns=(re.compile(r"/api/admin/people/subject(/export)?"),))
+    probe_pattern = re.compile(f"{re.escape(PEOPLE_PATH_PREFIX)}subject(/export)?")
+    only_the_probe = PathRules(patterns=(probe_pattern,))
     world = a_host_world(PERSON)
     composed = an_installed_host(world, bearer=a_bearer_gate(paths=only_the_probe))
     holdings = HoldingsInMemory()
