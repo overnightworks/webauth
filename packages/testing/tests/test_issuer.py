@@ -323,21 +323,28 @@ def test_issued_id_tokens_lists_the_id_token_of_every_answer_in_order(scenario: 
 
 
 @pytest.mark.parametrize(
-    ("members", "listed"),
+    ("member", "listing"),
     [
-        pytest.param({"id_token": "fixed"}, ["fixed"], id="a-replaced-id-token-is-listed"),
-        pytest.param({"id_token": ABSENT}, [], id="an-answer-without-an-id-token-lists-none"),
+        pytest.param("id_token", "issued_id_tokens", id="id-token"),
+        pytest.param("access_token", "issued_access_tokens", id="access-token"),
     ],
 )
-def test_issued_id_tokens_lists_the_id_token_the_answer_carried(
-    scenario: Scenario, members: dict[str, object], listed: list[str]
+@pytest.mark.parametrize(
+    ("replacement", "listed"),
+    [
+        pytest.param("fixed", ["fixed"], id="a-replaced-token-is-listed"),
+        pytest.param(ABSENT, [], id="an-answer-without-a-token-lists-none"),
+    ],
+)
+def test_issued_tokens_list_the_string_the_answer_carried(
+    scenario: Scenario, member: str, listing: str, replacement: object, listed: list[str]
 ) -> None:
-    """FAKEISSUER-20: the string the answer carried, not the one the fake signed."""
-    scenario.issuer.code_answer_members = members
+    """FAKEISSUER-20, FAKEISSUER-42: the string the answer carried, not the one the fake made."""
+    scenario.issuer.code_answer_members = {member: replacement}
 
     scenario.issuer.post_token_request(scenario.code_request())
 
-    assert scenario.issuer.issued_id_tokens == listed
+    assert getattr(scenario.issuer, listing) == listed
 
 
 def test_two_workload_calls_within_the_lifetime_post_once(scenario: Scenario) -> None:

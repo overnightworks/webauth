@@ -100,21 +100,3 @@ def test_issued_access_tokens_lists_the_access_token_of_every_answer_in_order(
     from_exchange = members_of(scenario.exchange(from_code))["access_token"]
 
     assert scenario.issuer.issued_access_tokens == [from_code, from_workload, from_exchange]
-
-
-@pytest.mark.parametrize(
-    ("members", "listed"),
-    [
-        pytest.param({"access_token": "fixed"}, ["fixed"], id="a-replaced-token-is-listed"),
-        pytest.param({"access_token": ABSENT}, [], id="an-answer-without-a-token-lists-none"),
-    ],
-)
-def test_issued_access_tokens_lists_the_string_the_answer_carried(
-    scenario: Scenario, members: dict[str, object], listed: list[str]
-) -> None:
-    """FAKEISSUER-42: the string the answer carried, not the one the fake generated."""
-    scenario.issuer.code_answer_members = members
-
-    scenario.issuer.post_token_request(scenario.code_request())
-
-    assert scenario.issuer.issued_access_tokens == listed

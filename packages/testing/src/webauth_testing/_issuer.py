@@ -61,7 +61,7 @@ _EXCHANGE_NOT_ENABLED_DESCRIPTION = (
     "Standard token exchange is not enabled for the requested client"
 )
 # StandardTokenExchangeProvider.processSubjectToken: a subject token that does not verify.
-_SUBJECT_TOKEN_INVALID_DESCRIPTION = "Invalid token"
+_SUBJECT_TOKEN_INVALID_DESCRIPTION = "Invalid token"  # noqa: S105 - error description
 # RFC 8693 section 3: the access-token type, the token type of a subject and of an answer.
 _ACCESS_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:access_token"  # noqa: S105 - token type
 # An identifier fixed by OpenID Connect Back-Channel Logout 1.0 section 2.4, never fetched.
