@@ -533,34 +533,44 @@ def the_issuer_logging_the_person_out_by_back_channel(app: BearerApp) -> Respons
 
 
 @pytest.mark.parametrize(
-    "ends_the_session",
+    ("arrange", "path", "token", "ends_the_session"),
     [
-        pytest.param(signing_out_of_the_browser, id="TOKEN-34-MACHINE-25-sign-out"),
-        pytest.param(the_issuer_logging_the_person_out_by_back_channel, id="TOKEN-35-back-channel"),
+        pytest.param(
+            a_person_app_serving_back_channel_logout,
+            PERSON_ME_PATH,
+            MEMBER_TOKEN,
+            signing_out_of_the_browser,
+            id="TOKEN-34-sign-out",
+        ),
+        pytest.param(
+            a_person_app_serving_back_channel_logout,
+            PERSON_ME_PATH,
+            MEMBER_TOKEN,
+            the_issuer_logging_the_person_out_by_back_channel,
+            id="TOKEN-35-back-channel",
+        ),
+        pytest.param(
+            lambda: a_bearer_app(policies={"sign_in_paths": SIGN_IN_PATHS}),
+            EXPORT_PATH,
+            A_TOKEN,
+            signing_out_of_the_browser,
+            id="MACHINE-25-sign-out",
+        ),
     ],
 )
 def test_a_token_stays_valid_after_the_persons_session_ends_by_logout(
+    arrange: Callable[[], BearerApp],
+    path: str,
+    token: str,
     ends_the_session: Callable[[BearerApp], Response],
 ) -> None:
     """TOKEN-34, TOKEN-35, MACHINE-25: signing out in a browser, and a back-channel logout from
-    the issuer, each end the person's session and no token."""
-    app = a_person_app_serving_back_channel_logout()
+    the issuer, each end the session and no token."""
+    app = arrange()
 
     logout = ends_the_session(app)
-    by_cookie = app.ask(PERSON_ME_PATH, cookie=True)
-    by_token = app.ask(PERSON_ME_PATH, authorization=bearing(MEMBER_TOKEN))
-
-    assert logout.status_code == 200
-    assert (by_cookie.status_code, by_token.status_code) == (401, 200)
-
-
-def test_a_machine_token_stays_valid_after_the_browser_signs_out() -> None:
-    """MACHINE-25: signing out of a browser leaves the token valid on a machine path."""
-    app = a_bearer_app(policies={"sign_in_paths": SIGN_IN_PATHS})
-
-    logout = signing_out_of_the_browser(app)
-    by_cookie = app.ask(cookie=True)
-    by_token = app.ask(authorization=bearing(A_TOKEN))
+    by_cookie = app.ask(path, cookie=True)
+    by_token = app.ask(path, authorization=bearing(token))
 
     assert logout.status_code == 200
     assert (by_cookie.status_code, by_token.status_code) == (401, 200)
