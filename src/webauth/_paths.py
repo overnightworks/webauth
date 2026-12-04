@@ -81,9 +81,9 @@ def same_app_path(connection: HTTPConnection, candidate: str | None) -> str | No
     and is refused; so is a literal ``#``, which a browser reads as the start of a
     fragment before it resolves those segments and which a request never carries.
     """
-    if not candidate or not candidate.startswith("/") or carries_control_character(candidate):
+    if not candidate or same_origin_path_problem(candidate) is not None:
         return None
-    if _FRAGMENT_MARK in candidate or reads_as_another_host(candidate):
+    if carries_control_character(candidate) or _FRAGMENT_MARK in candidate:
         return None
     try:
         encoded = _ascii(candidate)

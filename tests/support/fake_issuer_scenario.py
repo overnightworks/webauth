@@ -43,6 +43,13 @@ def members_of(answer: TokenEndpointAnswer) -> dict[str, Any]:
     return json.loads(answer.body)
 
 
+def assert_refused(answer: TokenEndpointAnswer, status: int, error: str) -> None:
+    """The answer refuses with ``status`` and ``error`` and says why in an ``error_description``."""
+    members = members_of(answer)
+    assert (answer.status, members["error"]) == (status, error)
+    assert members["error_description"]
+
+
 class Scenario:
     """A fake issuer, the clock it signs on and a relying party that calls only the fake."""
 
@@ -67,6 +74,12 @@ class Scenario:
         identity = self.relying_party.complete_login(pending, query)
         assert isinstance(identity, OidcIdentity)
         return identity
+
+    def signed_in_refresh_token(self) -> str:
+        """The refresh token the issuer issued to a person who signed in."""
+        refresh_token = self.signed_in().refresh_token
+        assert refresh_token is not None
+        return refresh_token.get_secret_value()
 
     def code_request(self, claims: dict[str, object] | None = None) -> TokenRequest:
         """The code exchange of a login that signed in at the issuer and not yet exchanged."""
