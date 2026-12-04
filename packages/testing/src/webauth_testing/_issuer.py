@@ -385,7 +385,11 @@ class FakeIssuer:
         except jwt.InvalidTokenError:
             return False
         expires_at = claims.get("exp")
-        return expires_at is None or float(expires_at) > self._clock()
+        if expires_at is None or expires_at == 0:
+            return True
+        if isinstance(expires_at, bool) or not isinstance(expires_at, int | float):
+            return False
+        return expires_at >= self._clock()
 
     def _token_exchange(self, request: TokenRequest) -> TokenEndpointAnswer:
         if not self.standard_token_exchange_enabled:

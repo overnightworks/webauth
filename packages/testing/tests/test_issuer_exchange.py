@@ -106,23 +106,34 @@ def test_a_resource_token_the_host_signed_through_the_fake_is_exchanged_and_not_
 @pytest.mark.parametrize(
     "claim_changes",
     [
-        pytest.param({}, id="unexpired"),
         pytest.param({"exp": ABSENT}, id="without-an-expiry"),
+        pytest.param({"exp": 0}, id="expiry-zero"),
     ],
 )
-def test_a_signed_token_whose_expiry_has_not_passed_is_exchanged(
+def test_a_signed_token_without_an_expiry_is_exchanged(
     scenario: Scenario, claim_changes: dict[str, Any]
 ) -> None:
-    """FAKEISSUER-38: only a passed `exp` makes a token the fake signed unknown."""
+    """FAKEISSUER-38: a token the fake signed with no `exp`, or `exp` 0 as Keycloak reads it, never
+    expires."""
     assert scenario.exchange(scenario.resource_token(claim_changes)).status == 200
 
 
-def test_a_signed_token_whose_expiry_has_passed_is_refused(scenario: Scenario) -> None:
-    """FAKEISSUER-41: a JWT the fake signed is unknown once its `exp` is behind the fake's clock."""
+@pytest.mark.parametrize(
+    ("seconds_past_expiry", "status"),
+    [
+        pytest.param(0, 200, id="at-the-expiry"),
+        pytest.param(1, 400, id="after-the-expiry"),
+    ],
+)
+def test_a_signed_token_is_exchanged_until_the_fakes_clock_passes_its_expiry(
+    scenario: Scenario, seconds_past_expiry: int, status: int
+) -> None:
+    """FAKEISSUER-38, FAKEISSUER-41: a JWT the fake signed is known at its `exp` and unknown once
+    the fake's clock is past it."""
     token = scenario.resource_token()
-    scenario.clock.now += LIFETIME_SECONDS + 1
+    scenario.clock.now += LIFETIME_SECONDS + seconds_past_expiry
 
-    assert_refused(scenario.exchange(token), 400, "invalid_request")
+    assert scenario.exchange(token).status == status
 
 
 @pytest.mark.parametrize(
@@ -132,12 +143,14 @@ def test_a_signed_token_whose_expiry_has_passed_is_refused(scenario: Scenario) -
             FakeIssuer(issuer=REALM_ISSUER, client_id=APP_CLIENT_ID), {}, id="signed-by-another-key"
         ),
         pytest.param(None, {"iss": "https://other.example.org"}, id="another-issuer"),
+        pytest.param(None, {"exp": "soon"}, id="non-numeric-expiry"),
     ],
 )
 def test_a_signed_token_of_another_key_or_issuer_is_refused(
     scenario: Scenario, signer: FakeIssuer | None, claim_changes: dict[str, Any]
 ) -> None:
-    """FAKEISSUER-41: a JWT that does not verify against the fake's key and issuer is unknown."""
+    """FAKEISSUER-41: a JWT that does not verify against the fake's key and issuer, or whose
+    `exp` is no number, is unknown."""
     token = scenario.resource_token(claim_changes, signer=signer)
 
     assert_refused(scenario.exchange(token), 400, "invalid_request")
