@@ -1,7 +1,0 @@
-claim_id = "f075038a686a4127b781a899783bbf67"
-agent = "Claude 9a54cc9a-6ca3-4fc0-a1c2-53f112825ad2"
-role = "builder"
-base = "250f30c0a46020df9b0fa051b52bd2c808a99939"
-branch = "claude/issue-1093-webauth-pins-quality-v0-33-0"
-scope = [".github/workflows/ci.yml", ".github/workflows/codeql.yml", ".github/workflows/release.yml"]
-opened_commit = "6297a095324b2aedf8b93deb48597594c47e3d22"
