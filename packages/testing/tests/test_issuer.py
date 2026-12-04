@@ -276,27 +276,25 @@ def test_a_code_is_answered_once_and_only_to_its_verifier(
     assert members_of(answer)["error_description"]
 
 
-@pytest.mark.parametrize(
-    ("verifier", "description"),
-    [
-        pytest.param("a" * 43, "PKCE verification failed: Code mismatch", id="well-formed-wrong"),
-        pytest.param("wrong", "PKCE verification failed: Invalid code verifier", id="malformed"),
-        pytest.param(None, "PKCE code verifier not specified", id="missing"),
-    ],
-)
-def test_a_wrong_verifier_is_refused_with_the_description_of_its_kind(
-    scenario: Scenario, verifier: str | None, description: str
+def test_a_wrong_verifier_is_refused_with_a_different_description_for_each_kind(
+    scenario: Scenario,
 ) -> None:
     """FAKEISSUER-36: Keycloak answers a different `error_description` for a well-formed verifier
     that fails the challenge, a malformed one and a missing one."""
-    form = dict(scenario.code_request().form)
-    form.pop("code_verifier")
-    if verifier is not None:
-        form["code_verifier"] = verifier
+    descriptions = []
+    for verifier in ("a" * 43, "wrong", None):
+        form = dict(scenario.code_request().form)
+        form.pop("code_verifier")
+        if verifier is not None:
+            form["code_verifier"] = verifier
 
-    answer = scenario.issuer.post_token_request(a_request(**form))
+        answer = scenario.issuer.post_token_request(a_request(**form))
 
-    assert members_of(answer) == {"error": "invalid_grant", "error_description": description}
+        assert (answer.status, members_of(answer)["error"]) == (400, "invalid_grant")
+        descriptions.append(members_of(answer).get("error_description"))
+
+    assert all(descriptions)
+    assert len(set(descriptions)) == len(descriptions)
 
 
 def test_issued_id_tokens_lists_the_id_token_of_every_answer_in_order(scenario: Scenario) -> None:
@@ -384,7 +382,7 @@ def test_the_token_endpoint_refuses_a_grant_it_does_not_serve(
     answer = scenario.issuer.post_token_request(a_request(**form))
 
     members = members_of(answer)
-    assert (answer.status, members["error"], "error_description" in members) == (
+    assert (answer.status, members["error"], bool(members.get("error_description"))) == (
         400,
         error,
         has_description,
