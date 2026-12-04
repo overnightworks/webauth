@@ -1,0 +1,7 @@
+claim_id = "af98283ee8414b7693f58f91a8617c72"
+agent = "Claude 9a54cc9a-6ca3-4fc0-a1c2-53f112825ad2"
+role = "builder"
+base = "cc0c8c8e0dd042cd49f56f39f5d7dd4dc3d53843"
+branch = "claude/issue-1086-the-host-contract-states-which-back-chan"
+scope = ["docs/host-contract.md", "tests/test_oidc_logout_token.py"]
+opened_commit = "8cca20f1c6ea758612e61b7ed11d279060f20392"
