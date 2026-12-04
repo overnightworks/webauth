@@ -16,6 +16,7 @@ from starlette.websockets import WebSocket
 
 from tests.support.account_arrangement import MEMBER_ROLE
 from tests.support.gate_arrangement import (
+    A_TOKEN,
     ADMISSION,
     EXPORT_PATH,
     FOREIGN_SECRET_PATH,
@@ -548,6 +549,18 @@ def test_a_token_stays_valid_after_the_persons_session_ends_by_logout(
     logout = ends_the_session(app)
     by_cookie = app.ask(PERSON_ME_PATH, cookie=True)
     by_token = app.ask(PERSON_ME_PATH, authorization=bearing(MEMBER_TOKEN))
+
+    assert logout.status_code == 200
+    assert (by_cookie.status_code, by_token.status_code) == (401, 200)
+
+
+def test_a_machine_token_stays_valid_after_the_browser_signs_out() -> None:
+    """MACHINE-25: signing out of a browser leaves the token valid on a machine path."""
+    app = a_bearer_app(policies={"sign_in_paths": SIGN_IN_PATHS})
+
+    logout = signing_out_of_the_browser(app)
+    by_cookie = app.ask(cookie=True)
+    by_token = app.ask(authorization=bearing(A_TOKEN))
 
     assert logout.status_code == 200
     assert (by_cookie.status_code, by_token.status_code) == (401, 200)
