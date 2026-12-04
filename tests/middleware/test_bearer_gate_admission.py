@@ -744,6 +744,18 @@ class TestAGatedPathAnswersAsDocumented:
         assert set(app.key_sets.fetched_urls) == {REALM_JWKS_URL}
 
 
+def test_ending_the_browser_session_leaves_the_token_valid() -> None:
+    """MACHINE-25: signing out of a browser leaves the token valid."""
+    app = a_bearer_app()
+    with the_transaction(app)() as stores:
+        stores.sessions.delete(app.auth.sessions.stored_record.id)
+
+    response = app.ask(authorization=bearing(A_TOKEN))
+
+    assert app.auth.sessions.record is None
+    assert response.status_code == 200
+
+
 class TestAWebSocketIsNotGated:
     @pytest.mark.parametrize(
         "headers",
