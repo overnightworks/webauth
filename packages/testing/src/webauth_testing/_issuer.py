@@ -56,6 +56,14 @@ _CLIENT_AUTHENTICATION_DESCRIPTION = "Invalid client or Invalid client credentia
 _NOT_BASIC_CHALLENGE = TokenEndpointAnswer(401, b"")
 # TokenEndpoint.newUnsupportedGrantTypeException.
 _UNSUPPORTED_GRANT_TYPE = "Unsupported grant_type"
+# StandardTokenExchangeProvider.supports, reported by TokenExchangeGrantType.process as a 400.
+_EXCHANGE_NOT_ENABLED_DESCRIPTION = (
+    "Standard token exchange is not enabled for the requested client"
+)
+# StandardTokenExchangeProvider.processSubjectToken: a subject token that does not verify.
+_SUBJECT_TOKEN_INVALID_DESCRIPTION = "Invalid token"
+# RFC 8693 section 3: the access-token type, the token type of a subject and of an answer.
+_ACCESS_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:access_token"  # noqa: S105 - token type
 # An identifier fixed by OpenID Connect Back-Channel Logout 1.0 section 2.4, never fetched.
 _BACKCHANNEL_LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout"  # NOSONAR(S5332)
 
@@ -123,13 +131,16 @@ class FakeIssuer:
         self.key_set_fetches: list[str] = []
         self.provider_metadata_fetches: list[str] = []
         self.issued_id_tokens: list[str] = []
+        self.issued_access_tokens: list[str] = []
         self.refresh_tokens: dict[str, str] = {}
         self._spent_refresh_tokens: set[str] = set()
         self.subject_claims: dict[str, dict[str, object]] = defaultdict(dict)
         self.code_answer_members: dict[str, object] = {}
         self.refresh_answer_members: dict[str, object] = {}
         self.workload_answer_members: dict[str, object] = {}
+        self.exchange_answer_members: dict[str, object] = {}
         self.service_accounts_enabled = True
+        self.standard_token_exchange_enabled = True
         self.token_endpoint_down = False
         self.key_set_down = False
         self.provider_metadata_down = False
@@ -234,6 +245,8 @@ class FakeIssuer:
                 return self._refreshed(request)
             case "client_credentials":
                 return self._workload()
+            case "urn:ietf:params:oauth:grant-type:token-exchange":
+                return self._token_exchange(request)
         return _refusal("unsupported_grant_type", _UNSUPPORTED_GRANT_TYPE)
 
     def _client_refusal(self, request: TokenRequest) -> TokenEndpointAnswer | None:
@@ -269,10 +282,19 @@ class FakeIssuer:
         }
         return self.sign(_changed(protocol_claims, self.subject_claims.get(subject, {})))
 
+    def _answered_members(
+        self, members: Mapping[str, object], answer_members: Mapping[str, object]
+    ) -> dict[str, object]:
+        """The members of a 200 answer with the test's changes, its access token logged."""
+        answered = _changed(members, answer_members)
+        if isinstance(access_token := answered.get("access_token"), str):
+            self.issued_access_tokens.append(access_token)
+        return answered
+
     def _answer_of_a_grant_that_issues_tokens(
         self, subject: str, id_token: str, answer_members: Mapping[str, object]
     ) -> TokenEndpointAnswer:
-        members = _changed(
+        members = self._answered_members(
             {
                 "id_token": id_token,
                 "access_token": self._opaque_token("access-token"),
@@ -332,9 +354,21 @@ class FakeIssuer:
     def _workload(self) -> TokenEndpointAnswer:
         if not self.service_accounts_enabled:
             return _refusal("unauthorized_client", _NO_SERVICE_ACCOUNT_DESCRIPTION, status=401)
-        members = {
+        return _answer(
+            200, self._answered_members(self._bearer_members(), self.workload_answer_members)
+        )
+
+    def _bearer_members(self) -> dict[str, object]:
+        return {
             "access_token": self._opaque_token("access-token"),
             "token_type": "Bearer",
             "expires_in": _ACCESS_TOKEN_LIFETIME_SECONDS,
         }
-        return _answer(200, _changed(members, self.workload_answer_members))
+
+    def _token_exchange(self, request: TokenRequest) -> TokenEndpointAnswer:
+        if not self.standard_token_exchange_enabled:
+            return _refusal("invalid_request", _EXCHANGE_NOT_ENABLED_DESCRIPTION)
+        if request.form.get("subject_token") not in self.issued_access_tokens:
+            return _refusal("invalid_request", _SUBJECT_TOKEN_INVALID_DESCRIPTION)
+        members = {**self._bearer_members(), "issued_token_type": _ACCESS_TOKEN_TYPE}
+        return _answer(200, self._answered_members(members, self.exchange_answer_members))

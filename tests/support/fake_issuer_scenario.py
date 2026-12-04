@@ -10,6 +10,7 @@ import jwt
 from pydantic import SecretStr
 from webauth_testing import FakeIssuer
 
+from tests.support.exchange_arrangement import ACCESS_TOKEN_TYPE
 from tests.support.oidc_arrangement import (
     ACCESS_TOKEN_NOW,
     APP_CLIENT_ID,
@@ -88,6 +89,21 @@ class Scenario:
         [code] = urllib.parse.parse_qs(query)["code"]
         return a_request(
             grant_type="authorization_code", code=code, code_verifier=pending.code_verifier
+        )
+
+    def signed_in_access_token(self) -> str:
+        """The access token the issuer answered to a person who signed in."""
+        return members_of(self.issuer.post_token_request(self.code_request()))["access_token"]
+
+    def exchange(self, subject_token: str) -> TokenEndpointAnswer:
+        """The token exchange of `subject_token` for an access token, as webauth posts it."""
+        return self.issuer.post_token_request(
+            a_request(
+                grant_type="urn:ietf:params:oauth:grant-type:token-exchange",
+                subject_token=subject_token,
+                subject_token_type=ACCESS_TOKEN_TYPE,
+                requested_token_type=ACCESS_TOKEN_TYPE,
+            )
         )
 
     def refresh(self, refresh_token: str) -> TokenEndpointAnswer:
