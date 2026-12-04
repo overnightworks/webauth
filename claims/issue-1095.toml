@@ -1,0 +1,8 @@
+claim_id = "16aadc7e1feb484988a71939d2949b8f"
+agent = "Claude 9a54cc9a-6ca3-4fc0-a1c2-53f112825ad2"
+role = "builder"
+base = "f04168343cf0c6ea2630cacb1181885ade4a457d"
+branch = "claude/issue-1095-protectedresource-takes-an-http-url-on-a"
+scope = ["docs/host-contract.md", "src/webauth/middleware/bearer_gate.py", "src/webauth/oidc/_client_config.py", "tests/middleware/test_bearer_gate_resource.py"]
+opened_commit = "efad26b03a35b11659247ef8c962630958f60ee6"
+whole_reason = "One rule shared by its two callers, its test and its contract sentence."
