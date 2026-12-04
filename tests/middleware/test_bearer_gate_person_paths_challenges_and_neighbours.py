@@ -34,6 +34,7 @@ from tests.support.gate_arrangement import (
     a_key_set_answering,
     a_token,
     bearing,
+    signing_out_of_the_browser,
 )
 from tests.support.oidc_arrangement import (
     ACCESS_TOKEN_LEEWAY_SECONDS,
@@ -46,8 +47,6 @@ from tests.support.oidc_arrangement import (
     a_logout_token,
 )
 from tests.support.oidc_login_host import (
-    LOGOUT_PATH,
-    SAME_ORIGIN_FORM,
     SIGN_IN_PATHS,
     RecordingSignInTransaction,
     failing,
@@ -518,15 +517,6 @@ def test_a_token_works_until_its_expiry_plus_leeway_whatever_the_issuer_decided_
 
     assert response.status_code == status
     assert set(app.key_sets.fetched_urls) == {REALM_JWKS_URL}
-
-
-def signing_out_of_the_browser(app: BearerApp) -> Response:
-    return app.ask(
-        LOGOUT_PATH,
-        method="POST",
-        cookie=True,
-        headers=SAME_ORIGIN_FORM,
-    )
 
 
 def the_issuer_logging_the_person_out_by_back_channel(app: BearerApp) -> Response:

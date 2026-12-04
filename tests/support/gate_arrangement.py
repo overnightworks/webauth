@@ -26,6 +26,8 @@ from tests.support.oidc_arrangement import (
     served_key_set,
 )
 from tests.support.oidc_login_host import (
+    LOGOUT_PATH,
+    SAME_ORIGIN_FORM,
     RecordingSignInTransaction,
     TransactionKind,
     UsersWithSnapshots,
@@ -605,6 +607,15 @@ A_TOKEN = a_token()
 def assert_no_store_and_no_cookie(headers: Mapping[str, str]) -> None:
     assert headers["cache-control"] == "no-store"
     assert "set-cookie" not in headers
+
+
+def signing_out_of_the_browser(app: BearerApp) -> Response:
+    return app.ask(
+        LOGOUT_PATH,
+        method="POST",
+        cookie=True,
+        headers=SAME_ORIGIN_FORM,
+    )
 
 
 def assert_answers_no_store(response: Response) -> None:
