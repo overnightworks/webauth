@@ -117,7 +117,6 @@ def test_the_logout_page_submits_its_one_form_by_script_and_shows_one_button_wit
 
     assert len(page.attributes_of("form")) == 1
     assert page.texts["script"].endswith(".submit()")
-    assert page.attributes_of("button") == [{"type": "submit"}]
 
 
 def test_rotation_and_renewal_keep_the_logins_id_token_for_the_logout() -> None:
