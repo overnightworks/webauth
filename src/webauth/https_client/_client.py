@@ -134,6 +134,7 @@ def fetch_key_set_over_https(
     return _fetch_document(
         url,
         _KEY_SET,
+        StepTimer("key_set_fetch.ended", _log),
         timeout_seconds=timeout_seconds,
         deadline_seconds=deadline_seconds,
     ).body
@@ -154,6 +155,7 @@ def fetch_provider_metadata_over_https(
     return _fetch_document(
         url,
         _PROVIDER_METADATA,
+        StepTimer("provider_metadata_fetch.ended", _log),
         timeout_seconds=timeout_seconds,
         deadline_seconds=deadline_seconds,
     ).body
@@ -164,7 +166,6 @@ class _FetchedDocument:
     """What differs between the documents fetched by GET."""
 
     name: str
-    event: str
     error_type: type[_DocumentFetchError]
     max_body_bytes: int
     failure_is_handled: bool
@@ -173,7 +174,6 @@ class _FetchedDocument:
 
 _KEY_SET = _FetchedDocument(
     "key set",
-    "key_set_fetch.ended",
     KeySetFetchError,
     MAX_KEY_SET_BYTES,
     failure_is_handled=True,
@@ -181,7 +181,6 @@ _KEY_SET = _FetchedDocument(
 )
 _PROVIDER_METADATA = _FetchedDocument(
     "provider metadata",
-    "provider_metadata_fetch.ended",
     ProviderMetadataFetchError,
     _MAX_PROVIDER_METADATA_BYTES,
     failure_is_handled=False,
@@ -190,7 +189,12 @@ _PROVIDER_METADATA = _FetchedDocument(
 
 
 def _fetch_document(
-    url: str, document: _FetchedDocument, *, timeout_seconds: float, deadline_seconds: float
+    url: str,
+    document: _FetchedDocument,
+    step: StepTimer,
+    *,
+    timeout_seconds: float,
+    deadline_seconds: float,
 ) -> _HttpsAnswer:
     if not is_https_url(url):
         raise document.error_type(
@@ -199,7 +203,7 @@ def _fetch_document(
         )
     try:
         answer = _exchange(
-            document.event,
+            step,
             "GET",
             url,
             failure_is_handled=document.failure_is_handled,
@@ -252,7 +256,7 @@ def post_form_over_https(
     if not is_https_url(url):
         raise HttpsExchangeError(ExchangeFailure.NOT_AN_HTTPS_URL)
     answer = _exchange(
-        "token_request.ended",
+        StepTimer("token_request.ended", _log),
         "POST",
         url,
         failure_is_handled=False,
@@ -351,7 +355,7 @@ def _require_positive_bounds(timeout_seconds: float, deadline_seconds: float) ->
 
 
 def _exchange(
-    event: str,
+    step: StepTimer,
     method: str,
     url: str,
     *,
@@ -380,7 +384,7 @@ def _exchange(
     # Only an error leaves the timer's block without a return; a transport error sets `failure`.
     failure = ExchangeFailure.BROKEN_OFF
     try:
-        with StepTimer(event, _log) as step:
+        with step:
             if failure_is_handled:
                 step.handled()
             try:
