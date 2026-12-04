@@ -667,10 +667,11 @@ def _basic(client_id: str, secret: str, *, form_encoded: bool = True) -> SecretS
 def test_a_client_secret_is_checked_before_any_grant_and_after_the_request_is_recorded(
     authorization: SecretStr, status: int, error: str | None
 ) -> None:
-    """FAKEISSUER-35, FAKEISSUER-36, FAKEISSUER-01: a set `client_secret` makes any other HTTP
-    Basic credential, form-urlencoded per RFC 6749 section 2.3.1, a 401: `unauthorized_client`
-    for a wrong secret and `invalid_client` for an unknown client, each with an
-    `error_description`, and an answer without a body for a header that is no HTTP Basic."""
+    """FAKEISSUER-35, FAKEISSUER-37, FAKEISSUER-36, FAKEISSUER-01: a set `client_secret` makes
+    any other HTTP Basic credential, form-urlencoded per RFC 6749 section 2.3.1, a 401:
+    `unauthorized_client` for a wrong secret and `invalid_client` for an unknown client, each
+    with an `error_description`, and an answer without a body for a header that is no HTTP
+    Basic."""
     issuer = FakeIssuer(issuer=REALM_ISSUER, client_id=APP_CLIENT_ID, client_secret=_SECRET)
     request = TokenRequest(
         url=TOKEN_ENDPOINT, form={"grant_type": "client_credentials"}, authorization=authorization

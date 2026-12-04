@@ -86,11 +86,8 @@ def _answer(status: int, members: Mapping[str, object]) -> TokenEndpointAnswer:
     return TokenEndpointAnswer(status, json.dumps(members).encode())
 
 
-def _refusal(error: str, error_description: str | None = None) -> TokenEndpointAnswer:
-    members = {"error": error}
-    if error_description is not None:
-        members["error_description"] = error_description
-    return _answer(400, members)
+def _refusal(error: str, error_description: str) -> TokenEndpointAnswer:
+    return _answer(400, {"error": error, "error_description": error_description})
 
 
 def _client_authentication_refusal(error: str) -> TokenEndpointAnswer:
