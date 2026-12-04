@@ -534,15 +534,15 @@ def the_issuer_logging_the_person_out_by_back_channel(app: BearerApp) -> Respons
 @pytest.mark.parametrize(
     "ends_the_session",
     [
-        pytest.param(signing_out_of_the_browser, id="TOKEN-34-sign-out"),
+        pytest.param(signing_out_of_the_browser, id="TOKEN-34-MACHINE-25-sign-out"),
         pytest.param(the_issuer_logging_the_person_out_by_back_channel, id="TOKEN-35-back-channel"),
     ],
 )
 def test_a_token_stays_valid_after_the_persons_session_ends_by_logout(
     ends_the_session: Callable[[BearerApp], Response],
 ) -> None:
-    """TOKEN-34, TOKEN-35: signing out in a browser, and a back-channel logout from the issuer,
-    each end the person's session and no token."""
+    """TOKEN-34, TOKEN-35, MACHINE-25: signing out in a browser, and a back-channel logout from
+    the issuer, each end the person's session and no token."""
     app = a_person_app_serving_back_channel_logout()
 
     logout = ends_the_session(app)

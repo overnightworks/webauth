@@ -60,23 +60,23 @@ def _a_logout_relying_party() -> OidcRelyingParty:
 @pytest.mark.parametrize(
     ("claims", "header"),
     [
-        pytest.param({}, {}, id="the token as keycloak signs it"),
-        pytest.param({"sid": ABSENT}, {}, id="a subject without a session id"),
-        pytest.param({"sid": 7}, {}, id="a session id of any type is never read"),
-        pytest.param({"aud": [APP_CLIENT_ID]}, {}, id="a singleton audience array"),
+        pytest.param({}, {}, id="SIGNIN-73-the-token-as-keycloak-signs-it"),
+        pytest.param({"sid": ABSENT}, {}, id="SIGNIN-75-a-subject-without-a-session-id"),
+        pytest.param({"sid": 7}, {}, id="SIGNIN-75-a-session-id-of-any-type-is-never-read"),
+        pytest.param({"aud": [APP_CLIENT_ID]}, {}, id="SIGNIN-74-a-singleton-audience-array"),
         pytest.param(
-            {"events": {_EVENT: {"reason": "admin"}}}, {}, id="an events object with data"
+            {"events": {_EVENT: {"reason": "admin"}}}, {}, id="SIGNIN-76-an-events-object-with-data"
         ),
-        pytest.param({"note": "other claims are ignored"}, {}, id="an unknown claim"),
+        pytest.param({"note": "other claims are ignored"}, {}, id="SIGNIN-73-an-unknown-claim"),
         pytest.param(
             {"iat": ACCESS_TOKEN_NOW + ACCESS_TOKEN_LEEWAY_SECONDS},
             {},
-            id="issued in the future within leeway",
+            id="SIGNIN-78-issued-in-the-future-within-leeway",
         ),
         pytest.param(
             {"iat": ACCESS_TOKEN_NOW - _MAX_LOGOUT_AGE, "exp": ACCESS_TOKEN_NOW + 1},
             {},
-            id="issued at the limit",
+            id="SIGNIN-78-issued-at-the-limit",
         ),
         pytest.param(
             {
@@ -84,7 +84,7 @@ def _a_logout_relying_party() -> OidcRelyingParty:
                 "iat": ACCESS_TOKEN_NOW - 100,
             },
             {},
-            id="one second before the deadline plus leeway",
+            id="SIGNIN-78-one-second-before-the-deadline-plus-leeway",
         ),
     ],
 )
@@ -92,7 +92,8 @@ def test_a_logout_token_of_the_bound_issuer_yields_its_subject(
     claims: dict[str, Any],
     header: dict[str, Any],
 ) -> None:
-    """SIGNIN-75: a token without a `sid`, or with any `sid`, verifies by its `sub`."""
+    """SIGNIN-73, SIGNIN-74, SIGNIN-75, SIGNIN-76, SIGNIN-78: a token of the bound issuer
+    verifies by its `sub`, whatever else it carries."""
     outcome = _a_logout_relying_party().verify_logout_token(_logout_token(claims, header))
 
     assert outcome == VerifiedLogout(subject=SUBJECT)
@@ -107,117 +108,145 @@ _LOGOUT_REFUSALS = [
     pytest.param(
         _logout_token(key_name="forger"),
         _rejected(RejectionReason.INVALID_SIGNATURE),
-        id="forged-signature",
+        id="SIGNIN-73-forged-signature",
     ),
     pytest.param(
         _logout_token(header={"alg": "none"}),
         _rejected(RejectionReason.UNSUPPORTED_ALGORITHM),
-        id="alg-none",
+        id="SIGNIN-73-alg-none",
     ),
     pytest.param(
         _logout_token(header={"alg": "HS256"}),
         _rejected(RejectionReason.UNSUPPORTED_ALGORITHM),
-        id="alg-hs256",
+        id="SIGNIN-73-alg-hs256",
     ),
     pytest.param(
         _logout_token({"iss": OTHER_REALM}),
         _rejected(RejectionReason.INVALID_ISSUER),
-        id="wrong-issuer",
+        id="SIGNIN-73-wrong-issuer",
     ),
     pytest.param(
         _logout_token({"aud": "another-app"}),
         _rejected(RejectionReason.INVALID_AUDIENCE),
-        id="wrong-audience",
+        id="SIGNIN-74-wrong-audience",
     ),
     pytest.param(
         _logout_token({"aud": [APP_CLIENT_ID, "another-app"]}),
         _INVALID_LOGOUT_CLAIM,
-        id="extra-audience",
+        id="SIGNIN-74-extra-audience",
     ),
-    pytest.param(_logout_token({"events": ABSENT}), _INVALID_LOGOUT_CLAIM, id="events-missing"),
-    pytest.param(_logout_token({"events": {}}), _INVALID_LOGOUT_CLAIM, id="events-empty"),
+    pytest.param(
+        _logout_token({"events": ABSENT}), _INVALID_LOGOUT_CLAIM, id="SIGNIN-76-events-missing"
+    ),
+    pytest.param(_logout_token({"events": {}}), _INVALID_LOGOUT_CLAIM, id="SIGNIN-76-events-empty"),
     pytest.param(
         _logout_token({"events": {_EVENT: {}, "urn:other": {}}}),
         _INVALID_LOGOUT_CLAIM,
-        id="events-with-another-event",
+        id="SIGNIN-76-events-with-another-event",
     ),
     pytest.param(
         _logout_token({"events": {"urn:other": {}}}),
         _INVALID_LOGOUT_CLAIM,
-        id="events-of-another-event",
+        id="SIGNIN-76-events-of-another-event",
     ),
     pytest.param(
-        _logout_token({"events": {_EVENT: None}}), _INVALID_LOGOUT_CLAIM, id="event-value-null"
+        _logout_token({"events": {_EVENT: None}}),
+        _INVALID_LOGOUT_CLAIM,
+        id="SIGNIN-76-event-value-null",
     ),
     pytest.param(
-        _logout_token({"events": {_EVENT: []}}), _INVALID_LOGOUT_CLAIM, id="event-value-array"
-    ),
-    pytest.param(_logout_token({"events": [_EVENT]}), _INVALID_LOGOUT_CLAIM, id="events-an-array"),
-    pytest.param(_logout_token({"nonce": "n-0S6_WzA2Mj"}), _INVALID_LOGOUT_CLAIM, id="nonce"),
-    pytest.param(_logout_token({"nonce": None}), _INVALID_LOGOUT_CLAIM, id="nonce-null"),
-    pytest.param(_logout_token({"sub": ABSENT}), _INVALID_LOGOUT_CLAIM, id="sid-only"),
-    pytest.param(
-        _logout_token({"sub": ""}), _rejected(RejectionReason.INVALID_CLAIM), id="sub-empty"
+        _logout_token({"events": {_EVENT: []}}),
+        _INVALID_LOGOUT_CLAIM,
+        id="SIGNIN-76-event-value-array",
     ),
     pytest.param(
-        _logout_token({"sub": 7}), _rejected(RejectionReason.INVALID_CLAIM), id="sub-not-a-string"
+        _logout_token({"events": [_EVENT]}), _INVALID_LOGOUT_CLAIM, id="SIGNIN-76-events-an-array"
     ),
     pytest.param(
-        _logout_token({"exp": ABSENT}), _rejected(RejectionReason.INVALID_CLAIM), id="exp-missing"
+        _logout_token({"nonce": "n-0S6_WzA2Mj"}), _INVALID_LOGOUT_CLAIM, id="SIGNIN-77-nonce"
+    ),
+    pytest.param(_logout_token({"nonce": None}), _INVALID_LOGOUT_CLAIM, id="SIGNIN-77-nonce-null"),
+    pytest.param(_logout_token({"sub": ABSENT}), _INVALID_LOGOUT_CLAIM, id="SIGNIN-75-sid-only"),
+    pytest.param(
+        _logout_token({"sub": ""}),
+        _rejected(RejectionReason.INVALID_CLAIM),
+        id="SIGNIN-75-sub-empty",
     ),
     pytest.param(
-        _logout_token({"exp": "soon"}), _rejected(RejectionReason.INVALID_CLAIM), id="exp-malformed"
+        _logout_token({"sub": 7}),
+        _rejected(RejectionReason.INVALID_CLAIM),
+        id="SIGNIN-75-sub-not-a-string",
+    ),
+    pytest.param(
+        _logout_token({"exp": ABSENT}),
+        _rejected(RejectionReason.INVALID_CLAIM),
+        id="SIGNIN-78-exp-missing",
+    ),
+    pytest.param(
+        _logout_token({"exp": "soon"}),
+        _rejected(RejectionReason.INVALID_CLAIM),
+        id="SIGNIN-78-exp-malformed",
     ),
     pytest.param(
         _logout_token(
             {"exp": ACCESS_TOKEN_NOW - ACCESS_TOKEN_LEEWAY_SECONDS, "iat": ACCESS_TOKEN_NOW - 100}
         ),
         _rejected(RejectionReason.EXPIRED),
-        id="exp-at-the-deadline",
+        id="SIGNIN-78-exp-at-the-deadline",
     ),
     pytest.param(
-        _logout_token({"exp": ACCESS_TOKEN_NOW - 10}), _INVALID_LOGOUT_CLAIM, id="exp-equal-to-iat"
+        _logout_token({"exp": ACCESS_TOKEN_NOW - 10}),
+        _INVALID_LOGOUT_CLAIM,
+        id="SIGNIN-78-exp-equal-to-iat",
     ),
     pytest.param(
-        _logout_token({"exp": ACCESS_TOKEN_NOW - 11}), _INVALID_LOGOUT_CLAIM, id="exp-before-iat"
+        _logout_token({"exp": ACCESS_TOKEN_NOW - 11}),
+        _INVALID_LOGOUT_CLAIM,
+        id="SIGNIN-78-exp-before-iat",
     ),
     pytest.param(
-        _logout_token({"iat": ABSENT}), _rejected(RejectionReason.INVALID_CLAIM), id="iat-missing"
+        _logout_token({"iat": ABSENT}),
+        _rejected(RejectionReason.INVALID_CLAIM),
+        id="SIGNIN-78-iat-missing",
     ),
     pytest.param(
-        _logout_token({"iat": "now"}), _rejected(RejectionReason.INVALID_CLAIM), id="iat-malformed"
+        _logout_token({"iat": "now"}),
+        _rejected(RejectionReason.INVALID_CLAIM),
+        id="SIGNIN-78-iat-malformed",
     ),
     pytest.param(
         _logout_token({"iat": float(ACCESS_TOKEN_NOW - 10)}),
         _rejected(RejectionReason.INVALID_CLAIM),
-        id="iat-not-an-integer",
+        id="SIGNIN-78-iat-not-an-integer",
     ),
     pytest.param(
         _logout_token({"iat": ACCESS_TOKEN_NOW + ACCESS_TOKEN_LEEWAY_SECONDS + 1}),
         _rejected(RejectionReason.ISSUED_IN_FUTURE),
-        id="iat-past-the-leeway",
+        id="SIGNIN-78-iat-past-the-leeway",
     ),
     pytest.param(
         _logout_token({"iat": ACCESS_TOKEN_NOW - _MAX_LOGOUT_AGE - 1, "exp": ACCESS_TOKEN_NOW + 1}),
         _INVALID_LOGOUT_CLAIM,
-        id="iat-past-the-age-limit",
+        id="SIGNIN-78-iat-past-the-age-limit",
     ),
     pytest.param(
         _logout_token(header={"typ": ABSENT}),
         _rejected(RejectionReason.INVALID_TOKEN_TYPE),
-        id="typ-missing",
+        id="SIGNIN-73-typ-missing",
     ),
     pytest.param(
         _logout_token(header={"typ": "JWT"}),
         _rejected(RejectionReason.INVALID_TOKEN_TYPE),
-        id="typ-jwt",
+        id="SIGNIN-73-typ-jwt",
     ),
     pytest.param(
         _logout_token(header={"typ": ["logout+jwt"]}),
         _rejected(RejectionReason.INVALID_TOKEN_TYPE),
-        id="typ-not-a-string",
+        id="SIGNIN-73-typ-not-a-string",
     ),
-    pytest.param("not.a.token", _rejected(RejectionReason.MALFORMED_TOKEN), id="malformed"),
+    pytest.param(
+        "not.a.token", _rejected(RejectionReason.MALFORMED_TOKEN), id="SIGNIN-73-malformed"
+    ),
 ]
 
 
