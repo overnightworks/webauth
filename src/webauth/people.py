@@ -56,13 +56,13 @@ if TYPE_CHECKING:
         SessionSummary,
     )
 
-__all__ = ["install_people_routes"]
+__all__ = ["PEOPLE_PATH_PREFIX", "install_people_routes"]
 
 _log = logging.getLogger(__name__)
 
-_PEOPLE_PATH_PREFIX: Final = "/api/admin/people/"
-_EXPORT_PATH: Final = _PEOPLE_PATH_PREFIX + "{subject}/export"
-_ERASE_PATH: Final = _PEOPLE_PATH_PREFIX + "{subject}"
+PEOPLE_PATH_PREFIX: Final = "/api/admin/people/"
+_EXPORT_PATH: Final = PEOPLE_PATH_PREFIX + "{subject}/export"
+_ERASE_PATH: Final = PEOPLE_PATH_PREFIX + "{subject}"
 _PROBED_SUBJECT: Final = "subject"
 _APPS_GROUP_SEGMENT: Final = "apps"
 _MOUNTED_STATE_ATTRIBUTE: Final = "webauth_people_mounted"
@@ -152,7 +152,7 @@ def _require_machine_paths_that_select_both_routes(machine_paths: PathRules | No
     if machine_paths is None or not all(machine_paths.matches(probe) for probe in probes):
         raise WebAuthSettingError(
             "bearer.machine_paths",
-            f"must select both people routes, the paths below {_PEOPLE_PATH_PREFIX}",
+            f"must select both people routes, the paths below {PEOPLE_PATH_PREFIX}",
         )
 
 
