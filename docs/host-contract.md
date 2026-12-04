@@ -1247,7 +1247,7 @@ A logout token verifies only when it carries all of:
 - SIGNIN-75: a non-empty `sub`, so a token naming only a `sid` is refused, and webauth never reads a `sid` because it stores no session id;
 - SIGNIN-76: an `events` object whose only member is the back-channel logout event, itself an object;
 - SIGNIN-77: no `nonce`, not even as `null`;
-- SIGNIN-78: an integer `iat` no more than the leeway in the future and no more than 120 seconds plus the leeway in the past, an `exp` after its `iat`, and not expired beyond the leeway.
+- SIGNIN-78: an integer `iat` no more than the leeway in the future and no more than 120 seconds plus the leeway in the past, an `exp` after its `iat`, and checked before its `exp` plus the leeway.
 
 - **Host duty:** the host's transaction rolls back when the back-channel block raises, also when the audit
   sink fails after the deletion.

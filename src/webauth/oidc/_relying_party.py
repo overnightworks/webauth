@@ -490,8 +490,8 @@ class OidcRelyingParty:
         non-empty (a token naming only a `sid` is refused) and `nonce` absent,
         even as `null`. An RS256 `logout+jwt` of the configured issuer whose one
         audience is the client ID, issued no more than `_LOGOUT_TOKEN_MAX_AGE_SECONDS`
-        plus the leeway ago, expiring after its `iat` and not expired beyond the
-        leeway. The token, its claims and its `sid` are never returned, so no
+        plus the leeway ago, expiring after its `iat` and checked before its `exp`
+        plus the leeway. The token, its claims and its `sid` are never returned, so no
         session id is stored. There is no replay
         store: the age bound is what limits a copy, which ends the subject's sessions
         again until it ages out, and a person who signed in again in that time is
