@@ -92,6 +92,7 @@ def test_a_logout_token_of_the_bound_issuer_yields_its_subject(
     claims: dict[str, Any],
     header: dict[str, Any],
 ) -> None:
+    """SIGNIN-75: a token without a `sid`, or with any `sid`, verifies by its `sub`."""
     outcome = _a_logout_relying_party().verify_logout_token(_logout_token(claims, header))
 
     assert outcome == VerifiedLogout(subject=SUBJECT)
@@ -225,6 +226,8 @@ def test_a_logout_token_that_does_not_hold_is_refused_with_its_reason(
     logout_token: str,
     refusal: OidcRefusal,
 ) -> None:
+    """SIGNIN-73, SIGNIN-74, SIGNIN-75, SIGNIN-76, SIGNIN-77, SIGNIN-78:
+    a token that lacks one of them is refused with its reason."""
     assert _a_logout_relying_party().verify_logout_token(logout_token) == refusal
 
 
