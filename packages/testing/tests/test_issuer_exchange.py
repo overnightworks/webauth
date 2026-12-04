@@ -95,8 +95,9 @@ def test_a_subject_token_the_fake_did_not_issue_is_refused(
 def test_a_resource_token_the_host_signed_through_the_fake_is_exchanged_and_not_logged(
     scenario: Scenario,
 ) -> None:
-    """FAKEISSUER-38: a JWT `FakeIssuer.sign` signed with the issuer's `iss`, unexpired by the
-    fake's clock, answers 200, and `issued_access_tokens` lists only the answered token."""
+    """FAKEISSUER-38, FAKEISSUER-43: a JWT `FakeIssuer.sign` signed with the issuer's `iss`,
+    unexpired by the fake's clock, answers 200, and `issued_access_tokens` lists only the answered
+    token."""
     answer = scenario.exchange(scenario.resource_token())
 
     assert answer.status == 200
@@ -113,7 +114,7 @@ def test_a_resource_token_the_host_signed_through_the_fake_is_exchanged_and_not_
 def test_a_signed_token_without_an_expiry_is_exchanged(
     scenario: Scenario, claim_changes: dict[str, Any]
 ) -> None:
-    """FAKEISSUER-38: a token the fake signed with no `exp`, or `exp` 0 as Keycloak reads it, never
+    """FAKEISSUER-44: a token the fake signed with no `exp`, or `exp` 0 as Keycloak reads it, never
     expires."""
     assert scenario.exchange(scenario.resource_token(claim_changes)).status == 200
 
@@ -128,7 +129,7 @@ def test_a_signed_token_without_an_expiry_is_exchanged(
 def test_a_signed_token_is_exchanged_until_the_fakes_clock_passes_its_expiry(
     scenario: Scenario, seconds_past_expiry: int, status: int
 ) -> None:
-    """FAKEISSUER-38, FAKEISSUER-41: a JWT the fake signed is known at its `exp` and unknown once
+    """FAKEISSUER-43, FAKEISSUER-41: a JWT the fake signed is known at its `exp` and unknown once
     the fake's clock is past it."""
     token = scenario.resource_token()
     scenario.clock.now += LIFETIME_SECONDS + seconds_past_expiry

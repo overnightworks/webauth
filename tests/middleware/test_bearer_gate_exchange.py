@@ -187,7 +187,7 @@ def test_the_exchange_posts_the_token_exchange_form_authenticated_as_the_gates_c
 
 
 def test_a_resource_token_the_fake_issuer_signed_is_exchanged_through_the_fake_issuer() -> None:
-    """FAKEISSUER-38, FAKEISSUER-42: the token the gate admitted, signed through `FakeIssuer.sign`,
+    """FAKEISSUER-43, FAKEISSUER-42: the token the gate admitted, signed through `FakeIssuer.sign`,
     is the `subject_token` the fake answers with an access token it logs."""
     fake = FakeIssuer(
         issuer=REALM_ISSUER, client_id=APP_CLIENT_ID, clock=FakeClock(float(ACCESS_TOKEN_NOW))
@@ -201,7 +201,7 @@ def test_a_resource_token_the_fake_issuer_signed_is_exchanged_through_the_fake_i
 
     [outcome] = exchange.outcomes
     assert isinstance(outcome, ExchangedAccess)
-    assert [outcome.access_token.get_secret_value()] == fake.issued_access_tokens
+    assert fake.issued_access_tokens == [outcome.access_token.get_secret_value()]
 
 
 def test_the_post_runs_off_the_event_loop() -> None:
