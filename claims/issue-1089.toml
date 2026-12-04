@@ -1,8 +1,0 @@
-claim_id = "549a7e64217748d29a053a10d9642e16"
-agent = "Claude 9a54cc9a-6ca3-4fc0-a1c2-53f112825ad2"
-role = "builder"
-base = "a7845fe5ac14f2d6c290cda6c878d7e53add7fe4"
-branch = "claude/issue-1089-webauth-pins-quality-v0-31-0"
-scope = [".github/workflows/ci.yml", ".github/workflows/codeql.yml", ".github/workflows/release.yml", "docs", "tests"]
-opened_commit = "093a7a1c3c06ebbcabebce42532ad95fd26a19b8"
-whole_reason = "The pin and the findings it turns red move together, or quality check stays red."
