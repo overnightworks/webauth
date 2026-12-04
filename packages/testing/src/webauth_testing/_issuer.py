@@ -47,7 +47,6 @@ _REUSED_REFRESH_DESCRIPTION = "Maximum allowed refresh token reuse exceeded"
 # TokenManager.verifyRefreshToken: a refresh token that is no token Keycloak issued.
 _UNKNOWN_REFRESH_DESCRIPTION = "Invalid refresh token"
 # ClientCredentialsGrantType.process: a client without service accounts answers 401, not 400.
-_NO_SERVICE_ACCOUNT_STATUS = 401
 _NO_SERVICE_ACCOUNT_DESCRIPTION = "Client not enabled to retrieve service account"
 # AuthenticationProcessor.handleClientAuthException (unknown client, `invalid_client`) and
 # ClientIdAndSecretAuthenticator.reportFailedAuth (wrong secret, `unauthorized_client`).
@@ -86,12 +85,12 @@ def _answer(status: int, members: Mapping[str, object]) -> TokenEndpointAnswer:
     return TokenEndpointAnswer(status, json.dumps(members).encode())
 
 
-def _refusal(error: str, error_description: str) -> TokenEndpointAnswer:
-    return _answer(400, {"error": error, "error_description": error_description})
+def _refusal(error: str, error_description: str, *, status: int = 400) -> TokenEndpointAnswer:
+    return _answer(status, {"error": error, "error_description": error_description})
 
 
 def _client_authentication_refusal(error: str) -> TokenEndpointAnswer:
-    return _answer(401, {"error": error, "error_description": _CLIENT_AUTHENTICATION_DESCRIPTION})
+    return _refusal(error, _CLIENT_AUTHENTICATION_DESCRIPTION, status=401)
 
 
 class FakeIssuer:
@@ -332,13 +331,7 @@ class FakeIssuer:
 
     def _workload(self) -> TokenEndpointAnswer:
         if not self.service_accounts_enabled:
-            return _answer(
-                _NO_SERVICE_ACCOUNT_STATUS,
-                {
-                    "error": "unauthorized_client",
-                    "error_description": _NO_SERVICE_ACCOUNT_DESCRIPTION,
-                },
-            )
+            return _refusal("unauthorized_client", _NO_SERVICE_ACCOUNT_DESCRIPTION, status=401)
         members = {
             "access_token": self._opaque_token("access-token"),
             "token_type": "Bearer",

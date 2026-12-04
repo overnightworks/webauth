@@ -60,17 +60,16 @@ def auth_app() -> AuthApp:
         pytest.param("//evil.example/login", id="a scheme-relative address"),
         pytest.param("https://evil.example/login", id="an absolute URL"),
         pytest.param("javascript:alert(1)", id="a non-http scheme"),
+        pytest.param("/login?x=1", id="a query"),
+        pytest.param("/login#x", id="a fragment"),
+        pytest.param("/a/../login", id="a dot segment"),
     ],
 )
-def test_a_login_redirect_refuses_a_path_that_is_not_same_origin(path: str) -> None:
+def test_a_login_redirect_refuses_a_path_that_is_not_a_plain_same_origin_route(path: str) -> None:
     """COMPOSE-34"""
     assert_refused_naming(
         "path", lambda: LoginRedirect(path=path, redirect_query_param="next"), value=path
     )
-
-
-def test_a_login_redirect_admits_a_path_holding_a_query() -> None:
-    assert LoginRedirect(path="/login?x=1", redirect_query_param="next").path == "/login?x=1"
 
 
 def test_a_signed_cookie_names_the_account_behind_the_request(auth_app: AuthApp) -> None:

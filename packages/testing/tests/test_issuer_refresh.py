@@ -12,6 +12,7 @@ from tests.support.fake_issuer_scenario import (
     OTHER_SUBJECT,
     SUBJECT,
     Scenario,
+    assert_refused,
     claims_of,
     members_of,
     published_key_id,
@@ -109,9 +110,7 @@ def test_a_refresh_token_belongs_to_the_subject_of_the_grant_not_to_the_answers_
 
 def test_the_refresh_grant_answers_the_members_of_a_refresh(scenario: Scenario) -> None:
     """FAKEISSUER-03: a new `access_token`, `token_type`, `refresh_token` and an `id_token`."""
-    identity = scenario.signed_in()
-    assert identity.refresh_token is not None
-    sent = identity.refresh_token.get_secret_value()
+    sent = scenario.signed_in_refresh_token()
 
     members = members_of(scenario.refresh(sent))
 
@@ -124,32 +123,26 @@ def test_the_refresh_grant_accepts_every_issued_token_again_and_refuses_any_othe
     scenario: Scenario,
 ) -> None:
     """FAKEISSUER-25: reuse is allowed; an unissued token is 400 `invalid_grant`."""
-    identity = scenario.signed_in()
-    assert identity.refresh_token is not None
-    sent = identity.refresh_token.get_secret_value()
+    sent = scenario.signed_in_refresh_token()
 
     answers = [scenario.refresh(sent), scenario.refresh(sent), scenario.refresh("never-issued")]
 
     assert [answer.status for answer in answers] == [200, 200, 400]
-    assert members_of(answers[2])["error"] == "invalid_grant"
-    assert members_of(answers[2])["error_description"]
+    assert_refused(answers[2], 400, "invalid_grant")
 
 
 def test_a_revoking_issuer_accepts_each_refresh_token_once(scenario: Scenario) -> None:
     """FAKEISSUER-33: revoking refresh tokens: the second use of a token is 400 `invalid_grant`;
     the token the first use answered is accepted."""
     scenario.issuer.revoke_refresh_tokens = True
-    identity = scenario.signed_in()
-    assert identity.refresh_token is not None
-    sent = identity.refresh_token.get_secret_value()
+    sent = scenario.signed_in_refresh_token()
 
     first = scenario.refresh(sent)
     second = scenario.refresh(sent)
     renewed = scenario.refresh(members_of(first)["refresh_token"])
 
     assert [answer.status for answer in (first, second, renewed)] == [200, 400, 200]
-    assert members_of(second)["error"] == "invalid_grant"
-    assert members_of(second)["error_description"]
+    assert_refused(second, 400, "invalid_grant")
 
 
 def test_a_revoked_and_an_unissued_refresh_token_are_refused_with_different_descriptions(
@@ -157,9 +150,7 @@ def test_a_revoked_and_an_unissued_refresh_token_are_refused_with_different_desc
 ) -> None:
     """FAKEISSUER-36: the description of a used token is not the one of an unknown token."""
     scenario.issuer.revoke_refresh_tokens = True
-    identity = scenario.signed_in()
-    assert identity.refresh_token is not None
-    sent = identity.refresh_token.get_secret_value()
+    sent = scenario.signed_in_refresh_token()
     scenario.refresh(sent)
 
     used = members_of(scenario.refresh(sent))
@@ -173,9 +164,7 @@ def test_ending_the_sso_session_forgets_the_refresh_tokens_issued_so_far(
 ) -> None:
     """FAKEISSUER-26: `end_sso_session()` makes every earlier token `invalid_grant`; one issued
     after it is accepted."""
-    identity = scenario.signed_in()
-    assert identity.refresh_token is not None
-    earlier = identity.refresh_token.get_secret_value()
+    earlier = scenario.signed_in_refresh_token()
 
     scenario.issuer.end_sso_session()
     later = scenario.signed_in()
@@ -188,9 +177,7 @@ def test_ending_the_sso_session_forgets_the_refresh_tokens_issued_so_far(
 def test_ending_the_sso_session_forgets_the_used_refresh_tokens_too(scenario: Scenario) -> None:
     """FAKEISSUER-36: after `end_sso_session()` a used token is answered as an unknown one."""
     scenario.issuer.revoke_refresh_tokens = True
-    identity = scenario.signed_in()
-    assert identity.refresh_token is not None
-    used = identity.refresh_token.get_secret_value()
+    used = scenario.signed_in_refresh_token()
     scenario.refresh(used)
 
     scenario.issuer.end_sso_session()
