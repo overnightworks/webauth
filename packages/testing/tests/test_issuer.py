@@ -214,16 +214,15 @@ def test_the_code_exchange_answers_the_members_of_a_sign_in_and_no_other(
 
 def test_every_token_the_issuer_answers_is_distinct_from_the_others(scenario: Scenario) -> None:
     """FAKEISSUER-21: an access or refresh token differs from every other one issued."""
-    identity = scenario.signed_in()
-    assert identity.refresh_token is not None
-    refreshed = members_of(scenario.refresh(identity.refresh_token.get_secret_value()))
+    refresh_token = scenario.signed_in_refresh_token()
+    refreshed = members_of(scenario.refresh(refresh_token))
     workload = members_of(
         scenario.issuer.post_token_request(a_request(grant_type="client_credentials"))
     )
     first = members_of(scenario.issuer.post_token_request(scenario.code_request()))
 
     tokens = [
-        identity.refresh_token.get_secret_value(),
+        refresh_token,
         *(
             members[name]
             for members in (refreshed, workload, first)
