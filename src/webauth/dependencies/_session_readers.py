@@ -65,10 +65,11 @@ class LoginRedirect:
     only a browser navigation is redirected.
 
     ``path`` must be a route path, an absolute path of this site with no query, fragment or dot
-    segment, since the library appends the query that carries the asked-for address: browsers
-    drop tab, CR and LF and read a backslash as a slash, so ``/\\x`` and ``/<tab>/x`` lead off
-    the site exactly as ``//x`` does. A path written otherwise is refused by a
-    ``WebAuthSettingError`` naming ``path``, never its value.
+    segment, since the library appends the query that carries the asked-for address. A path
+    that a browser reads as another host is refused too: browsers drop tab, CR and LF and read a
+    backslash as a slash, so ``/\\x`` and ``/<tab>/x`` lead off the site exactly as ``//x`` does.
+    A path written otherwise is refused by a ``WebAuthSettingError`` naming ``path``, never its
+    value.
     """
 
     path: str
