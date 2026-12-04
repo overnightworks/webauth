@@ -6,6 +6,7 @@ import base64
 import hashlib
 import itertools
 import json
+import re
 import secrets
 import threading
 import time
@@ -30,6 +31,32 @@ _OPENID_CONNECT_PATH = "/protocol/openid-connect"
 _ID_TOKEN_LIFETIME_SECONDS = 300
 _ACCESS_TOKEN_LIFETIME_SECONDS = 300
 _LOGOUT_TOKEN_LIFETIME_SECONDS = 60
+# The error_description of each refusal, as Keycloak 26.8.2 answers it.
+# AuthorizationCodeGrantType.process: an unknown or used code.
+_CODE_NOT_VALID = "Code not valid"
+# PkceUtils.verifyCodeVerifier: a well-formed verifier that does not prove the code challenge.
+_PKCE_VERIFIER_MISMATCH = "PKCE verification failed: Code mismatch"
+# PkceUtils.verifyCodeVerifier: a verifier that is no 43 to 128 character unreserved string.
+_PKCE_VERIFIER_MALFORMED = "PKCE verification failed: Invalid code verifier"
+# PkceUtils.checkParamsForPkceEnforcedClient: no verifier for a code with a challenge.
+_PKCE_VERIFIER_MISSING = "PKCE code verifier not specified"
+_PKCE_VERIFIER_FORMAT = re.compile(r"[A-Za-z0-9._~-]{43,128}")
+# TokenManager.validateTokenReuse: the replay of a refresh token already used once, with the
+# use count past the realm's reuse limit of 0.
+_REUSED_REFRESH_DESCRIPTION = "Maximum allowed refresh token reuse exceeded"
+# TokenManager.verifyRefreshToken: a refresh token that is no token Keycloak issued.
+_UNKNOWN_REFRESH_DESCRIPTION = "Invalid refresh token"
+# ClientCredentialsGrantType.process: a client without service accounts answers 401, not 400.
+_NO_SERVICE_ACCOUNT_STATUS = 401
+_NO_SERVICE_ACCOUNT_DESCRIPTION = "Client not enabled to retrieve service account"
+# AuthenticationProcessor.handleClientAuthException (unknown client, `invalid_client`) and
+# ClientIdAndSecretAuthenticator.reportFailedAuth (wrong secret, `unauthorized_client`).
+_CLIENT_AUTHENTICATION_DESCRIPTION = "Invalid client or Invalid client credentials"
+# ClientIdAndSecretAuthenticator.authenticateClient: an Authorization header that is no HTTP
+# Basic credential, with no client_id in the form, is a challenge without a body.
+_NOT_BASIC_CHALLENGE = TokenEndpointAnswer(401, b"")
+# TokenEndpoint.newUnsupportedGrantTypeException.
+_UNSUPPORTED_GRANT_TYPE = "Unsupported grant_type"
 # An identifier fixed by OpenID Connect Back-Channel Logout 1.0 section 2.4, never fetched.
 _BACKCHANNEL_LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout"  # NOSONAR(S5332)
 
@@ -59,8 +86,12 @@ def _answer(status: int, members: Mapping[str, object]) -> TokenEndpointAnswer:
     return TokenEndpointAnswer(status, json.dumps(members).encode())
 
 
-def _refusal(error: str) -> TokenEndpointAnswer:
-    return _answer(400, {"error": error})
+def _refusal(error: str, error_description: str) -> TokenEndpointAnswer:
+    return _answer(400, {"error": error, "error_description": error_description})
+
+
+def _client_authentication_refusal(error: str) -> TokenEndpointAnswer:
+    return _answer(401, {"error": error, "error_description": _CLIENT_AUTHENTICATION_DESCRIPTION})
 
 
 class FakeIssuer:
@@ -94,6 +125,7 @@ class FakeIssuer:
         self.provider_metadata_fetches: list[str] = []
         self.issued_id_tokens: list[str] = []
         self.refresh_tokens: dict[str, str] = {}
+        self._spent_refresh_tokens: set[str] = set()
         self.subject_claims: dict[str, dict[str, object]] = defaultdict(dict)
         self.code_answer_members: dict[str, object] = {}
         self.refresh_answer_members: dict[str, object] = {}
@@ -174,6 +206,7 @@ class FakeIssuer:
 
     def end_sso_session(self) -> None:
         self.refresh_tokens.clear()
+        self._spent_refresh_tokens.clear()
 
     def logout_token(self, subject: str, *, claims: Mapping[str, object] | None = None) -> str:
         issued_at = int(self._clock())
@@ -192,8 +225,8 @@ class FakeIssuer:
         self.requests.append(request)
         if self.token_endpoint_down:
             raise TokenEndpointError(ExchangeFailure.UNREACHABLE.value, ExchangeFailure.UNREACHABLE)
-        if not self._client_authenticated(request):
-            return _answer(401, {"error": "invalid_client"})
+        if (refusal := self._client_refusal(request)) is not None:
+            return refusal
         self.before_exchange(request)
         match request.form["grant_type"]:
             case "authorization_code":
@@ -202,23 +235,28 @@ class FakeIssuer:
                 return self._refreshed(request)
             case "client_credentials":
                 return self._workload()
-        return _refusal("unsupported_grant_type")
+        return _refusal("unsupported_grant_type", _UNSUPPORTED_GRANT_TYPE)
 
-    def _client_authenticated(self, request: TokenRequest) -> bool:
+    def _client_refusal(self, request: TokenRequest) -> TokenEndpointAnswer | None:
         if self._client_secret is None:
-            return True
+            return None
         scheme, _, credentials = request.authorization.get_secret_value().partition(" ")
         if scheme.lower() != "basic":
-            return False
+            return _NOT_BASIC_CHALLENGE
         try:
             decoded = base64.b64decode(credentials, validate=True).decode()
         except ValueError:
-            return False
+            return _NOT_BASIC_CHALLENGE
         sent_id, _, sent_secret = decoded.partition(":")
-        return (urllib.parse.unquote_plus(sent_id), urllib.parse.unquote_plus(sent_secret)) == (
-            self._client_id,
-            self._client_secret,
+        sent_id, sent_secret = (
+            urllib.parse.unquote_plus(sent_id),
+            urllib.parse.unquote_plus(sent_secret),
         )
+        if sent_id != self._client_id:
+            return _client_authentication_refusal("invalid_client")
+        if sent_secret != self._client_secret:
+            return _client_authentication_refusal("unauthorized_client")
+        return None
 
     def _id_token(self, subject: str, **protocol_members: object) -> str:
         issued_at = int(self._clock())
@@ -257,9 +295,15 @@ class FakeIssuer:
     def _exchanged_code(self, request: TokenRequest) -> TokenEndpointAnswer:
         with self._codes_lock:
             issued = self._codes.pop(request.form.get("code", ""), None)
-        verifier = request.form.get("code_verifier", "")
-        if issued is None or _s256_code_challenge(verifier) != issued.code_challenge:
-            return _refusal("invalid_grant")
+        verifier = request.form.get("code_verifier")
+        if issued is None:
+            return _refusal("invalid_grant", _CODE_NOT_VALID)
+        if verifier is None:
+            return _refusal("invalid_grant", _PKCE_VERIFIER_MISSING)
+        if _PKCE_VERIFIER_FORMAT.fullmatch(verifier) is None:
+            return _refusal("invalid_grant", _PKCE_VERIFIER_MALFORMED)
+        if _s256_code_challenge(verifier) != issued.code_challenge:
+            return _refusal("invalid_grant", _PKCE_VERIFIER_MISMATCH)
         return self._answer_of_a_grant_that_issues_tokens(
             issued.subject,
             self._id_token(issued.subject, nonce=issued.nonce),
@@ -274,14 +318,27 @@ class FakeIssuer:
             else self.refresh_tokens.get(presented)
         )
         if subject is None:
-            return _refusal("invalid_grant")
+            return _refusal(
+                "invalid_grant",
+                _REUSED_REFRESH_DESCRIPTION
+                if presented in self._spent_refresh_tokens
+                else _UNKNOWN_REFRESH_DESCRIPTION,
+            )
+        if self.revoke_refresh_tokens:
+            self._spent_refresh_tokens.add(presented)
         return self._answer_of_a_grant_that_issues_tokens(
             subject, self._id_token(subject), self.refresh_answer_members
         )
 
     def _workload(self) -> TokenEndpointAnswer:
         if not self.service_accounts_enabled:
-            return _refusal("unauthorized_client")
+            return _answer(
+                _NO_SERVICE_ACCOUNT_STATUS,
+                {
+                    "error": "unauthorized_client",
+                    "error_description": _NO_SERVICE_ACCOUNT_DESCRIPTION,
+                },
+            )
         members = {
             "access_token": self._opaque_token("access-token"),
             "token_type": "Bearer",

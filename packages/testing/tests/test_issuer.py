@@ -243,7 +243,7 @@ def _a_used_code(scenario: Scenario, request: TokenRequest) -> TokenRequest:
 
 
 def _an_unproven_code(_scenario: Scenario, request: TokenRequest) -> TokenRequest:
-    return a_request(**{**request.form, "code_verifier": "another-verifier"})
+    return a_request(**{**request.form, "code_verifier": "a" * 43})
 
 
 def test_a_code_whose_verifier_failed_is_consumed(scenario: Scenario) -> None:
@@ -253,7 +253,8 @@ def test_a_code_whose_verifier_failed_is_consumed(scenario: Scenario) -> None:
 
     answer = scenario.issuer.post_token_request(request)
 
-    assert (answer.status, members_of(answer)) == (400, {"error": "invalid_grant"})
+    assert (answer.status, members_of(answer)["error"]) == (400, "invalid_grant")
+    assert members_of(answer)["error_description"]
 
 
 @pytest.mark.parametrize(
@@ -267,10 +268,33 @@ def test_a_code_whose_verifier_failed_is_consumed(scenario: Scenario) -> None:
 def test_a_code_is_answered_once_and_only_to_its_verifier(
     scenario: Scenario, spoil: Callable[[Scenario, TokenRequest], TokenRequest]
 ) -> None:
-    """FAKEISSUER-16: an unknown, used or unproven code is 400 `invalid_grant`."""
+    """FAKEISSUER-16 and FAKEISSUER-36: an unknown, used or unproven code is 400 `invalid_grant`
+    with an `error_description`."""
     answer = scenario.issuer.post_token_request(spoil(scenario, scenario.code_request()))
 
-    assert (answer.status, members_of(answer)) == (400, {"error": "invalid_grant"})
+    assert (answer.status, members_of(answer)["error"]) == (400, "invalid_grant")
+    assert members_of(answer)["error_description"]
+
+
+def test_a_wrong_verifier_is_refused_with_a_different_description_for_each_kind(
+    scenario: Scenario,
+) -> None:
+    """FAKEISSUER-36: Keycloak answers a different `error_description` for a well-formed verifier
+    that fails the challenge, a malformed one and a missing one."""
+    descriptions = []
+    for verifier in ("a" * 43, "wrong", None):
+        form = dict(scenario.code_request().form)
+        form.pop("code_verifier")
+        if verifier is not None:
+            form["code_verifier"] = verifier
+
+        answer = scenario.issuer.post_token_request(a_request(**form))
+
+        assert (answer.status, members_of(answer)["error"]) == (400, "invalid_grant")
+        descriptions.append(members_of(answer).get("error_description"))
+
+    assert all(descriptions)
+    assert len(set(descriptions)) == len(descriptions)
 
 
 def test_issued_id_tokens_lists_the_id_token_of_every_answer_in_order(scenario: Scenario) -> None:
@@ -325,29 +349,43 @@ def test_the_workload_grant_answers_an_access_token_with_its_lifetime_and_no_ref
 
 
 @pytest.mark.parametrize(
-    ("form", "service_accounts_enabled", "error"),
+    ("form", "service_accounts_enabled", "status", "error"),
     [
         pytest.param(
             {"grant_type": "client_credentials"},
             False,
+            401,
             "unauthorized_client",
             id="no-service-account",
         ),
         pytest.param(
-            {"grant_type": "password"}, True, "unsupported_grant_type", id="another-grant"
+            {"grant_type": "password"},
+            True,
+            400,
+            "unsupported_grant_type",
+            id="another-grant",
         ),
     ],
 )
 def test_the_token_endpoint_refuses_a_grant_it_does_not_serve(
-    scenario: Scenario, form: dict[str, str], service_accounts_enabled: bool, error: str
+    scenario: Scenario,
+    form: dict[str, str],
+    service_accounts_enabled: bool,
+    status: int,
+    error: str,
 ) -> None:
-    """FAKEISSUER-27: `unauthorized_client` while service accounts are off, and
-    `unsupported_grant_type` for any other grant."""
+    """FAKEISSUER-27 and FAKEISSUER-36: 401 `unauthorized_client` while service accounts are off,
+    400 `unsupported_grant_type` for any other grant, each with an `error_description`."""
     scenario.issuer.service_accounts_enabled = service_accounts_enabled
 
     answer = scenario.issuer.post_token_request(a_request(**form))
 
-    assert (answer.status, members_of(answer)) == (400, {"error": error})
+    members = members_of(answer)
+    assert (answer.status, members["error"], bool(members.get("error_description"))) == (
+        status,
+        error,
+        True,
+    )
 
 
 @pytest.mark.parametrize(
@@ -593,7 +631,6 @@ def test_every_logout_token_carries_a_fresh_jti(scenario: Scenario) -> None:
 
 
 _SECRET = "s3cr:t+ %"
-_INVALID_CLIENT = {"error": "invalid_client"}
 
 
 def _basic(client_id: str, secret: str, *, form_encoded: bool = True) -> SecretStr:
@@ -604,7 +641,7 @@ def _basic(client_id: str, secret: str, *, form_encoded: bool = True) -> SecretS
 
 
 @pytest.mark.parametrize(
-    ("authorization", "status", "answered_members"),
+    ("authorization", "status", "error"),
     [
         pytest.param(_basic(APP_CLIENT_ID, _SECRET), 200, None, id="the-clients-secret"),
         pytest.param(
@@ -616,20 +653,25 @@ def _basic(client_id: str, secret: str, *, form_encoded: bool = True) -> SecretS
         pytest.param(
             _basic(APP_CLIENT_ID, _SECRET, form_encoded=False),
             401,
-            _INVALID_CLIENT,
+            "unauthorized_client",
             id="a-secret-that-is-not-form-urlencoded",
         ),
-        pytest.param(_basic(APP_CLIENT_ID, "another"), 401, _INVALID_CLIENT, id="another-secret"),
-        pytest.param(_basic("another-client", _SECRET), 401, _INVALID_CLIENT, id="another-client"),
-        pytest.param(SecretStr(f"Bearer {_SECRET}"), 401, _INVALID_CLIENT, id="another-scheme"),
-        pytest.param(SecretStr("Basic not base64!"), 401, _INVALID_CLIENT, id="a-malformed-header"),
+        pytest.param(
+            _basic(APP_CLIENT_ID, "another"), 401, "unauthorized_client", id="another-secret"
+        ),
+        pytest.param(_basic("another-client", _SECRET), 401, "invalid_client", id="another-client"),
+        pytest.param(SecretStr(f"Bearer {_SECRET}"), 401, "", id="another-scheme"),
+        pytest.param(SecretStr("Basic not base64!"), 401, "", id="a-malformed-header"),
     ],
 )
 def test_a_client_secret_is_checked_before_any_grant_and_after_the_request_is_recorded(
-    authorization: SecretStr, status: int, answered_members: dict[str, str] | None
+    authorization: SecretStr, status: int, error: str | None
 ) -> None:
-    """FAKEISSUER-35, FAKEISSUER-01: a set `client_secret` makes any other HTTP Basic credential,
-    form-urlencoded per RFC 6749 section 2.3.1, 401 `invalid_client`."""
+    """FAKEISSUER-35, FAKEISSUER-37, FAKEISSUER-36, FAKEISSUER-01: a set `client_secret` makes
+    any other HTTP Basic credential, form-urlencoded per RFC 6749 section 2.3.1, a 401:
+    `unauthorized_client` for a wrong secret and `invalid_client` for an unknown client, each
+    with an `error_description`, and an answer without a body for a header that is no HTTP
+    Basic."""
     issuer = FakeIssuer(issuer=REALM_ISSUER, client_id=APP_CLIENT_ID, client_secret=_SECRET)
     request = TokenRequest(
         url=TOKEN_ENDPOINT, form={"grant_type": "client_credentials"}, authorization=authorization
@@ -639,7 +681,11 @@ def test_a_client_secret_is_checked_before_any_grant_and_after_the_request_is_re
 
     assert issuer.requests == [request]
     assert answer.status == status
-    assert answered_members is None or members_of(answer) == answered_members
+    if error == "":
+        assert answer.body == b""
+    elif error is not None:
+        members = members_of(answer)
+        assert (members["error"], bool(members["error_description"])) == (error, True)
 
 
 def test_without_a_client_secret_no_credentials_are_checked(scenario: Scenario) -> None:
