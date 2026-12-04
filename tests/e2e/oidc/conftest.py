@@ -7,5 +7,9 @@ import pytest
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     group = parser.getgroup("browser proof")
-    group.addoption("--platform", help="the platform checkout the browser proof runs against")
-    group.addoption("--scratch", help="the empty run directory the browser proof writes to")
+    group.addoption(
+        "--platform", default=None, help="the platform checkout the browser proof runs against"
+    )
+    group.addoption(
+        "--scratch", default=None, help="the empty run directory the browser proof writes to"
+    )
