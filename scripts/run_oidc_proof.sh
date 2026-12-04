@@ -34,6 +34,8 @@ usage: scripts/run_oidc_proof.sh VERB [ARGS]
   prove --platform DIR
                      run tests/e2e/oidc/prove.py against the platform checkout DIR
   conformance        run tests/e2e/oidc/conformance.py
+  test --platform DIR
+                     run the pytest tests of tests/e2e/oidc/test_browser_proofs.py against DIR
   cleanup            remove what runs that no longer live left behind
 
 A run's directory is made under the state root and printed when the run starts.
@@ -85,8 +87,9 @@ run_is_live() {
 # the driver then runs on, while its record already names a process that is gone.
 # The processes that can outlive a run are listed in docs/runbooks/stop-a-run.md.
 # The run directory is made inside the capped command and handed to the driver as --scratch.
+# The first argument names the run directory; the rest is the driver's command under `uv run`.
 run_driver() {
-  local driver="$1"
+  local run_name="$1"
   shift
   mkdir -p -- "$state_root"
   refuse_unsafe_state_root
@@ -98,8 +101,8 @@ run_directory="$(mktemp -d "$1/$2-XXXXXX")" || exit
 echo "run directory: $run_directory"
 record_driver "$run_directory"
 shift 2
-exec "$@" --scratch "$run_directory"' _ "$state_root" "${driver%.py}" \
-    uv run --locked --project "$root" --group dev --group e2e python "$root/tests/e2e/oidc/$driver" "$@"
+exec "$@" --scratch "$run_directory"' _ "$state_root" "$run_name" \
+    uv run --locked --project "$root" --group dev --group e2e "$@"
 }
 
 # A constant the harness defines, read from its module so no copy can drift.
@@ -298,11 +301,15 @@ case "$verb" in
     ;;
   prove)
     [[ $# -eq 2 && "$1" == --platform && -d "$2" ]] || usage
-    run_driver prove.py "$@"
+    run_driver prove python "$root/tests/e2e/oidc/prove.py" "$@"
     ;;
   conformance)
     [[ $# -eq 0 ]] || usage
-    run_driver conformance.py
+    run_driver conformance python "$root/tests/e2e/oidc/conformance.py"
+    ;;
+  test)
+    [[ $# -eq 2 && "$1" == --platform && -d "$2" ]] || usage
+    run_driver test pytest -p no:cacheprovider "$root/tests/e2e/oidc/test_browser_proofs.py" "$@"
     ;;
   cleanup)
     [[ $# -eq 0 ]] || usage

@@ -14,7 +14,7 @@ Prerequisites for `prove` and `conformance`:
 3. The run includes the people routes' proof: the bearer phase starts a throwaway Postgres container, mounts `webauth.people` on its host over it, and drives both routes with real Keycloak tokens as scenarios 77 to 83 (`bearer_people.py`). Its teardown removes the container.
 4. Read the result table the run prints. Every scenario and check is `held`. A measurement that comes out unfavourably prints `FAILED-as-found` and leaves exit status 0: file each such row as a finding. The docstring of `tests/e2e/oidc/prove.py` says which scenarios report it.
 5. Expect exit status 0. The run directory then holds `evidence/` only (screenshots and `result-table.txt`); `runtime/` is gone.
-6. `tests/e2e/oidc/test_browser_proofs.py` runs the same proof as pytest tests of the scenarios that prove APP-28, APP-32, APP-37, CSRF-16 and CSRF-17: `WEBAUTH_OIDC_PROOF_PLATFORM=DIR probe-run uv run --group e2e pytest tests/e2e/oidc/test_browser_proofs.py`. Without the variable it skips.
+6. `scripts/run_oidc_proof.sh test --platform DIR` runs the same proof as the pytest tests of `tests/e2e/oidc/test_browser_proofs.py`, which cover the scenarios that prove APP-28, APP-32, APP-37, CSRF-16 and CSRF-17. It takes the same run directory, cap and cleanup as `prove`. Run without `--platform`, the tests skip.
 
 Rollback: none needed. A failed or interrupted run ends through its own cleanup; see `stop-a-run.md`.
 
