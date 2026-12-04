@@ -538,7 +538,7 @@ decides the admin role by the handle's `oidc.groups` (COMPOSE-19).
 
 Ruled by the operator.
 
-The operator ruled PEOPLE-01, PEOPLE-03, PEOPLE-05, PEOPLE-07, PEOPLE-09 to PEOPLE-13, PEOPLE-H3, PEOPLE-H4, PEOPLE-H5 and PEOPLE-H7; no other sentence of this section is ruled.
+The operator ruled PEOPLE-05, PEOPLE-07, PEOPLE-09, PEOPLE-10, PEOPLE-11, PEOPLE-12, PEOPLE-13, PEOPLE-H3, PEOPLE-H4, PEOPLE-H5 and PEOPLE-H7, with the "in detail" paragraphs of those IDs; no other sentence of this section is ruled.
 
 `webauth.people.install_people_routes(app, holdings=...)` answers platform's `GET /api/admin/people/{subject}/export` and `DELETE /api/admin/people/{subject}` for an app that keeps data about people. [Platform's `docs/people.md`](https://github.com/overnightworks/platform/blob/main/docs/people.md) owns every shape the routes answer; this section restates none. webauth writes the routes, their caller check, the ZIP with its `export.json`, both erasure bodies and the person's sessions. The host supplies everything else it holds about the person through `webauth.ports.PersonHoldings`. The call registers both routes together.
 
@@ -1063,7 +1063,7 @@ An app whose protected resource admitted a caller's token acts for that caller a
 
 Ruled by the operator.
 
-The operator ruled that the app reuses its own token until shortly before it expires (the introduction, WORKLOAD-01, WORKLOAD-02 and WORKLOAD-07); no other sentence of this section is ruled.
+The operator ruled WORKLOAD-07; no other sentence of this section is ruled.
 
 An app that calls a service on its own authority asks `OidcRelyingParty.workload_access_token(scopes=...)` for the client's own token, a `client_credentials` grant (RFC 6749 section 4.4). The call answers a `SecretStr` or an `OidcRefusal`. The grant issues no refresh token, so a new grant is the renewal, and the relying party reuses the token until shortly before it expires.
 
