@@ -681,7 +681,7 @@ def test_a_url_is_the_resource_only_inside_the_resource_url_rule_and_its_path_is
     url: str,
     entry_point: str | None,
 ) -> None:
-    """RESOURCE-02, COMPOSE-32: an endpoint URL with a plain host, an
+    """RESOURCE-02, RESOURCE-88, RESOURCE-89, COMPOSE-32: an endpoint URL with a plain host, an
     optional port and unreserved segments (or an http URL on a loopback host) is the resource
     and its path is the entry point; any other `url` is refused naming `url`."""
     if entry_point is None:
@@ -691,7 +691,7 @@ def test_a_url_is_the_resource_only_inside_the_resource_url_rule_and_its_path_is
 
 
 def test_an_http_loopback_resource_announces_a_metadata_url_with_the_http_scheme() -> None:
-    """RESOURCE-02, RESOURCE-07: the metadata URL keeps the scheme of `url`."""
+    """RESOURCE-89, RESOURCE-07: the metadata URL keeps the scheme of `url`."""
     resource = a_resource("http://localhost:8000/mcp")
 
     assert urlsplit(resource.metadata_url).scheme == "http"
