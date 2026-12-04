@@ -3,6 +3,6 @@ agent = "Claude dc9d89e5-c732-492b-86ef-00b88d5f79c1"
 role = "builder"
 base = "cac1e30e4f4c78473147ed7ff13519ec0c414156"
 branch = "claude/issue-1076-audit-loginredirect-fakeissuer"
-scope = ["docs/host-contract.md", "packages/testing/src/webauth_testing/_issuer.py", "packages/testing/tests/test_issuer.py", "packages/testing/tests/test_issuer_refresh.py", "src/webauth/_paths.py", "src/webauth/dependencies/_session_readers.py", "tests/test_dependencies.py", "tests/test_paths.py"]
+scope = ["docs/host-contract.md", "packages/testing/src/webauth_testing/_issuer.py", "packages/testing/tests/test_issuer.py", "packages/testing/tests/test_issuer_refresh.py", "src/webauth/_paths.py", "src/webauth/dependencies/_session_readers.py", "tests/support/fake_issuer_scenario.py", "tests/test_dependencies.py", "tests/test_paths.py"]
 opened_commit = "55d3fef5e713f5299437103b33e5c6cb2bf6ba25"
 whole_reason = "One cleanup of the audit's five lines across the path rules and FakeIssuer; each line is a few lines, and splitting would only repeat the contract edit."
