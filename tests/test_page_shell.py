@@ -20,7 +20,10 @@ from tests.support.page_build_arrangement import (
     APOSTROPHE_STYLE_HASH,
     BOOT_SCRIPT,
     BOOT_SCRIPT_HASH,
+    FRAMED_ADDRESS,
     LANGUAGES,
+    LOGIN_FAILED_PATH,
+    NO_ACCESS_ADDRESS,
     QUOTED_STYLE_HASH,
     SECOND_SCRIPT,
     SECOND_SCRIPT_HASH,
@@ -32,8 +35,10 @@ from tests.support.page_build_arrangement import (
     a_page_shell,
     a_shell,
     a_shell_host,
+    add_a_framed_sign_in_page,
     an_announcer_chunk,
     removing,
+    the_sign_in_addresses,
     write_in,
     writing,
 )
@@ -47,6 +52,8 @@ from webauth.ports import StoreUnavailableError
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
+
+    from fastapi.testclient import TestClient
 
 IMMUTABLE_CACHE = "private, max-age=31536000, immutable"
 
@@ -87,15 +94,16 @@ def test_shell_03_the_lang_value_is_the_tag_and_every_other_byte_stays_as_built(
     ],
 )
 @pytest.mark.parametrize("method", ["GET", "HEAD"])
+@pytest.mark.parametrize("path", ["/", SIGNED_OUT_ADDRESS, NO_ACCESS_ADDRESS, FRAMED_ADDRESS])
 def test_shell_33_a_matching_if_none_match_answers_304_without_a_body_and_with_the_page_headers(
-    tmp_path: Path, method: str, if_none_match: str
+    tmp_path: Path, method: str, path: str, if_none_match: str
 ) -> None:
     """SHELL-33"""
-    client = a_client_of_the_shell(a_page_shell(a_page_build(tmp_path)))
-    served = client.get("/")
+    client = _a_client_of_every_page(tmp_path)
+    served = client.get(path)
 
     response = client.request(
-        method, "/", headers={"if-none-match": if_none_match.format(etag=served.headers["etag"])}
+        method, path, headers={"if-none-match": if_none_match.format(etag=served.headers["etag"])}
     )
 
     assert (response.status_code, response.content) == (304, b"")
@@ -128,28 +136,40 @@ def test_shell_33_a_non_matching_if_none_match_answers_the_page(
     assert (response.status_code, response.content) == (200, served.content)
 
 
-def test_shell_33_a_matching_if_none_match_leaves_another_status_unchanged(
-    tmp_path: Path,
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        pytest.param("GET", "/missing", id="a-404-answer"),
+        pytest.param("GET", LOGIN_FAILED_PATH, id="a-403-answer"),
+        pytest.param("POST", "/posted", id="a-post"),
+    ],
+)
+def test_shell_33_a_matching_if_none_match_leaves_another_answer_unchanged(
+    tmp_path: Path, method: str, path: str
 ) -> None:
     """SHELL-33"""
-    client = a_client_of_the_shell(a_page_shell(a_page_build(tmp_path)))
-    validator = client.get("/").headers["etag"]
+    client = _a_client_of_every_page(tmp_path)
+    without_validator = client.request(method, path)
+    validator = without_validator.headers["etag"]
 
-    response = client.get("/missing", headers={"if-none-match": validator})
+    response = client.request(method, path, headers={"if-none-match": validator})
 
-    assert (response.status_code, response.headers["etag"]) == (404, validator)
+    assert (response.status_code, response.content) == (
+        without_validator.status_code,
+        without_validator.content,
+    )
+    assert response.status_code != 304
 
 
-def test_shell_33_a_matching_if_none_match_leaves_another_method_unchanged(
-    tmp_path: Path,
-) -> None:
-    """SHELL-33"""
-    client = a_client_of_the_shell(a_page_shell(a_page_build(tmp_path)))
-    served = client.get("/")
-
-    response = client.post("/posted", headers={"if-none-match": served.headers["etag"]})
-
-    assert (response.status_code, response.content) == (200, served.content)
+def _a_client_of_every_page(tmp_path: Path) -> TestClient:
+    build = a_page_build(tmp_path)
+    add_a_framed_sign_in_page(build)
+    shell = a_page_shell(build)
+    return a_client_of_the_shell(
+        shell,
+        shell.load_sign_in_pages(the_sign_in_addresses()),
+        shell.load_framed_sign_in_page(FRAMED_ADDRESS),
+    )
 
 
 @pytest.mark.parametrize("tag", LANGUAGES.offered)

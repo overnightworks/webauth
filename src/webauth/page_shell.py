@@ -65,6 +65,7 @@ _IMMUTABLE_CACHE_CONTROL: Final = "private, max-age=31536000, immutable"
 _PAGE_VARY: Final = "Accept-Language, Cookie"
 _NOT_MODIFIED_HEADERS: Final = ("ETag", "Cache-Control", "Vary", "Content-Language")
 _PUBLIC_METHODS: Final = frozenset({"GET", "HEAD"})
+_NOT_MODIFIED_METHODS: Final = frozenset({"GET", "HEAD"})
 _LANGUAGE_ATTRIBUTE: Final = re.compile(r'\slang="([^"]*)"', re.IGNORECASE)
 _NAMES_APP_DIRECTORY: Final = re.compile(rf"(?:^|[\s,/]){_APP_DIRECTORY}/")
 _CSS_COMMENT: Final = re.compile(r"/\*.*?\*/", re.DOTALL)
@@ -221,7 +222,7 @@ class _ServedPage:
         }
         if (
             status_code == HTTPStatus.OK
-            and request.method in _PUBLIC_METHODS
+            and request.method in _NOT_MODIFIED_METHODS
             and _matches_weakly(variant.etag, request.headers.get("if-none-match"))
         ):
             return Response(

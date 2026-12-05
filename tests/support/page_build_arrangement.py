@@ -274,8 +274,9 @@ def _add_page_routes(
     and with sign-in pages their two addresses, which take the pages' bound methods, and a probe
     that answers a refusal."""
     app.router.routes.append(shell.asset_mount)
+    methods = ["GET", "HEAD"]
 
-    @app.api_route("/", methods=["GET", "HEAD"])
+    @app.api_route("/", methods=methods)
     def shell_page(request: Request) -> Response:
         return shell.page(request)
 
@@ -287,7 +288,6 @@ def _add_page_routes(
     def missing_page(request: Request) -> Response:
         return shell.page(request, status_code=404)
 
-    methods = ["GET", "HEAD"]
     if framed_page is not None:
         app.add_api_route(FRAMED_ADDRESS, framed_page.page, methods=methods)
     if sign_in_pages is None:
