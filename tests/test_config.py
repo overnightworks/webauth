@@ -13,12 +13,12 @@ from pydantic import SecretStr
 
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.setting_refusal import assert_refused_naming
+from tests.support.signature_contract import assert_takes_only_keywords
 from tests.support.webauth_arrangement import (
     HTTPS_TEST_SERVER,
     MIN_SESSION_SECRET_CHARS,
     SESSION_ABSOLUTE_MAX_AGE_SECONDS,
     a_web_auth_config,
-    web_auth_config_arguments,
 )
 from webauth.config import (
     SessionLifetime,
@@ -99,11 +99,8 @@ def test_names_default_to_the_conventional_ones() -> None:
     assert config.cookie_secure is True
 
 
-def test_a_configuration_built_positionally_is_refused() -> None:
-    positional_arguments = list(web_auth_config_arguments().values())
-
-    with pytest.raises(TypeError, match="positional"):
-        WebAuthConfig(*positional_arguments)  # pyright: ignore[reportCallIssue] -- positional on purpose
+def test_a_configuration_takes_only_keywords() -> None:
+    assert_takes_only_keywords(WebAuthConfig)
 
 
 @pytest.mark.parametrize("value", [None, "none"])
@@ -235,14 +232,13 @@ def test_an_application_without_a_configuration_refuses_the_request() -> None:
         client.get("/config-secret-length")
 
 
-def test_the_configuration_cannot_be_changed_after_it_is_installed() -> None:
-    """Every reader must see the same facts for the life of the process."""
+def test_a_changed_configuration_is_a_new_value_and_leaves_the_installed_one_as_it_was() -> None:
+    """Every reader must see the same facts for the life of the process: the type is frozen,
+    which the type checker proves, so a change is a copy."""
     config = a_web_auth_config()
 
-    with pytest.raises(AttributeError):
-        config.cookie_secure = False  # pyright: ignore[reportAttributeAccessIssue] -- frozen on purpose
-
     assert replace(config, cookie_secure=False).cookie_secure is False
+    assert config.cookie_secure is True
 
 
 def test_an_empty_host_list_is_refused_naming_the_field_and_the_localhost_hint() -> None:

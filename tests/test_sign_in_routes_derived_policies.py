@@ -13,9 +13,8 @@ from fastapi.testclient import TestClient
 from webauth_testing import FakeIssuer
 
 from tests.support.gated_stack_arrangement import install_the_gated_stack
-from tests.support.oidc_arrangement import a_fake_issuer, a_realm_client_config
+from tests.support.oidc_arrangement import a_fake_issuer
 from tests.support.oidc_login_host import (
-    ADMISSION,
     BACKCHANNEL_LOGOUT_MAX_BODY_BYTES,
     BACKCHANNEL_LOGOUT_PATH,
     CALLBACK_PATH,
@@ -28,7 +27,7 @@ from tests.support.rate_limit_arrangement import CheckedBudget, RecordingRateLim
 from tests.support.security_headers_arrangement import A_CONTENT_SECURITY_POLICY
 from tests.support.session_store_arrangement import SessionRecordsInMemory
 from tests.support.setting_refusal import assert_refused_naming
-from tests.support.web_auth_host_arrangement import a_host_world, an_oidc_sign_in
+from tests.support.signature_contract import assert_required_keyword
 from tests.support.webauth_arrangement import HTTPS_TEST_SERVER, a_web_auth_config
 from webauth.middleware import SessionGate
 from webauth.policies import (
@@ -114,18 +113,9 @@ def _backchannel_post(host: GatedHost, size: int = 0) -> int:
     return host.client.post(BACKCHANNEL_LOGOUT_PATH, content=body, headers=FORM_HEADER).status_code
 
 
-def test_the_oidc_block_is_refused_without_sign_in_paths() -> None:
-    """SIGNIN-64: an `OidcSignIn` requires `sign_in_paths`."""
-    client = a_realm_client_config()
-    pages = an_oidc_sign_in(a_host_world()).pages
-
-    with pytest.raises(TypeError, match="sign_in_paths"):
-        OidcSignIn(  # type: ignore[call-arg]
-            client=client,
-            keeps_id_token=True,
-            groups=ADMISSION,
-            pages=pages,
-        )
+def test_the_oidc_block_requires_sign_in_paths() -> None:
+    """SIGNIN-64: `OidcSignIn` takes `sign_in_paths` by keyword and has no default."""
+    assert_required_keyword(OidcSignIn, "sign_in_paths")
 
 
 def test_a_signed_out_page_is_sent_to_start() -> None:

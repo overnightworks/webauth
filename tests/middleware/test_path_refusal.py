@@ -10,7 +10,9 @@ import pytest
 from fastapi import FastAPI, Request, WebSocket
 from fastapi.testclient import TestClient
 from httpx import Response
+from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import JSONResponse
+from starlette.responses import Response as StarletteResponse
 
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.rate_limit_arrangement import RecordingRateLimitBackend
@@ -132,7 +134,9 @@ def a_stack_over_every_route() -> Arrangement:
         await websocket.close()
 
     @app.middleware("http")
-    async def before_the_call(request: Request, call_next):  # type: ignore[no-untyped-def]
+    async def before_the_call(
+        request: Request, call_next: RequestResponseEndpoint
+    ) -> StarletteResponse:
         arrangement.host_middleware_runs.append(request.scope["path"])
         return await call_next(request)
 

@@ -235,7 +235,7 @@ class TestTheTransactions:
         def failing_replace(session_id: str, *, refresh_token: SecretStr) -> bool:
             raise ConnectionError("session store down")
 
-        arrangement.sessions.replace_refresh_token = failing_replace  # type: ignore[method-assign]
+        arrangement.sessions.replace_refresh_token = failing_replace
 
         with pytest.raises(ConnectionError):
             arrangement.current_groups(arrangement.sessions.in_transaction)

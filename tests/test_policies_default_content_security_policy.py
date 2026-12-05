@@ -49,15 +49,15 @@ class TestDefaultContentSecurityPolicy:
         assert set(sources) <= set(directive_sources(policy, CspDirective.SCRIPT_SRC).split(" "))
 
     @pytest.mark.parametrize(
-        "arguments",
+        "policy",
         [
-            pytest.param({}, id="no-arguments"),
-            pytest.param({"script_hashes": []}, id="empty-hashes"),
-            pytest.param({"added_sources": None}, id="no-additions"),
+            pytest.param(default_content_security_policy(), id="no-arguments"),
+            pytest.param(default_content_security_policy([]), id="empty-hashes"),
+            pytest.param(default_content_security_policy(added_sources=None), id="no-additions"),
         ],
     )
-    def test_admits_this_origin_and_nothing_else(self, arguments: dict[str, object]) -> None:
-        assert default_content_security_policy(**arguments) == THE_DEFAULT_POLICY  # type: ignore[arg-type]
+    def test_admits_this_origin_and_nothing_else(self, policy: str) -> None:
+        assert policy == THE_DEFAULT_POLICY
 
     def test_holds_no_host_fact(self) -> None:
         assert "google" not in default_content_security_policy()

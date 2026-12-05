@@ -9,7 +9,6 @@ from datetime import UTC, datetime, timedelta
 
 import anyio
 import pytest
-from fastapi import FastAPI
 from httpx import Response as HttpxResponse
 from pydantic import SecretStr
 from webauth_testing import ABSENT
@@ -578,7 +577,7 @@ def test_a_back_channel_failure_is_raised_once_the_400_is_sent(
     empty 400, then is raised."""
     host = a_host_with_sessions(subject_sessions=1)
     fail(host, monkeypatch)
-    app: FastAPI = host.client.app  # pyright: ignore[reportAssignmentType]
+    app = host.app
     scope = an_http_scope(
         app,
         BACKCHANNEL_LOGOUT_PATH,
@@ -589,7 +588,7 @@ def test_a_back_channel_failure_is_raised_once_the_400_is_sent(
 
     messages, raised = anyio.run(lambda: drive(app, scope, body_chunks=[form]))
 
-    assert [message["status"] for message in starts(messages)] == [400]  # pyright: ignore[reportArgumentType]
+    assert [message["status"] for message in starts(messages)] == [400]
     assert body_of(messages) == b""
     assert type(raised) is raised_type
 

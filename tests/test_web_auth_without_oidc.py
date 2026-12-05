@@ -16,6 +16,7 @@ from tests.support.full_stack_arrangement import HEADERS_POLICY
 from tests.support.oidc_login_host import SIGN_IN_PATHS, StoreDown
 from tests.support.security_headers_arrangement import assert_carries_policy_headers
 from tests.support.setting_refusal import assert_refused_naming
+from tests.support.signature_contract import assert_required_keyword
 from tests.support.web_auth_host_arrangement import (
     A_MEMBER,
     ADMIN_PATH,
@@ -59,23 +60,18 @@ def _the_cookie_of_the_stored_session(world: HostWorld) -> dict[str, str]:
 
 def test_compose_20_the_oidc_keyword_has_no_default() -> None:
     """COMPOSE-20"""
-    composition = a_composition(a_host_world())
-
-    with pytest.raises(TypeError, match="oidc"):
-        WebAuth.build(  # type: ignore[call-arg]
-            composition.settings, stores=composition.stores, front=composition.front
-        )
+    assert_required_keyword(WebAuth.build, "oidc")
 
 
 def test_compose_21_the_install_without_oidc_registers_no_route() -> None:
     """COMPOSE-21"""
     world = a_host_world()
     host = a_composed_host(world, a_composition(world, oidc=None), installed=False)
-    routes_of_the_host = [route.path for route in host.app.routes]  # pyright: ignore[reportAttributeAccessIssue]
+    routes_of_the_host = list(host.app.routes)
 
     host.auth.install(host.app, bearer=None)
 
-    assert [route.path for route in host.app.routes] == routes_of_the_host  # pyright: ignore[reportAttributeAccessIssue]
+    assert host.app.routes == routes_of_the_host
 
 
 @pytest.mark.parametrize(

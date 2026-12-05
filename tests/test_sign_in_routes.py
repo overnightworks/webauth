@@ -24,11 +24,10 @@ from fastapi.responses import StreamingResponse
 from fastapi.routing import APIRoute
 from httpx import Response as HttpxResponse
 from starlette.responses import Response
-from starlette.types import Receive, Scope, Send
+from starlette.types import Message, Receive, Scope, Send
 
 from tests.support.account_arrangement import FakeUser
 from tests.support.gated_stack_arrangement import install_the_gated_stack
-from tests.support.oidc_arrangement import a_realm_client_config
 from tests.support.oidc_login_host import (
     ADMISSION,
     BACKCHANNEL_LOGOUT_PATH,
@@ -52,7 +51,7 @@ from tests.support.oidc_login_host import (
     set_cookies,
 )
 from tests.support.session_store_arrangement import SessionRecordsInMemory
-from tests.support.web_auth_host_arrangement import a_host_world, an_oidc_sign_in
+from tests.support.signature_contract import assert_required_keyword
 from tests.support.webauth_arrangement import (
     FIXED_INSTANT,
     a_web_auth_config,
@@ -475,8 +474,8 @@ def test_a_refusal_answer_keeps_its_own_cookies_beside_the_pending_deletion() ->
     assert set(set_cookies(response)) == {"flash", host.pending_cookie_name(query)}
 
 
-def _drive_the_callback(host: OidcHost, query: str) -> tuple[list[dict[str, object]], object]:
-    app: FastAPI = host.client.app  # pyright: ignore[reportAssignmentType]
+def _drive_the_callback(host: OidcHost, query: str) -> tuple[list[Message], object]:
+    app = host.app
     scope = an_http_scope(
         app,
         CALLBACK_PATH,
@@ -487,7 +486,7 @@ def _drive_the_callback(host: OidcHost, query: str) -> tuple[list[dict[str, obje
     )
     scope["query_string"] = query.encode()
     messages, raised = anyio.run(lambda: drive(app, scope, body_chunks=[]))
-    return [dict(message) for message in messages], raised
+    return messages, raised
 
 
 @pytest.mark.parametrize(
@@ -506,12 +505,12 @@ def test_a_failure_before_the_start_is_raised_once_the_500_is_sent(
 
     messages, raised = _drive_the_callback(host, query)
 
-    [start] = starts(messages)  # pyright: ignore[reportArgumentType]
-    assert start["status"] == 500  # pyright: ignore[reportTypedDictNotRequiredAccess]
-    assert body_of(messages) == b"Internal Server Error"  # pyright: ignore[reportArgumentType]
+    [start] = starts(messages)
+    assert start["status"] == 500
+    assert body_of(messages) == b"Internal Server Error"
     assert [
         value
-        for name, value in start["headers"]  # pyright: ignore[reportTypedDictNotRequiredAccess]
+        for name, value in start["headers"]
         if name == b"set-cookie"
         and value.startswith(host.pending_cookie_name(query).encode())
         and b"max-age=0" in value.lower()
@@ -531,7 +530,7 @@ def test_a_failure_after_the_answer_started_sends_no_second_response() -> None:
 
     messages, raised = _drive_the_callback(host, query)
 
-    assert [message["status"] for message in starts(messages)] == [200]  # pyright: ignore[reportArgumentType]
+    assert [message["status"] for message in starts(messages)] == [200]
     assert isinstance(raised, StoreDown)
 
 
@@ -583,18 +582,9 @@ def test_a_callback_enters_the_transaction_once_and_reads_no_record_after_its_ex
     assert (response.status_code, host.transaction.entries) == (303, 1)
 
 
-def test_the_oidc_block_is_refused_without_stating_whether_the_host_keeps_the_id_token() -> None:
-    """SIGNIN-58: an `OidcSignIn` without `keeps_id_token` raises `TypeError`."""
-    client = a_realm_client_config()
-    pages = an_oidc_sign_in(a_host_world()).pages
-
-    with pytest.raises(TypeError, match="keeps_id_token"):
-        OidcSignIn(  # type: ignore[call-arg]
-            client=client,
-            sign_in_paths=SIGN_IN_PATHS,
-            groups=ADMISSION,
-            pages=pages,
-        )
+def test_the_oidc_block_requires_stating_whether_the_host_keeps_the_id_token() -> None:
+    """SIGNIN-58: `OidcSignIn` takes `keeps_id_token` by keyword and has no default."""
+    assert_required_keyword(OidcSignIn, "keeps_id_token")
 
 
 def test_a_host_without_a_logout_path_and_page_text_registers_no_logout_route() -> None:

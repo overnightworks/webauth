@@ -8,6 +8,7 @@ of `a_bearer_app`; the tokens are real RS256 `at+jwt`s.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 
@@ -73,12 +74,18 @@ def resource() -> ProtectedResource:
     return a_resource(marked_routes=MARKED_ROUTES)
 
 
-def an_app(resource: ProtectedResource, *accounts: FakeUser, **keywords: object) -> BearerApp:
+def an_app(
+    resource: ProtectedResource,
+    *accounts: FakeUser,
+    transaction_kind: TransactionKind = TransactionKind.PER_CALL,
+    inner_middleware: tuple[Middleware, ...] = (),
+) -> BearerApp:
     return a_bearer_app(
         paths=PathRules(),
         resource=resource,
         known_accounts=accounts,
-        **keywords,  # type: ignore[arg-type]
+        transaction_kind=transaction_kind,
+        inner_middleware=inner_middleware,
     )
 
 
@@ -87,11 +94,10 @@ def ask(
     resource: ProtectedResource,
     surface: str,
     token: str,
-    **sent: object,
 ) -> tuple[int, dict[str, str], dict[str, object]]:
     """The status, the headers and the body of a GET at the entry point or at a marked route."""
     path = resource.entry_point if surface == "entry-point" else A_NOTE
-    response = app.ask(path, authorization=bearing(token), **sent)  # type: ignore[arg-type]
+    response = app.ask(path, authorization=bearing(token))
     is_json = response.headers.get("content-type", "").startswith("application/json")
     body = response.json() if is_json else {}
     return response.status_code, dict(response.headers), body
@@ -549,7 +555,7 @@ def test_a_stored_admin_is_admitted_as_an_agent_with_the_role_user_and_keeps_its
 def test_an_admitted_agent_needs_no_cookie_or_origin_and_every_reader_returns_its_facts(
     resource: ProtectedResource,
     method: str,
-    path_of: object,
+    path_of: Callable[[ProtectedResource], str],
     sent: dict[str, str],
 ) -> None:
     """RESOURCE-77: CSRF and the session gate step aside for the agent, and `current_user`,
@@ -558,7 +564,7 @@ def test_an_admitted_agent_needs_no_cookie_or_origin_and_every_reader_returns_it
     app = an_app(resource)
 
     response = app.ask(
-        path_of(resource),  # type: ignore[operator]
+        path_of(resource),
         method=method,
         authorization=bearing(an_agent_group_token(resource)),
         headers=sent,
@@ -602,7 +608,7 @@ def test_an_admitted_agent_needs_no_cookie_or_origin_and_every_reader_returns_it
 )
 def test_the_admission_of_an_agent_ends_when_the_method_or_the_header_changes(
     resource: ProtectedResource,
-    path_of: object,
+    path_of: Callable[[ProtectedResource], str],
     method: str,
     changes: dict[str, object],
 ) -> None:
@@ -612,7 +618,7 @@ def test_the_admission_of_an_agent_ends_when_the_method_or_the_header_changes(
     answering_a_runtime_error_with_418(app)
 
     response = app.ask(
-        path_of(resource),  # type: ignore[operator]
+        path_of(resource),
         method=method,
         authorization=bearing(an_agent_group_token(resource)),
     )

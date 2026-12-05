@@ -45,7 +45,7 @@ from webauth.dependencies import current_user
 from webauth.middleware import SessionGate
 from webauth.policies import PathRules
 from webauth.ports import AuthenticatedUser, StoreUnavailableError
-from webauth.web_auth import WebAuthStores
+from webauth.web_auth import WebAuth, WebAuthStores
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -80,9 +80,9 @@ def a_session_store_error() -> Exception:
 
 def _routes_with_a_person_path_and_host_stores(
     world: HostWorld,
-) -> Callable[[FastAPI, object], None]:
-    def add(app: FastAPI, auth: object) -> None:
-        the_routes_of(world)(app, auth)  # type: ignore[arg-type]
+) -> Callable[[FastAPI, WebAuth], None]:
+    def add(app: FastAPI, auth: WebAuth) -> None:
+        the_routes_of(world)(app, auth)
 
         @app.get(PERSON_ME_PATH)
         def person_me(user: AuthenticatedUser = Depends(current_user)) -> dict[str, str]:

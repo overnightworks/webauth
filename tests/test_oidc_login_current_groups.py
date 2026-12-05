@@ -41,7 +41,7 @@ from tests.support.webauth_arrangement import (
     SESSION_IDLE_SECONDS,
 )
 from webauth.admission import AppRole, app_role
-from webauth.oidc import OidcRefusalReason, TokenEndpointError
+from webauth.oidc import OidcRefusalReason, TokenEndpointAnswer, TokenEndpointError
 from webauth.oidc_login import (
     AccessTokenRefusal,
 )
@@ -399,13 +399,13 @@ class TestTheReply:
         ids=["invalid-grant", "other-error", "5xx", "transport", "malformed-rotated-token"],
     )
     def test_a_failed_grant_is_refused_and_stores_nothing(
-        self, answer: object, expected: AccessTokenRefusal | None
+        self, answer: TokenEndpointAnswer | Exception, expected: AccessTokenRefusal | None
     ) -> None:
         """GROUPS-07, GROUPS-08: an `invalid_grant` signs in again, any other failed grant is an
         issuer failure with its reason, nothing is stored, and the session still stands."""
 
         arrangement = an_arrangement()
-        endpoint = FakeTokenEndpoint(answer=answer)  # type: ignore[arg-type]
+        endpoint = FakeTokenEndpoint(answer=answer)
         arrangement.relying_party = a_relying_party_for(
             endpoint,
             a_realm_client_config(),
