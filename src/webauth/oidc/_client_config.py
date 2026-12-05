@@ -82,10 +82,7 @@ class OidcClientConfig:
     def __post_init__(self) -> None:
         self._check_urls()
         require_rule_kept("client_id", non_empty_string_rule(self.client_id))
-        if (
-            not isinstance(self.client_secret, SecretStr)
-            or not self.client_secret.get_secret_value()
-        ):
+        if not self.client_secret.get_secret_value():
             raise WebAuthSettingError("client_secret", "must be a non-empty SecretStr")
         if not _is_scope_list_with_openid(self.scopes):
             raise WebAuthSettingError(
@@ -120,14 +117,14 @@ def is_endpoint_url(url: object) -> bool:
     return is_https_url(url) and "?" not in url and "#" not in url
 
 
-def is_endpoint_or_loopback_http_url(url: object) -> bool:
+def is_endpoint_or_loopback_http_url(url: str) -> bool:
     """An endpoint URL, or the same shape over http on a loopback host.
 
     The http form is judged by `is_https_url` with its scheme swapped, so the
     control character, space, credential and port guards stay in one place."""
     if is_endpoint_url(url):
         return True
-    if not isinstance(url, str) or url[:5].lower() != "http:":
+    if url[:5].lower() != "http:":
         return False
     try:
         host = urllib.parse.urlsplit(url).hostname

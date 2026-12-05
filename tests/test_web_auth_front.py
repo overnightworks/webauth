@@ -5,10 +5,10 @@ Each test names the PROXY rule of `docs/host-contract.md` it proves.
 
 from __future__ import annotations
 
+import inspect
 import logging
 
 import pytest
-from fastapi import FastAPI
 from logline import WEBSOCKET_EVENT
 from starlette.middleware import Middleware
 from starlette.middleware.cors import CORSMiddleware
@@ -22,7 +22,6 @@ from tests.support.request_line_arrangement import (
     request_lines_written,
 )
 from tests.support.security_headers_arrangement import assert_carries_policy_headers
-from tests.support.setting_refusal import assert_refused_naming
 from tests.support.web_auth_host_arrangement import (
     FIRST_HOST,
     ME_PATH,
@@ -51,10 +50,10 @@ from webauth.web_auth import ServedBehind, web_auth_front
         ),
     ],
 )
-def test_proxy_07_the_router_answers_by_itself_and_names_the_forwarded_client(
+def test_proxy_20_the_router_answers_by_itself_and_names_the_forwarded_client(
     capsys: pytest.CaptureFixture[str], method: str, host: str, path: str, status: int
 ) -> None:
-    """PROXY-07"""
+    """PROXY-20"""
     worlds = two_signed_in_worlds()
     shared = a_shared_front_host(worlds.first, worlds.second)
 
@@ -65,10 +64,10 @@ def test_proxy_07_the_router_answers_by_itself_and_names_the_forwarded_client(
     assert (response.status_code, line["ip"], line["sub"]) == (status, FORWARDED_CLIENT, None)
 
 
-def test_proxy_07_a_signed_in_request_writes_one_line_with_the_account_of_the_app_it_reached(
+def test_proxy_21_a_signed_in_request_writes_one_line_with_the_account_of_the_app_it_reached(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """PROXY-07"""
+    """PROXY-21"""
     worlds = two_signed_in_worlds()
     shared = a_shared_front_host(worlds.first, worlds.second)
 
@@ -109,10 +108,10 @@ def test_proxy_08_a_header_the_writer_ignores_is_logged_once_for_a_request_throu
     assert [record.getMessage() for record in caplog.records] == ["forwarded_for.ignored"]
 
 
-def test_proxy_07_a_preflight_a_child_answers_names_the_forwarded_client(
+def test_proxy_20_a_preflight_a_child_answers_names_the_forwarded_client(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """PROXY-07"""
+    """PROXY-19 and PROXY-20"""
     worlds = two_signed_in_worlds()
     cors = Middleware(CORSMiddleware, allow_origins=[ALLOWED_ORIGIN], allow_methods=["GET"])
     shared = a_shared_front_host(
@@ -136,10 +135,10 @@ def test_proxy_07_a_preflight_a_child_answers_names_the_forwarded_client(
     assert line["ip"] == FORWARDED_CLIENT
 
 
-def test_proxy_07_a_socket_of_each_child_writes_one_line_with_the_client_and_its_account(
+def test_proxy_20_a_socket_of_each_child_writes_one_line_with_the_client_and_its_account(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """PROXY-07"""
+    """PROXY-18, PROXY-20 and PROXY-21"""
     worlds = two_signed_in_worlds()
     shared = a_shared_front_host(worlds.first, worlds.second)
     handshakes = [
@@ -220,8 +219,8 @@ def test_proxy_09_a_websocket_to_a_child_without_its_front_raises_before_the_app
     assert world.socket_outcomes == []
 
 
-def test_proxy_07_a_lifespan_passes_through_the_front_untouched() -> None:
-    """PROXY-07"""
+def test_proxy_22_a_lifespan_passes_through_the_front_untouched() -> None:
+    """PROXY-22"""
     events: list[str] = []
     worlds = two_signed_in_worlds()
     shared = a_shared_front_host(worlds.first, worlds.second, lifespan_events=events)
@@ -232,10 +231,10 @@ def test_proxy_07_a_lifespan_passes_through_the_front_untouched() -> None:
     assert events_while_running == ["startup"]
 
 
-def test_proxy_07_an_app_built_with_trusted_proxies_writes_its_own_line_with_the_client(
+def test_proxy_17_an_app_built_with_trusted_proxies_writes_its_own_line_with_the_client(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """PROXY-07"""
+    """PROXY-07 and PROXY-17"""
     worlds = two_signed_in_worlds()
     world = worlds.first
     host = a_composed_host(world, a_composition(world, front=TRUSTED_PROXIES))
@@ -247,10 +246,9 @@ def test_proxy_07_an_app_built_with_trusted_proxies_writes_its_own_line_with_the
     assert (line["ip"], line["sub"]) == (FORWARDED_CLIENT, worlds.first_member.id)
 
 
-def test_proxy_07_a_front_refuses_proxies_that_are_not_trusted_proxies() -> None:
-    """PROXY-07, COMPOSE-23, COMPOSE-28"""
-    assert_refused_naming(
-        "trusted_proxies",
-        lambda: web_auth_front(FastAPI(), trusted_proxies="10.0.0.0/8"),  # pyright: ignore[reportArgumentType]
-        value="10.0.0.0/8",
-    )
+def test_proxy_23_web_auth_front_requires_trusted_proxies_as_a_keyword() -> None:
+    """PROXY-23"""
+    parameter = inspect.signature(web_auth_front).parameters["trusted_proxies"]
+
+    assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
+    assert parameter.default is inspect.Parameter.empty

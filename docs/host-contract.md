@@ -12,7 +12,7 @@ must do and prove itself. A sentence with neither an ID nor a label explains.
 
 Ruled by the operator.
 
-The operator ruled PROXY-07 and the unix-socket rule that PROXY-10 and PROXY-12 to PROXY-16 state; no other sentence of this section is ruled.
+The operator ruled the rule that PROXY-07 and PROXY-17 to PROXY-23 state, and the unix-socket rule that PROXY-10 and PROXY-12 to PROXY-16 state; no other sentence of this section is ruled.
 
 `TrustedProxies.parse("10.0.0.0/8")` names the trusted proxy addresses for the host, as the `front`
 of the composition call or the `trusted_proxies` of `web_auth_front`. Those are the two places a
@@ -62,16 +62,14 @@ host configures them; `WebAuthConfig` carries none.
   through the proxy shows its client in the request line's `ip`.
 - PROXY-11: `TrustedProxies.parse` raises a `WebAuthSettingError` with `field` `raw` for a refused entry and names its position among the non-empty entries, counted from 1, never its text.
 - PROXY-07: webauth places the client-address writer and logline's `RequestLineMiddleware`
-  itself, and a host adds neither by hand. `install` places them outermost, the request line
-  first, when `front` is `TrustedProxies`. A host that serves several apps behind one router builds
-  each with `front=ServedBehind.SHARED_FRONT`, for which `install` places neither, and serves
-  `web_auth_front(app, trusted_proxies=...)` outside all of them: the request line outermost, the
-  writer inside it, around the router of the apps. Every http and WebSocket request inside, a
-  preflight, the router's own 404 and 405 and a child's WebSocket, then carries the resolved client
-  as the `ip` of its line (LOG-06), and a child's stack sets the `sub` of that app's account. A
-  lifespan passes through the front untouched and writes no client.
-  `trusted_proxies` is a required keyword with no default, and a value that is no `TrustedProxies`
-  raises a `WebAuthSettingError` naming it.
+  itself, and a host adds neither by hand.
+- PROXY-17: `install` places them outermost, the request line first, when `front` is `TrustedProxies`.
+- PROXY-18: A host that serves several apps behind one router builds each with `front=ServedBehind.SHARED_FRONT`, for which `install` places neither.
+- PROXY-19: A host serves `web_auth_front(app, trusted_proxies=...)` outside all of them, the request line outermost, the writer inside it, around the router of the apps.
+- PROXY-20: Every http and WebSocket request inside, a preflight, the router's own 404 and 405 and a child's WebSocket, then carries the resolved client as the `ip` of its line (LOG-06).
+- PROXY-21: A child's stack sets the `sub` of that app's account.
+- PROXY-22: A lifespan passes through the front untouched and writes no client.
+- PROXY-23: `trusted_proxies` is a required keyword with no default.
 - PROXY-08: The writer resolves each http and websocket scope once, records the address and
   whether the connection is HTTPS (`https` or `wss`, or `X-Forwarded-Proto` from a trusted peer),
   and rewrites neither the scope's peer nor its scheme; any other scope passes untouched. A host
@@ -113,24 +111,24 @@ The operator ruled the form of the call (build, then install), COMPOSE-05, COMPO
 - COMPOSE-09: `oidc.groups` decides who is admitted and who is admin: a member passes `current_user`, a non-member is refused with `RefusalPage.NO_ACCESS`, and only an admin passes `admin_user`.
 - COMPOSE-10: The host's `outside` and `inside` entries keep the order given, outermost first.
 - COMPOSE-11: A `bearer` given to `install` after the last route has its resource-metadata route served and its public rule added to `gate.public`, and a token on a person path is admitted. The routes the install adds, the sign-in routes of COMPOSE-05 and the resource metadata, answer ahead of every route the host registered before, a catch-all included.
-- COMPOSE-12: `build` raises `WebAuthSettingError` naming the field, never the value, for invalid early values: `oidc`, `oidc.groups.bound_issuer`, `oidc.pages.logout_page_text`, `settings.max_sessions`, `settings.languages`, `front`, `outside` and `inside`.
+- COMPOSE-12: `build` raises `WebAuthSettingError` naming the field, never the value, for invalid early values: `oidc.groups.bound_issuer`, `oidc.pages.logout_page_text` and `settings.max_sessions`.
 - COMPOSE-13: A second `install` of one handle, on the same app or on another, or an app that already carries the stack of another handle, raises `RuntimeError` and leaves the app's routes, middleware and state as they were. Each app of a shared front is built and installed once. The handle's own flag cannot see a second handle on the app, so the check for another handle's stack stays; no host can name the stack classes or the client-address writer, so no check looks for one added by hand.
 - COMPOSE-14: Every check webauth owns raises a `ValueError` subclass naming the field, never the value, at `install` for the late bearer, before `install` changes the app: a `bearer` with machine paths for `oidc.groups` whose `admin_group` is `NoAdmins` (no token could pass there) raises a `WebAuthSettingError` naming `bearer.machine_paths`. `BearerGate` refuses a gate that names no kind when it is constructed.
 - COMPOSE-15: `admin_user` opens no entry and checks the identity it is given, so `app.dependency_overrides[current_user]` decides both.
 - COMPOSE-16: `authenticate_websocket(connection)` refuses a missing or foreign `Origin` before it opens any `stores.sessions()` entry (CSRF-15), then opens one.
 - COMPOSE-17: A host that builds and never installs gets a `RuntimeError` naming the missing `auth.install` on its first request that reads it (`current_user`, `admin_user`, or `authenticate_websocket`), an HTTP request or a WebSocket handshake. A request that reads none of them is served without the library's stack, and the sign-in routes do not exist.
-- COMPOSE-18: `WebAuth.build` is the only way to make a `WebAuth`: calling the class raises `TypeError`.
+- COMPOSE-18: `WebAuth.build` is the only way to make a `WebAuth`: the class takes a private permit as its first positional argument, which only `build` holds.
 - COMPOSE-19: The host passes each transaction once, in `stores`, and the call binds it: the session gate and `current_user` enter `stores.sessions`, the sign-in routes, the person paths and the protected resource enter `stores.sign_in`, and the bearer gate verifies with `auth.relying_party` and decides roles by `oidc.groups`. `SessionGate`, `PersonPaths`, `ProtectedResource` and `BearerGate` carry no transaction, relying party or admission of their own.
 - **Host duty:** `stores.sessions` and `stores.sign_in` address the same session data.
 - COMPOSE-20: `oidc` is a required keyword with no default, so a build that forgets it raises `TypeError`. A build with `oidc=None` constructs no relying party: `auth.relying_party` and `auth.admission` raise `RuntimeError` naming `oidc`.
 - COMPOSE-21: The install of such a handle registers no route and derives no rule: the routes are the host's own, and the session gate's public rules, the rate-limit rules and exemptions, the body-size rules, the CSRF exemptions and the cache-control rules are exactly the host's, so a path that is a sign-in path elsewhere is gated like any other. The stack and the readers behave as with OpenID Connect: security headers, path refusal, body size, rate limit, store outage, CSRF origin rule and session gate, and `current_user`, `admin_user` and `authenticate_websocket` over the installed handle. `admin_user` passes the stored role `admin`, which only the host writes.
 - COMPOSE-22: The install of such a handle refuses a `bearer` before the app changes, with a `WebAuthSettingError` naming `bearer`: a bearer gate verifies with the relying party.
-- COMPOSE-23: `WebAuthSettingError` is `webauth.config.WebAuthSettingError`, a `ValueError`; `build`, `install`, `web_auth_front`, `install_people_routes` and the calls COMPOSE-26, COMPOSE-27 and COMPOSE-30 to COMPOSE-36 list raise it for a value they refuse.
+- COMPOSE-23: `WebAuthSettingError` is `webauth.config.WebAuthSettingError`, a `ValueError`; `build`, `install`, `install_people_routes` and the calls COMPOSE-26, COMPOSE-27 and COMPOSE-30 to COMPOSE-36 list raise it for a value they refuse.
 - COMPOSE-24: A `WebAuthSettingError` carries read-only `str` attributes `field` and `rule`, and `str(error)` is `f"{field} {rule}"`. `rule` is the rule broken, worded as a `must …` predicate after the field; neither holds the value.
 - COMPOSE-25: `field` is the path, from the host's call, of the value refused: the parameter that supplied it, dotted into a value that call checks. For a rule over two values it names the dependent one and `rule` the other.
 - COMPOSE-26: `OidcClientConfig` and, for its own arguments, `discover_oidc_client_config` name `issuer`, `authorization_endpoint`, `token_endpoint`, `jwks_url`, `end_session_endpoint`, `redirect_uri`, `post_logout_redirect_uri`, `client_id`, `client_secret`, `scopes` or `leeway_seconds`.
-- COMPOSE-27: `WebAuthConfig` names `session_secret`, `cookie_samesite` or `allowed_hosts_exact`; `SessionLifetime` names `idle_seconds` or `absolute_max_age_seconds`; `TrustedProxies.parse` names `raw` (PROXY-11). A `session_secret` that is no `SecretStr` is refused naming `session_secret`, as one too short is.
-- COMPOSE-28: `build` names the values of COMPOSE-12; `install` names `bearer` or `bearer.machine_paths`; `web_auth_front` names `trusted_proxies`; `install_people_routes` names `oidc`, `oidc.groups.login_group` or `bearer.machine_paths`.
+- COMPOSE-27: `WebAuthConfig` names `session_secret`, `cookie_samesite` or `allowed_hosts_exact`; `SessionLifetime` names `idle_seconds` or `absolute_max_age_seconds`; `TrustedProxies.parse` names `raw` (PROXY-11).
+- COMPOSE-28: `build` names the values of COMPOSE-12; `install` names `bearer` or `bearer.machine_paths`; `install_people_routes` names `oidc`, `oidc.groups.login_group` or `bearer.machine_paths`.
 - COMPOSE-29: A `field` value that COMPOSE-26 to COMPOSE-28 and COMPOSE-30 to COMPOSE-36 list is public; renaming one is breaking.
 - COMPOSE-30: `PathRules` names `exact`, `AuthorizedParties` `client_ids`, `BodySizeRule` and `PublicRule` `methods`, `BodySizePolicy` `start_send_seconds`, `CacheControlRule` and `ContentSecurityPolicyRule` `value`, and `SecurityHeadersPolicy` `content_security_policy` or `permissions_policy`. `RateLimitBudget` names `name`, `max_requests` or `window_seconds`, `RateLimitPolicy` `default` or `rules`, and `default_content_security_policy` `script_hashes` or `added_sources`.
 - COMPOSE-31: `SignInPaths` names `start`, `callback`, `logout` or `backchannel_logout`, `AppLanguages` `offered` or `default`, and `LogoutPageText` `language`. A refused entry of `offered` or `script_hashes` is named in `rule` by its position from 1, one of `added_sources` by its `CspDirective`.
@@ -162,7 +160,6 @@ two values below. The details are in the sections that follow.
 - APP-39: A group path starts with `/` and has no empty segment, no whitespace around a
   segment and no control, format or line-separator character, else `WebAuthSettingError`
   naming `path` and the rule, never the value.
-- APP-40: A non-`str` is a `TypeError`.
 - APP-41: A group path is equal by value and never equal to a `str`.
 - APP-42: `a.lies_below(b)` is true only for a path strictly below `b`, by segment, so
   `/apps/lab2` does not lie below `/apps/lab`.
@@ -582,7 +579,7 @@ The operator ruled PEOPLE-05, PEOPLE-07, PEOPLE-09, PEOPLE-10, PEOPLE-11, PEOPLE
 
 **PEOPLE-11, in detail.** The sessions already ended stay ended and a repeat finishes the erasure. A failure of `stop_work`'s exit after a complete erasure answers the plain 500, and a dry run then shows what is left. A bad `dry_run` answers 422 before any store is reached and before any host method, after the bearer gate's 401 and 403.
 
-**PEOPLE-12, in detail.** webauth writes the `sessions` key of `data` (`SESSIONS_DATA_KEY`), the `session` kind of an erasure's `kinds` (`SESSION_KIND`) and the withheld kinds `session_id`, `refresh_token` and `id_token` (`SessionSecretKind`); `HeldExport`, `Withheld` and `KindCount` refuse them, and `Withheld.count` and `KindCount.count` refuse a number that is no whole number from 0 up. `OthersCount` and `Leftover` refuse a kind that is not a lowercase word, and `Leftover` a `path` that is absolute, holds `..` or is no `PurePosixPath`. The frame writes its own entries directly into the body, not through these records.
+**PEOPLE-12, in detail.** webauth writes the `sessions` key of `data` (`SESSIONS_DATA_KEY`), the `session` kind of an erasure's `kinds` (`SESSION_KIND`) and the withheld kinds `session_id`, `refresh_token` and `id_token` (`SessionSecretKind`); `HeldExport`, `Withheld` and `KindCount` refuse them, and `Withheld.count` and `KindCount.count` refuse a number that is no whole number from 0 up. `OthersCount` and `Leftover` refuse a kind that is not a lowercase word, and `Leftover` a `path` that is absolute or holds `..`. The frame writes its own entries directly into the body, not through these records.
 
 **PEOPLE-13, in detail.** The line comes from logline's `StepTimer` (LOG-05): `duration_ms`, `outcome`, `error_type` for a failure, and for an exported one `sessions`, `withheld` and `archive_bytes`, the counts of sessions and withheld entries and the size of the ZIP. A call whose `dry_run` is bad writes the line with `outcome` `refused` and `reason` `dry_run`, and no `dry_run` field. An erasure line otherwise carries `dry_run`, `sessions`, `items` and `others` (the totals of the host's kinds and of its `affects_others`), `busy` for a 409 (`outcome` `refused`) and `leftovers` for an incomplete erasure (`outcome` `failed`). The MACHINE host duty "The host audits the admitted call itself" does not apply here, because `docs/people.md` says the app's record "names neither the caller nor the person".
 
@@ -895,8 +892,6 @@ it as `BearerGate(resource=...)`.
 - RESOURCE-88: The path of `url` has one or more segments of RFC 3986 unreserved characters (letters, digits, `-`, `.`, `_`, `~`), none being `.` or `..`, and no trailing slash.
 - RESOURCE-89: `url` may be http when the host is exactly `localhost`, `127.0.0.1` or `[::1]`, as DISCOVERY-15 allows for the app's own URLs.
 - RESOURCE-03: `scope` is one scope token, else `ValueError`.
-- RESOURCE-04: `authorized_parties` is an `AuthorizedParties`, else `TypeError`.
-- RESOURCE-05: `required_group` and `agent_group` are a `GroupPath`, else `TypeError`.
 - `scope` is the scope the challenge asks for and a token must hold. `authorized_parties` are the clients whose token
   the resource takes, apart from the parties of the machine and person paths. `required_group` is the group a person
   must hold in the token, or one below it, besides the admission's login group. `agent_group` is the group an autonomous
@@ -921,7 +916,7 @@ At the entry point, on every method and the exact path only:
 - RESOURCE-13: The gate decides before CSRF and the session gate.
 - RESOURCE-14: No credential: 401 `WWW-Authenticate: Bearer resource_metadata="<metadata url>", scope="<scope>"`. No route runs.
 - RESOURCE-15: A token the resource's check refuses: 401 with `error="invalid_token"` and the same two
-  parameters, and no route runs. The check is `OidcRelyingParty.resource_token_verifier`, whose `agent_group` is a `GroupPath`, else `TypeError`:
+  parameters, and no route runs. The check is `OidcRelyingParty.resource_token_verifier`:
   - RESOURCE-16: an RS256 `at+jwt`,
   - RESOURCE-17: of the relying party's issuer,
   - RESOURCE-18: whose only audience is the resource's `url` (not the app's client ID,
@@ -996,7 +991,6 @@ At the entry point, on every method and the exact path only:
 
 **Marked routes.** `marked_routes` are the host's operations besides the entry point that take the same token.
 
-- RESOURCE-39: `marked_routes` is a `frozenset` of `MarkedRoute(method, template)`, else `TypeError`.
 - RESOURCE-40: It is empty by default, so a resource has only its entry point.
 - RESOURCE-41: `method` is one upper-case HTTP method token, else `ValueError`.
 - RESOURCE-42: `template` is one or more `/`-separated segments, each a literal of unreserved characters

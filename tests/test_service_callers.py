@@ -9,7 +9,6 @@ from __future__ import annotations
 import inspect
 import logging
 from dataclasses import replace
-from typing import Any
 
 import pytest
 from webauth_testing import ABSENT
@@ -161,17 +160,11 @@ def test_a_workload_token_lives_as_long_as_the_issuer_signed_it(lifetime_seconds
     ("changes", "field"),
     [
         pytest.param({"issuer": ""}, "issuer", id="empty-issuer"),
-        pytest.param({"issuer": 5}, "issuer", id="non-string-issuer"),
         pytest.param({"audience": ""}, "audience", id="empty-audience"),
-        pytest.param({"audience": 5}, "audience", id="non-string-audience"),
         pytest.param({"workload_role": ""}, "workload_role", id="empty-role"),
-        pytest.param({"workload_role": 5}, "workload_role", id="non-string-role"),
         pytest.param({"group_claim": ""}, "group_claim", id="empty-group-claim"),
-        pytest.param({"group_claim": 5}, "group_claim", id="non-string-group-claim"),
         pytest.param({"leeway_seconds": -1}, "leeway_seconds", id="negative-leeway"),
         pytest.param({"leeway_seconds": True}, "leeway_seconds", id="boolean-leeway"),
-        pytest.param({"leeway_seconds": 1.5}, "leeway_seconds", id="float-leeway"),
-        pytest.param({"leeway_seconds": "5"}, "leeway_seconds", id="string-leeway"),
     ],
 )
 def test_an_invalid_identity_field_is_refused_naming_it(
@@ -192,10 +185,9 @@ def test_an_invalid_identity_field_is_refused_naming_it(
     [
         pytest.param(f"http://login.example.org{SECRET_PATH}", id="http"),
         pytest.param(f"login.example.org{SECRET_PATH}", id="no-scheme"),
-        pytest.param(5, id="non-string"),
     ],
 )
-def test_a_key_set_url_that_is_no_https_url_is_refused_by_the_identity(jwks_url: object) -> None:
+def test_a_key_set_url_that_is_no_https_url_is_refused_by_the_identity(jwks_url: str) -> None:
     """COMPOSE-35"""
     error = assert_refused_naming(
         "jwks_url", lambda: a_service_identity(jwks_url=jwks_url), value=SECRET_PATH
@@ -217,10 +209,6 @@ def test_the_identity_repr_never_shows_the_key_set_url() -> None:
         pytest.param({}, "non-empty", id="empty"),
         pytest.param({"": RegisteredApp("notes", an_app_admission())}, "non-empty", id="empty-key"),
         pytest.param(
-            {5: RegisteredApp("notes", an_app_admission())}, "non-empty", id="non-string-key"
-        ),
-        pytest.param({WORKLOAD_CLIENT: "notes"}, "RegisteredApp", id="non-registered-app-value"),
-        pytest.param(
             {
                 WORKLOAD_CLIENT: RegisteredApp(
                     "notes",
@@ -237,7 +225,7 @@ def test_the_identity_repr_never_shows_the_key_set_url() -> None:
     ],
 )
 def test_an_invalid_registry_is_refused_naming_registered_apps(
-    registry: Any, mentions: str
+    registry: dict[str, RegisteredApp], mentions: str
 ) -> None:
     """COMPOSE-35: the rule names what is wrong with the registry, never a client id or app."""
     error = assert_refused_naming("registered_apps", lambda: a_check(registered_apps=registry))

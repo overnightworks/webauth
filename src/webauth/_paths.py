@@ -56,10 +56,8 @@ def same_origin_path_problem(path: str) -> str | None:
     return None
 
 
-def route_path_problem(path: object) -> str | None:
+def route_path_problem(path: str) -> str | None:
     """What is wrong with ``path`` as a route path, or ``None`` when nothing is."""
-    if not isinstance(path, str):
-        return _NOT_ABSOLUTE
     if (problem := same_origin_path_problem(path)) is not None:
         return problem
     if "?" in path or "#" in path:

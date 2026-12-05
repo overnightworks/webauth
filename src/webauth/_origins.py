@@ -47,18 +47,16 @@ def _host_of(parsed: ParseResult) -> _Host | None:
     return _Host(hostname, hostname if port is None else f"{hostname}:{port}")
 
 
-def allowed_host_rule(entry: object) -> str | None:
+def allowed_host_rule(entry: str) -> str | None:
     """The rule an ``allowed_hosts_exact`` entry breaks unless some ``Origin`` is read as it.
 
     An entry is what ``origin_is_allowed`` reads from an ``Origin``: the entry's own host, written
     back in either of its forms, is the entry.
     """
-    host = None
-    if isinstance(entry, str):
-        try:
-            host = _host_of(urlparse(f"//{entry}"))
-        except ValueError:
-            host = None
+    try:
+        host = _host_of(urlparse(f"//{entry}"))
+    except ValueError:
+        host = None
     if host is not None and entry in (host.bare, host.with_port):
         return None
     return (

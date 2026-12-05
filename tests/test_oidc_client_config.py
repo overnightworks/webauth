@@ -94,12 +94,9 @@ def _text_of(value: object) -> str:
         pytest.param("token_endpoint", f"{TOKEN_ENDPOINT} ", id="token-endpoint-with-a-space"),
         pytest.param("client_id", "", id="client-id-empty"),
         pytest.param("client_secret", SecretStr(""), id="client-secret-empty"),
-        pytest.param("client_secret", "a-plain-string-secret", id="client-secret-not-secret-str"),
         pytest.param("scopes", ("profile", "email"), id="scopes-without-openid"),
-        pytest.param("scopes", "openid profile", id="scopes-as-one-string"),
         pytest.param("scopes", ("openid", "two words"), id="scope-with-a-space"),
         pytest.param("leeway_seconds", -1, id="leeway-negative"),
-        pytest.param("leeway_seconds", 1.5, id="leeway-not-a-whole-number"),
         pytest.param("leeway_seconds", True, id="leeway-a-bool"),
     ],
 )

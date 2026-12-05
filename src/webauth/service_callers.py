@@ -285,16 +285,14 @@ class _Identity:
     groups: frozenset[str]
 
 
-def _require_registry(registered_apps: object, issuer: str) -> None:
-    if not isinstance(registered_apps, Mapping) or not registered_apps:
+def _require_registry(registered_apps: Mapping[str, RegisteredApp], issuer: str) -> None:
+    if not registered_apps:
         raise WebAuthSettingError("registered_apps", "must be a non-empty mapping")
     for client_id, registered in registered_apps.items():
         if non_empty_string_rule(client_id) is not None:
             raise WebAuthSettingError(
                 "registered_apps", "must key each app by a non-empty client id"
             )
-        if not isinstance(registered, RegisteredApp):
-            raise WebAuthSettingError("registered_apps", "must hold only RegisteredApp values")
         if registered.admission.bound_issuer != issuer:
             raise WebAuthSettingError(
                 "registered_apps",

@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from starlette.requests import Request
 
 from tests.support.webauth_arrangement import an_http_scope
-from webauth._paths import reads_as_another_host, route_path_problem, same_app_path
+from webauth._paths import reads_as_another_host, same_app_path
 
 _A_LONG_PATH = "/" + "a" * 511
 _RETURN_PATH_CASES = [
@@ -102,7 +102,3 @@ def test_a_browser_reads_a_path_as_another_host_when_it_starts_like_a_scheme_rel
     reads_as_another: bool,
 ) -> None:
     assert reads_as_another_host(path) is reads_as_another
-
-
-def test_a_route_path_that_is_no_string_must_be_an_absolute_path() -> None:
-    assert route_path_problem(None) == "must be an absolute path"
