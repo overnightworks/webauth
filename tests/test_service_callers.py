@@ -204,11 +204,21 @@ def test_the_identity_repr_never_shows_the_key_set_url() -> None:
 
 
 @pytest.mark.parametrize(
-    ("registry", "rule_mentions", "peer"),
+    ("registry", "rule", "message", "peer"),
     [
-        pytest.param({}, "non-empty", None, id="empty"),
         pytest.param(
-            {"": RegisteredApp("notes", an_app_admission())}, "non-empty", None, id="empty-key"
+            {},
+            "must be a non-empty mapping",
+            "registered_apps must be a non-empty mapping",
+            None,
+            id="empty",
+        ),
+        pytest.param(
+            {"": RegisteredApp("notes", an_app_admission())},
+            "must key each app by a non-empty client id",
+            "registered_apps must key each app by a non-empty client id",
+            None,
+            id="empty-key",
         ),
         pytest.param(
             {
@@ -221,21 +231,23 @@ def test_the_identity_repr_never_shows_the_key_set_url() -> None:
                     ),
                 )
             },
-            "bound_issuer equals",
+            "must hold only apps whose admission bound_issuer equals",
+            "registered_apps must hold only apps whose admission bound_issuer equals"
+            " identity.issuer",
             "identity.issuer",
             id="other-bound-issuer",
         ),
     ],
 )
 def test_an_invalid_registry_is_refused_naming_registered_apps(
-    registry: dict[str, RegisteredApp], rule_mentions: str, peer: str | None
+    registry: dict[str, RegisteredApp], rule: str, message: str, peer: str | None
 ) -> None:
     """COMPOSE-35: the rule names what is wrong with the registry, never a client id or app."""
     error = assert_refused_naming(
         "registered_apps", lambda: a_check(registered_apps=registry), peer=peer
     )
 
-    assert rule_mentions in error.rule
+    assert (error.rule, str(error)) == (rule, message)
     assert_message_keeps_identity_private(error)
 
 
