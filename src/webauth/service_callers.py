@@ -36,6 +36,7 @@ from webauth.jwt_verification import (
 )
 from webauth.jwt_verification._verifier import (
     JwtVerifier,
+    KeySetCache,
     Rejected,
     VerifiedClaims,
     key_set_url_rule,
@@ -196,12 +197,14 @@ class ServiceCallerCheck:
         self._verifier = JwtVerifier(
             issuer=identity.issuer,
             audiences=(identity.audience,),
-            jwks_url=identity.jwks_url,
+            key_set_cache=KeySetCache(
+                jwks_url=identity.jwks_url,
+                fetch_key_set=fetch_key_set,
+                monotonic_clock=monotonic_clock,
+                refresh_wait_seconds=KEY_SET_REFRESH_WAIT_SECONDS,
+            ),
             leeway_seconds=identity.leeway_seconds,
-            fetch_key_set=fetch_key_set,
             wall_clock=wall_clock,
-            monotonic_clock=monotonic_clock,
-            refresh_wait_seconds=KEY_SET_REFRESH_WAIT_SECONDS,
         )
 
     def person_caller(
