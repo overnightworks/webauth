@@ -502,7 +502,7 @@ def _concurrent_workload_calls(
     def call() -> object:
         try:
             return _workload_access_token(relying_party)
-        except Exception as error:  # noqa: BLE001 - the error is the outcome under test
+        except Exception as error:
             return error
 
     waiting = threading.Semaphore(0)

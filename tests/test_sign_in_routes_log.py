@@ -7,7 +7,7 @@ import urllib.parse
 from typing import TYPE_CHECKING
 
 import pytest
-from fastapi import Request  # noqa: TC002  # the hook's annotation is read by the host
+from fastapi import Request
 from starlette.responses import Response
 
 from tests.support.account_arrangement import FakeUser

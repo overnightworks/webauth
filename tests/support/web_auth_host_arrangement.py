@@ -249,7 +249,7 @@ def the_routes_of_with_a_catch_all(world: HostWorld) -> Callable[[FastAPI, WebAu
         the_routes_of(world)(app, auth)
 
         @app.get("/{path:path}")
-        def catch_all(path: str) -> dict[str, str]:  # noqa: ARG001 - the route's path parameter
+        def catch_all(path: str) -> dict[str, str]:
             return {"answered_by": "catch-all"}
 
     return add

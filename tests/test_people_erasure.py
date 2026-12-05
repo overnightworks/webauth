@@ -368,7 +368,7 @@ def test_people_11_a_failing_session_step_answers_the_plain_500_and_a_repeat_com
         pytest.param(StoreUnavailableError("down"), id="a-store-lost-mid-erasure"),
     ],
 )
-def test_people_11_a_failing_erase_answers_the_plain_500_leaves_the_sessions_ended_and_a_repeat_completes(  # noqa: E501
+def test_people_11_a_failing_erase_answers_the_plain_500_ends_the_sessions_and_a_repeat_completes(
     failure: Exception,
 ) -> None:
     """PEOPLE-11: the block is lifted, and a store lost mid-erasure answers 500, never 503."""
@@ -633,7 +633,7 @@ def test_people_09_two_erasures_at_once_answer_200_and_409_and_a_dry_run_reads_z
         pytest.param(lambda: KindCount("session", 1), id="a-kind-count-of-webauths-session-word"),
         pytest.param(lambda: KindCount("Song", 1), id="a-kind-that-is-not-lowercase"),
         pytest.param(lambda: KindCount("song", -1), id="a-negative-count"),
-        pytest.param(lambda: KindCount("song", True), id="a-count-that-is-a-bool"),  # noqa: FBT003
+        pytest.param(lambda: KindCount("song", True), id="a-count-that-is-a-bool"),
         pytest.param(
             lambda: OthersCount("Playlist", 1, OthersAction.END), id="an-others-kind-not-lowercase"
         ),
@@ -654,7 +654,7 @@ def test_people_12_a_record_that_breaks_a_host_rule_is_refused_at_construction(
         record()
 
 
-def test_people_h5_a_session_that_arises_after_the_session_step_does_not_outlive_the_account_in_postgres(  # noqa: E501
+def test_people_h5_a_session_arising_after_the_session_step_does_not_outlive_the_account_in_pg(
     host: PostgresHost,
 ) -> None:
     """PEOPLE-H5, PGSTORE-01: the host's account delete cascades to the late session."""

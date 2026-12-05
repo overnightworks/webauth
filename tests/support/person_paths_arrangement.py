@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, NoReturn
 
 import pytest
 from httpx import Response
@@ -66,11 +66,14 @@ def a_transaction_failing_to_be_created() -> AbstractContextManager[SignInStores
     raise StoreDown
 
 
+def _a_store_that_is_down() -> NoReturn:
+    raise StoreDown
+
+
 def a_transaction_failing_to_be_entered() -> AbstractContextManager[SignInStores]:
     @contextmanager
     def never_entered() -> Iterator[SignInStores]:
-        raise StoreDown
-        yield  # pragma: no cover
+        yield _a_store_that_is_down()
 
     return never_entered()
 

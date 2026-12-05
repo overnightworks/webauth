@@ -97,6 +97,14 @@ class Host:
     log_file: Path
 
 
+def refuse_used_scratch(scratch: Path) -> bool:
+    """Whether ``scratch`` already holds files; says so, so the run stops before it writes."""
+    if scratch.exists() and any(scratch.iterdir()):
+        print(f"FAILED: --scratch {scratch} is not empty")
+        return True
+    return False
+
+
 @contextlib.contextmanager
 def runtime_directory(scratch: Path) -> Iterator[Path]:
     """The run's private scratch, deleted on every way out."""

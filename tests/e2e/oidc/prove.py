@@ -173,7 +173,6 @@ Deliberately unproven: the demotion of a person taken out of the admin group is
 proven at the admission layer, not here (scenario 73 of ``bearer_groups`` removes a
 person from a group, but not from the admin one), and a successful workload token is not
 proven (scenario 27 proves only the refusal)."""
-# ruff: noqa: T201 - the proof prints its scenario table for the operator
 
 from __future__ import annotations
 
@@ -197,6 +196,7 @@ from harness import (
     keep_results,
     launch_pinned_chromium,
     leftovers,
+    refuse_used_scratch,
     runtime_directory,
     start_host,
     stop_host,
@@ -572,8 +572,7 @@ def run_id_token_and_session_scenarios(proof: Proof) -> None:
 
 
 def prove(platform: Path, scratch: Path) -> int:
-    if scratch.exists() and any(scratch.iterdir()):
-        print(f"FAILED: --scratch {scratch} is not empty")
+    if refuse_used_scratch(scratch):
         return 2
     evidence_dir = scratch / "evidence"
     evidence_dir.mkdir(parents=True)

@@ -66,7 +66,6 @@ taken down with its volumes and the run lists the containers, volumes and
 networks still carrying its compose project label; every failure or timeout,
 with its stderr tail, is reported as a leftover line, and the result table
 still follows."""
-# ruff: noqa: T201 - the conformance run prints its module table for the operator
 
 from __future__ import annotations
 
@@ -93,6 +92,7 @@ from harness import (
     keep_results,
     launch_pinned_chromium,
     raise_if_stop_pending,
+    refuse_used_scratch,
     reset_host,
     runtime_directory,
     runtime_leftovers,
@@ -587,8 +587,7 @@ def suite_leftovers(suite: HeldSuite) -> list[str]:
 
 
 def conform(scratch: Path) -> int:
-    if scratch.exists() and any(scratch.iterdir()):
-        print(f"FAILED: --scratch {scratch} is not empty")
+    if refuse_used_scratch(scratch):
         return 2
     evidence_dir = scratch / "evidence"
     export_dir = scratch / "export"
