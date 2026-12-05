@@ -529,12 +529,6 @@ def _oidc_with(world: HostWorld, **changes: object) -> Composition:
             id="a-session-cap-below-one",
         ),
         pytest.param(
-            "oidc.keeps_id_token",
-            lambda world, value: _oidc_with(world, keeps_id_token=value),
-            "maybe-sentinel",
-            id="a-keeps-id-token-that-is-no-bool",
-        ),
-        pytest.param(
             "oidc.pages.logout_page_text",
             lambda world, value: _without_a_logout_path(world),
             None,

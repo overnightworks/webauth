@@ -291,8 +291,8 @@ class SessionRenewalStore(Protocol):
         ``True``: the stored row was renewed. ``False``: the row is gone and
         nothing was written; the request is refused like an expired session.
         ``touch`` only updates an existing row and never creates one, so a
-        session deleted meanwhile stays deleted. Any other answer raises
-        ``TypeError``: answer ``rowcount == 1``, not ``rowcount``.
+        session deleted meanwhile stays deleted. Only ``True`` renews: any other
+        answer is read as ``False``, so answer ``rowcount == 1``, not ``rowcount``.
 
         The store writes the ``expires_at`` it is given and computes none of
         its own: the library alone applies ``WebAuthConfig.session_lifetime``.
@@ -311,8 +311,8 @@ class SessionRenewalStore(Protocol):
         ``True``: the stored row holds the given token. ``False``: the row is
         gone and nothing was written. Like ``touch``, it only updates an existing
         row and never creates one, so a session deleted meanwhile stays deleted.
-        Any other answer raises ``TypeError``: answer ``rowcount == 1``, not
-        ``rowcount``. The ID token stays untouched: it is the login's own.
+        Only ``True`` stores: any other answer is read as ``False``, so answer
+        ``rowcount == 1``, not ``rowcount``. The ID token stays untouched: it is the login's own.
         """
         ...
 

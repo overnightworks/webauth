@@ -185,8 +185,8 @@ class ProtectedResource:
     ``admits_client_audience`` is for an app that exchanges the token the resource admitted at the
     issuer, which exchanges only a token that names the exchanging client: the resource then
     admits a token whose audiences are ``url`` and the relying party's client id, in either
-    order, besides one whose only audience is ``url``. It is ``False`` by default, ``TypeError``
-    for anything but a ``bool``, and changes no machine or person path.
+    order, besides one whose only audience is ``url``. It is ``False`` by default, only ``True``
+    admits it, and it changes no machine or person path.
     """
 
     url: str
@@ -203,8 +203,6 @@ class ProtectedResource:
             isinstance(route, MarkedRoute) for route in self.marked_routes
         ):
             raise TypeError("ProtectedResource.marked_routes must be a frozenset of MarkedRoute")
-        if not isinstance(self.admits_client_audience, bool):
-            raise TypeError("ProtectedResource.admits_client_audience must be a bool")
         if not isinstance(self.required_group, GroupPath):
             raise TypeError("ProtectedResource.required_group must be a GroupPath")
         if not isinstance(self.agent_group, GroupPath):

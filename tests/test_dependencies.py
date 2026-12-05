@@ -269,16 +269,6 @@ def test_a_session_one_second_past_the_configured_clock_is_refused_and_not_renew
     assert record.expires_at == FIXED_INSTANT - timedelta(seconds=1)
 
 
-@pytest.mark.parametrize("answer", [None, 1], ids=["None", "an int"])
-def test_a_touch_answering_anything_but_a_bool_is_refused(answer: object) -> None:
-    sessions = SessionsAnsweringTouch(a_session(), answer)
-    app = an_auth_app(None, sessions=sessions)
-    cookie = app.signed_cookie()
-
-    with pytest.raises(TypeError, match="SessionRenewalStore.touch"):
-        app.get("/me", cookie=cookie)
-
-
 def test_a_touch_reporting_no_row_refuses_the_request_and_writes_nothing() -> None:
     record = a_session()
     stored_expiry = record.expires_at

@@ -242,12 +242,6 @@ class TestTheTransactions:
 
         assert arrangement.requests_made == 1
 
-    def test_a_replace_answering_a_non_bool_raises(self) -> None:
-        arrangement = an_arrangement(lambda record: SessionsAnsweringReplace(record, "yes"))
-
-        with pytest.raises(TypeError, match="bool"):
-            arrangement.current_groups(arrangement.sessions.in_transaction)
-
 
 class TestTheTokenNeverLeaves:
     @pytest.mark.parametrize("id_token_holds", [True, False], ids=["holds", "refused"])
@@ -274,11 +268,16 @@ class TestTheTokenNeverLeaves:
     ) -> None:
         """GROUPS-03: no token is in a raised exception or the log."""
 
-        arrangement = an_arrangement(lambda record: SessionsAnsweringReplace(record, "yes"))
+        arrangement = an_arrangement()
         arrangement.answer_with_access_token()
         caplog.set_level(0)
 
-        with pytest.raises(TypeError) as raised:
+        def failing_replace(session_id: str, *, refresh_token: SecretStr) -> bool:
+            raise ConnectionError("session store down")
+
+        arrangement.sessions.replace_refresh_token = failing_replace
+
+        with pytest.raises(ConnectionError) as raised:
             arrangement.current_groups(arrangement.sessions.in_transaction)
 
         shown = f"{raised.value!r} {raised.value} {caplog.text}"

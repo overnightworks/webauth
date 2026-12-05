@@ -264,7 +264,7 @@ class SessionsThatMustNotBeAsked(SessionRecordsInMemory):
 class SessionsAnsweringTouch(SessionRecordsInMemory):
     """A store whose ``touch`` writes nothing and gives a fixed answer."""
 
-    def __init__(self, record: FakeSessionRecord, touch_answer: Any) -> None:
+    def __init__(self, record: FakeSessionRecord, touch_answer: bool) -> None:
         super().__init__(record)
         self.touch_answer = touch_answer
 
@@ -275,7 +275,7 @@ class SessionsAnsweringTouch(SessionRecordsInMemory):
 class SessionsAnsweringReplace(SessionRecordsInMemory):
     """A store whose ``replace_refresh_token`` writes nothing and gives a fixed answer."""
 
-    def __init__(self, record: FakeSessionRecord, replace_answer: Any) -> None:
+    def __init__(self, record: FakeSessionRecord, replace_answer: bool) -> None:
         super().__init__(record)
         self.replace_answer = replace_answer
 

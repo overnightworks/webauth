@@ -384,11 +384,7 @@ def admit_session(
             created_at=_as_instant(record.created_at),
         ),
     )
-    if type(renewed) is not bool:
-        raise TypeError(
-            f"SessionRenewalStore.touch must return a bool, not {type(renewed).__name__}",
-        )
-    if not renewed:
+    if renewed is not True:
         return ConnectionRefusal.SESSION_ENDED_OR_EXPIRED
 
     return ports.AuthenticatedUser(

@@ -46,8 +46,8 @@ host configures them; `WebAuthConfig` carries none.
   default, and a unix-socket peer is then never trusted. A TCP scope is judged by `networks` alone,
   and a scope whose `server` is `None` (the form hypercorn and daphne give a unix socket) is never
   trusted as a unix peer and reads `unknown`. A trusted unix-socket peer that sends no usable
-  `X-Forwarded-For` reads `unknown`. The flag is keyword-only, `TrustedProxies.parse` has no token
-  for it, and a value that is not a `bool` raises `ValueError` naming it.
+  `X-Forwarded-For` reads `unknown`. The flag is keyword-only, and `TrustedProxies.parse` has no token
+  for it.
 - **Host duty:** every process that can open the socket may name any client. Under uvicorn's `--uds`
   the socket itself is world-writable (mode `0o666`), so the boundary is its directory, which only
   the app's user and the proxy can enter, or a pre-bound `0600` socket handed to uvicorn with
@@ -99,7 +99,7 @@ Ruled by the operator.
 
 The operator ruled the form of the call (build, then install), COMPOSE-05, COMPOSE-06, COMPOSE-08, COMPOSE-12, COMPOSE-14, COMPOSE-15, COMPOSE-16 and COMPOSE-17, and that the OpenID Connect settings are one optional block, without which the build makes no relying party and the install mounts no sign-in route; no other sentence of this section is ruled.
 
-`WebAuth.build(settings, oidc=, stores=, front=, gate=, outside=, inside=)` runs before the host's routes and `auth.install(app, bearer=)` after the last one; `auth.relying_party`, `auth.config` and `auth.admission` serve the host's routes. `oidc` has no default: an `OidcSignIn`, the host's OpenID Connect settings (`client`, `sign_in_paths`, `keeps_id_token`, `groups`, `pages` and `issuer_calls`, `None` for the HTTPS calls), or `None` for an app the operator ruled off the provider (see "A session after the host's own proof"). The readers `current_user`, `admin_user` and `authenticate_websocket` are module functions in `webauth.dependencies` over the installed handle. The host fills `WebAuthSettings` from its environment; webauth reads none. `front` is the `TrustedProxies` the client-address writer believes, or `ServedBehind.SHARED_FRONT` for an app a `web_auth_front` serves (PROXY-07), and `outside` and `inside` are tuples of Starlette `Middleware`, outermost first.
+`WebAuth.build(settings, oidc=, stores=, front=, gate=, outside=, inside=)` runs before the host's routes and `auth.install(app, bearer=)` after the last one; `auth.relying_party`, `auth.config` and `auth.admission` serve the host's routes. `oidc` has no default: an `OidcSignIn`, the host's OpenID Connect settings (`client`, `sign_in_paths`, `keeps_id_token`, `groups`, `pages` and `issuer_calls`, `None` for the HTTPS calls), or `None` for an app the operator ruled off the provider (see "A session after the host's own proof"). The readers `current_user`, `admin_user` and `authenticate_websocket` are module functions in `webauth.dependencies` over the installed handle. The host fills `WebAuthSettings` from its environment; webauth reads none. webauth relies on the host's type checker for the types of its settings: a value of the wrong type is not refused, and a setting that decides security (`cookie_secure`, `unix_socket_peer`, `admits_client_audience`, `keeps_id_token`, `authorization_response_iss_parameter_supported`, the two admission groups, the answers of `touch` and `replace_refresh_token`) is read so that a value that is none of its declared ones ends on the safe side. `front` is the `TrustedProxies` the client-address writer believes, or `ServedBehind.SHARED_FRONT` for an app a `web_auth_front` serves (PROXY-07), and `outside` and `inside` are tuples of Starlette `Middleware`, outermost first.
 
 - COMPOSE-01: With `front=TrustedProxies`, the install places logline's `RequestLineMiddleware` outermost and the client-address writer for `front` immediately inside it; with `SHARED_FRONT` it places neither (PROXY-07). A request the stack refuses (the 400 for a path, the CSRF 403, the 429) writes exactly one request line whose `ip` is the forwarded client, and carries the security headers.
 - COMPOSE-02: The `outside` entries sit between the writer and the library stack. A request an `outside` layer answers itself, such as a CORS preflight, writes one line with the forwarded `ip` and never reaches the stack.
@@ -112,7 +112,7 @@ The operator ruled the form of the call (build, then install), COMPOSE-05, COMPO
 - COMPOSE-09: `oidc.groups` decides who is admitted and who is admin: a member passes `current_user`, a non-member is refused with `RefusalPage.NO_ACCESS`, and only an admin passes `admin_user`.
 - COMPOSE-10: The host's `outside` and `inside` entries keep the order given, outermost first.
 - COMPOSE-11: A `bearer` given to `install` after the last route has its resource-metadata route served and its public rule added to `gate.public`, and a token on a person path is admitted. The routes the install adds, the sign-in routes of COMPOSE-05 and the resource metadata, answer ahead of every route the host registered before, a catch-all included.
-- COMPOSE-12: Every check webauth owns raises a `ValueError` subclass naming the field, never the value, at `build` for the early values (a `WebAuthSettingError`): `oidc` (neither an `OidcSignIn` nor `None`), `oidc.groups.bound_issuer` differing from `oidc.client.issuer`, `oidc.keeps_id_token`, `oidc.pages.logout_page_text`, `settings.max_sessions`, `front` (that is no `TrustedProxies` and no `ServedBehind`), `outside` and `inside`.
+- COMPOSE-12: Every check webauth owns raises a `ValueError` subclass naming the field, never the value, at `build` for the early values (a `WebAuthSettingError`): `oidc` (neither an `OidcSignIn` nor `None`), `oidc.groups.bound_issuer` differing from `oidc.client.issuer`, `oidc.pages.logout_page_text`, `settings.max_sessions`, `front` (that is no `TrustedProxies` and no `ServedBehind`), `outside` and `inside`.
 - COMPOSE-13: A second `install` of one handle, on the same app or on another, or an app that already carries the stack of another handle, raises `RuntimeError` and leaves the app's routes, middleware and state as they were. Each app of a shared front is built and installed once. The handle's own flag cannot see a second handle on the app, so the check for another handle's stack stays; no host can name the stack classes or the client-address writer, so no check looks for one added by hand.
 - COMPOSE-14: Every check webauth owns raises a `ValueError` subclass naming the field, never the value, at `install` for the late bearer, before `install` changes the app: a `bearer` with machine paths for `oidc.groups` whose `admin_group` is `NoAdmins` (no token could pass there) raises a `WebAuthSettingError` naming `bearer.machine_paths`. `BearerGate` refuses a gate that names no kind when it is constructed.
 - COMPOSE-15: `admin_user` opens no entry and checks the identity it is given, so `app.dependency_overrides[current_user]` decides both.
@@ -127,8 +127,8 @@ The operator ruled the form of the call (build, then install), COMPOSE-05, COMPO
 - COMPOSE-23: `WebAuthSettingError` is `webauth.config.WebAuthSettingError`, a `ValueError`; `build`, `install`, `web_auth_front`, `install_people_routes` and the calls COMPOSE-26, COMPOSE-27 and COMPOSE-30 to COMPOSE-36 list raise it for a value they refuse.
 - COMPOSE-24: A `WebAuthSettingError` carries read-only `str` attributes `field` and `rule`, and `str(error)` is `f"{field} {rule}"`. `rule` is the rule broken, worded as a `must …` predicate after the field; neither holds the value.
 - COMPOSE-25: `field` is the path, from the host's call, of the value refused: the parameter that supplied it, dotted into a value that call checks. For a rule over two values it names the dependent one and `rule` the other.
-- COMPOSE-26: `OidcClientConfig` and, for its own arguments, `discover_oidc_client_config` name `issuer`, `authorization_endpoint`, `token_endpoint`, `jwks_url`, `end_session_endpoint`, `redirect_uri`, `post_logout_redirect_uri`, `client_id`, `client_secret`, `scopes`, `leeway_seconds` or `authorization_response_iss_parameter_supported`.
-- COMPOSE-27: `WebAuthConfig` names `session_secret`, `cookie_samesite`, `cookie_secure` or `allowed_hosts_exact`; `SessionLifetime` names `idle_seconds` or `absolute_max_age_seconds`; `TrustedProxies` names `unix_socket_peer`, and `TrustedProxies.parse` names `raw` (PROXY-11). A `session_secret` that is no `SecretStr` is refused naming `session_secret`, as one too short is.
+- COMPOSE-26: `OidcClientConfig` and, for its own arguments, `discover_oidc_client_config` name `issuer`, `authorization_endpoint`, `token_endpoint`, `jwks_url`, `end_session_endpoint`, `redirect_uri`, `post_logout_redirect_uri`, `client_id`, `client_secret`, `scopes` or `leeway_seconds`.
+- COMPOSE-27: `WebAuthConfig` names `session_secret`, `cookie_samesite` or `allowed_hosts_exact`; `SessionLifetime` names `idle_seconds` or `absolute_max_age_seconds`; `TrustedProxies.parse` names `raw` (PROXY-11). A `session_secret` that is no `SecretStr` is refused naming `session_secret`, as one too short is.
 - COMPOSE-28: `build` names the values of COMPOSE-12; `install` names `bearer` or `bearer.machine_paths`; `web_auth_front` names `trusted_proxies`; `install_people_routes` names `oidc`, `oidc.groups.login_group` or `bearer.machine_paths`.
 - COMPOSE-29: A `field` value that COMPOSE-26 to COMPOSE-28 and COMPOSE-30 to COMPOSE-36 list is public; renaming one is breaking.
 - COMPOSE-30: `PathRules` names `exact`, `AuthorizedParties` `client_ids`, `BodySizeRule` and `PublicRule` `methods`, `BodySizePolicy` `start_send_seconds`, `CacheControlRule` and `ContentSecurityPolicyRule` `value`, and `SecurityHeadersPolicy` `content_security_policy` or `permissions_policy`. `RateLimitBudget` names `name`, `max_requests` or `window_seconds`, `RateLimitPolicy` `default` or `rules`, and `default_content_security_policy` `script_hashes` or `added_sources`.
@@ -168,8 +168,9 @@ two values below. The details are in the sections that follow.
 - APP-43: `str(path)` is the text. A group a token's `groups` claim holds stays a `str`. A
   pydantic-settings field typed `GroupPath` carries `NoDecode`, because settings
   JSON-decode a dataclass field before any validator runs.
-- APP-44: `login_group` and `admin_group` of an `AdmissionConfig` take only a `GroupPath`
-  (or `EverySubject` / `NoAdmins`), else `TypeError`.
+- APP-44: `login_group` admits every subject only as `EverySubject.OF_THE_BOUND_ISSUER` and
+  `admin_group` names no admin only as `NoAdmins.IN_THIS_APP`; any other value is read as a
+  `GroupPath`, so one that is none raises at the first admission that reads it and admits no one.
 - APP-05: An `AdmissionConfig` binds the issuer whose groups count, and only that
   issuer's groups decide the role.
 - APP-06: Membership and role are decided again at every login, so a change in
@@ -921,7 +922,7 @@ At the entry point, on every method and the exact path only:
   token check, so this refusal comes before the scope (RESOURCE-20), before the group refusals (RESOURCE-21,
   RESOURCE-22) and before any `stores.sign_in` entry, also when the `azp` is among the resource's parties.
 - RESOURCE-74: Without the agent group both claims are ignored and the token is a person's, with `agent` `None`.
-- RESOURCE-84: `admits_client_audience` is `False` by default, and anything but a `bool` is a `TypeError`.
+- RESOURCE-84: `admits_client_audience` is `False` by default.
   It exists for an app that exchanges the admitted token at the issuer, which exchanges only a token that
   names the exchanging client; an app that does not exchange leaves it off.
 - RESOURCE-86: A token naming the `url` and the client ID is refused on the machine paths and on the person paths
@@ -1171,7 +1172,7 @@ Decided by the head.
 - DISCOVERY-07: `fetch_provider_metadata_over_https` is the production `fetch_provider_metadata`: the posture of the key-set fetch (https only under the system's trusted certificates, a timeout per operation and a total deadline, no redirect, no retry) and a bound of 64 KiB enforced as a refusal, valid JSON included. A failure raises `ProviderMetadataFetchError`, a `WebAuthError` whose `failure` names why; the error and the `provider_metadata_fetch.ended` line (LOG-05) carry no part of the URL. An exception other than an `OSError` that the host's propagator raises is no such failure: it propagates unchanged; an `OSError` fails the fetch like a transport error (LOG-05's reason by its class, `broken-off` for most).
 - DISCOVERY-08: A failure of the fetch propagates unchanged from `discover_oidc_client_config`.
 - DISCOVERY-09: The call reads the document once and keeps nothing: no cache, no refresh, nothing read at login time. `OidcRelyingParty` and the sign-in routes do not know of the document.
-- DISCOVERY-10: The `OidcClientConfig` constructor with every URL stays for an issuer that publishes no document. It states whether the issuer sends `iss` as `authorization_response_iss_parameter_supported`, which defaults to `False` and must be a `bool`; a host whose issuer sends `iss` with every authorization response (Keycloak does) sets it `True`.
+- DISCOVERY-10: The `OidcClientConfig` constructor with every URL stays for an issuer that publishes no document. It states whether the issuer sends `iss` as `authorization_response_iss_parameter_supported`, which defaults to `False`; a host whose issuer sends `iss` with every authorization response (Keycloak does) sets it `True`.
 - DISCOVERY-11: An `issuer` that `OidcClientConfig` refuses (not an https URL, or with a query or fragment) raises that same `WebAuthSettingError` with `field` `issuer`, before any fetch and without repeating the value.
 - DISCOVERY-12: The document's `authorization_response_iss_parameter_supported` (RFC 9207 section 2.3) becomes the field of the same name: `true` and `false` as given, a missing member `False`; any other value raises `OidcDiscoveryError` naming the member.
 - DISCOVERY-13: When `authorization_response_iss_parameter_supported` is `True`, the sign-in callback refuses a response without `iss` as `ISSUER_MISMATCH` (RFC 9207 section 2.4), an error response included, and exchanges no code; an `iss` that differs from `issuer` is `ISSUER_MISMATCH` whatever the field says. The callback's other checks keep their order: state, the pending login's age, then `iss`, then the IdP's `error`.
@@ -1495,7 +1496,7 @@ Decided by the head.
 - STORECHECK-03: `create` stores the session under exactly the given id and `load` finds it; `load` of an unknown or deleted id answers `None`.
 - STORECHECK-08: A second `create` under a stored id raises, expired row included, and leaves the stored row unchanged. Any exception counts: `ValueError` is `SingleProcessStores`' own (MEMSTORE-22).
 - STORECHECK-09: `prune_overflow` keeps the newest sessions by `created_at`, and `0` keeps none; `delete_for_user` returns how many sessions ended, and `get` still finds the account after it.
-- STORECHECK-10: `touch` and `replace_refresh_token` answer `True` or `False` as `bool`, and write no row for a missing session.
+- STORECHECK-10: `touch` and `replace_refresh_token` answer `True` for a stored session and `False` for a missing one, and write no row for a missing session.
 - STORECHECK-11: `get` compares the subject exactly, with no case, accent, trailing-space or Unicode-normalization folding.
 - STORECHECK-12: `set_role` and `set_kind` on an existing account return the same account (its id) with the asked role or kind, and a following `get` sees it.
 - STORECHECK-13: `set_role`, `set_kind` and a session `create` for a missing account raise.

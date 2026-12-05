@@ -11,7 +11,6 @@ from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
-from typing import cast
 
 from pydantic import SecretStr
 from webauth_testing.store_contract import StoreAdapter
@@ -237,15 +236,14 @@ class MovesATouchedSessionAfterItsPeers(SingleProcessSessionStore):
         return touched
 
 
-class AnswersWithRowCounts(SingleProcessSessionStore):
+class AnswersTrueForAMissingSession(SingleProcessSessionStore):
     def touch(self, session_id: str, *, expires_at: datetime) -> bool:
-        return cast("bool", int(super().touch(session_id, expires_at=expires_at)))
+        super().touch(session_id, expires_at=expires_at)
+        return True
 
     def replace_refresh_token(self, session_id: str, *, refresh_token: SecretStr) -> bool:
-        return cast(
-            "bool",
-            int(super().replace_refresh_token(session_id, refresh_token=refresh_token)),
-        )
+        super().replace_refresh_token(session_id, refresh_token=refresh_token)
+        return True
 
 
 class FoldsSubjects(SingleProcessAccountStore):
@@ -540,7 +538,7 @@ BROKEN_ADAPTERS: dict[str, Callable[[], StoreAdapter]] = {
     "summaries_for_user_keep_equal_instants_in_one_order": _with_sessions(
         MovesATouchedSessionAfterItsPeers
     ),
-    "touch_and_replace_refresh_token_answer_a_bool": _with_sessions(AnswersWithRowCounts),
+    "touch_and_replace_refresh_token_answer_a_bool": _with_sessions(AnswersTrueForAMissingSession),
     "get_compares_the_subject_exactly": with_accounts(FoldsSubjects),
     "a_write_on_a_missing_account_raises": with_accounts(CreatesAMissingAccountOnWrite),
     "set_role_returns_and_keeps_the_change": with_accounts(ForgetsARoleChange),

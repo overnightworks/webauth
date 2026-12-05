@@ -98,10 +98,6 @@ def _text_of(value: object) -> str:
         pytest.param("scopes", ("profile", "email"), id="scopes-without-openid"),
         pytest.param("scopes", "openid profile", id="scopes-as-one-string"),
         pytest.param("scopes", ("openid", "two words"), id="scope-with-a-space"),
-        pytest.param("authorization_response_iss_parameter_supported", 0, id="iss-support-as-int"),
-        pytest.param(
-            "authorization_response_iss_parameter_supported", "yes", id="iss-support-as-text"
-        ),
         pytest.param("leeway_seconds", -1, id="leeway-negative"),
         pytest.param("leeway_seconds", 1.5, id="leeway-not-a-whole-number"),
         pytest.param("leeway_seconds", True, id="leeway-a-bool"),

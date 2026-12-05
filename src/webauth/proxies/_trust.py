@@ -80,19 +80,11 @@ class TrustedProxies:
     server reports as a unix socket, whether or not it reports a client: every
     process that can open the socket may then name any client, so the flag
     belongs behind a socket only the proxy and the app can reach. It is off by
-    default and takes only a ``bool``. A refusal raises a ``WebAuthSettingError``.
+    default and only ``True`` turns it on.
     """
 
     networks: tuple[_IpNetwork, ...] = ()
     unix_socket_peer: bool = field(default=False, kw_only=True)
-
-    def __post_init__(self) -> None:
-        if not isinstance(self.unix_socket_peer, bool):
-            raise WebAuthSettingError(
-                "unix_socket_peer",
-                "must be True or False; it alone decides whether every "
-                "process that can open the unix socket may name any client",
-            )
 
     @classmethod
     def parse(cls, raw: str) -> TrustedProxies:
@@ -269,7 +261,7 @@ def record_client(connection: HTTPConnection, trusted_proxies: TrustedProxies) -
     client the server happened to report.
     """
     forwarded_for = connection.headers.getlist(_FORWARDED_FOR_HEADER)
-    if trusted_proxies.unix_socket_peer and _server_is_a_unix_socket(connection):
+    if trusted_proxies.unix_socket_peer is True and _server_is_a_unix_socket(connection):
         peer, peer_is_trusted = _UNKNOWN_CLIENT_IP, True
     else:
         peer = _peer_host(connection)

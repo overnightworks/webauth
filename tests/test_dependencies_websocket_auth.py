@@ -14,7 +14,6 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 from tests.support.account_arrangement import MEMBER_ROLE
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.session_store_arrangement import (
-    SessionsAnsweringTouch,
     SessionsThatMustNotBeAsked,
 )
 from tests.support.webauth_arrangement import (
@@ -328,17 +327,6 @@ def test_the_origin_scheme_is_compared_only_while_cookie_secure_is_on(
     else:
         with app.connect(cookie=app.signed_cookie(), origin=origin) as socket:
             assert socket.receive_json()["username"] == "alice"
-
-
-@pytest.mark.parametrize("answer", [None, 1], ids=["None", "an int"])
-def test_a_touch_answering_anything_but_a_bool_is_never_accepted(answer: object) -> None:
-    app = an_auth_app(None, sessions=SessionsAnsweringTouch(a_session(), answer))
-
-    with (
-        pytest.raises(TypeError, match="SessionRenewalStore.touch"),
-        app.connect(cookie=app.signed_cookie()),
-    ):
-        pass
 
 
 def test_a_failing_transaction_never_accepts_the_socket(auth_app: AuthApp) -> None:

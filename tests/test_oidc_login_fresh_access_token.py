@@ -29,7 +29,6 @@ from tests.support.oidc_arrangement import (
 from tests.support.session_store_arrangement import (
     FakeSessionRecord,
     SessionRecordsInMemory,
-    SessionsAnsweringReplace,
     SessionsEndedBeforeReplacingTheRefreshToken,
     SessionsRecordingTheirTransaction,
 )
@@ -464,20 +463,6 @@ class TestRefusals:
 
 
 class TestAFailingStore:
-    @_SHAPES
-    @pytest.mark.parametrize("answer", [None, 1, "yes"], ids=["none", "int", "str"])
-    def test_a_replace_that_answers_no_bool_raises_and_hands_out_no_token(
-        self,
-        provider_of: Callable[[SessionRecordsInMemory], SessionTransaction],
-        answer: Any,
-    ) -> None:
-        arrangement = an_arrangement(lambda record: SessionsAnsweringReplace(record, answer))
-
-        provider = provider_of(arrangement.sessions)
-
-        with pytest.raises(TypeError, match="replace_refresh_token"):
-            arrangement.fresh_access_token(provider)
-
     @_SHAPES
     @pytest.mark.parametrize("fails_in_transaction", [1, 2])
     def test_a_load_that_raises_reaches_the_caller_from_either_transaction(
