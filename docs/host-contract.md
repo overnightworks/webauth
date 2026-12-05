@@ -65,7 +65,7 @@ host configures them; `WebAuthConfig` carries none.
   itself, and a host adds neither by hand.
 - PROXY-17: `install` places them outermost, the request line first, when `front` is `TrustedProxies`.
 - PROXY-18: A host that serves several apps behind one router builds each with `front=ServedBehind.SHARED_FRONT`, for which `install` places neither.
-- PROXY-19: A host serves `web_auth_front(app, trusted_proxies=...)` outside all of them, the request line outermost and the writer inside it, around the router of the apps.
+- PROXY-19: A host serves `web_auth_front(app, trusted_proxies=...)` outside all of them, the request line outermost, the writer inside it, around the router of the apps.
 - PROXY-20: Every http and WebSocket request inside, a preflight, the router's own 404 and 405 and a child's WebSocket, then carries the resolved client as the `ip` of its line (LOG-06).
 - PROXY-21: A child's stack sets the `sub` of that app's account.
 - PROXY-22: A lifespan passes through the front untouched and writes no client.
