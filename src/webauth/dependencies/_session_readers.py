@@ -417,7 +417,7 @@ def request_language(connection: HTTPConnection) -> str:
     joined with commas, then ``languages.default``, through ``webauth.languages.resolve_language``.
     Behind the session gate on a gated or optional path, reads the account's language from the
     gate's recorded admission without opening ``stores.sessions`` again. On a public path, on an
-    app without a session gate, or on a WebSocket handshake, opens ``stores.sessions`` only when
+    app without a session gate, or on a WebSocket, opens ``stores.sessions`` only when
     the connection carries a validly signed session cookie (and never on a bearer-admitted
     request), reading with ``load`` alone so no session expiry slides. There a store that is
     unavailable reads as no account tag, reported by the session store's outage lines; behind

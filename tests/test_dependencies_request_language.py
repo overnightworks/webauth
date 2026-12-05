@@ -2,7 +2,7 @@
 
 Behind the session gate on a gated or optional path it reads ``GateAdmission.account_language``
 recorded during the gate's single session transaction; on a public path, an ungated app or a
-WebSocket handshake it opens ``stores.sessions`` only when a validly signed session cookie is
+WebSocket it opens ``stores.sessions`` only when a validly signed session cookie is
 present (never on an anonymous or bearer-admitted request) and calls ``load`` alone.
 """
 
@@ -244,20 +244,20 @@ def test_public_route_with_expired_session_falls_back_to_accept_language() -> No
 
 
 @pytest.mark.parametrize(
-    "stored_tag",
+    ("stored_tag", "row_deleted"),
     [
-        pytest.param(None, id="a row holding no tag"),
-        pytest.param("de", id="a row the store no longer holds"),
+        pytest.param(None, False, id="a row holding no tag"),
+        pytest.param("de", True, id="a row the store no longer holds"),
     ],
 )
 def test_public_route_reads_no_account_tag_from_a_row_without_one_or_a_missing_row(
     stored_tag: str | None,
+    row_deleted: bool,
 ) -> None:
-    """LANGUAGE-30: a row that holds no tag, or that the store no longer holds, counts as no
-    account tag."""
+    """LANGUAGE-30: a missing row, or one that holds no tag, counts as no account tag."""
     auth, store = _a_gated_language_app(account_language=stored_tag)
     cookie = signed_in(auth)
-    if stored_tag is not None:
+    if row_deleted:
         store.delete_for_user(store.stored_record.user.id)
 
     response = ask(auth, PUBLIC_PATH, cookie=cookie, headers={"accept-language": "fr"})
@@ -285,31 +285,20 @@ def _the_outage_lines(caplog: pytest.LogCaptureFixture) -> list[str]:
     ]
 
 
-def _a_store_that_is_down_then_back(
-    store: SessionRecordsInMemory,
-) -> tuple[Callable[[], None], Callable[[], None]]:
-    def go_down() -> None:
-        store.load_failure = StoreUnavailableError("database down")
-
-    def come_back() -> None:
-        store.load_failure = None
-
-    return go_down, come_back
-
-
-def _read_on_http(auth: AuthApp, path: str) -> tuple[int, str]:
+def _read_on_http(auth: AuthApp, path: str) -> str:
     response = ask(auth, path, cookie=signed_in(auth), headers={"accept-language": "fr"})
-    return response.status_code, response.json()["language"]
+    assert response.status_code == 200
+    return response.json()["language"]
 
 
-def _read_at_handshake(auth: AuthApp, path: str) -> tuple[int, str]:
+def _read_over_websocket(auth: AuthApp, path: str) -> str:
     with auth.connect(
         path,
         cookie=auth.signed_cookie(),
         origin=ALLOWED_ORIGIN,
         headers=[("accept-language", "fr")],
     ) as ws:
-        return 200, ws.receive_json()["language"]
+        return ws.receive_json()["language"]
 
 
 @pytest.mark.parametrize(
@@ -317,31 +306,32 @@ def _read_at_handshake(auth: AuthApp, path: str) -> tuple[int, str]:
     [
         pytest.param(True, PUBLIC_PATH, _read_on_http, id="public-path"),
         pytest.param(False, GATED_PATH, _read_on_http, id="ungated-app"),
-        pytest.param(False, WEBSOCKET_HANDSHAKE_PATH, _read_at_handshake, id="websocket-handshake"),
-        pytest.param(False, WEBSOCKET_LANGUAGE_PATH, _read_at_handshake, id="accepted-websocket"),
+        pytest.param(
+            False, WEBSOCKET_HANDSHAKE_PATH, _read_over_websocket, id="websocket-handshake"
+        ),
+        pytest.param(False, WEBSOCKET_LANGUAGE_PATH, _read_over_websocket, id="accepted-websocket"),
     ],
 )
 def test_a_session_store_outage_reads_as_no_account_tag_and_is_reported_once_it_recovers(
     gate: bool,
     path: str,
-    read: Callable[[AuthApp, str], tuple[int, str]],
+    read: Callable[[AuthApp, str], str],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """LANGUAGE-31: where `request_language` reads the store itself, an outage answers from
     `Accept-Language` and is reported by the failed and recovered lines of the session store."""
     auth, store = _a_gated_language_app(account_language="de", gate=gate)
-    go_down, come_back = _a_store_that_is_down_then_back(store)
     caplog.set_level(logging.INFO)
 
-    go_down()
+    store.load_failure = StoreUnavailableError("database down")
     during = read(auth, path)
     after_outage = _the_outage_lines(caplog)
-    come_back()
+    store.load_failure = None
     after = read(auth, path)
 
-    assert (during, after_outage) == ((200, "fr"), ["session_store_connection.failed"])
+    assert (during, after_outage) == ("fr", ["session_store_connection.failed"])
     assert (after, _the_outage_lines(caplog)) == (
-        (200, "de"),
+        "de",
         ["session_store_connection.failed", "session_store_connection.recovered"],
     )
 

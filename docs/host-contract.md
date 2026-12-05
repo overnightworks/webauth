@@ -849,8 +849,8 @@ A host that serves its build through `webauth.page_shell` leaves the `<html lang
   `account_language` from the gate's recorded admission without opening `stores.sessions` again.
 
 - LANGUAGE-30: On a public path, an ungated app or a WebSocket, `request_language` calls `load` alone,
-  only for a validly signed session cookie (never bearer-admitted). A row outside its lifetime or
-  without a tag counts as no account tag.
+  only for a validly signed session cookie (never bearer-admitted). A missing row, or one outside its
+  lifetime or without a tag, counts as no account tag.
 
 - LANGUAGE-31: There, a `StoreUnavailableError` reads as no account tag, answers from
   `Accept-Language`, and is reported as `session_store_connection.failed` and `.recovered`. A gated
