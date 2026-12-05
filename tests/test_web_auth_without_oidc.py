@@ -67,12 +67,6 @@ def test_compose_20_the_oidc_keyword_has_no_default() -> None:
     assert_required_keyword(WebAuth.build, "oidc")
 
 
-@pytest.mark.parametrize("name", ["bearer", "people"])
-def test_compose_01_the_install_takes_each_slot_as_a_required_keyword(name: str) -> None:
-    """The composition signature of `docs/host-contract.md`."""
-    assert_required_keyword(WebAuth.install, name)
-
-
 def test_compose_21_the_install_without_oidc_registers_no_route() -> None:
     """COMPOSE-21"""
     world = a_host_world()

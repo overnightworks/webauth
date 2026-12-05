@@ -49,6 +49,7 @@ from tests.support.request_line_arrangement import (
 )
 from tests.support.security_headers_arrangement import assert_carries_policy_headers
 from tests.support.setting_refusal import assert_refused_naming
+from tests.support.signature_contract import assert_required_keyword
 from tests.support.web_auth_host_arrangement import (
     A_MEMBER,
     ADMIN_PATH,
@@ -551,6 +552,12 @@ def test_compose_12_an_early_value_is_refused_at_build_naming_the_field_never_th
 def _without_a_logout_path(world: HostWorld) -> Composition:
     paths = SignInPaths(start=SIGN_IN_PATHS.start, callback=SIGN_IN_PATHS.callback)
     return _oidc_with(world, sign_in_paths=paths)
+
+
+@pytest.mark.parametrize("name", ["bearer", "people"])
+def test_the_install_takes_each_slot_as_a_required_keyword(name: str) -> None:
+    """The composition signature of `docs/host-contract.md`."""
+    assert_required_keyword(WebAuth.install, name)
 
 
 def test_compose_13_a_second_install_is_refused_and_leaves_the_app_as_it_was() -> None:

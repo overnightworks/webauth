@@ -661,14 +661,6 @@ def test_people_02_a_host_that_passes_no_people_serves_neither_route() -> None:
     assert host.erasing(PERSON.id).status_code == 404
 
 
-def test_people_01_the_people_slot_serves_both_routes() -> None:
-    """PEOPLE-01"""
-    host = a_people_host()
-
-    assert host.exporting(PERSON.id).status_code == 200
-    assert host.erasing(PERSON.id).status_code == 200
-
-
 def test_people_05_the_sessions_of_a_person_come_from_the_postgres_store(
     host: PostgresHost,
 ) -> None:

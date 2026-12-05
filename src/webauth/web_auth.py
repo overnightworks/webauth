@@ -4,10 +4,9 @@
 OpenID Connect provider (its ``OidcSignIn``), the relying party and the admission the host's
 routes take; ``auth.install(app, bearer=..., people=...)`` composes the library's middleware in
 its one order, the sign-in routes and the people routes of such a host and the readers' handle on
-the app. A host built with
-``oidc=None`` proves who someone is itself and opens its sessions with ``webauth.sessions``.
-Neither call reads the environment or calls the issuer. ``web_auth_front`` serves several built
-apps behind one client-address writer and one request line.
+the app. A host built with ``oidc=None`` proves who someone is itself and opens its sessions with
+``webauth.sessions``. Neither call reads the environment or calls the issuer. ``web_auth_front``
+serves several built apps behind one client-address writer and one request line.
 """
 
 from __future__ import annotations
