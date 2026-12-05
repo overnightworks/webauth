@@ -1,8 +1,0 @@
-claim_id = "4da6b3afab6c481aba1080d01895de0f"
-agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
-role = "builder"
-base = "365983ba763e1913090905b9f1aad89d24917fc6"
-branch = "claude/issue-1120-page-answers-are-304-to-a-matching-if-no"
-scope = ["docs/host-contract.md", "src/webauth/page_shell.py", "tests/support/page_build_arrangement.py", "tests/test_page_shell.py", "tests/test_page_shell_sign_in_pages.py"]
-opened_commit = "9ada6113aec223a04b581ae9364a806888c226e6"
-whole_reason = "One page_shell answer, its contract line and the two test modules that drive the shell's routes change together."
