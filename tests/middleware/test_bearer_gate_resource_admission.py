@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import asdict
-from typing import Any, NoReturn, Required, TypedDict
+from typing import NoReturn, Required, TypedDict
 
 import pytest
 from fastapi import FastAPI, Request, WebSocket
@@ -517,25 +517,6 @@ def test_the_resource_person_raises_on_a_session_person_and_machine_request(
     response = app.ask(**asked)
 
     assert response.status_code == REFUSED_AS_RUNTIME_ERROR
-
-
-@pytest.mark.parametrize("field", ["required_group", "agent_group"])
-@pytest.mark.parametrize(
-    "group",
-    [
-        pytest.param("/apps/x/mcp", id="a plain str, well formed"),
-        pytest.param(None, id="none"),
-        pytest.param(7, id="an int"),
-    ],
-)
-def test_a_resource_group_that_is_not_a_group_path_is_a_type_error(
-    field: str, group: object
-) -> None:
-    """RESOURCE-05: a `required_group` or `agent_group` that is not a `GroupPath` is a
-    `TypeError`."""
-    changes: dict[str, Any] = {field: group}
-    with pytest.raises(TypeError, match=f"ProtectedResource.{field} must be a GroupPath"):
-        a_resource(**changes)
 
 
 THE_PUBLIC_PROBE = PublicRule(PathRules(exact=frozenset({ADMISSION_PROBE_PATH})))

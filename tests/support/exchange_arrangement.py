@@ -116,7 +116,7 @@ class ExchangeApp:
     relying_party: OidcRelyingParty
     relay: ScopeRelay
     issuer_url: str = REALM_ISSUER
-    scopes: Any = SCENARIO.scopes
+    scopes: tuple[str, ...] = SCENARIO.scopes
     outcomes: list[ExchangedAccess | OidcRefusal] = field(default_factory=list)
     raised: list[Exception] = field(default_factory=list)
     route_threads: list[int] = field(default_factory=list)

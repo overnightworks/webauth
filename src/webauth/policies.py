@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Final
@@ -68,13 +68,14 @@ class PathRules:
     rule ``/app/api/admin/`` selects none of them.
     """
 
-    exact: frozenset[str] = frozenset()
+    exact: Collection[str] = frozenset()
     prefixes: tuple[str, ...] = ()
     shapes: tuple[PathShape, ...] = ()
     patterns: tuple[re.Pattern[str], ...] = ()
 
     def __post_init__(self) -> None:
         require_rule_kept("exact", collection_not_one_string_rule(self.exact, noun="path"))
+        object.__setattr__(self, "exact", frozenset(self.exact))
 
     def matches(self, path: str) -> bool:
         return (
@@ -89,21 +90,21 @@ class PathRules:
 class AuthorizedParties:
     """The OAuth clients whose access tokens the host admits, by their ``azp``.
 
-    ``client_ids`` is a non-empty ``frozenset`` of non-empty ``str``; a ``str``
-    or a mutable ``set`` is refused with a ``WebAuthSettingError`` naming ``client_ids``.
+    ``client_ids`` is a non-empty collection of non-empty ``str``, stored as a ``frozenset``;
+    a lone ``str`` is refused with a ``WebAuthSettingError`` naming ``client_ids``.
     The value comes from the host's configuration.
     """
 
-    client_ids: frozenset[str]
+    client_ids: Collection[str]
 
     def __post_init__(self) -> None:
-        if (
-            type(self.client_ids) is not frozenset
-            or not self.client_ids
-            or not all(isinstance(client_id, str) and client_id for client_id in self.client_ids)
-        ):
+        require_rule_kept(
+            "client_ids", collection_not_one_string_rule(self.client_ids, noun="client id")
+        )
+        object.__setattr__(self, "client_ids", frozenset(self.client_ids))
+        if not self.client_ids or not all(self.client_ids):
             raise WebAuthSettingError(
-                "client_ids", "must be a non-empty frozenset of non-empty strings"
+                "client_ids", "must be a non-empty collection of non-empty strings"
             )
 
     def admits(self, authorized_party: object) -> bool:
@@ -226,12 +227,14 @@ class BodySizeRule:
 
     paths: PathRules
     max_bytes: int
-    methods: frozenset[str] | None = None
+    methods: Collection[str] | None = None
     """The upper-case HTTP methods the larger budget applies to, compared with the request's
     method as given; ``None`` means every method."""
 
     def __post_init__(self) -> None:
         require_rule_kept("methods", method_tokens_rule(self.methods))
+        if self.methods is not None:
+            object.__setattr__(self, "methods", frozenset(self.methods))
 
     def applies_to(self, path: str, method: str) -> bool:
         if self.methods is not None and method not in self.methods:
@@ -244,12 +247,14 @@ class PublicRule:
     """Paths the session gate lets through without a session."""
 
     paths: PathRules
-    methods: frozenset[str] | None = None
+    methods: Collection[str] | None = None
     """The upper-case HTTP methods the rule opens, compared with the request's method as
     given; ``None`` means every method."""
 
     def __post_init__(self) -> None:
         require_rule_kept("methods", method_tokens_rule(self.methods))
+        if self.methods is not None:
+            object.__setattr__(self, "methods", frozenset(self.methods))
 
     def applies_to(self, path: str, method: str) -> bool:
         if self.methods is not None and method not in self.methods:
@@ -359,7 +364,6 @@ class CspDirective(StrEnum):
     FORM_ACTION = "form-action"
 
 
-_BYTES_LIKE: Final = (bytes, bytearray, memoryview)
 _SELF_KEYWORD: Final = "'self'"
 _NONE_SOURCE: Final = "'none'"
 _DEFAULT_SOURCES: Final[Mapping[CspDirective, tuple[str, ...]]] = {
@@ -394,17 +398,10 @@ def _require_header_field_value(field: str, value: str) -> None:
 
 
 def _require_source_list(
-    owner: CspDirective, sources: object, *, field: str, qualifier: str = ""
+    sources: Sequence[str], *, field: str, qualifier: str = ""
 ) -> Sequence[str]:
     if (rule := collection_not_one_string_rule(sources, noun="source")) is not None:
         raise WebAuthSettingError(field, f"{rule}{qualifier}")
-    if isinstance(sources, _BYTES_LIKE) or not isinstance(sources, Sequence):
-        raise TypeError(
-            f"{owner}: sources must be a sequence of str, not {type(sources).__name__}.",
-        )
-    for source in sources:
-        if not isinstance(source, str):
-            raise TypeError(f"{owner}: a source must be a str, not {type(source).__name__}.")
     return sources
 
 
@@ -433,19 +430,13 @@ def _validated_additions(
 ) -> dict[CspDirective, tuple[str, ...]]:
     if added_sources is None:
         return {}
-    if not isinstance(added_sources, Mapping):
-        raise TypeError(f"added_sources must be a Mapping, not {type(added_sources).__name__}.")
     additions: dict[CspDirective, tuple[str, ...]] = {}
     for directive, sources in added_sources.items():
-        if not isinstance(directive, CspDirective):
-            raise TypeError(
-                f"added_sources keys must be CspDirective members, not {type(directive).__name__}."
-            )
         additions[directive] = tuple(
             _validated_source(directive, position, source)
             for position, source in enumerate(
                 _require_source_list(
-                    directive, sources, field="added_sources", qualifier=f" (under {directive})"
+                    sources, field="added_sources", qualifier=f" (under {directive})"
                 ),
                 1,
             )
@@ -490,8 +481,8 @@ def default_content_security_policy(
     allows no framer it sends ``DENY``.
     A source is one token of printable ASCII without space, ``;`` or ``,`` and
     is kept verbatim; anything else, and one string in place of a
-    list of sources, is a ``WebAuthSettingError`` naming ``script_hashes`` or ``added_sources``
-    and any other wrong type a ``TypeError``, raised before any policy is built. The library
+    list of sources, is a ``WebAuthSettingError`` naming ``script_hashes`` or ``added_sources``,
+    raised before any policy is built. The library
     does not check that a token is a valid CSP source, so ``'selff'`` is emitted as written.
 
     A framework that writes style attributes needs ``'unsafe-inline'`` in
@@ -506,7 +497,7 @@ def default_content_security_policy(
     quoted_hashes = tuple(
         _validated_hash(position, script_hash)
         for position, script_hash in enumerate(
-            _require_source_list(CspDirective.SCRIPT_SRC, script_hashes, field="script_hashes"), 1
+            _require_source_list(script_hashes, field="script_hashes"), 1
         )
     )
     additions = _validated_additions(added_sources)

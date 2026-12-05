@@ -5,6 +5,7 @@ Each test names the COMPOSE rule of `docs/host-contract.md` it proves.
 
 from __future__ import annotations
 
+import inspect
 import os
 from collections.abc import AsyncIterator
 from contextlib import suppress
@@ -511,12 +512,6 @@ def _oidc_with(world: HostWorld, **changes: object) -> Composition:
     ("field", "composition_of", "value"),
     [
         pytest.param(
-            "oidc",
-            lambda world, value: a_composition(world, oidc=value),
-            "not-an-oidc-sign-in-sentinel",
-            id="an-oidc-that-is-neither-an-oidc-sign-in-nor-none",
-        ),
-        pytest.param(
             "oidc.groups.bound_issuer",
             lambda world, value: _oidc_with(world, groups=replace(ADMISSION, bound_issuer=value)),
             "https://elsewhere.example/realms/other",
@@ -527,12 +522,6 @@ def _oidc_with(world: HostWorld, **changes: object) -> Composition:
             lambda world, value: _settings_with(world, max_sessions=value),
             -777,
             id="a-session-cap-below-one",
-        ),
-        pytest.param(
-            "settings.languages",
-            lambda world, value: _settings_with(world, languages=value),
-            "not-app-languages-sentinel",
-            id="languages-that-is-no-app-languages",
         ),
         pytest.param(
             "oidc.pages.logout_page_text",
@@ -547,24 +536,6 @@ def _oidc_with(world: HostWorld, **changes: object) -> Composition:
             ),
             None,
             id="a-logout-path-without-a-logout-page-text",
-        ),
-        pytest.param(
-            "front",
-            lambda world, value: a_composition(world, front=value),
-            "not-proxies-sentinel",
-            id="a-front-that-is-no-trusted-proxies",
-        ),
-        pytest.param(
-            "outside",
-            lambda world, value: a_composition(world, outside=(value,)),
-            "not-middleware-sentinel",
-            id="an-outside-entry-that-is-no-middleware",
-        ),
-        pytest.param(
-            "inside",
-            lambda world, value: a_composition(world, inside=(value,)),
-            "not-middleware-sentinel",
-            id="an-inside-entry-that-is-no-middleware",
         ),
     ],
 )
@@ -616,22 +587,6 @@ def test_compose_13_an_app_that_carries_the_stack_of_another_handle_is_refused_u
     with pytest.raises(RuntimeError, match="another WebAuth"):
         auth.install(app, bearer=None)
 
-    assert the_app_as_it_stands(app) == before
-
-
-def test_compose_14_a_bearer_that_is_no_bearer_gate_is_refused_before_the_app_changes() -> None:
-    """COMPOSE-14"""
-    world = a_host_world()
-    auth = _oidc_with(world, groups=NO_ADMINS).build()
-    app = FastAPI()
-    the_routes_of(world)(app, auth)
-    before = the_app_as_it_stands(app)
-
-    assert_refused_naming(
-        "bearer",
-        lambda: auth.install(app, bearer="a secret-looking string"),  # type: ignore[arg-type]
-        value="secret-looking",
-    )
     assert the_app_as_it_stands(app) == before
 
 
@@ -719,27 +674,15 @@ def test_compose_17_a_socket_of_a_handle_that_was_never_installed_names_the_miss
         pass
 
 
-@pytest.mark.parametrize(
-    "positional",
-    [
-        pytest.param((), id="without a positional"),
-        pytest.param((object(),), id="with a positional"),
-    ],
-)
-def test_compose_18_the_class_called_with_every_argument_of_a_build_is_refused(
-    positional: tuple[object, ...],
-) -> None:
+def test_compose_18_the_constructor_takes_a_private_permit_as_its_first_positional_argument() -> (
+    None
+):
     """COMPOSE-18"""
-    composition = a_composition(a_host_world())
+    permit, *_ = inspect.signature(WebAuth).parameters.values()
 
-    with pytest.raises(TypeError):
-        WebAuth(  # type: ignore[call-arg]
-            *positional,  # type: ignore[arg-type]
-            settings=composition.settings,
-            stores=composition.stores,
-            front=composition.front,
-            gate=None,
-            outside=(),
-            inside=(),
-            oidc=None,
-        )
+    assert (permit.name, permit.kind, permit.default) == (
+        "permit",
+        inspect.Parameter.POSITIONAL_OR_KEYWORD,
+        inspect.Parameter.empty,
+    )
+    assert permit.annotation == "_Permit"

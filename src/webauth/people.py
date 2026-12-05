@@ -48,7 +48,6 @@ if TYPE_CHECKING:
     from webauth._installed import InstalledWebAuth
     from webauth.policies import PathRules
     from webauth.ports import (
-        ExportValue,
         HeldExport,
         KindCount,
         PersonCounts,
@@ -190,7 +189,7 @@ def _export_of(
     return _ExportedPerson(_archive_of(document, exported_at), len(sessions), len(withheld))
 
 
-def _data_with(held: HeldExport, sessions: Sequence[SessionSummary]) -> Mapping[str, ExportValue]:
+def _data_with(held: HeldExport, sessions: Sequence[SessionSummary]) -> Mapping[str, object]:
     if not sessions:
         return held.data
     return {

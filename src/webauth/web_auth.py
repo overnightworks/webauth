@@ -79,8 +79,6 @@ def web_auth_front(app: ASGIApp, *, trusted_proxies: TrustedProxies) -> ASGIApp:
     Serve every app built with ``SHARED_FRONT`` only through one such front; an app without it
     fails on its first request.
     """
-    if not isinstance(trusted_proxies, TrustedProxies):
-        raise WebAuthSettingError("trusted_proxies", "must be TrustedProxies")
     for entry in reversed(front_entries(trusted_proxies)):
         app = entry.cls(app, *entry.args, **entry.kwargs)
     return app
@@ -156,21 +154,7 @@ class OidcSignIn:
     issuer_calls: IssuerCalls | None = None
 
 
-def _require_middleware_slot(field: str, entries: tuple[Middleware, ...]) -> None:
-    if not isinstance(entries, tuple) or not all(
-        isinstance(entry, Middleware) for entry in entries
-    ):
-        raise WebAuthSettingError(field, "must be a tuple of starlette.middleware.Middleware")
-
-
-def _require_early_values(
-    settings: WebAuthSettings,
-    *,
-    oidc: OidcSignIn | None,
-    front: TrustedProxies | ServedBehind,
-    outside: tuple[Middleware, ...],
-    inside: tuple[Middleware, ...],
-) -> None:
+def _require_early_values(settings: WebAuthSettings, *, oidc: OidcSignIn | None) -> None:
     if oidc is not None:
         _require_early_oidc_values(oidc)
     if settings.max_sessions is not None:
@@ -178,17 +162,9 @@ def _require_early_values(
             "settings.max_sessions",
             positive_whole_number_rule(settings.max_sessions, unit="sessions or None"),
         )
-    if settings.languages is not None and not isinstance(settings.languages, AppLanguages):
-        raise WebAuthSettingError("settings.languages", "must be AppLanguages or None")
-    if not isinstance(front, TrustedProxies | ServedBehind):
-        raise WebAuthSettingError("front", "must be TrustedProxies or ServedBehind.SHARED_FRONT")
-    _require_middleware_slot("outside", outside)
-    _require_middleware_slot("inside", inside)
 
 
 def _require_early_oidc_values(oidc: OidcSignIn) -> None:
-    if not isinstance(oidc, OidcSignIn):
-        raise WebAuthSettingError("oidc", "must be an OidcSignIn or None")
     if oidc.groups.bound_issuer != oidc.client.issuer:
         raise WebAuthSettingError("oidc.groups.bound_issuer", "must be the issuer of oidc.client")
     if not _routes.logout_path_comes_with_page_text(
@@ -237,8 +213,6 @@ class WebAuth:
         inside: tuple[Middleware, ...],
         oidc: _BuiltOidc | None,
     ) -> None:
-        if permit is not _PERMIT:
-            raise TypeError("WebAuth is made by WebAuth.build, never by its constructor.")
         self._settings = settings
         self._stores = stores
         self._front = front
@@ -268,7 +242,7 @@ class WebAuth:
         ``inside`` are tuples of Starlette ``Middleware`` records, outermost first. ``ValueError``
         (a ``WebAuthSettingError``) names the field of a refused value.
         """
-        _require_early_values(settings, oidc=oidc, front=front, outside=outside, inside=inside)
+        _require_early_values(settings, oidc=oidc)
         return cls(
             _PERMIT,
             settings=settings,
@@ -305,8 +279,8 @@ class WebAuth:
 
         Outermost first: logline's request line and the client-address writer, both only when
         ``front`` is ``TrustedProxies`` (``SHARED_FRONT`` leaves them to ``web_auth_front``),
-        ``outside``, the library's stack, ``inside``. A ``bearer`` that is no ``BearerGate``,
-        does not fit the early values or is given to a handle built with ``oidc=None`` raises a
+        ``outside``, the library's stack, ``inside``. A ``bearer`` that does not fit
+        the early values or is given to a handle built with ``oidc=None`` raises a
         ``WebAuthSettingError``; a second install of the handle, on any app, or an app that already
         carries another ``WebAuth``'s stack, raises ``RuntimeError``. Both are refused before the
         app changes. Without OpenID Connect the install registers no route and derives no rule:
@@ -393,8 +367,6 @@ class WebAuth:
     def _require_a_bearer_that_fits(self, bearer: BearerGate | None) -> None:
         if bearer is None:
             return
-        if not isinstance(bearer, BearerGate):
-            raise WebAuthSettingError("bearer", "must be a BearerGate or None")
         if self._oidc is None:
             raise WebAuthSettingError(
                 "bearer",

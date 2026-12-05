@@ -119,14 +119,11 @@ def test_the_call_raises_on_a_websocket_and_posts_nothing() -> None:
     "scopes",
     [
         pytest.param((), id="empty-tuple"),
-        pytest.param(["calendar:read"], id="list"),
         pytest.param(("calendar read",), id="element-with-a-space"),
-        pytest.param(("calendar:read", 7), id="non-string"),
-        pytest.param("calendar:read", id="string"),
     ],
 )
 def test_scopes_that_are_not_a_non_empty_tuple_of_scope_tokens_raise_and_post_nothing(
-    scopes: object,
+    scopes: tuple[str, ...],
 ) -> None:
     """EXCHANGE-03: an admitted request with bad `scopes` raises `ValueError`."""
     exchange = an_exchange_app()

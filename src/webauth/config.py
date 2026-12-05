@@ -9,6 +9,7 @@ environment variable, a settings singleton, or the application's own context.
 from __future__ import annotations
 
 import time
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, get_args
 
@@ -125,17 +126,14 @@ class WebAuthConfig:
 
     session_secret: SecretStr
     rate_limits: RateLimitBackend
-    allowed_hosts_exact: frozenset[str]
+    allowed_hosts_exact: Collection[str]
     session_lifetime: SessionLifetime
     cookie_samesite: CookieSameSite = DEFAULT_COOKIE_SAMESITE
     cookie_secure: bool = True
     wall_clock: WallClock = time.time
 
     def __post_init__(self) -> None:
-        if (
-            not isinstance(self.session_secret, SecretStr)
-            or len(self.session_secret.get_secret_value()) < _MIN_SESSION_SECRET_CHARS
-        ):
+        if len(self.session_secret.get_secret_value()) < _MIN_SESSION_SECRET_CHARS:
             raise WebAuthSettingError(
                 "session_secret",
                 "must be a SecretStr of at least "
@@ -153,6 +151,7 @@ class WebAuthConfig:
                 self.allowed_hosts_exact, noun="host", example='{"notes.example"}'
             ),
         )
+        object.__setattr__(self, "allowed_hosts_exact", frozenset(self.allowed_hosts_exact))
         if not self.allowed_hosts_exact:
             raise WebAuthSettingError(
                 "allowed_hosts_exact",

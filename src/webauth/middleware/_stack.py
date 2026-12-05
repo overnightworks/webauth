@@ -114,11 +114,13 @@ def _with_sign_in_rules(
         replace(
             rate_limit,
             _sign_in_paths=browser,
-            exempt=replace(rate_limit.exempt, exact=rate_limit.exempt.exact | backchannel.exact),
+            exempt=replace(rate_limit.exempt, exact={*rate_limit.exempt.exact, *backchannel.exact}),
         ),
         replace(
             csrf_origin,
-            exempt=replace(csrf_origin.exempt, exact=csrf_origin.exempt.exact | backchannel.exact),
+            exempt=replace(
+                csrf_origin.exempt, exact={*csrf_origin.exempt.exact, *backchannel.exact}
+            ),
         ),
         session_gate,
     )
