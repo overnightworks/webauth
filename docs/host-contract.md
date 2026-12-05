@@ -1375,7 +1375,7 @@ The build is `index.html` (the shell) and `_app/` (its assets). Its sign-in page
   - SHELL-27: a framed sign-in page missing for an offered tag; SHELL-16, SHELL-19 and SHELL-20 hold for it as for a sign-in page, and SHELL-18 holds for its `<style>` elements and `style` attributes but not for its scripts.
 - SHELL-02: `load`, `load_sign_in_pages` and `load_framed_sign_in_page` read each page once and hold it in each offered language. No request reads a page from disk, so a build rewritten while the host runs changes no answer before the next start.
 - SHELL-03: A page's language is the value of its `<html>` tag's one `lang` attribute; every other byte stays as built, so a build may carry `lang="en"` or a placeholder.
-- SHELL-04: Every page answer, except the 304 of SHELL-33, carries:
+- SHELL-04: Every page answer carries the headers below, except the 304 of SHELL-33:
   - `Content-Type: text/html; charset=utf-8`;
   - `Content-Language` with the tag;
   - a strong `ETag`, the quoted SHA-256 hex digest of the bytes it sends;
