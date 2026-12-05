@@ -70,8 +70,7 @@ host configures them; `WebAuthConfig` carries none.
   preflight, the router's own 404 and 405 and a child's WebSocket, then carries the resolved client
   as the `ip` of its line (LOG-06), and a child's stack sets the `sub` of that app's account. A
   lifespan passes through the front untouched and writes no client.
-  `trusted_proxies` is a required keyword with no default, and a value that is no `TrustedProxies`
-  raises a `WebAuthSettingError` naming it.
+  `trusted_proxies` is a required keyword with no default.
 - PROXY-08: The writer resolves each http and websocket scope once, records the address and
   whether the connection is HTTPS (`https` or `wss`, or `X-Forwarded-Proto` from a trusted peer),
   and rewrites neither the scope's peer nor its scheme; any other scope passes untouched. A host

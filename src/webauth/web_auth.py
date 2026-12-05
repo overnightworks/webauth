@@ -279,8 +279,8 @@ class WebAuth:
 
         Outermost first: logline's request line and the client-address writer, both only when
         ``front`` is ``TrustedProxies`` (``SHARED_FRONT`` leaves them to ``web_auth_front``),
-        ``outside``, the library's stack, ``inside``. A ``bearer`` that is no ``BearerGate``,
-        does not fit the early values or is given to a handle built with ``oidc=None`` raises a
+        ``outside``, the library's stack, ``inside``. A ``bearer`` that does not fit
+        the early values or is given to a handle built with ``oidc=None`` raises a
         ``WebAuthSettingError``; a second install of the handle, on any app, or an app that already
         carries another ``WebAuth``'s stack, raises ``RuntimeError``. Both are refused before the
         app changes. Without OpenID Connect the install registers no route and derives no rule:
