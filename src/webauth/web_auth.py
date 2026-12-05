@@ -25,6 +25,7 @@ from webauth._setting_error import WebAuthSettingError, require_rule_kept
 from webauth._validation import positive_whole_number_rule
 from webauth.admission import NoAdmins
 from webauth.https_client import fetch_key_set_over_https
+from webauth.languages import AppLanguages
 from webauth.middleware import _bearer_gate, _stack
 from webauth.middleware._client_address import front_entries
 from webauth.middleware.bearer_gate import BearerGate
@@ -99,6 +100,7 @@ class WebAuthSettings:
     csrf_origin: CsrfPolicy
     body_size: BodySizePolicy | None = None
     rate_limit: RateLimitPolicy | None = None
+    languages: AppLanguages | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -176,6 +178,8 @@ def _require_early_values(
             "settings.max_sessions",
             positive_whole_number_rule(settings.max_sessions, unit="sessions or None"),
         )
+    if settings.languages is not None and not isinstance(settings.languages, AppLanguages):
+        raise WebAuthSettingError("settings.languages", "must be AppLanguages or None")
     if not isinstance(front, TrustedProxies | ServedBehind):
         raise WebAuthSettingError("front", "must be TrustedProxies or ServedBehind.SHARED_FRONT")
     _require_middleware_slot("outside", outside)
@@ -359,6 +363,7 @@ class WebAuth:
             max_sessions=self._settings.max_sessions,
             login_group=None if self._oidc is None else self._oidc.sign_in.groups.login_group,
             machine_paths=None if machine_paths is None else machine_paths.paths,
+            languages=self._settings.languages,
         )
 
     def _install_oidc_routes(

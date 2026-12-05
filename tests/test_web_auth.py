@@ -529,6 +529,12 @@ def _oidc_with(world: HostWorld, **changes: object) -> Composition:
             id="a-session-cap-below-one",
         ),
         pytest.param(
+            "settings.languages",
+            lambda world, value: _settings_with(world, languages=value),
+            "not-app-languages-sentinel",
+            id="languages-that-is-no-app-languages",
+        ),
+        pytest.param(
             "oidc.pages.logout_page_text",
             lambda world, value: _without_a_logout_path(world),
             None,
