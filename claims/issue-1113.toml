@@ -1,8 +1,0 @@
-claim_id = "131bad8d77c941ada5f8b82981dd1bdf"
-agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
-role = "builder"
-base = "365983ba763e1913090905b9f1aad89d24917fc6"
-branch = "claude/issue-1113-webauth-drops-the-type-guards-that-alrea"
-scope = ["docs/ARCHITECTURE.md", "docs/host-contract.md", "src/webauth", "tests"]
-opened_commit = "ee1d55eaeb346ea3e4910cc4c1783c57eeec5ee1"
-whole_reason = "One rule applied to every guard that already fails loud, so the host contract's type refusals leave in one Breaking step."
