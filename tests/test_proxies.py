@@ -543,7 +543,7 @@ def test_a_trusted_unix_socket_peer_names_the_forwarded_client(
     client: tuple[str, int] | None,
     expected: str,
 ) -> None:
-    """PROXY-10, PROXY-15: with `unix_socket_peer`, a unix-socket peer is trusted, client or not."""
+    """PROXY-10, PROXY-12, PROXY-15: with `unix_socket_peer`, a unix-socket peer is trusted."""
     scope = a_connection_scope(kind=kind, client=client, headers=_forwarded(chain))
 
     assert recorded_by_the_writer(_UNIX_PEER_ON, scope).address == expected

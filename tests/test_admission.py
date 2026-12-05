@@ -277,7 +277,7 @@ def test_app_role_names_the_role_the_groups_carry(
     admission: AdmissionConfig,
     role: AppRole | None,
 ) -> None:
-    """APP-19: app_role is the role sign-in admission stores, and refuses where sign-in refuses."""
+    """APP-19, APP-44: app_role is the role sign-in admission stores, refusing where it refuses."""
     derived = app_role(groups, admission)
     host = an_oidc_host(groups_claim=list(groups), admission=admission)
 
