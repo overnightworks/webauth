@@ -63,8 +63,7 @@ _ANNOUNCER_ID: Final = "svelte-announcer"
 _REVALIDATE: Final = "no-cache"
 _IMMUTABLE_CACHE_CONTROL: Final = "private, max-age=31536000, immutable"
 _PAGE_VARY: Final = "Accept-Language, Cookie"
-_SEE_OTHER: Final = 303
-_FORBIDDEN: Final = 403
+_NOT_MODIFIED_HEADERS: Final = ("ETag", "Cache-Control", "Vary", "Content-Language")
 _PUBLIC_METHODS: Final = frozenset({"GET", "HEAD"})
 _LANGUAGE_ATTRIBUTE: Final = re.compile(r'\slang="([^"]*)"', re.IGNORECASE)
 _NAMES_APP_DIRECTORY: Final = re.compile(rf"(?:^|[\s,/]){_APP_DIRECTORY}/")
@@ -189,6 +188,15 @@ class _Variant:
     etag: str
 
 
+def _matches_weakly(etag: str, if_none_match: str | None) -> bool:
+    """RFC 9110 section 13.1.2: ``*``, or a listed entity tag equal to ``etag`` once a ``W/`` prefix
+    is dropped."""
+    if if_none_match is None:
+        return False
+    listed = [candidate.strip().removeprefix("W/") for candidate in if_none_match.split(",")]
+    return "*" in listed or etag in listed
+
+
 @dataclass(frozen=True)
 class _ServedPage:
     """One page held in each offered language, answered in the language the host's decider names."""
@@ -196,7 +204,7 @@ class _ServedPage:
     variants: Mapping[str, _Variant]
     language_of: Callable[[Request], str]
 
-    def answer(self, request: Request, status_code: int = 200) -> Response:
+    def answer(self, request: Request, status_code: int = HTTPStatus.OK) -> Response:
         tag = self.language_of(request)
         variant = self.variants.get(tag)
         if variant is None:
@@ -211,6 +219,15 @@ class _ServedPage:
             "Vary": _PAGE_VARY,
             "Cache-Control": _REVALIDATE,
         }
+        if (
+            status_code == HTTPStatus.OK
+            and request.method in _PUBLIC_METHODS
+            and _matches_weakly(variant.etag, request.headers.get("if-none-match"))
+        ):
+            return Response(
+                status_code=HTTPStatus.NOT_MODIFIED,
+                headers={name: headers[name] for name in _NOT_MODIFIED_HEADERS},
+            )
         return Response(variant.content, status_code=status_code, headers=headers)
 
 
@@ -434,8 +451,8 @@ class BuiltSignInPages:
         """The answer of a callback that ended without a session: a person who is no member is
         sent to the no-access address, every other refusal gets the login-failed page."""
         if refusal.page is RefusalPage.NO_ACCESS:
-            return RedirectResponse(self._no_access_address, status_code=_SEE_OTHER)
-        return self._pages[_SignInPage.LOGIN_FAILED].answer(request, _FORBIDDEN)
+            return RedirectResponse(self._no_access_address, status_code=HTTPStatus.SEE_OTHER)
+        return self._pages[_SignInPage.LOGIN_FAILED].answer(request, HTTPStatus.FORBIDDEN)
 
 
 class FramedSignInPage:

@@ -76,6 +76,72 @@ def test_shell_03_the_lang_value_is_the_tag_and_every_other_byte_stays_as_built(
     assert response.headers["content-language"] == tag
 
 
+PAGE_HEADERS = ("etag", "cache-control", "vary", "content-language")
+
+
+@pytest.mark.parametrize(
+    "if_none_match",
+    [
+        pytest.param("{etag}", id="strong-match"),
+        pytest.param("W/{etag}", id="weak-match"),
+        pytest.param('"other", {etag}', id="listed"),
+        pytest.param('"other",W/{etag} ,"third"', id="listed-weak-without-spaces"),
+        pytest.param("*", id="any"),
+    ],
+)
+@pytest.mark.parametrize("method", ["GET", "HEAD"])
+def test_shell_33_a_matching_if_none_match_answers_304_without_a_body_and_with_the_page_headers(
+    tmp_path: Path, method: str, if_none_match: str
+) -> None:
+    """SHELL-33"""
+    client = a_client_of_the_shell(a_page_shell(a_page_build(tmp_path)))
+    served = client.get("/")
+
+    response = client.request(
+        method, "/", headers={"if-none-match": if_none_match.format(etag=served.headers["etag"])}
+    )
+
+    assert (response.status_code, response.content) == (304, b"")
+    assert {name: response.headers[name] for name in PAGE_HEADERS} == {
+        name: served.headers[name] for name in PAGE_HEADERS
+    }
+
+
+@pytest.mark.parametrize(
+    "if_none_match",
+    [
+        pytest.param('"other"', id="non-match"),
+        pytest.param('"a", "b"', id="list-without-match"),
+        pytest.param("", id="empty"),
+        pytest.param("{etag}x", id="longer-tag"),
+    ],
+)
+def test_shell_33_a_non_matching_if_none_match_answers_the_page(
+    tmp_path: Path, if_none_match: str
+) -> None:
+    """SHELL-33"""
+    client = a_client_of_the_shell(a_page_shell(a_page_build(tmp_path)))
+    served = client.get("/")
+
+    response = client.get(
+        "/", headers={"if-none-match": if_none_match.format(etag=served.headers["etag"])}
+    )
+
+    assert (response.status_code, response.content) == (200, served.content)
+
+
+def test_shell_33_a_matching_if_none_match_leaves_another_status_unchanged(
+    tmp_path: Path,
+) -> None:
+    """SHELL-33"""
+    client = a_client_of_the_shell(a_page_shell(a_page_build(tmp_path)))
+    validator = client.get("/").headers["etag"]
+
+    response = client.get("/missing", headers={"if-none-match": validator})
+
+    assert (response.status_code, response.headers["etag"]) == (404, validator)
+
+
 @pytest.mark.parametrize("tag", LANGUAGES.offered)
 @pytest.mark.parametrize(("path", "status"), [("/", 200), ("/missing", 404)])
 def test_shell_05_the_shell_answers_where_the_host_routes_it_in_the_deciders_language(

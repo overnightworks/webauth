@@ -1381,6 +1381,7 @@ The build is `index.html` (the shell) and `_app/` (its assets). Its sign-in page
   - a strong `ETag`, the quoted SHA-256 hex digest of the bytes it sends;
   - `Vary: Accept-Language, Cookie`;
   - `Cache-Control: no-cache`, which a host `cache_control_rules` entry for the path replaces.
+- SHELL-33: A page answer of status 200 to `GET` or `HEAD` whose `If-None-Match` matches its `ETag` (weak comparison, a list or `*`) is `304` with no body and the `ETag`, `Cache-Control`, `Vary` and `Content-Language` of SHELL-04.
 - SHELL-05: `shell.page(request, *, status_code=200)` answers the shell in `language_of(request)` with that status, at any address the host chooses: its root, its client-routed paths, its 404, its own refusal.
 - SHELL-06: When `language_of` answers a tag that `languages` does not offer exactly as spelled, the shell raises `ValueError` naming `language_of`, the host's error. An exception `language_of` raises passes through unchanged (STACK-16 answers a `StoreUnavailableError`).
 - SHELL-07: `shell.script_hashes` holds the bare hash (`sha256-<base64>`) of each inline `<script>` of `index.html`, in document order and each once, for `default_content_security_policy(script_hashes)`.

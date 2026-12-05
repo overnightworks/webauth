@@ -274,7 +274,7 @@ def _add_page_routes(
     pages' bound methods, and a probe that answers a refusal."""
     app.router.routes.append(shell.asset_mount)
 
-    @app.get("/")
+    @app.api_route("/", methods=["GET", "HEAD"])
     def shell_page(request: Request) -> Response:
         return shell.page(request)
 
