@@ -12,7 +12,7 @@ must do and prove itself. A sentence with neither an ID nor a label explains.
 
 Ruled by the operator.
 
-The operator ruled PROXY-07 and the unix-socket rule that PROXY-10 and PROXY-12 to PROXY-16 state; no other sentence of this section is ruled.
+The operator ruled the rule that PROXY-07 and PROXY-17 to PROXY-23 state, and the unix-socket rule that PROXY-10 and PROXY-12 to PROXY-16 state; no other sentence of this section is ruled.
 
 `TrustedProxies.parse("10.0.0.0/8")` names the trusted proxy addresses for the host, as the `front`
 of the composition call or the `trusted_proxies` of `web_auth_front`. Those are the two places a
@@ -62,15 +62,14 @@ host configures them; `WebAuthConfig` carries none.
   through the proxy shows its client in the request line's `ip`.
 - PROXY-11: `TrustedProxies.parse` raises a `WebAuthSettingError` with `field` `raw` for a refused entry and names its position among the non-empty entries, counted from 1, never its text.
 - PROXY-07: webauth places the client-address writer and logline's `RequestLineMiddleware`
-  itself, and a host adds neither by hand. `install` places them outermost, the request line
-  first, when `front` is `TrustedProxies`. A host that serves several apps behind one router builds
-  each with `front=ServedBehind.SHARED_FRONT`, for which `install` places neither, and serves
-  `web_auth_front(app, trusted_proxies=...)` outside all of them: the request line outermost, the
-  writer inside it, around the router of the apps. Every http and WebSocket request inside, a
-  preflight, the router's own 404 and 405 and a child's WebSocket, then carries the resolved client
-  as the `ip` of its line (LOG-06), and a child's stack sets the `sub` of that app's account. A
-  lifespan passes through the front untouched and writes no client.
-  `trusted_proxies` is a required keyword with no default.
+  itself, and a host adds neither by hand.
+- PROXY-17: `install` places them outermost, the request line first, when `front` is `TrustedProxies`.
+- PROXY-18: A host that serves several apps behind one router builds each with `front=ServedBehind.SHARED_FRONT`, for which `install` places neither.
+- PROXY-19: A host serves `web_auth_front(app, trusted_proxies=...)` outside all of them, the request line outermost and the writer inside it, around the router of the apps.
+- PROXY-20: Every http and WebSocket request inside, a preflight, the router's own 404 and 405 and a child's WebSocket, then carries the resolved client as the `ip` of its line (LOG-06).
+- PROXY-21: A child's stack sets the `sub` of that app's account.
+- PROXY-22: A lifespan passes through the front untouched and writes no client.
+- PROXY-23: `trusted_proxies` is a required keyword with no default.
 - PROXY-08: The writer resolves each http and websocket scope once, records the address and
   whether the connection is HTTPS (`https` or `wss`, or `X-Forwarded-Proto` from a trusted peer),
   and rewrites neither the scope's peer nor its scheme; any other scope passes untouched. A host
