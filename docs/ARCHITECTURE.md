@@ -119,7 +119,7 @@ The gate verifies the bearer with the handle's `OidcRelyingParty` off-loop, deci
 
 ### The session gate
 
-`SessionGate` enforces [the host contract](host-contract.md#signed-out-and-refused) without route dependencies, in the `stores.sessions` entry the composition call binds to it; `admitted_user` reads admission, `admitted_admin` checks admin too.
+`SessionGate` enforces [the host contract](host-contract.md#signed-out-and-refused) without route dependencies, in the `stores.sessions` entry the composition call binds to it; `admitted_user` reads admission.
 
 ### WebSocket handshakes
 
