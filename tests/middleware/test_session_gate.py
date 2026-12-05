@@ -16,13 +16,6 @@ from httpx import Response
 from starlette.websockets import WebSocketDisconnect
 
 from tests.support.account_arrangement import MEMBER_ROLE, FakeUser
-from tests.support.gate_arrangement import (
-    ADMITTED_ADMIN_AFTER_CURRENT_USER_PATH,
-    ADMITTED_ADMIN_PATH,
-    ADMITTED_ADMIN_PATHS,
-    WEBSOCKET_ADMITTED_ADMIN_PATH,
-    with_admitted_admin_routes,
-)
 from tests.support.gated_stack_arrangement import GATED_APP_HEADERS_POLICY
 from tests.support.security_headers_arrangement import assert_carries_policy_headers
 from tests.support.session_gate_arrangement import (
@@ -380,110 +373,6 @@ class TestAdmittedUser:
         cookie = signed_in(app)
         with pytest.raises(RuntimeError):
             ask(app, "/health", cookie=cookie)
-
-
-AUTHENTICATION_REQUIRED = {"detail": "Authentication required"}
-ADMIN_REQUIRED = {"detail": "Admin access required"}
-
-
-def a_gated_app_of(role: str, **keywords: Any) -> AuthApp:
-    return with_admitted_admin_routes(a_gated_app(a_session(user=FakeUser(role=role)), **keywords))
-
-
-class TestAdmittedAdmin:
-    @pytest.mark.parametrize("path", ADMITTED_ADMIN_PATHS)
-    def test_a_stored_admins_session_gets_its_account(self, path: str) -> None:
-        app = a_gated_app_of(ADMIN_ROLE)
-        response = ask(app, path, cookie=signed_in(app))
-        assert (response.status_code, response.json()) == (200, {"username": "alice"})
-
-    @pytest.mark.parametrize("path", [*ADMITTED_ADMIN_PATHS, "/admin"])
-    @pytest.mark.parametrize("role", [MEMBER_ROLE, "operator"])
-    def test_a_session_with_another_role_is_refused_as_admin_user_refuses_it(
-        self,
-        path: str,
-        role: str,
-    ) -> None:
-        """APP-11: the session gate's admitted admin check refuses every role but "admin"."""
-        app = a_gated_app_of(role)
-        response = ask(app, path, cookie=signed_in(app))
-        assert (response.status_code, response.json()) == (403, ADMIN_REQUIRED)
-
-    @pytest.mark.parametrize("path", ADMITTED_ADMIN_PATHS)
-    @pytest.mark.parametrize(
-        ("accept", "expected_status"),
-        [(HTML, 302), (None, 401)],
-        ids=["page", "fetch"],
-    )
-    def test_the_gate_refuses_a_signed_out_request_on_a_gated_path_before_the_route(
-        self,
-        path: str,
-        accept: str | None,
-        expected_status: int,
-    ) -> None:
-        app = with_admitted_admin_routes(a_gated_app())
-        response = ask(app, path, accept=accept)
-        assert response.status_code == expected_status
-        assert app.route_runs == []
-
-    @pytest.mark.parametrize("path", ADMITTED_ADMIN_PATHS)
-    @pytest.mark.parametrize("accept", [HTML, None], ids=["page", "fetch"])
-    def test_where_the_gate_admitted_no_account_it_answers_401_and_never_redirects(
-        self,
-        path: str,
-        accept: str | None,
-    ) -> None:
-        app = with_admitted_admin_routes(
-            a_gated_app(optional=PathRules(exact=frozenset(ADMITTED_ADMIN_PATHS))),
-        )
-        response = ask(app, path, accept=accept)
-        assert (response.status_code, response.json()) == (401, AUTHENTICATION_REQUIRED)
-        assert "location" not in response.headers
-
-    @pytest.mark.parametrize("path", ADMITTED_ADMIN_PATHS)
-    @pytest.mark.parametrize("dead", ["expired", "deleted"])
-    def test_a_dead_admin_session_on_an_optional_path_is_401_and_asked_once_by_the_gate(
-        self,
-        path: str,
-        dead: str,
-    ) -> None:
-        record = a_session(
-            user=FakeUser(role=ADMIN_ROLE),
-            remaining=OUTSIDE_LIFETIME if dead == "expired" else timedelta(minutes=30),
-        )
-        sessions = SessionsRecordingTheirTransaction(None if dead == "deleted" else record)
-        app = with_admitted_admin_routes(
-            a_gated_app(
-                optional=PathRules(exact=frozenset(ADMITTED_ADMIN_PATHS)),
-                sessions=sessions,
-            )
-        )
-        response = ask(app, path, cookie=signed_in(app))
-        assert (response.status_code, response.json()) == (401, AUTHENTICATION_REQUIRED)
-        assert counted(sessions, "load") == 1
-
-    def test_the_admission_a_dependency_makes_on_a_public_path_is_not_the_gates(self) -> None:
-        public = PublicRule(PathRules(exact=frozenset({ADMITTED_ADMIN_AFTER_CURRENT_USER_PATH})))
-        app = a_gated_app_of(ADMIN_ROLE, public=(public,))
-        response = ask(app, ADMITTED_ADMIN_AFTER_CURRENT_USER_PATH, cookie=signed_in(app))
-        assert (response.status_code, response.json()) == (401, AUTHENTICATION_REQUIRED)
-
-    def test_it_is_an_error_where_no_gate_is_installed(self) -> None:
-        app = with_admitted_admin_routes(an_auth_app(a_session(user=FakeUser(role=ADMIN_ROLE))))
-        cookie = signed_in(app)
-        with pytest.raises(RuntimeError):
-            ask(app, ADMITTED_ADMIN_PATH, cookie=cookie)
-
-    def test_the_admitted_admin_of_a_websocket_is_an_error_behind_the_gate(self) -> None:
-        app = a_gated_app_of(ADMIN_ROLE)
-        with (
-            pytest.raises(RuntimeError),
-            app.connect(
-                WEBSOCKET_ADMITTED_ADMIN_PATH,
-                cookie=app.signed_cookie(),
-            ),
-        ):
-            pass
 
 
 class Rule(Enum):

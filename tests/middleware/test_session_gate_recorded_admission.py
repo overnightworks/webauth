@@ -10,10 +10,8 @@ import pytest
 
 from tests.support.account_arrangement import MEMBER_ROLE, FakeUser, UsersInMemory
 from tests.support.gate_arrangement import (
-    ADMITTED_ADMIN_PATH,
     ScopeRelay,
     relayed,
-    with_admitted_admin_routes,
 )
 from tests.support.session_gate_arrangement import (
     ONLY_LOGIN_AND_HEALTH,
@@ -97,7 +95,7 @@ class TestARecordedAdmissionBelongsToItsRequest:
         arrangement: Arrangement,
         planted: str,
     ) -> None:
-        other = with_admitted_admin_routes(an_auth_app(None, login_redirect=LOGIN_REDIRECT))
+        other = an_auth_app(None, login_redirect=LOGIN_REDIRECT)
         relay = relayed(other)
         relay.replay = (
             arrangement.gate_entries
@@ -111,20 +109,16 @@ class TestARecordedAdmissionBelongsToItsRequest:
         assert ask(other, "/me", cookie=cookie).json() == {"detail": "Session expired"}
         with pytest.raises(RuntimeError):
             ask(other, ADMITTED_READER_PATH, cookie=cookie)
-        with pytest.raises(RuntimeError):
-            ask(other, ADMITTED_ADMIN_PATH, cookie=cookie)
 
     def test_a_replay_on_a_shared_config_is_ignored_for_another_sessions_cookie(
         self,
         arrangement: Arrangement,
     ) -> None:
-        shared = with_admitted_admin_routes(
-            an_auth_app(
-                None,
-                sessions=arrangement.sessions,
-                config=arrangement.first.config,
-                login_redirect=LOGIN_REDIRECT,
-            )
+        shared = an_auth_app(
+            None,
+            sessions=arrangement.sessions,
+            config=arrangement.first.config,
+            login_redirect=LOGIN_REDIRECT,
         )
         relay = relayed(shared)
         relay.replay = arrangement.gate_entries
@@ -138,8 +132,6 @@ class TestARecordedAdmissionBelongsToItsRequest:
         assert ask(shared, "/me").json() == {"detail": "Authentication required"}
         with pytest.raises(RuntimeError):
             ask(shared, ADMITTED_READER_PATH, cookie=arrangement.second_cookie)
-        with pytest.raises(RuntimeError):
-            ask(shared, ADMITTED_ADMIN_PATH, cookie=arrangement.second_cookie)
         with pytest.raises(RuntimeError):
             ask(shared, ADMITTED_READER_PATH)
 

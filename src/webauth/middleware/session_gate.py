@@ -7,11 +7,8 @@ from dataclasses import dataclass
 from starlette.requests import HTTPConnection
 
 from webauth._bearer_admission import (
-    AUTHENTICATION_REQUIRED_DETAIL,
     admitted_token_person,
     bearer_admission,
-    require_admin,
-    unauthenticated_without_redirect,
 )
 from webauth.dependencies import ConnectionRefusal, LoginRedirect
 from webauth.dependencies._session_readers import gate_admission
@@ -20,7 +17,6 @@ from webauth.ports import AuthenticatedUser
 
 __all__ = [
     "SessionGate",
-    "admitted_admin",
     "admitted_user",
 ]
 
@@ -82,28 +78,3 @@ def admitted_user(connection: HTTPConnection) -> AuthenticatedUser | None:
             "WebAuth.install on the app that serves the route, built with a session gate.",
         )
     return None if isinstance(decided.admission, ConnectionRefusal | None) else decided.admission
-
-
-def admitted_admin(connection: HTTPConnection) -> AuthenticatedUser:
-    """The admin account the session gate admitted for this request.
-
-    Answers 403 ``Admin access required`` for an admitted account of another role,
-    as ``admin_user`` does, and 401 ``Authentication required`` where the gate
-    admitted no account (a public path, or an optional path without a live
-    session); it never redirects and never admits a session by itself. A
-    ``Depends(current_user)`` that admits the cookie on a public path does not
-    change the gate's record, so the answer there stays 401. The token person of a
-    person path is admitted as an admin or answered 403 ``Admin access required``
-    with ``Bearer error="insufficient_scope"``; a protected resource's capped person is
-    answered the same 403 without a challenge. Raises
-    ``RuntimeError`` as ``admitted_user`` does where no gate decided this request,
-    and on a machine admission: a machine route takes ``Depends(bearer_caller)``.
-    Usable as ``Depends(admitted_admin)``.
-    """
-    person = admitted_token_person(connection)
-    if person is not None:
-        return require_admin(connection, person)
-    user = admitted_user(connection)
-    if user is None:
-        raise unauthenticated_without_redirect(connection, AUTHENTICATION_REQUIRED_DETAIL)
-    return require_admin(connection, user)

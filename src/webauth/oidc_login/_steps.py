@@ -227,8 +227,7 @@ def fresh_access_token(
 
     Call it from a worker thread, outside any open session transaction and
     outside any open session or sign-in transaction. ``session_id`` is the cookie's id,
-    which ``session_id_from_request`` bounds, or, when ``session_transaction`` yields a
-    stored-key view (PGSTORE-11), the session's stored key. It raises when the store fails or
+    which ``session_id_from_request`` bounds. It raises when the store fails or
     when the transaction's exit fails; no token is handed out then. A
     ``replace_refresh_token`` answer other than ``True`` ends as ``SESSION_ENDED``.
     """
@@ -288,9 +287,8 @@ def current_groups(
     verified ID token of a refresh grant made in this call; ``()`` is no membership.
 
     It shares ``fresh_access_token``'s grant, second transaction, rotation and overlap
-    behaviour, its refusals, and what ``session_id`` is: the cookie's id or, through a
-    stored-key view (PGSTORE-11), the session's stored key. The stored ID token plays no
-    part. A replacement refresh token is stored even when the new ID token is refused
+    behaviour, its refusals, and what ``session_id`` is: the cookie's id. The stored ID token
+    plays no part. A replacement refresh token is stored even when the new ID token is refused
     (``ISSUER_UNAVAILABLE`` with ``issuer_refusal`` naming why), and a session gone by then
     is ``SESSION_ENDED``."""
     held = _evidence_of_standing_session(session_id, session_transaction, config)
