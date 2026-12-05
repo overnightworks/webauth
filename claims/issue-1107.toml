@@ -1,8 +1,0 @@
-claim_id = "da22a25fefb746bf8023106d3b86f806"
-agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
-role = "builder"
-base = "7a65af8d41bd3b255399cd8bd6bcb72ce772db09"
-branch = "claude/issue-1107-no-class-a-noqa-nosonar-pragma"
-scope = ["packages/testing/src/webauth_testing/_issuer.py", "src/webauth", "tests"]
-opened_commit = "19a2b4f506acff5223011792961d9955fdd840d5"
-whole_reason = "One pattern, one marker per line, spread over seven production modules and nineteen test modules; production lines changed stay under twenty."
