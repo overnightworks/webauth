@@ -1,0 +1,8 @@
+claim_id = "8ac9aabc404342229fc7353ef5bc78ed"
+agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
+role = "builder"
+base = "d0cd8969405e8ac59a61ca8b5c4b2e13d359d0f9"
+branch = "claude/issue-1111-the-fail-open-readers-read-a-host-value"
+scope = ["docs/ARCHITECTURE.md", "docs/host-contract.md", "src/webauth", "tests"]
+opened_commit = "011bd3160ce4cc2d4962bd7af6beb6be8f932593"
+whole_reason = "One reading rule applied to every guard whose value reaches a security decision, so the trust boundary and its proofs change in one reviewed step."
