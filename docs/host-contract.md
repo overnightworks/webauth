@@ -872,9 +872,9 @@ A host that serves an MCP-style resource names it in `ProtectedResource(url, sco
 it as `BearerGate(resource=...)`.
 
 - RESOURCE-01: A gate needs one kind of path, and the resource counts as one.
-- RESOURCE-02: `url` is the resource's identifier, an https endpoint URL with a plain host, an optional port and a path; its path is the entry point. Any other `url` is a `ValueError` naming `url`.
+- RESOURCE-02: `url` is the resource's identifier, an endpoint URL with a plain host, an optional port and a path, https or the http form RESOURCE-89 allows; its path is the entry point. Any other `url` is a `ValueError` naming `url`.
 - RESOURCE-88: The path of `url` has one or more segments of RFC 3986 unreserved characters (letters, digits, `-`, `.`, `_`, `~`), none being `.` or `..`, and no trailing slash.
-- RESOURCE-89: `url` may be http when the host is exactly `localhost`, `127.0.0.1` or `[::1]`, as for the app's own URLs.
+- RESOURCE-89: `url` may be http when the host is exactly `localhost`, `127.0.0.1` or `[::1]`, as DISCOVERY-15 allows for the app's own URLs.
 - RESOURCE-03: `scope` is one scope token, else `ValueError`.
 - RESOURCE-04: `authorized_parties` is an `AuthorizedParties`, else `TypeError`.
 - RESOURCE-05: `required_group` and `agent_group` are a `GroupPath`, else `TypeError`.
@@ -1176,6 +1176,7 @@ Decided by the head.
 - DISCOVERY-12: The document's `authorization_response_iss_parameter_supported` (RFC 9207 section 2.3) becomes the field of the same name: `true` and `false` as given, a missing member `False`; any other value raises `OidcDiscoveryError` naming the member.
 - DISCOVERY-13: When `authorization_response_iss_parameter_supported` is `True`, the sign-in callback refuses a response without `iss` as `ISSUER_MISMATCH` (RFC 9207 section 2.4), an error response included, and exchanges no code; an `iss` that differs from `issuer` is `ISSUER_MISMATCH` whatever the field says. The callback's other checks keep their order: state, the pending login's age, then `iss`, then the IdP's `error`.
 - DISCOVERY-14: An endpoint of the document that `OidcClientConfig` refuses, as a URL or as the plain host and optional port of the logout page, raises `OidcDiscoveryError` naming the document member (`jwks_uri` for `jwks_url`) and the rule it breaks, never the value.
+- DISCOVERY-15: `redirect_uri` and `post_logout_redirect_uri` are https URLs, or the same over http when the host is exactly `localhost`, `127.0.0.1` or `[::1]`, for local and CI stacks.
 - **Host duty:** the host calls it once at startup, passes the result as `OidcSignIn.client`, and fails to start when it raises. It cannot start while its issuer is down, and a changed document takes effect at the next start; the host's supervisor restarts it.
 - **Host duty:** `issuer` is the host's own configuration, never a value from a request: the document decides where the client secret, the code and the PKCE verifier are sent, and the library trusts it as it trusts what the issuer signs.
 - **Host duty:** a host's test passes its own `fetch_provider_metadata` that answers the document, beside HOSTTEST-04.
@@ -1282,7 +1283,7 @@ A logout token verifies only when it carries all of:
 - SIGNIN-75: a non-empty `sub`, so a token naming only a `sid` is refused, and webauth never reads a `sid` because it stores no session id;
 - SIGNIN-76: an `events` object whose only member is the back-channel logout event, itself an object;
 - SIGNIN-77: no `nonce`, not even as `null`;
-- SIGNIN-78: an integer `iat` no more than the leeway in the future and no more than 120 seconds plus the leeway in the past, an `exp` after its `iat`, and checked before its `exp` plus the leeway.
+- SIGNIN-78: an integer `iat` no more than the leeway in the future and no more than 120 seconds plus the leeway in the past, an `exp` after its `iat` that has not passed by more than the leeway.
 
 The answers are, in order:
 

@@ -168,7 +168,8 @@ class ProtectedResource:
     ``AGENT``, and the agent is admitted with the role ``"user"`` and its ``AgentFacts``.
     ``TypeError`` for ``authorized_parties`` that is not an ``AuthorizedParties`` and for a
     ``required_group`` or ``agent_group`` that is not a ``GroupPath``. A ``WebAuthSettingError``
-    naming ``url`` for a ``url`` that is not an endpoint URL with a plain host, an optional port
+    naming ``url`` for a ``url`` that is not an https endpoint URL (or http on a loopback host,
+    as for the app's own URLs) with a plain host, an optional port
     and a path of one or more segments of unreserved characters (RFC 3986), none being ``.`` or
     ``..``, without a trailing slash, and naming ``scope`` for a ``scope`` that is not one scope
     token. So the path needs no decoding and reads the same in a header, in the ASGI path and in
