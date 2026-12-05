@@ -551,7 +551,7 @@ class PageShell:
         """``_app/`` at ``/_app``, which immutable files cache and every other file revalidates."""
         return self._asset_mount
 
-    def page(self, request: Request, *, status_code: int = 200) -> Response:
+    def page(self, request: Request, *, status_code: int = HTTPStatus.OK) -> Response:
         """The shell in the request's language, at whichever address the host chooses."""
         return self._shell.answer(request, status_code)
 

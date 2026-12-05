@@ -76,9 +76,6 @@ def test_shell_03_the_lang_value_is_the_tag_and_every_other_byte_stays_as_built(
     assert response.headers["content-language"] == tag
 
 
-PAGE_HEADERS = ("etag", "cache-control", "vary", "content-language")
-
-
 @pytest.mark.parametrize(
     "if_none_match",
     [
@@ -102,8 +99,9 @@ def test_shell_33_a_matching_if_none_match_answers_304_without_a_body_and_with_t
     )
 
     assert (response.status_code, response.content) == (304, b"")
-    assert {name: response.headers[name] for name in PAGE_HEADERS} == {
-        name: served.headers[name] for name in PAGE_HEADERS
+    page_headers = ("etag", "cache-control", "vary", "content-language")
+    assert {name: response.headers[name] for name in page_headers} == {
+        name: served.headers[name] for name in page_headers
     }
 
 
@@ -140,6 +138,18 @@ def test_shell_33_a_matching_if_none_match_leaves_another_status_unchanged(
     response = client.get("/missing", headers={"if-none-match": validator})
 
     assert (response.status_code, response.headers["etag"]) == (404, validator)
+
+
+def test_shell_33_a_matching_if_none_match_leaves_another_method_unchanged(
+    tmp_path: Path,
+) -> None:
+    """SHELL-33"""
+    client = a_client_of_the_shell(a_page_shell(a_page_build(tmp_path)))
+    served = client.get("/")
+
+    response = client.post("/posted", headers={"if-none-match": served.headers["etag"]})
+
+    assert (response.status_code, response.content) == (200, served.content)
 
 
 @pytest.mark.parametrize("tag", LANGUAGES.offered)
