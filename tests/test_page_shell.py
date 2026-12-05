@@ -20,7 +20,10 @@ from tests.support.page_build_arrangement import (
     APOSTROPHE_STYLE_HASH,
     BOOT_SCRIPT,
     BOOT_SCRIPT_HASH,
+    FRAMED_ADDRESS,
     LANGUAGES,
+    LOGIN_FAILED_PATH,
+    NO_ACCESS_ADDRESS,
     QUOTED_STYLE_HASH,
     SECOND_SCRIPT,
     SECOND_SCRIPT_HASH,
@@ -32,8 +35,10 @@ from tests.support.page_build_arrangement import (
     a_page_shell,
     a_shell,
     a_shell_host,
+    add_a_framed_sign_in_page,
     an_announcer_chunk,
     removing,
+    the_sign_in_addresses,
     write_in,
     writing,
 )
@@ -47,6 +52,8 @@ from webauth.ports import StoreUnavailableError
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
+
+    from fastapi.testclient import TestClient
 
 IMMUTABLE_CACHE = "private, max-age=31536000, immutable"
 
@@ -74,6 +81,95 @@ def test_shell_03_the_lang_value_is_the_tag_and_every_other_byte_stays_as_built(
 
     assert response.text == a_shell(html_tag=html_tag.format(tag))
     assert response.headers["content-language"] == tag
+
+
+@pytest.mark.parametrize(
+    "if_none_match",
+    [
+        pytest.param("{etag}", id="strong-match"),
+        pytest.param("W/{etag}", id="weak-match"),
+        pytest.param('"other", {etag}', id="listed"),
+        pytest.param('"other",W/{etag} ,"third"', id="listed-weak-without-spaces"),
+        pytest.param("*", id="any"),
+    ],
+)
+@pytest.mark.parametrize("method", ["GET", "HEAD"])
+@pytest.mark.parametrize("path", ["/", SIGNED_OUT_ADDRESS, NO_ACCESS_ADDRESS, FRAMED_ADDRESS])
+def test_shell_33_a_matching_if_none_match_answers_304_without_a_body_and_with_the_page_headers(
+    tmp_path: Path, method: str, path: str, if_none_match: str
+) -> None:
+    """SHELL-33"""
+    client = _a_client_of_every_page(tmp_path)
+    served = client.get(path)
+
+    response = client.request(
+        method, path, headers={"if-none-match": if_none_match.format(etag=served.headers["etag"])}
+    )
+
+    assert (response.status_code, response.content) == (304, b"")
+    page_headers = ("etag", "cache-control", "vary", "content-language")
+    assert {name: response.headers[name] for name in page_headers} == {
+        name: served.headers[name] for name in page_headers
+    }
+
+
+@pytest.mark.parametrize(
+    "if_none_match",
+    [
+        pytest.param('"other"', id="non-match"),
+        pytest.param('"a", "b"', id="list-without-match"),
+        pytest.param("", id="empty"),
+        pytest.param("{etag}x", id="longer-tag"),
+    ],
+)
+def test_shell_33_a_non_matching_if_none_match_answers_the_page(
+    tmp_path: Path, if_none_match: str
+) -> None:
+    """SHELL-33"""
+    client = a_client_of_the_shell(a_page_shell(a_page_build(tmp_path)))
+    served = client.get("/")
+
+    response = client.get(
+        "/", headers={"if-none-match": if_none_match.format(etag=served.headers["etag"])}
+    )
+
+    assert (response.status_code, response.content) == (200, served.content)
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        pytest.param("GET", "/missing", id="a-404-answer"),
+        pytest.param("GET", LOGIN_FAILED_PATH, id="a-403-answer"),
+        pytest.param("POST", "/posted", id="a-post"),
+    ],
+)
+def test_shell_33_a_matching_if_none_match_leaves_another_answer_unchanged(
+    tmp_path: Path, method: str, path: str
+) -> None:
+    """SHELL-33"""
+    client = _a_client_of_every_page(tmp_path)
+    without_validator = client.request(method, path)
+    validator = without_validator.headers["etag"]
+
+    response = client.request(method, path, headers={"if-none-match": validator})
+
+    assert (response.status_code, response.content) == (
+        without_validator.status_code,
+        without_validator.content,
+    )
+    assert response.status_code != 304
+
+
+def _a_client_of_every_page(tmp_path: Path) -> TestClient:
+    build = a_page_build(tmp_path)
+    add_a_framed_sign_in_page(build)
+    shell = a_page_shell(build)
+    return a_client_of_the_shell(
+        shell,
+        shell.load_sign_in_pages(the_sign_in_addresses()),
+        shell.load_framed_sign_in_page(FRAMED_ADDRESS),
+    )
 
 
 @pytest.mark.parametrize("tag", LANGUAGES.offered)

@@ -269,20 +269,25 @@ def _add_page_routes(
     sign_in_pages: BuiltSignInPages | None,
     framed_page: FramedSignInPage | None,
 ) -> None:
-    """The routes a host registers: the shell at ``/``, a 404 shell at ``/missing``, the mount,
-    the framed page's address, and with sign-in pages their two addresses, which take the
-    pages' bound methods, and a probe that answers a refusal."""
+    """The routes a host registers: the shell at ``/``, a 404 shell at ``/missing``, the shell for
+    ``POST`` at ``/posted``, the mount, the framed page's address,
+    and with sign-in pages their two addresses, which take the pages' bound methods, and a probe
+    that answers a refusal."""
     app.router.routes.append(shell.asset_mount)
+    methods = ["GET", "HEAD"]
 
-    @app.get("/")
+    @app.api_route("/", methods=methods)
     def shell_page(request: Request) -> Response:
+        return shell.page(request)
+
+    @app.post("/posted")
+    def posted_page(request: Request) -> Response:
         return shell.page(request)
 
     @app.get("/missing")
     def missing_page(request: Request) -> Response:
         return shell.page(request, status_code=404)
 
-    methods = ["GET", "HEAD"]
     if framed_page is not None:
         app.add_api_route(FRAMED_ADDRESS, framed_page.page, methods=methods)
     if sign_in_pages is None:
