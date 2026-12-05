@@ -11,14 +11,11 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from fastapi import Depends, FastAPI, Request
-from fastapi.testclient import TestClient
 from starlette.middleware import Middleware
 from starlette.websockets import WebSocket
 
 from tests.support.gate_arrangement import (
     A_TOKEN,
-    ADMITTED_ADMIN_PATH,
-    ADMITTED_ADMIN_PATHS,
     EXPORT_PATH,
     MACHINE_PATHS,
     MACHINE_SESSION_PATH,
@@ -36,7 +33,6 @@ from tests.support.gate_arrangement import (
     relayed,
     the_accounts,
     the_transaction,
-    with_admitted_admin_routes,
 )
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.oidc_arrangement import (
@@ -55,13 +51,12 @@ from tests.support.security_headers_arrangement import A_CONTENT_SECURITY_POLICY
 from tests.support.session_store_arrangement import SessionsThatMustNotBeAsked
 from tests.support.webauth_arrangement import (
     ALL_DEPENDENCIES_PATH,
-    HTTPS_TEST_SERVER,
     LOGIN_REDIRECT,
     session_cookie_header,
 )
 from webauth.dependencies import admin_user, current_user
 from webauth.middleware import SessionGate, bearer_caller
-from webauth.middleware.session_gate import admitted_admin, admitted_user
+from webauth.middleware.session_gate import admitted_user
 from webauth.policies import (
     BodySizePolicy,
     CacheControlRule,
@@ -85,9 +80,8 @@ CALLER_PATH = "/api/admin/caller"
 SOCKET_PATH = "/api/admin/socket"
 ADMITTED_USER_PATH = "/api/admin/admitted-user"
 ADMIN_USER_PATH = "/api/admin/admin-user"
-ADMITTED_ADMIN_ROUTE_PATH = "/api/admin/admitted-admin"
 NOT_ADMIN = a_token(groups=["/apps/x"])
-SESSION_PATHS = ("/me", "/admin", *ADMITTED_ADMIN_PATHS)
+SESSION_PATHS = ("/me", "/admin")
 FOREIGN_PAGE = {
     "origin": "https://evil.example.test",
     "sec-fetch-site": "cross-site",
@@ -179,12 +173,11 @@ def test_a_session_dependency_on_a_bearer_admitted_request_is_a_host_mistake(
     path: str,
     accept: str,
 ) -> None:
-    """MACHINE-23: `current_user`, `admin_user` and `admitted_admin` on a gated path answer 500."""
+    """MACHINE-23: `current_user` and `admin_user` on a gated path answer 500."""
     app = a_bearer_app(
         paths=PathRules(exact=frozenset(SESSION_PATHS)),
         login_redirect=LOGIN_REDIRECT,
     )
-    with_admitted_admin_routes(app.auth)
 
     response = app.ask(
         path,
@@ -195,16 +188,6 @@ def test_a_session_dependency_on_a_bearer_admitted_request_is_a_host_mistake(
 
     assert response.status_code == 500
     assert_answers_no_store(response)
-
-
-def test_the_admitted_admin_of_a_bearer_request_is_an_error_the_public_reader_raises() -> None:
-    app = a_bearer_app(paths=PathRules(exact=frozenset({ADMITTED_ADMIN_PATH})))
-    with_admitted_admin_routes(app.auth)
-    client = TestClient(app.auth.app, base_url=HTTPS_TEST_SERVER, raise_server_exceptions=True)
-    headers = {"authorization": bearing(A_TOKEN)[0]}
-
-    with pytest.raises(RuntimeError):
-        client.get(ADMITTED_ADMIN_PATH, headers=headers)
 
 
 @COOKIE_KINDS
@@ -273,10 +256,6 @@ def a_sub_app(auth: BearerApp, *, csrf: bool, session_gate: SessionGate | None =
     def admin_user_route(user: Any = Depends(admin_user)) -> dict[str, str]:
         return {"ran": user.username}
 
-    @inner.api_route(ADMITTED_ADMIN_ROUTE_PATH, methods=["DELETE"])
-    def admitted_admin_route(request: Request) -> dict[str, str]:
-        return {"ran": admitted_admin(request).username}
-
     return inner
 
 
@@ -319,9 +298,8 @@ class TestASubAppBelowAGatedPathDoesNotOwnTheAdmission:
             ALL_DEPENDENCIES_PATH,
             ADMIN_USER_PATH,
             ADMITTED_USER_PATH,
-            ADMITTED_ADMIN_ROUTE_PATH,
         ],
-        ids=["bearer_caller", "current_user", "admin_user", "admitted_user", "admitted_admin"],
+        ids=["bearer_caller", "current_user", "admin_user", "admitted_user"],
     )
     def test_its_routes_raise_when_they_ask_for_the_admission(self, path: str) -> None:
         """MACHINE-30: the `bearer_caller` and the session readers of a route in a mounted
@@ -333,14 +311,9 @@ class TestASubAppBelowAGatedPathDoesNotOwnTheAdmission:
         assert response.status_code == 500
         assert_answers_no_store(response)
 
-    @pytest.mark.parametrize(
-        "path",
-        [ADMITTED_USER_PATH, ADMITTED_ADMIN_ROUTE_PATH],
-        ids=["admitted_user", "admitted_admin"],
-    )
-    def test_its_admitted_readers_raise_where_its_own_session_gate_decided(self, path: str) -> None:
+    def test_its_admitted_reader_raises_where_its_own_session_gate_decided(self) -> None:
         """MACHINE-30: where the sub-app's own session gate decided the request, `admitted_user`
-        and `admitted_admin` still raise for the admission that does not hold."""
+        still raises for the admission that does not hold."""
         app = self.a_mounted_app(
             csrf=False,
             session_gate=SessionGate(
@@ -348,7 +321,9 @@ class TestASubAppBelowAGatedPathDoesNotOwnTheAdmission:
             ),
         )
 
-        response = app.ask(f"/sub{path}", method="DELETE", authorization=bearing(A_TOKEN))
+        response = app.ask(
+            f"/sub{ADMITTED_USER_PATH}", method="DELETE", authorization=bearing(A_TOKEN)
+        )
 
         assert response.status_code == 500
         assert_answers_no_store(response)

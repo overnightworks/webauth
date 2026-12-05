@@ -17,7 +17,6 @@ from webauth.middleware.bearer_gate import (
 from webauth.middleware.body_size import RequestBodyTooLarge
 from webauth.middleware.session_gate import (
     SessionGate,
-    admitted_admin,
     admitted_user,
 )
 
@@ -29,7 +28,6 @@ __all__ = [
     "ProtectedResource",
     "RequestBodyTooLarge",
     "SessionGate",
-    "admitted_admin",
     "admitted_user",
     "bearer_caller",
     "exchanged_access_token",

@@ -18,7 +18,7 @@ from tests.support.account_arrangement import FakeUser
 from tests.support.gate_arrangement import a_bearer_gate
 from tests.support.oidc_login_host import ADMIN_GROUP, NOW
 from tests.support.postgres_arrangement import (
-    HostStoredKeyTransaction,
+    HostSessionTransaction,
     PostgresHost,
     a_stored_session,
 )
@@ -258,7 +258,7 @@ def a_people_host_over(
     world = a_host_world()
     stores = WebAuthStores(
         sign_in=sign_in or postgres.transaction,
-        sessions=HostStoredKeyTransaction(postgres.engine, postgres.tables),
+        sessions=HostSessionTransaction(postgres.engine, postgres.tables),
     )
     return a_people_host(world, holdings, a_composition(world, stores=stores))
 

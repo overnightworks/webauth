@@ -14,7 +14,6 @@ from tests.support.account_arrangement import MEMBER_ROLE, FakeUser
 from tests.support.gate_arrangement import (
     A_TOKEN,
     PERSON_ADMIN_ME_PATH,
-    PERSON_ADMITTED_ADMIN_PATH,
     PERSON_PATHS,
     BearerApp,
     a_bearer_app,
@@ -103,7 +102,6 @@ def ran(app: BearerApp) -> list[str]:
 ADMIN_READERS = pytest.mark.parametrize(
     ("session_gate", "path"),
     [
-        pytest.param(True, PERSON_ADMITTED_ADMIN_PATH, id="SG-admitted_admin"),
         pytest.param(True, PERSON_ADMIN_ME_PATH, id="SG-admin_user"),
         pytest.param(False, PERSON_ADMIN_ME_PATH, id="NG-admin_user"),
     ],

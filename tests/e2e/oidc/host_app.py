@@ -646,8 +646,8 @@ def _add_token_routes(
         session_id = session_of(request)
         outcome = fresh_access_token(
             relying_party,
-            current.stores.background_key(session_id),
-            session_transaction=current.stores.background_session_transaction,
+            session_id,
+            session_transaction=current.stores.session_transaction,
             config=config,
         )
         current.remember_refresh_token_of(session_id)
@@ -663,8 +663,8 @@ def _add_token_routes(
         session_id = session_of(request)
         outcome = current_groups(
             relying_party,
-            current.stores.background_key(session_id),
-            session_transaction=current.stores.background_session_transaction,
+            session_id,
+            session_transaction=current.stores.session_transaction,
             config=config,
         )
         current.remember_refresh_token_of(session_id)
