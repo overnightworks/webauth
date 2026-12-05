@@ -42,40 +42,33 @@ def test_a_secret_shorter_than_the_floor_is_refused() -> None:
     )
 
 
-def test_a_setting_error_reads_as_its_field_then_its_rule_and_survives_a_copy() -> None:
+@pytest.mark.parametrize(
+    ("error", "read"),
+    [
+        pytest.param(
+            WebAuthSettingError("redirect_uri", "must be an https URL"),
+            ("redirect_uri must be an https URL", "redirect_uri", "must be an https URL", None),
+            id="a rule over one value has no peer",
+        ),
+        pytest.param(
+            WebAuthSettingError("no_access", "must differ from", peer="signed_out"),
+            (
+                "no_access must differ from signed_out",
+                "no_access",
+                "must differ from",
+                "signed_out",
+            ),
+            id="a rule over two values reads its peer after the rule",
+        ),
+    ],
+)
+def test_a_setting_error_reads_as_its_field_rule_and_peer_and_survives_a_copy(
+    error: WebAuthSettingError, read: tuple[str, str, str, str | None]
+) -> None:
     """COMPOSE-24: a validator that wraps the error reads no worse than the text alone."""
-    error = WebAuthSettingError("redirect_uri", "must be an https URL")
-
     copied = copy.copy(error)
 
-    assert (str(copied), copied.field, copied.rule) == (
-        "redirect_uri must be an https URL",
-        "redirect_uri",
-        "must be an https URL",
-    )
-
-
-def test_a_setting_error_over_one_value_has_no_peer() -> None:
-    """COMPOSE-24: `peer` is `None` and `str(error)` is the field and the rule."""
-    error = WebAuthSettingError("redirect_uri", "must be an https URL")
-
-    assert (error.peer, str(error)) == (None, "redirect_uri must be an https URL")
-
-
-def test_a_setting_error_over_two_values_reads_as_its_field_rule_and_peer_and_survives_a_copy() -> (
-    None
-):
-    """COMPOSE-24: the peer is kept apart from the rule and read after it."""
-    error = WebAuthSettingError("no_access", "must differ from", peer="signed_out")
-
-    copied = copy.copy(error)
-
-    assert (str(copied), copied.field, copied.rule, copied.peer) == (
-        "no_access must differ from signed_out",
-        "no_access",
-        "must differ from",
-        "signed_out",
-    )
+    assert (str(copied), copied.field, copied.rule, copied.peer) == read
 
 
 @pytest.mark.parametrize("attribute", ["field", "rule", "peer"])
@@ -159,7 +152,7 @@ def test_a_lifetime_idling_as_long_as_its_cap_is_accepted() -> None:
 
 
 def test_a_lifetime_idling_longer_than_its_cap_is_refused_naming_the_dependent_value() -> None:
-    """COMPOSE-25, COMPOSE-27: `field` is the idle time and `rule` names the cap."""
+    """COMPOSE-25, COMPOSE-27: `field` is the idle time, `peer` the cap, `rule` the relation."""
     error = assert_refused_naming(
         "idle_seconds", lambda: SessionLifetime(3600, 1800), peer="absolute_max_age_seconds"
     )
