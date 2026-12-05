@@ -47,9 +47,9 @@ from tests.support.webauth_arrangement import (
     drive,
 )
 from webauth.admission import AdmissionConfig, EverySubject, GroupPath, NoAdmins
-from webauth.config import WebAuthConfig, web_auth_config
+from webauth.config import WebAuthConfig
 from webauth.cookies._signed import pending_login_cookie_name, pending_login_cookie_prefix
-from webauth.dependencies import account_language_of_session, admin_user, current_user
+from webauth.dependencies import admin_user, current_user
 from webauth.jwt_verification import KeySetFetch
 from webauth.oidc import (
     OidcClientConfig,
@@ -99,7 +99,6 @@ CLIENT_ID = "lab-app <\"&'>"
 START_PATH = "/login/oidc"
 CALLBACK_PATH = "/auth/callback"
 LOGOUT_PATH = "/logout"
-LANGUAGE_PATH = "/language"
 BOUND_DISCOVERY = json.loads(a_provider_metadata(BOUND_ISSUER))
 END_SESSION_ENDPOINT = BOUND_DISCOVERY["end_session_endpoint"]
 LOGOUT_BUTTON_LABEL = "Sign <out> & \"go'"
@@ -512,10 +511,6 @@ class OidcHost:
         headers = {} if cookie is None else {"cookie": cookie}
         return self.client.get(f"{CALLBACK_PATH}?{query}", headers=headers)
 
-    def account_language(self) -> str | None:
-        """What the host's page route answers from the browser's session cookie."""
-        return self.client.get(LANGUAGE_PATH).json()["language"]
-
     def pending_cookie_names(self) -> set[str]:
         prefix = pending_login_cookie_prefix(secure=self.config.cookie_secure)
         return {name for name in self.client.cookies if name.startswith(prefix)}
@@ -544,7 +539,7 @@ def an_issuer_for_a_host(
     return issuer
 
 
-def _add_the_signed_in_routes(app: FastAPI, sessions: SessionRecordsInMemory) -> None:
+def _add_the_signed_in_routes(app: FastAPI) -> None:
     @app.get("/admin")
     def admin(user: AuthenticatedUser = Depends(admin_user)) -> dict[str, str]:
         return {"username": user.username}
@@ -552,14 +547,6 @@ def _add_the_signed_in_routes(app: FastAPI, sessions: SessionRecordsInMemory) ->
     @app.get("/me")
     def me(user: AuthenticatedUser = Depends(current_user)) -> dict[str, str]:
         return {"username": user.username}
-
-    @app.get(LANGUAGE_PATH)
-    def language(request: Request) -> dict[str, str | None]:
-        return {
-            "language": account_language_of_session(
-                request, sessions=sessions, config=web_auth_config(request)
-            )
-        }
 
 
 @dataclass(frozen=True)
@@ -606,9 +593,9 @@ def _a_client_of(app: FastAPI, root_path: str) -> TestClient:
     )
 
 
-def _a_host_app(sessions: SessionRecordsInMemory) -> FastAPI:
+def _a_host_app() -> FastAPI:
     app = FastAPI()
-    _add_the_signed_in_routes(app, sessions)
+    _add_the_signed_in_routes(app)
     return app
 
 
@@ -680,7 +667,7 @@ def an_oidc_host(
         users, stored_session, transaction_kind, strict_records, account_store
     )
     issuer = an_issuer_for_a_host(config.wall_clock, groups_claim, locale_claim)
-    app = _a_host_app(stores.sessions)
+    app = _a_host_app()
     holder: list[OidcHost] = []
     auth = install_the_gated_stack(
         app,

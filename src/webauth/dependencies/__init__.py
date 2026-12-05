@@ -19,7 +19,6 @@ from __future__ import annotations
 from webauth.dependencies._session_readers import (
     ConnectionRefusal,
     LoginRedirect,
-    account_language_of_session,
     admin_user,
     admit_session,
     authenticate_websocket,
@@ -31,7 +30,6 @@ from webauth.dependencies._session_readers import (
 __all__ = [
     "LoginRedirect",
     "ConnectionRefusal",
-    "account_language_of_session",
     "admin_user",
     "admit_session",
     "authenticate_websocket",

@@ -762,11 +762,10 @@ The operator ruled LANGUAGE-04; no other sentence of this section is ruled.
 one of the app's own languages for a request. `languages` is an `AppLanguages(offered, default)`
 the app builds once. `account_tag` is the account's tag as the issuer gave it, and
 `accept_language` is the request's `Accept-Language` header as one string: a host with several
-header lines joins them with commas. `account_language_of_session(connection, *, sessions, config)`
-from `webauth.dependencies` answers the account's tag for the request, from the session row.
-`request_language(connection)` from `webauth.dependencies` resolves the request's language over
-`WebAuthSettings.languages` directly, reusing the session gate's recorded `account_language` on
-gated and optional paths without opening a second store transaction.
+header lines joins them with commas. `request_language(connection)` from `webauth.dependencies`
+resolves the request's language over `WebAuthSettings.languages` directly, reusing the session
+gate's recorded `account_language` on gated and optional paths without opening a second store
+transaction.
 `SignInPages.ui_language` names the resolved language to the issuer.
 
 A host that serves its build through `webauth.page_shell` leaves the `<html lang>` write to it (SHELL-03); a host's own write is page-shell behaviour, and its copy does not grow (see "The page shell").
@@ -824,18 +823,6 @@ A host that serves its build through `webauth.page_shell` leaves the `<html lang
 - LANGUAGE-16: The tag is written once, when the callback creates the session. Renewal, refresh-token
   rotation and `touch` leave it, so a change of the account's language shows after the next sign-in.
 
-- LANGUAGE-17: `account_language_of_session(connection, *, sessions, config)` answers the
-  `account_language` of the session the connection's cookie names.
-
-- LANGUAGE-18: It answers `None` when `session_id_from_request` does (no cookie, a forged or doubled one,
-  a request the bearer gate admitted), when the store holds no such row, when the row is outside its
-  lifetime by the rule `admit_session` applies, and when the row holds none.
-
-- LANGUAGE-19: It only calls `load`: it never renews a session, refuses a request or sets a cookie, so a
-  public page calls it without sliding a session's expiry.
-
-- LANGUAGE-20: A failing store raises.
-
 - LANGUAGE-21: `SignInPages` requires `ui_language: Callable[[Request], str | None]`, with no
   default: building the pages without it raises `TypeError`.
 
@@ -865,19 +852,20 @@ A host that serves its build through `webauth.page_shell` leaves the `<html lang
 - LANGUAGE-29: Behind the session gate on a gated or optional path, `request_language` reads
   `account_language` from the gate's recorded admission without opening `stores.sessions` again.
 
-- LANGUAGE-30: On a public path, an ungated app or a WebSocket handshake, `request_language` opens
-  `stores.sessions` only for a validly signed session cookie (never anonymous or bearer-admitted)
-  and calls `load` alone.
+- LANGUAGE-30: On a public path, an ungated app or a WebSocket, `request_language` calls `load` alone,
+  only for a validly signed session cookie (never bearer-admitted). A missing row, or one outside its
+  lifetime or without a tag, counts as no account tag.
 
-- LANGUAGE-31: A failing store lets `request_language` raise; a `StoreUnavailableError` answers the
-  503 of STACK-16 and never falls back to `Accept-Language`.
+- LANGUAGE-31: There, a `StoreUnavailableError` reads as no account tag, answers from
+  `Accept-Language`, and is reported as `session_store_connection.failed` and `.recovered`. A gated
+  request, the callback and logout keep the 503 of STACK-16.
 
 **Host duty:** The session table has a nullable column of at least `MAX_ACCOUNT_LANGUAGE_CHARS`
 characters, written at `create` and returned by the record as `account_language`; a row stored before
 the column reads `None`.
 
-**Host duty:** The app passes the function's answer to `resolve_language` as `account_tag` and writes only
-the resolver's answer into `<html lang>`, never an account's tag as received.
+**Host duty:** The app writes only the resolver's or `request_language`'s answer into `<html lang>`,
+never an account's tag as received.
 
 **Host duty:** The `ui_language` callable answers `resolve_language`'s answer for the request, or `None` for
 a host that names no language (`lambda request: None`).
