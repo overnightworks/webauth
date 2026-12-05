@@ -24,6 +24,7 @@ from tests.support.oidc_arrangement import (
 from tests.support.session_store_arrangement import (
     SessionsAnsweringReplace,
     SessionsEndedBeforeReplacingTheRefreshToken,
+    SessionsFailingToReplace,
     SessionsRecordingTheirTransaction,
 )
 from tests.support.webauth_arrangement import SESSION_IDLE_SECONDS
@@ -230,12 +231,7 @@ class TestTheTransactions:
     def test_a_replace_failing_raises_and_hands_out_no_groups(self) -> None:
         """GROUPS-10: a failing replace raises and hands out no groups."""
 
-        arrangement = an_arrangement()
-
-        def failing_replace(session_id: str, *, refresh_token: SecretStr) -> bool:
-            raise ConnectionError("session store down")
-
-        arrangement.sessions.replace_refresh_token = failing_replace
+        arrangement = an_arrangement(SessionsFailingToReplace)
 
         with pytest.raises(ConnectionError):
             arrangement.current_groups(arrangement.sessions.in_transaction)
@@ -268,14 +264,9 @@ class TestTheTokenNeverLeaves:
     ) -> None:
         """GROUPS-03: no token is in a raised exception or the log."""
 
-        arrangement = an_arrangement()
+        arrangement = an_arrangement(SessionsFailingToReplace)
         arrangement.answer_with_access_token()
         caplog.set_level(0)
-
-        def failing_replace(session_id: str, *, refresh_token: SecretStr) -> bool:
-            raise ConnectionError("session store down")
-
-        arrangement.sessions.replace_refresh_token = failing_replace
 
         with pytest.raises(ConnectionError) as raised:
             arrangement.current_groups(arrangement.sessions.in_transaction)
