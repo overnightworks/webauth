@@ -125,6 +125,7 @@ from webauth.ports import (
     AccountKind,
     AuthenticatedUser,
     BearerCaller,
+    PersonHoldings,
     RateLimitBackend,
     SessionRecord,
     SessionRecordStore,
@@ -366,8 +367,10 @@ def a_host_middleware_that_sees_admitted_requests(app: ASGIApp) -> ASGIApp:
     return app
 
 
-def a_host_installs_its_auth(app: FastAPI, auth: WebAuth, bearer: BearerGate | None) -> None:
-    auth.install(app, bearer=bearer)
+def a_host_installs_its_auth(
+    app: FastAPI, auth: WebAuth, bearer: BearerGate | None, people: PersonHoldings | None
+) -> None:
+    auth.install(app, bearer=bearer, people=people)
 
 
 def a_host_names_the_language_of_a_request(request: Request) -> str:

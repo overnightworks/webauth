@@ -33,7 +33,6 @@ from tests.support.web_auth_host_arrangement import (
     a_member_token,
 )
 from tests.support.webauth_arrangement import HTTPS_TEST_SERVER
-from webauth.people import install_people_routes
 from webauth.ports import ErasureIncomplete, HeldExport, KindCount, PersonCounts
 from webauth.web_auth import WebAuthStores
 
@@ -45,7 +44,6 @@ if TYPE_CHECKING:
     from fastapi import Response as AppResponse
     from httpx import Response
 
-    from webauth.middleware import BearerGate
     from webauth.ports import SignInStores, SignInTransaction
     from webauth.web_auth import WebAuth
 
@@ -215,23 +213,6 @@ def an_admin_token(world: HostWorld, *, header: dict[str, Any] | None = None, **
 MACHINE_GATE = a_bearer_gate()
 
 
-def an_installed_host(
-    world: HostWorld,
-    composition: Composition | None = None,
-    *,
-    bearer: BearerGate | None = MACHINE_GATE,
-    routes: Callable[[FastAPI, WebAuth], None] | None = None,
-) -> ComposedHost:
-    """A host with `auth.install` done and no people routes yet. Its gate selects `/api/admin/`
-    as machine paths, unless `bearer` says otherwise (`None` installs none)."""
-    return a_composed_host(
-        world,
-        composition,
-        routes=routes,
-        bearer_of=None if bearer is None else lambda _auth: bearer,
-    )
-
-
 def a_people_host(
     world: HostWorld | None = None,
     holdings: HoldingsInMemory | None = None,
@@ -239,11 +220,13 @@ def a_people_host(
     *,
     routes: Callable[[FastAPI, WebAuth], None] | None = None,
 ) -> PeopleHost:
-    """An installed host with the people routes mounted over `holdings`."""
+    """A host whose `auth.install` hands `holdings` as `people` with `MACHINE_GATE`, which selects
+    `/api/admin/` as machine paths."""
     world = world or a_host_world(PERSON)
     holdings = holdings or HoldingsInMemory()
-    composed = an_installed_host(world, composition, routes=routes)
-    install_people_routes(composed.app, holdings=holdings)
+    composed = a_composed_host(
+        world, composition, routes=routes, bearer_of=lambda _auth: MACHINE_GATE, people=holdings
+    )
     return PeopleHost(composed, holdings)
 
 

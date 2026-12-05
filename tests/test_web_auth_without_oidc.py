@@ -14,6 +14,7 @@ import pytest
 from tests.support.account_arrangement import FakeUser
 from tests.support.full_stack_arrangement import HEADERS_POLICY
 from tests.support.oidc_login_host import SIGN_IN_PATHS, StoreDown
+from tests.support.people_arrangement import HoldingsInMemory
 from tests.support.security_headers_arrangement import assert_carries_policy_headers
 from tests.support.setting_refusal import assert_refused_naming
 from tests.support.signature_contract import assert_required_keyword
@@ -42,7 +43,10 @@ from webauth.ports import AuthenticatedUser, StoreUnavailableError
 from webauth.web_auth import WebAuth
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from tests.support.web_auth_host_arrangement import ComposedHost, HostWorld
+    from webauth.middleware import BearerGate
 
 A_LOGIN_REDIRECT = LoginRedirect(path="/login", redirect_query_param="next")
 A_GATE = SessionGate(login_redirect=A_LOGIN_REDIRECT, public=())
@@ -63,13 +67,19 @@ def test_compose_20_the_oidc_keyword_has_no_default() -> None:
     assert_required_keyword(WebAuth.build, "oidc")
 
 
+@pytest.mark.parametrize("name", ["bearer", "people"])
+def test_compose_01_the_install_takes_each_slot_as_a_required_keyword(name: str) -> None:
+    """The composition signature of `docs/host-contract.md`."""
+    assert_required_keyword(WebAuth.install, name)
+
+
 def test_compose_21_the_install_without_oidc_registers_no_route() -> None:
     """COMPOSE-21"""
     world = a_host_world()
     host = a_composed_host(world, a_composition(world, oidc=None), installed=False)
     routes_of_the_host = list(host.app.routes)
 
-    host.auth.install(host.app, bearer=None)
+    host.auth.install(host.app, bearer=None, people=None)
 
     assert host.app.routes == routes_of_the_host
 
@@ -101,7 +111,29 @@ def test_compose_22_a_bearer_is_refused_before_the_app_changes_naming_bearer() -
     before = the_app_as_it_stands(host.app)
     bearer = a_resource_and_person_paths()(host.auth)
 
-    assert_refused_naming("bearer", lambda: host.auth.install(host.app, bearer=bearer))
+    assert_refused_naming("bearer", lambda: host.auth.install(host.app, bearer=bearer, people=None))
+    assert the_app_as_it_stands(host.app) == before
+
+
+@pytest.mark.parametrize(
+    ("bearer_of", "setting"),
+    [
+        pytest.param(None, "people", id="people-alone-is-refused-naming-people"),
+        pytest.param(a_resource_and_person_paths(), "bearer", id="the-bearer-refusal-comes-first"),
+    ],
+)
+def test_compose_22_people_is_refused_before_the_app_changes_naming_people_after_the_bearer(
+    bearer_of: Callable[[WebAuth], BearerGate] | None, setting: str
+) -> None:
+    """COMPOSE-22, COMPOSE-23, COMPOSE-28"""
+    world = a_host_world()
+    host = a_composed_host(world, a_composition(world, oidc=None), installed=False)
+    before = the_app_as_it_stands(host.app)
+    bearer = None if bearer_of is None else bearer_of(host.auth)
+
+    assert_refused_naming(
+        setting, lambda: host.auth.install(host.app, bearer=bearer, people=HoldingsInMemory())
+    )
     assert the_app_as_it_stands(host.app) == before
 
 

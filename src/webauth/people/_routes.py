@@ -1,10 +1,10 @@
 """The people routes: platform's export and erasure of one person's data, answered from what
 webauth and the host hold.
 
-The host mounts them with ``install_people_routes(app, holdings=...)`` after ``auth.install``.
-The only caller is the access token the bearer gate admitted on a machine path. webauth writes the
-routes, the ZIP and its ``export.json``, both erasure bodies and the person's sessions; the host's
-``PersonHoldings`` supplies the rest. Platform's ``docs/people.md`` owns every shape on the wire.
+``WebAuth.install`` adds them for the host's ``people`` holdings. The only caller is the access
+token the bearer gate admitted on a machine path. webauth writes the routes, the ZIP and its
+``export.json``, both erasure bodies and the person's sessions; the host's ``PersonHoldings``
+supplies the rest. Platform's ``docs/people.md`` owns every shape on the wire.
 """
 
 from __future__ import annotations
@@ -25,12 +25,12 @@ from fastapi.responses import JSONResponse
 from logline import StepTimer
 
 from webauth._export_json import export_json_of
-from webauth._installed import installed_web_auth
 from webauth._route_order import answer_ahead_of_the_routes_of_the_host
 from webauth._setting_error import WebAuthSettingError
 from webauth._worker import on_worker
 from webauth.admission import GroupPath
 from webauth.middleware.bearer_gate import bearer_caller
+from webauth.people import PEOPLE_PATH_PREFIX
 from webauth.ports import (
     SESSION_KIND,
     SESSIONS_DATA_KEY,
@@ -46,6 +46,7 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
     from webauth._installed import InstalledWebAuth
+    from webauth.admission import EverySubject
     from webauth.policies import PathRules
     from webauth.ports import (
         HeldExport,
@@ -55,16 +56,14 @@ if TYPE_CHECKING:
         SessionSummary,
     )
 
-__all__ = ["PEOPLE_PATH_PREFIX", "install_people_routes"]
+__all__ = ["PeopleRoutes", "people_routes_of"]
 
 _log = logging.getLogger(__name__)
 
-PEOPLE_PATH_PREFIX: Final = "/api/admin/people/"
 _EXPORT_PATH: Final = PEOPLE_PATH_PREFIX + "{subject}/export"
 _ERASE_PATH: Final = PEOPLE_PATH_PREFIX + "{subject}"
 _PROBED_SUBJECT: Final = "subject"
 _APPS_GROUP_SEGMENT: Final = "apps"
-_MOUNTED_STATE_ATTRIBUTE: Final = "webauth_people_mounted"
 _EXPORT_VERSION: Final = 1
 _ERASURE_VERSION: Final = 1
 _DRY_RUN_PARAMETER: Final = "dry_run"
@@ -96,54 +95,56 @@ class _StoreLostAfterWorkWasBlocked(Exception):
     promises that nothing changed."""
 
 
-def install_people_routes(app: FastAPI, *, holdings: PersonHoldings) -> None:
-    """Register both people routes, the export and the erasure, on ``app``, answering ahead of
-    every route the host added before.
+@dataclass(frozen=True)
+class PeopleRoutes:
+    """The two people routes over the host's ``holdings``, for the app ``app_name``."""
 
-    Call it once, after ``auth.install(app, bearer=...)``, with a host whose ``BearerGate`` selects
-    the people paths as machine paths. Each route admits only the caller the gate admitted there
-    (``bearer_caller``), so a host cannot mount one without its check. The app's name is the
-    ``<name>`` of the login group ``/apps/<name>``. Everything is refused before the app changes:
-    ``RuntimeError`` for an app without an installed ``WebAuth`` and for a second call;
-    ``WebAuthSettingError`` for a handle built with ``oidc=None`` (naming ``oidc``), for installed
-    machine paths that do not select both routes (``bearer.machine_paths``) and for a login group
-    that is not ``/apps/<name>`` (``oidc.groups.login_group``).
-    """
-    installed = installed_web_auth(app)
-    if getattr(app.state, _MOUNTED_STATE_ATTRIBUTE, False):
-        raise RuntimeError("The people routes are mounted on this app already.")
-    app_name = _app_name_of(installed)
-    _require_machine_paths_that_select_both_routes(installed.machine_paths)
-    routes_of_the_host = len(app.router.routes)
+    holdings: PersonHoldings
+    app_name: str
 
-    async def export(subject: str) -> Response:
-        return await _answer_export(installed, holdings, app_name, subject)
+    def add_to(self, app: FastAPI, installed: InstalledWebAuth) -> None:
+        """Register both routes on ``app``, answering ahead of every route standing on it, the
+        sign-in routes' own among them.
 
-    async def erase(request: Request, subject: str) -> Response:
-        return await _answer_erasure(installed, holdings, app_name, subject, request)
+        Each route admits only the caller the gate admitted there (``bearer_caller``), so a host
+        cannot mount one without its check.
+        """
+        holdings, app_name = self.holdings, self.app_name
+        routes_before = len(app.router.routes)
 
-    for path, endpoint, method in ((_EXPORT_PATH, export, "GET"), (_ERASE_PATH, erase, "DELETE")):
-        app.add_api_route(
-            path,
-            endpoint,
-            methods=[method],
-            dependencies=[Depends(bearer_caller)],
-            include_in_schema=False,
-        )
-    answer_ahead_of_the_routes_of_the_host(app, routes_of_the_host)
-    setattr(app.state, _MOUNTED_STATE_ATTRIBUTE, True)
+        async def export(subject: str) -> Response:
+            return await _answer_export(installed, holdings, app_name, subject)
+
+        async def erase(request: Request, subject: str) -> Response:
+            return await _answer_erasure(installed, holdings, app_name, subject, request)
+
+        for path, endpoint, method in (
+            (_EXPORT_PATH, export, "GET"),
+            (_ERASE_PATH, erase, "DELETE"),
+        ):
+            app.add_api_route(
+                path,
+                endpoint,
+                methods=[method],
+                dependencies=[Depends(bearer_caller)],
+                include_in_schema=False,
+            )
+        answer_ahead_of_the_routes_of_the_host(app, routes_before)
 
 
-def _app_name_of(installed: InstalledWebAuth) -> str:
-    login_group = installed.login_group
-    if login_group is None:
-        raise WebAuthSettingError(
-            "oidc", "must be an OidcSignIn: the people routes need its groups"
-        )
+def people_routes_of(
+    holdings: PersonHoldings,
+    *,
+    machine_paths: PathRules | None,
+    login_group: GroupPath | EverySubject,
+) -> PeopleRoutes:
+    """The routes over ``holdings`` for the app named by the login group ``/apps/<name>``, once
+    the machine paths select both routes; ``WebAuthSettingError`` otherwise."""
+    _require_machine_paths_that_select_both_routes(machine_paths)
     segments = login_group.path.split("/")[1:] if isinstance(login_group, GroupPath) else []
     if len(segments) != 2 or segments[0] != _APPS_GROUP_SEGMENT:
         raise WebAuthSettingError("oidc.groups.login_group", "must be a group path /apps/<name>")
-    return segments[1]
+    return PeopleRoutes(holdings, segments[1])
 
 
 def _require_machine_paths_that_select_both_routes(machine_paths: PathRules | None) -> None:
