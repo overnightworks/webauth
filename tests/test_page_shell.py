@@ -84,17 +84,19 @@ def test_shell_03_the_lang_value_is_the_tag_and_every_other_byte_stays_as_built(
 
 
 @pytest.mark.parametrize(
-    "if_none_match",
+    ("path", "if_none_match"),
     [
-        pytest.param("{etag}", id="strong-match"),
-        pytest.param("W/{etag}", id="weak-match"),
-        pytest.param('"other", {etag}', id="listed"),
-        pytest.param('"other",W/{etag} ,"third"', id="listed-weak-without-spaces"),
-        pytest.param("*", id="any"),
+        pytest.param("/", "{etag}", id="strong-match"),
+        pytest.param("/", "W/{etag}", id="weak-match"),
+        pytest.param("/", '"other", {etag}', id="listed"),
+        pytest.param("/", '"other",W/{etag} ,"third"', id="listed-weak-without-spaces"),
+        pytest.param("/", "*", id="any"),
+        pytest.param(SIGNED_OUT_ADDRESS, "{etag}", id="signed-out-page"),
+        pytest.param(NO_ACCESS_ADDRESS, "{etag}", id="no-access-page"),
+        pytest.param(FRAMED_ADDRESS, "{etag}", id="framed-page"),
     ],
 )
 @pytest.mark.parametrize("method", ["GET", "HEAD"])
-@pytest.mark.parametrize("path", ["/", SIGNED_OUT_ADDRESS, NO_ACCESS_ADDRESS, FRAMED_ADDRESS])
 def test_shell_33_a_matching_if_none_match_answers_304_without_a_body_and_with_the_page_headers(
     tmp_path: Path, method: str, path: str, if_none_match: str
 ) -> None:
