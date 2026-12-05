@@ -3,6 +3,6 @@ agent = "Claude 9a54cc9a-6ca3-4fc0-a1c2-53f112825ad2"
 role = "builder"
 base = "e344ab0a99ecc61c4f00684e25b5b91516669c41"
 branch = "claude/issue-1102-audit-of-v0-54-0-to-v0-55-0-the-loopback"
-scope = ["docs/ARCHITECTURE.md", "docs/host-contract.md", "src/webauth/middleware/bearer_gate.py", "src/webauth/oidc/_client_config.py", "src/webauth/oidc/_relying_party.py", "tests/middleware/test_bearer_gate_resource.py", "tests/test_oidc_logout_token.py"]
+scope = ["docs/ARCHITECTURE.md", "docs/host-contract.md", "src/webauth/middleware/bearer_gate.py", "src/webauth/oidc/_client_config.py", "src/webauth/oidc/_relying_party.py", "tests/middleware/test_bearer_gate_resource.py", "tests/test_oidc_client_config.py", "tests/test_oidc_logout_token.py"]
 opened_commit = "8a575a72987dc22e37156637fda285a8a8025d72"
 whole_reason = "One audit's five wording follow-ups over the same release range; each is a few lines and none changes behaviour."
