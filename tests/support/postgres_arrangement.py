@@ -286,17 +286,19 @@ class PostgresHost:
             assert time.monotonic() < deadline, "no backend waits for the lock"
 
     def _is_blocked_by(self, blocker: int) -> bool:
-        with self.engine.connect() as connection:
-            return (
-                connection.execute(
-                    text(
-                        "SELECT count(*) FROM pg_stat_activity"
-                        " WHERE :blocker = ANY(pg_blocking_pids(pid))"
-                    ),
-                    {"blocker": blocker},
-                ).scalar_one()
-                > 0
+        return (
+            self._count_activity(
+                "SELECT count(*) FROM pg_stat_activity WHERE :pid = ANY(pg_blocking_pids(pid))",
+                blocker,
             )
+            > 0
+        )
+
+    def _count_activity(self, statement: str, pid: int) -> int:
+        """Run a count over `pg_stat_activity` on a connection of its own: a transaction shows
+        the one snapshot of the sessions it first read."""
+        with self.engine.connect() as connection:
+            return connection.execute(text(statement), {"pid": pid}).scalar_one()
 
     def terminate_the_backend_of(self, connection: Connection) -> None:
         """End the server process behind `connection` and return once it is gone, as a failover
@@ -304,11 +306,11 @@ class PostgresHost:
         victim = connection.execute(text("SELECT pg_backend_pid()")).scalar_one()
         with self.engine.connect() as killer:
             killer.execute(text("SELECT pg_terminate_backend(:pid)"), {"pid": victim})
-            deadline = time.monotonic() + BLOCKED_BACKEND_DEADLINE_SECONDS
-            while killer.execute(
-                text("SELECT count(*) FROM pg_stat_activity WHERE pid = :pid"), {"pid": victim}
-            ).scalar_one():
-                assert time.monotonic() < deadline, "the backend is still running"
+        deadline = time.monotonic() + BLOCKED_BACKEND_DEADLINE_SECONDS
+        while self._count_activity(
+            "SELECT count(*) FROM pg_stat_activity WHERE pid = :pid", victim
+        ):
+            assert time.monotonic() < deadline, "the backend is still running"
 
     def count_rows(self, table: Table) -> int:
         with self.engine.connect() as connection:
