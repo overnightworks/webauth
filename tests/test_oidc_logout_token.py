@@ -67,7 +67,7 @@ def _a_logout_relying_party() -> OidcRelyingParty:
         pytest.param(
             {"events": {_EVENT: {"reason": "admin"}}}, {}, id="SIGNIN-76-an-events-object-with-data"
         ),
-        pytest.param({"note": "other claims are ignored"}, {}, id="SIGNIN-73-an-unknown-claim"),
+        pytest.param({"note": "other claims are ignored"}, {}, id="an-unknown-claim-is-ignored"),
         pytest.param(
             {"iat": ACCESS_TOKEN_NOW + ACCESS_TOKEN_LEEWAY_SECONDS},
             {},

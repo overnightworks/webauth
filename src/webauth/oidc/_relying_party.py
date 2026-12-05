@@ -489,7 +489,7 @@ class OidcRelyingParty:
         the logout event and no other key, that event's member an object, `sub`
         non-empty (a token naming only a `sid` is refused) and `nonce` absent,
         even as `null`. An RS256 `logout+jwt` of the configured issuer whose one
-        audience is the client ID, issued no more than `_LOGOUT_TOKEN_MAX_AGE_SECONDS`
+        audience is the client ID, issued no more than 120 seconds
         plus the leeway ago, expiring after its `iat` and checked before its `exp`
         plus the leeway. The token, its claims and its `sid` are never returned, so no
         session id is stored. There is no replay
