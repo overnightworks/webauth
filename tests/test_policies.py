@@ -89,9 +89,19 @@ class TestPathRules:
         """COMPOSE-30"""
         assert_refused_naming(
             "exact",
-            lambda: PathRules(exact="/hooks/stripe"),  # type: ignore[arg-type]
+            lambda: PathRules(exact="/hooks/stripe"),
             value="/hooks/stripe",
         )
+
+    def test_a_list_of_paths_is_kept_as_it_was_given_when_the_list_later_changes(self) -> None:
+        """COMPOSE-30"""
+        exact = ["/hooks/stripe"]
+        rules = PathRules(exact=exact)
+
+        exact.append("/")
+
+        assert rules.matches("/hooks/stripe") is True
+        assert rules.matches("/") is False
 
     @pytest.mark.parametrize(("path", "expected"), [("/hooks/stripe", True), ("/", False)])
     def test_a_frozenset_of_one_path_selects_that_path_only(
@@ -100,10 +110,6 @@ class TestPathRules:
         expected: bool,
     ) -> None:
         assert PathRules(exact=frozenset({"/hooks/stripe"})).matches(path) is expected
-
-    def test_a_single_string_for_prefixes_stays_a_whole_prefix(self) -> None:
-        assert PathRules(prefixes="/hooks/").matches("/hooks/stripe") is True  # type: ignore[arg-type]
-        assert PathRules(prefixes="/hooks/").matches("/") is False  # type: ignore[arg-type]
 
 
 class TestRateLimitPolicy:
@@ -297,6 +303,19 @@ class TestAMethodsField:
 
         assert accepted.applies_to("/x", "POST") is True
         assert accepted.applies_to("/x", "GET") is applies_to_get
+
+    def test_a_list_of_methods_is_kept_as_it_was_given_when_the_list_later_changes(
+        self,
+        rule: Callable[..., Any],
+    ) -> None:
+        """COMPOSE-30"""
+        methods = ["POST"]
+        accepted = rule(A_PATH, methods=methods)
+
+        methods.append("GET")
+
+        assert accepted.applies_to("/x", "POST") is True
+        assert accepted.applies_to("/x", "GET") is False
 
     def test_a_lower_case_request_method_matches_no_selected_method(
         self,

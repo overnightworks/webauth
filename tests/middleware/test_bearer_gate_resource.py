@@ -410,14 +410,6 @@ def test_a_party_listed_only_on_a_person_or_machine_kind_is_refused_at_the_entry
     assert (status, authenticate) == (401, f'{challenge}, error="invalid_token"')
 
 
-@pytest.mark.parametrize("parties", ["hal", frozenset({"hal"}), None])
-def test_a_resource_with_anything_but_authorized_parties_raises(parties: object) -> None:
-    """RESOURCE-04: `authorized_parties` that is not an `AuthorizedParties` is a `TypeError`."""
-    resource = a_resource()
-    with pytest.raises(TypeError, match="authorized_parties"):
-        replace(resource, authorized_parties=parties)
-
-
 def test_a_resource_does_not_admit_the_client_audience_by_default() -> None:
     """RESOURCE-84: the flag is `False` by default."""
     assert a_resource().admits_client_audience is False

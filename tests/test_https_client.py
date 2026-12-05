@@ -588,12 +588,11 @@ def test_an_exchange_never_follows_a_redirect(
         pytest.param("file:///etc/hostname", id="file"),
         pytest.param("https://[", id="unparseable-host"),
         pytest.param("https://127.0.0.1:99999/certs", id="port-out-of-range"),
-        pytest.param(None, id="not-a-string"),
     ],
 )
-def test_a_key_set_fetch_refuses_every_url_but_a_well_formed_https_one(url: str | None) -> None:
+def test_a_key_set_fetch_refuses_every_url_but_a_well_formed_https_one(url: str) -> None:
     with pytest.raises(KeySetFetchError):
-        fetch_key_set_over_https(url)  # pyright: ignore[reportArgumentType] -- not a string on purpose
+        fetch_key_set_over_https(url)
 
 
 def test_a_key_set_fetch_refuses_a_c1_control_character_before_any_request(

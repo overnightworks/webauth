@@ -11,7 +11,6 @@ import base64
 import hashlib
 import logging
 import threading
-from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -516,26 +515,6 @@ class TestAGateIsBuiltFromSoundParts:
         no_path = PathRules()
 
         assert_refused_naming("paths", lambda: PersonPaths(no_path, HAL_ONLY))
-
-    @pytest.mark.parametrize("bare_set", [frozenset({"hal"}), frozenset()], ids=["set", "empty"])
-    @pytest.mark.parametrize(
-        "construct",
-        [
-            lambda paths, parties: MachinePaths(paths, parties),
-            lambda paths, parties: PersonPaths(paths, parties),
-        ],
-        ids=["machine", "person"],
-    )
-    def test_a_kind_of_path_refuses_parties_that_are_not_authorized_parties(
-        self,
-        construct: Callable[[PathRules, Any], object],
-        bare_set: frozenset[str],
-    ) -> None:
-        """TOKEN-27: a kind of path takes `AuthorizedParties` only, so no empty set admits."""
-        paths = PathRules(prefixes=("/api/",))
-
-        with pytest.raises(TypeError, match="AuthorizedParties"):
-            construct(paths, bare_set)
 
     def test_a_gate_of_machine_paths_alone_builds(self) -> None:
         gate = a_bearer_gate()

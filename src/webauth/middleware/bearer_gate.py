@@ -11,7 +11,6 @@ from urllib.parse import urlsplit
 
 from starlette.requests import HTTPConnection
 
-from webauth._authorized_parties import require_authorized_parties
 from webauth._bearer_admission import bearer_admission, raise_for_bearer_admission
 from webauth._setting_error import WebAuthSettingError
 from webauth._validation import is_method_token, is_scope_token_tuple
@@ -52,15 +51,13 @@ class MachinePaths:
 
     ``paths`` are written as ``PathRules`` says. A token passes there only with an
     ``azp`` among ``authorized_parties``; a client listed here is not thereby
-    admitted on the person paths. A ``WebAuthSettingError`` naming ``paths`` for no paths;
-    ``TypeError`` for ``authorized_parties`` that is not an ``AuthorizedParties``.
+    admitted on the person paths. A ``WebAuthSettingError`` naming ``paths`` for no paths.
     """
 
     paths: PathRules
     authorized_parties: AuthorizedParties
 
     def __post_init__(self) -> None:
-        require_authorized_parties(self.authorized_parties)
         if self.paths == PathRules():
             raise WebAuthSettingError("paths", "must select at least one path")
 
@@ -73,15 +70,13 @@ class PersonPaths:
     ``azp`` among ``authorized_parties``; a client listed here is not thereby admitted
     on the machine paths. Each token request enters the ``stores.sign_in`` of the ``WebAuth`` the
     gate is installed with once, as a sign-in does, to find or create the account. A
-    ``WebAuthSettingError`` naming ``paths`` for no paths; ``TypeError`` for ``authorized_parties``
-    that is not an ``AuthorizedParties``.
+    ``WebAuthSettingError`` naming ``paths`` for no paths.
     """
 
     paths: PathRules
     authorized_parties: AuthorizedParties
 
     def __post_init__(self) -> None:
-        require_authorized_parties(self.authorized_parties)
         if self.paths == PathRules():
             raise WebAuthSettingError("paths", "must select at least one path")
 
@@ -102,9 +97,7 @@ def _is_template_segment(segment: str) -> bool:
     return _LITERAL_SEGMENT.fullmatch(segment) is not None and segment not in _DOT_SEGMENTS
 
 
-def _is_route_template(template: object) -> bool:
-    if not isinstance(template, str):
-        return False
+def _is_route_template(template: str) -> bool:
     first, *segments = template.split("/")
     return first == "" and bool(segments) and all(map(_is_template_segment, segments))
 
@@ -166,8 +159,7 @@ class ProtectedResource:
     read, a person must have signed in once, admitted with the role ``"user"`` whatever role is
     stored; for one with it the account is created on its first admission and set to the kind
     ``AGENT``, and the agent is admitted with the role ``"user"`` and its ``AgentFacts``.
-    ``TypeError`` for ``authorized_parties`` that is not an ``AuthorizedParties`` and for a
-    ``required_group`` or ``agent_group`` that is not a ``GroupPath``. A ``WebAuthSettingError``
+    A ``WebAuthSettingError``
     naming ``url`` for a ``url`` that is not an https endpoint URL (or http on a loopback host,
     as for the app's own URLs) with a plain host, an optional port
     and a path of one or more segments of unreserved characters (RFC 3986), none being ``.`` or
@@ -178,8 +170,7 @@ class ProtectedResource:
     ``marked_routes`` are the host's operations, besides the entry point, that take the same
     token: on a request one of them matches, a bearer credential is checked as at the entry
     point and a token that holds is the capped person; without a bearer credential, and for a
-    token whose audience is not ``url``, the request is decided as if unmarked. ``TypeError``
-    for ``marked_routes`` that is not a ``frozenset`` of ``MarkedRoute``. The gate runs before
+    token whose audience is not ``url``, the request is decided as if unmarked. The gate runs before
     routing, so a match must resolve to the host's marked operation: the host proves it.
 
     ``admits_client_audience`` is for an app that exchanges the token the resource admitted at the
@@ -198,15 +189,6 @@ class ProtectedResource:
     admits_client_audience: bool = False
 
     def __post_init__(self) -> None:
-        require_authorized_parties(self.authorized_parties)
-        if not isinstance(self.marked_routes, frozenset) or not all(
-            isinstance(route, MarkedRoute) for route in self.marked_routes
-        ):
-            raise TypeError("ProtectedResource.marked_routes must be a frozenset of MarkedRoute")
-        if not isinstance(self.required_group, GroupPath):
-            raise TypeError("ProtectedResource.required_group must be a GroupPath")
-        if not isinstance(self.agent_group, GroupPath):
-            raise TypeError("ProtectedResource.agent_group must be a GroupPath")
         if not is_endpoint_or_loopback_http_url(self.url) or not _is_resource_url(self.url):
             raise WebAuthSettingError(
                 "url",

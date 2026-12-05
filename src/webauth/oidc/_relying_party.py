@@ -57,7 +57,6 @@ from typing import TYPE_CHECKING
 
 from pydantic import SecretStr
 
-from webauth._authorized_parties import require_authorized_parties
 from webauth._end_session_page import EndSessionForm
 from webauth._validation import is_scope_token_tuple, is_utf8, string_list_claim
 from webauth.admission import GroupPath
@@ -516,9 +515,7 @@ class OidcRelyingParty:
         Stricter than RFC 9068 section 4: an RS256 `at+jwt` whose only audience is the
         client ID and whose `azp` is one `authorized_parties` admits, with a `sub`
         and `groups` absent or a list of strings. `client_id`,
-        `jti` and `scope` are not read. `TypeError` for anything but
-        `AuthorizedParties`."""
-        require_authorized_parties(authorized_parties)
+        `jti` and `scope` are not read."""
         outcome = _verify_access_jwt(self._jwt_verifier, access_token)
         if isinstance(outcome, OidcRefusal):
             return outcome
@@ -547,11 +544,7 @@ class OidcRelyingParty:
         `scope` exactly, or the refusal is `INSUFFICIENT_SCOPE`. The realm alone decides
         which clients can mint a token for `resource_url`. With `admits_client_audience`
         the audiences may also be exactly `resource_url` and this client's ID, in either
-        order. `TypeError` for anything but `AuthorizedParties` and for an `agent_group` that is
-        not a `GroupPath`."""
-        require_authorized_parties(authorized_parties)
-        if not isinstance(agent_group, GroupPath):
-            raise TypeError("agent_group must be a GroupPath")
+        order."""
         jwt_verifier = self._verifier_for(resource_url)
 
         def verify(access_token: str) -> VerifiedAccessToken | OidcRefusal:

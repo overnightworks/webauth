@@ -356,11 +356,8 @@ def _require_comparable_types(
         return
     if expected_type is not None:
         raise ValueError("expected_type and expected_media_types exclude each other")
-    if type(expected_media_types) is not frozenset or not all(
-        isinstance(media_type, str)
-        and media_type
-        and media_type.isascii()
-        and media_type == media_type.lower()
+    if not all(
+        media_type and media_type.isascii() and media_type == media_type.lower()
         for media_type in expected_media_types
     ):
         raise ValueError(

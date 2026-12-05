@@ -42,18 +42,6 @@ def test_a_secret_shorter_than_the_floor_is_refused() -> None:
     )
 
 
-@pytest.mark.parametrize(
-    "secret", ["s" * MIN_SESSION_SECRET_CHARS, b"s" * MIN_SESSION_SECRET_CHARS, None]
-)
-def test_a_secret_that_is_no_secret_str_is_refused_naming_the_field(secret: object) -> None:
-    """COMPOSE-27: the length check never meets a plain `str` and escapes as `AttributeError`."""
-    assert_refused_naming(
-        "session_secret",
-        lambda: a_web_auth_config(session_secret=secret),
-        value="s" * MIN_SESSION_SECRET_CHARS,
-    )
-
-
 def test_a_setting_error_reads_as_its_field_then_its_rule_and_survives_a_copy() -> None:
     """COMPOSE-24: a validator that wraps the error reads no worse than the text alone."""
     error = WebAuthSettingError("redirect_uri", "must be an https URL")
@@ -111,23 +99,17 @@ def test_a_cross_site_cookie_samesite_is_refused_at_configuration_time(
     assert_refused_naming("cookie_samesite", lambda: a_web_auth_config(cookie_samesite=value))
 
 
-LIFETIMES: dict[str, Callable[[object], object]] = {
-    "idle_seconds": lambda seconds: SessionLifetime(
-        seconds,  # pyright: ignore[reportArgumentType] -- not an int on purpose
-        SESSION_ABSOLUTE_MAX_AGE_SECONDS,
-    ),
-    "absolute_max_age_seconds": lambda seconds: SessionLifetime(
-        1,
-        seconds,  # pyright: ignore[reportArgumentType] -- not an int on purpose
-    ),
+LIFETIMES: dict[str, Callable[[int], object]] = {
+    "idle_seconds": lambda seconds: SessionLifetime(seconds, SESSION_ABSOLUTE_MAX_AGE_SECONDS),
+    "absolute_max_age_seconds": lambda seconds: SessionLifetime(1, seconds),
 }
 
 
 @pytest.mark.parametrize("lifetime", LIFETIMES)
-@pytest.mark.parametrize("seconds", [True, 60.0, 1.5, "60", 0, -1])
+@pytest.mark.parametrize("seconds", [True, 0, -1])
 def test_a_lifetime_other_than_a_positive_whole_number_of_seconds_is_refused_at_construction(
     lifetime: str,
-    seconds: object,
+    seconds: int,
 ) -> None:
     """COMPOSE-27"""
     field = lifetime.split()[-1]
@@ -249,6 +231,16 @@ def test_a_single_string_for_the_host_list_is_refused_naming_the_field() -> None
         lambda: a_web_auth_config(allowed_hosts_exact="app.test"),
         value="app.test",
     )
+
+
+def test_a_list_of_hosts_is_kept_as_it_was_given_when_the_list_later_changes() -> None:
+    """COMPOSE-27"""
+    hosts = ["app.test"]
+    config = a_web_auth_config(allowed_hosts_exact=hosts)
+
+    hosts.append("other.test")
+
+    assert config.allowed_hosts_exact == frozenset({"app.test"})
 
 
 @pytest.mark.parametrize(

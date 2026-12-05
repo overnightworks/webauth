@@ -557,8 +557,8 @@ def _require_count(field: str, value: object, *, unit: str) -> None:
         raise ValueError(f"{field} {rule}")
 
 
-def _require_kind_word(field: str, kind: object, *, reserved: Container[str] = ()) -> None:
-    if not isinstance(kind, str) or _KIND_WORD.fullmatch(kind) is None:
+def _require_kind_word(field: str, kind: str, *, reserved: Container[str] = ()) -> None:
+    if _KIND_WORD.fullmatch(kind) is None:
         raise ValueError(f"{field} must be a lowercase word, [a-z][a-z0-9_-]*")
     if kind in reserved:
         raise ValueError(f"{field} must not be a word webauth writes itself")
@@ -593,11 +593,12 @@ class HeldExport:
     """What the host holds about one person, as an export carries it.
 
     ``data`` is the app's own structure: ``ExportValue``s under ``str`` keys, none of them
-    ``SESSIONS_DATA_KEY``. ``withheld`` lists what the host leaves out. ``ValueError`` at
-    construction names the field and the type of a refused value, never the value.
+    ``SESSIONS_DATA_KEY``. A value outside ``ExportValue`` is refused by value. ``withheld``
+    lists what the host leaves out. ``ValueError`` at construction names the field and the type
+    of a refused value, never the value.
     """
 
-    data: Mapping[str, ExportValue]
+    data: Mapping[str, object]
     withheld: tuple[Withheld, ...]
 
     def __post_init__(self) -> None:
@@ -672,11 +673,7 @@ class Leftover:
     def __post_init__(self) -> None:
         _require_kind_word("Leftover.kind", self.kind)
         _require_count("Leftover.count", self.count, unit="items")
-        if (
-            not isinstance(self.path, PurePosixPath)
-            or self.path.is_absolute()
-            or ".." in self.path.parts
-        ):
+        if self.path.is_absolute() or ".." in self.path.parts:
             raise ValueError("Leftover.path must be a relative PurePosixPath without '..'")
 
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import TypeGuard
 
 __all__: list[str] = []
@@ -113,7 +113,7 @@ def collection_not_one_string_rule(
     )
 
 
-def method_tokens_rule(methods: frozenset[str] | None) -> str | None:
+def method_tokens_rule(methods: Collection[str] | None) -> str | None:
     """The rule one string or a method that is not an upper-case token breaks, or `None`.
 
     Requests are compared with the method as the server gives it, so a rule

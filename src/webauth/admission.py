@@ -56,7 +56,7 @@ class GroupPath:
     It starts with ``/`` and has no empty segment (so no trailing ``/``), no whitespace
     around a segment, and no control, format or line-separator character. A path that
     breaks a rule raises ``WebAuthSettingError`` naming ``path`` and the rule, never the
-    value; a non-``str`` raises ``TypeError``. Whether the group exists at the issuer is
+    value. Whether the group exists at the issuer is
     not checked.
 
     It is equal by value and never equal to a ``str``, so a configured path and the
@@ -68,8 +68,6 @@ class GroupPath:
     path: str
 
     def __post_init__(self) -> None:
-        if not isinstance(self.path, str):
-            raise TypeError("a group path is a str")
         segments = self.path.split("/")
         if segments[0] != "" or len(segments) < 2 or not all(segments[1:]):
             raise WebAuthSettingError(

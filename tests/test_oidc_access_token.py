@@ -6,6 +6,7 @@ clocks are fakes, so each refusal is observed offline with real RS256 tokens.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import Any
 
 import pytest
@@ -146,7 +147,6 @@ def a_jwt_verifier() -> JwtVerifier:
 @pytest.mark.parametrize(
     "keywords",
     [
-        pytest.param({"expected_media_types": "at+jwt"}, id="a-bare-string"),
         pytest.param({"expected_media_types": frozenset({"AT+JWT"})}, id="not-lowercase"),
         pytest.param(
             {"expected_media_types": frozenset({"at+jwt"}), "expected_type": "at+jwt"},
@@ -215,31 +215,31 @@ def test_an_authorized_party_the_host_did_not_allow_is_refused(authorized_party:
     assert outcome == NOT_AN_AUTHORIZED_PARTY
 
 
+def test_authorized_parties_keep_the_client_ids_they_were_given_when_the_list_later_changes() -> (
+    None
+):
+    """COMPOSE-30: a list is accepted and a later change to it admits nobody more."""
+    client_ids = ["hal"]
+    parties = AuthorizedParties(client_ids)
+
+    client_ids.append("another-client")
+
+    assert (parties.admits("hal"), parties.admits("another-client")) == (True, False)
+
+
 @pytest.mark.parametrize(
     "client_ids",
     [
         pytest.param("hal", id="a-string"),
         pytest.param(frozenset(), id="empty"),
-        pytest.param({"hal"}, id="a-mutable-set"),
         pytest.param(frozenset({""}), id="an-empty-client-id"),
     ],
 )
-def test_authorized_parties_refuse_what_is_not_a_set_of_client_ids(client_ids: Any) -> None:
+def test_authorized_parties_refuse_what_is_not_a_set_of_client_ids(
+    client_ids: Collection[str],
+) -> None:
     """TOKEN-27, COMPOSE-30: `AuthorizedParties` refuses an empty set, so none admits anybody."""
     assert_refused_naming("client_ids", lambda: AuthorizedParties(client_ids))
-
-
-@pytest.mark.parametrize("parties", ["hal", frozenset({"hal"})], ids=["string", "frozenset"])
-def test_verifying_with_anything_but_authorized_parties_raises_before_any_fetch(
-    parties: Any,
-) -> None:
-    key_sets = a_key_set()
-    token = an_access_token()
-
-    with pytest.raises(TypeError):
-        verified(token, key_sets=key_sets, parties=parties)
-
-    assert key_sets.fetched_urls == []
 
 
 @pytest.mark.parametrize(
@@ -507,38 +507,3 @@ def test_the_scope_is_read_only_after_the_profile_holds(
     token = an_access_token(claims={"aud": RESOURCE_URL, "scope": ABSENT, **claims})
 
     assert resource_verified(token) == OidcRefusal(reason)
-
-
-@pytest.mark.parametrize("parties", ["hal", frozenset({"hal"})], ids=["string", "frozenset"])
-def test_a_resource_verifier_for_anything_but_authorized_parties_raises(parties: Any) -> None:
-    relying_party = a_relying_party()
-
-    with pytest.raises(TypeError, match="authorized_parties"):
-        relying_party.resource_token_verifier(
-            resource_url=RESOURCE_URL,
-            scope="mcp:tools",
-            authorized_parties=parties,
-            agent_group=AGENT_GROUP,
-        )
-
-
-@pytest.mark.parametrize(
-    "agent_group",
-    [
-        pytest.param("/agents", id="a plain str, well formed"),
-        pytest.param(None, id="none"),
-        pytest.param(7, id="an int"),
-    ],
-)
-def test_a_resource_verifier_for_an_agent_group_that_is_not_a_group_path_raises(
-    agent_group: Any,
-) -> None:
-    relying_party = a_relying_party()
-
-    with pytest.raises(TypeError, match="agent_group must be a GroupPath"):
-        relying_party.resource_token_verifier(
-            resource_url=RESOURCE_URL,
-            scope="mcp:tools",
-            authorized_parties=HAL,
-            agent_group=agent_group,
-        )

@@ -616,7 +616,7 @@ def test_every_reader_on_a_marked_route_refuses_a_request_changed_after_admissio
 
 @pytest.mark.parametrize(
     "method",
-    ["get", "", "GE T", "GET,POST", "GÉT", "GET\n", "G(T", None, 7, b"GET"],
+    ["get", "", "GE T", "GET,POST", "GÉT", "GET\n", "G(T"],
 )
 def test_a_marked_route_refuses_a_method_that_is_not_an_upper_case_token(method: str) -> None:
     """RESOURCE-41, COMPOSE-32: a `method` that is not one upper-case HTTP method token is
@@ -653,9 +653,6 @@ def test_a_marked_route_refuses_a_method_that_is_not_an_upper_case_token(method:
         "/a/*",
         "/a/{*x}",
         "/a/\n",
-        None,
-        7,
-        b"/a",
     ],
 )
 def test_a_marked_route_refuses_a_template_that_is_not_literals_and_whole_segment_names(
@@ -671,20 +668,6 @@ def test_a_marked_route_takes_literal_and_whole_segment_name_segments(template: 
     """RESOURCE-42: a `template` of `/`-separated literal and whole-segment name segments is
     taken."""
     assert MarkedRoute("GET", template).template == template
-
-
-@pytest.mark.parametrize(
-    "not_marked_routes",
-    [frozenset({("GET", "/notes")}), [MarkedRoute("GET", "/notes")]],
-    ids=["frozenset of tuples", "list of marked routes"],
-)
-def test_marked_routes_that_are_not_a_frozenset_of_marked_routes_are_refused(
-    not_marked_routes: object,
-) -> None:
-    """RESOURCE-39: `marked_routes` that is not a `frozenset` of `MarkedRoute` is a
-    `TypeError`."""
-    with pytest.raises(TypeError, match="marked_routes"):
-        a_resource(marked_routes=not_marked_routes)  # type: ignore[arg-type]
 
 
 def test_a_path_without_a_leading_slash_matches_no_marked_route() -> None:

@@ -151,22 +151,6 @@ def test_a_malformed_group_path_refusal_never_holds_the_value(path: str, segment
 
 
 @pytest.mark.parametrize(
-    "path",
-    [
-        pytest.param(None, id="none"),
-        pytest.param(7, id="an int"),
-        pytest.param(b"/apps/lab", id="bytes"),
-        pytest.param(GroupPath("/apps/lab"), id="a group path"),
-    ],
-)
-def test_a_group_path_built_from_anything_but_a_str_is_a_type_error(path: object) -> None:
-    """APP-40: a non-`str` is a `TypeError`."""
-
-    with pytest.raises(TypeError, match="a group path is a str"):
-        GroupPath(path)  # pyright: ignore[reportArgumentType] -- not a str on purpose
-
-
-@pytest.mark.parametrize(
     ("path", "other", "lies_below"),
     [
         pytest.param("/apps/lab/admin", "/apps/lab", True, id="a child"),
