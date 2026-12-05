@@ -1369,12 +1369,13 @@ The build is `index.html` (the shell) and `_app/` (its assets). Its sign-in page
   - SHELL-27: a framed sign-in page missing for an offered tag; SHELL-16, SHELL-19 and SHELL-20 hold for it as for a sign-in page, and SHELL-18 holds for its `<style>` elements and `style` attributes but not for its scripts.
 - SHELL-02: `load`, `load_sign_in_pages` and `load_framed_sign_in_page` read each page once and hold it in each offered language. No request reads a page from disk, so a build rewritten while the host runs changes no answer before the next start.
 - SHELL-03: A page's language is the value of its `<html>` tag's one `lang` attribute; every other byte stays as built, so a build may carry `lang="en"` or a placeholder.
-- SHELL-04: Every page answer carries:
+- SHELL-04: Every page answer but the 304 of SHELL-33 carries:
   - `Content-Type: text/html; charset=utf-8`;
   - `Content-Language` with the tag;
-  - a strong `ETag`, the quoted SHA-256 hex digest of the bytes it sends;
+  - a strong `ETag`, the quoted SHA-256 hex digest of its bytes;
   - `Vary: Accept-Language, Cookie`;
-  - `Cache-Control: no-cache`, which a host `cache_control_rules` entry for the path replaces.
+  - `Cache-Control: no-cache`, or the host's `cache_control_rules` entry for the path.
+- SHELL-33: A page answer of status 200 to `GET` or `HEAD` whose `If-None-Match` matches its `ETag` (weak comparison, a list or `*`) is `304` with no body and the `ETag`, `Cache-Control`, `Vary` and `Content-Language` of SHELL-04.
 - SHELL-05: `shell.page(request, *, status_code=200)` answers the shell in `language_of(request)` with that status, at any address the host chooses: its root, its client-routed paths, its 404, its own refusal.
 - SHELL-06: When `language_of` answers a tag that `languages` does not offer exactly as spelled, the shell raises `ValueError` naming `language_of`, the host's error. An exception `language_of` raises passes through unchanged (STACK-16 answers a `StoreUnavailableError`).
 - SHELL-07: `shell.script_hashes` holds the bare hash (`sha256-<base64>`) of each inline `<script>` of `index.html`, in document order and each once, for `default_content_security_policy(script_hashes)`.
