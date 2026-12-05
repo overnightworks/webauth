@@ -21,7 +21,6 @@ from tests.support.gate_arrangement import (
     EXPORT_PATH,
     FOREIGN_SECRET_PATH,
     PERSON_ADMIN_ME_PATH,
-    PERSON_ADMITTED_ADMIN_PATH,
     PERSON_ADMITTED_ME_PATH,
     PERSON_INVALID_REQUEST,
     PERSON_INVALID_TOKEN,
@@ -70,14 +69,12 @@ from tests.support.webauth_arrangement import ADMIN_ROLE, LOGIN_REDIRECT, SAME_O
 from webauth.admission import EverySubject, GroupPath
 from webauth.policies import (
     PathRules,
-    PublicRule,
 )
 
 PERSON_READERS = [
     pytest.param(PERSON_ME_PATH, id="current_user"),
     pytest.param(PERSON_ADMIN_ME_PATH, id="admin_user"),
     pytest.param(PERSON_ADMITTED_ME_PATH, id="admitted_user"),
-    pytest.param(PERSON_ADMITTED_ADMIN_PATH, id="admitted_admin"),
 ]
 EXPIRY_TIMES = [
     pytest.param(-1, 200, id="before-expiry"),
@@ -134,21 +131,11 @@ def test_a_path_outside_the_person_paths_is_refused_with_its_session_answer_and_
     assert navigation_outcome == navigation_answer
 
 
-def test_the_admitted_admin_401_of_a_person_path_without_a_gate_admission_challenges() -> None:
-    opened = PublicRule(PathRules(exact=frozenset({PERSON_ADMITTED_ADMIN_PATH})))
-    app = a_person_app(public=(opened,))
-
-    response = app.ask(PERSON_ADMITTED_ADMIN_PATH)
-
-    assert (response.status_code, the_challenge(response)) == (401, PERSON_REALM)
-
-
 SESSION_READERS = [
     pytest.param(True, PERSON_ME_PATH, (302, None), id="SG-current_user"),
     pytest.param(False, PERSON_ME_PATH, (401, PERSON_REALM), id="NG-current_user"),
     pytest.param(True, PERSON_ADMIN_ME_PATH, (302, None), id="SG-admin_user"),
     pytest.param(False, PERSON_ADMIN_ME_PATH, (401, PERSON_REALM), id="NG-admin_user"),
-    pytest.param(True, PERSON_ADMITTED_ADMIN_PATH, (302, None), id="SG-admitted_admin"),
 ]
 
 
@@ -355,7 +342,6 @@ def _the_answer(response: Response) -> tuple[int, Any, Any]:
         pytest.param("DELETE", PERSON_ME_PATH, id="current_user-delete"),
         pytest.param("GET", PERSON_ADMIN_ME_PATH, id="admin_user"),
         pytest.param("GET", PERSON_ADMITTED_ME_PATH, id="admitted_user"),
-        pytest.param("GET", PERSON_ADMITTED_ADMIN_PATH, id="admitted_admin"),
     ],
 )
 @pytest.mark.parametrize(
@@ -392,7 +378,6 @@ def test_a_token_gets_the_answer_its_role_gets_by_cookie(
         pytest.param(True, PERSON_ADMIN_ME_PATH, id="SG-admin_user"),
         pytest.param(False, PERSON_ADMIN_ME_PATH, id="NG-admin_user"),
         pytest.param(True, PERSON_ADMITTED_ME_PATH, id="SG-admitted_user"),
-        pytest.param(True, PERSON_ADMITTED_ADMIN_PATH, id="SG-admitted_admin"),
     ],
 )
 def test_every_reader_returns_the_account_behind_the_token_and_the_route_is_unchanged(

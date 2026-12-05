@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from fastapi import Depends, Request, WebSocket
+from fastapi import Depends, Request
 from httpx import Response
 from starlette.middleware import Middleware
 from starlette.requests import HTTPConnection
@@ -55,7 +55,6 @@ from webauth.middleware import (
     MarkedRoute,
     PersonPaths,
     ProtectedResource,
-    admitted_admin,
     admitted_user,
     bearer_caller,
     resource_person,
@@ -77,7 +76,6 @@ PERSON_PREFIX = "/api/"
 PERSON_ME_PATH = "/api/me"
 PERSON_ADMIN_ME_PATH = "/api/admin-me"
 PERSON_ADMITTED_ME_PATH = "/api/admitted-me"
-PERSON_ADMITTED_ADMIN_PATH = "/api/admitted-admin"
 PERSON_CALLER_PATH = "/api/caller"
 MACHINE_AS_PERSON_PATH = "/api/admin/as-person"
 MACHINE_SESSION_PATH = "/api/admin/session"
@@ -387,13 +385,6 @@ def add_person_routes(auth: AuthApp) -> None:
         user = admitted_user(request)
         return {"username": None if user is None else user.username}
 
-    @auth.app.get(PERSON_ADMITTED_ADMIN_PATH)
-    def admitted_admin_me(
-        request: Request,
-        user: AuthenticatedUser = Depends(admitted_admin),
-    ) -> dict[str, str | None]:
-        return person(request, user)
-
     @auth.app.get(PERSON_CALLER_PATH)
     def caller_of_a_person_path(
         _caller: BearerCaller = Depends(bearer_caller),
@@ -607,45 +598,6 @@ def signing_out_of_the_browser(app: BearerApp) -> Response:
 
 def assert_answers_no_store(response: Response) -> None:
     assert_no_store_and_no_cookie(response.headers)
-
-
-ADMITTED_ADMIN_PATH = "/admitted-admin"
-ADMITTED_ADMIN_DEPENDENCY_PATH = "/admitted-admin-dependency"
-ADMITTED_ADMIN_AFTER_CURRENT_USER_PATH = "/admitted-admin-after-current-user"
-ADMITTED_ADMIN_PATHS = (ADMITTED_ADMIN_PATH, ADMITTED_ADMIN_DEPENDENCY_PATH)
-WEBSOCKET_ADMITTED_ADMIN_PATH = "/ws-admitted-admin"
-
-
-def with_admitted_admin_routes(app: AuthApp) -> AuthApp:
-    """The routes that read ``admitted_admin``, added to an application of the arrangement."""
-
-    @app.app.get(ADMITTED_ADMIN_PATH)
-    def reading_admitted_admin(request: Request) -> dict[str, str]:
-        app.route_runs.append(request.url.path)
-        return {"username": admitted_admin(request).username}
-
-    @app.app.get(ADMITTED_ADMIN_DEPENDENCY_PATH)
-    def depending_on_admitted_admin(
-        request: Request,
-        admin: AuthenticatedUser = Depends(admitted_admin),
-    ) -> dict[str, str]:
-        app.route_runs.append(request.url.path)
-        return {"username": admin.username}
-
-    @app.app.get(ADMITTED_ADMIN_AFTER_CURRENT_USER_PATH)
-    def reading_admitted_admin_after_current_user(
-        request: Request,
-        _account: AuthenticatedUser = Depends(current_user),
-    ) -> dict[str, str]:
-        return {"username": admitted_admin(request).username}
-
-    @app.app.websocket(WEBSOCKET_ADMITTED_ADMIN_PATH)
-    async def reading_admitted_admin_of_a_websocket(websocket: WebSocket) -> None:
-        admitted_admin(websocket)
-        await websocket.accept()
-        await websocket.close()
-
-    return app
 
 
 class RewritingTheRequest:

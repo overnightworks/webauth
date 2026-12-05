@@ -69,7 +69,6 @@ from webauth.middleware import (
     PersonPaths,
     ProtectedResource,
     SessionGate,
-    admitted_admin,
     admitted_user,
     bearer_caller,
     exchanged_access_token,
@@ -654,10 +653,6 @@ def a_host_reads_the_client_it_recorded(connection: HTTPConnection) -> tuple[str
     return client_address(connection), request_is_https(connection)
 
 
-def a_host_reads_the_admitted_admin(request: Request) -> str:
-    return admitted_admin(request).username
-
-
 def a_host_signs_a_session_in(response: Response, config: WebAuthConfig) -> None:
     issue_session_cookies(response, "session-id", config)
 
@@ -728,7 +723,6 @@ def _surface_of_the_login_and_session_flow() -> tuple[object, ...]:
         SessionRenewalStore,
         SessionTransaction,
         PublicRule,
-        admitted_admin,
         admitted_user,
         SingleProcessRateLimitBackend,
     )

@@ -20,11 +20,10 @@ from webauth.ports import (
     KindCount,
     PersonCounts,
     SessionRecordStore,
-    SessionRenewalStore,
     SignInStores,
     SignInTransaction,
 )
-from webauth.postgres import PostgresSessionStore, database_errors_as_store_errors, stored_key
+from webauth.postgres import PostgresSessionStore, database_errors_as_store_errors
 
 NOTES_KIND = "notes"
 ACCOUNTS_KIND = "accounts"
@@ -37,14 +36,6 @@ class HostStores(Protocol):
 
     def session_transaction(self) -> AbstractContextManager[SessionRecordStore]:
         """The entry of ``stores.sessions``, keyed by the raw session id."""
-        ...
-
-    def background_session_transaction(self) -> AbstractContextManager[SessionRenewalStore]:
-        """The entry of the background reads, keyed by ``background_key``."""
-        ...
-
-    def background_key(self, session_id: str) -> str:
-        """The key a background read finds the session by."""
         ...
 
     def refresh_token_of(self, session_id: str) -> str | None:
@@ -78,12 +69,6 @@ class InMemoryStores:
 
     def session_transaction(self) -> AbstractContextManager[SessionRecordStore]:
         return self.sessions.in_transaction()
-
-    def background_session_transaction(self) -> AbstractContextManager[SessionRenewalStore]:
-        return self.sessions.in_transaction()
-
-    def background_key(self, session_id: str) -> str:
-        return session_id
 
     def refresh_token_of(self, session_id: str) -> str | None:
         record = self.sessions.load(session_id)
@@ -189,12 +174,6 @@ class PostgresStores:
                 self._arrangement.PostgresAccountStore(connection, host.tables.accounts),
                 host.tables.sessions,
             )
-
-    def background_session_transaction(self) -> AbstractContextManager[SessionRenewalStore]:
-        return self._arrangement.HostStoredKeyTransaction(self._host.engine, self._host.tables)()
-
-    def background_key(self, session_id: str) -> str:
-        return stored_key(session_id)
 
     def refresh_token_of(self, session_id: str) -> str | None:
         with self.session_transaction() as sessions:

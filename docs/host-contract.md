@@ -429,12 +429,12 @@ every app follows; [the session gate](ARCHITECTURE.md#the-session-gate) enforces
 
   | ID | Case | Status | `WWW-Authenticate` | `detail` |
   |---|---|---|---|---|
-  | REFUSE-13 | no bearer credential, refused by the library for want of a session (`current_user`, `admin_user`, the session gate, `admitted_admin`) | 401, or the 302 a navigation gets under the session gate's `login_redirect` | `Bearer realm="api"` on the 401 | the session refusal's own |
+  | REFUSE-13 | no bearer credential, refused by the library for want of a session (`current_user`, `admin_user`, the session gate) | 401, or the 302 a navigation gets under the session gate's `login_redirect` | `Bearer realm="api"` on the 401 | the session refusal's own |
   | REFUSE-14 | malformed (as above) | 401 | `Bearer error="invalid_request"` | `Invalid request` |
   | REFUSE-15 | invalid token (any verification failure, a foreign audience and an unavailable key set included) | 401 | `Bearer error="invalid_token"` | `Invalid token` |
   | REFUSE-16 | valid token, not a member of the app | 403 | `Bearer error="insufficient_scope"` | `No access` |
   | REFUSE-17 | valid member token, the store refuses the new username | 403 | none | `Login failed` |
-  | REFUSE-18 | token person refused by `admin_user` or `admitted_admin` | 403 | `Bearer error="insufficient_scope"` | `Admin access required` |
+  | REFUSE-18 | token person refused by `admin_user` | 403 | `Bearer error="insufficient_scope"` | `Admin access required` |
 
 - REFUSE-19: A cookie person refused by an admin reader on a person path keeps the
   403 without a challenge,
@@ -516,7 +516,7 @@ decides the admin role by the handle's `oidc.groups` (COMPOSE-19).
   - MACHINE-20: `session_id_from_request` answers `None`, whatever cookie the request carries.
   - MACHINE-21: The same rate limit applies: the installer always installs one.
   - MACHINE-22: A flood of invalid tokens is bounded only by that rate limit.
-  - MACHINE-23: A session dependency (`current_user`, `admin_user`, `admitted_admin`) on a
+  - MACHINE-23: A session dependency (`current_user`, `admin_user`) on a
     machine path raises, so the library answers 500.
 - **Token lifetime.**
   - MACHINE-24: A block at Keycloak reaches the gate only when the token expires, plus the leeway.
@@ -530,7 +530,7 @@ decides the admin role by the handle's `oidc.groups` (COMPOSE-19).
   - **Host duty:** Install the gate on the app that serves the machine routes.
   - MACHINE-28: A sub-app mounted below a gated path keeps its own CSRF check.
   - MACHINE-29: A sub-app mounted below a gated path keeps its own session gate.
-  - MACHINE-30: The `bearer_caller` of a route in such a sub-app raises, and so do the session readers there (`current_user`, `admin_user`, `admitted_user`, `admitted_admin`).
+  - MACHINE-30: The `bearer_caller` of a route in such a sub-app raises, and so do the session readers there (`current_user`, `admin_user`, `admitted_user`).
   - MACHINE-31: WebSocket scopes are not gated.
 
 ## The people routes
@@ -604,7 +604,7 @@ it as `BearerGate(person_paths=...)`.
 - TOKEN-05: A `NoAdmins` app may name person paths alone.
 
 - TOKEN-06: On such a path `Authorization: Bearer` is the account behind the token: `current_user`,
-  `admin_user`, `admitted_user` and `admitted_admin` return it as they return the browser's person,
+  `admin_user` and `admitted_user` return it as they return the browser's person,
   and no host route changes.
 
 - TOKEN-07: A token carries the rights of the identity behind it and the app checks it as it
@@ -1477,8 +1477,6 @@ The operator ruled the introduction, PGSTORE-01, PGSTORE-02, PGSTORE-04 and PGST
 - PGSTORE-09: `delete_expired(connection, sessions_table, now)` deletes every session whose `expires_at` lies before `now` in whole seconds, the sessions the gate refuses for their expiry (the gate reads its clock in whole seconds, so a session whose expiry equals that second stays), and returns how many it deleted. It is one conditional delete inside the host's transaction and never commits; a repeat deletes 0, and two sweeps at once leave no expired row once both transactions have ended, the later one waiting for the earlier and then finding its rows gone. A naive `now` raises `ValueError` before any statement, as a naive `now` or `expires_at` does in `create` and a naive `expires_at` in `touch`: every instant the store takes is timezone-aware, and a refused call changes no row. A database failure raises `StoreUnavailableError` or `SessionStoreError` as PGSTORE-07 says.
 - **Host duty:** the host schedules the sweep, in a transaction of its own (`with engine.begin() as connection:`), on any pod and on a timer: an expired session's row, with its tokens, stays until a sweep or a delete removes it. A sweep that raises `SessionStoreError`, a deadlock between two pods' sweeps included, deleted nothing; the host retries it in a fresh transaction or on its next cycle.
 - PGSTORE-10: `stored_key(session_id)` is the SHA-256 hex digest of the id (PGSTORE-04), the key the row carries and never the id.
-- PGSTORE-11: `PostgresStoredKeySessions(connection, accounts, sessions_table)` is the store's view by the stored key, for background reads that hold no raw id: it is the `SessionRenewalStore` of a host's `SessionTransaction` that `current_groups` and `fresh_access_token` call with the stored key, and each call finds, touches or rotates the row the raw-keyed store keeps. A record's `id` is the stored key it was given; the view has no `create`, so a hash never becomes a session id, and a raw id finds nothing in the view as a stored key finds nothing in the store. A refresh token the grant rotates is stored in the original row, and a session deleted during the grant gives `SESSION_ENDED`. The two host transactions of those calls are separate, with none open during the grant at the issuer.
-- **Host duty:** a host column that holds the stored key (songmaker's `jobs.session_id`) references `sessions.id_hash` with `ON DELETE SET NULL`, declared in the host's own migration, since the extra owns only the session table; the host's `SessionTransaction` for these reads is `with engine.begin() as connection:` around the view over its accounts store, as for the store.
 - PGSTORE-12: `summaries_for_user(subject)` answers as MEMSTORE-18 says, timezone-aware instants included, and equal `created_at` instants in one stable order. A database failure raises as PGSTORE-07 says.
 
 webauth runs the store contract kit against the extra over a real Postgres, the cross-process check included; a block that raises, an audit sink that fails and a commit that fails each leave no session row.
