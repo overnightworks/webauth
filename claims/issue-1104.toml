@@ -1,0 +1,8 @@
+claim_id = "58bf7c5395b54085b24e8f8fb28e6d37"
+agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
+role = "builder"
+base = "34f3326b224335bf0d8ff19fd51799acbda01f08"
+branch = "claude/issue-1104-a-setting-error-names-its-peer"
+scope = ["docs/host-contract.md", "src/webauth/_setting_error.py", "src/webauth/_sign_in_paths.py", "src/webauth/admission.py", "src/webauth/config.py", "src/webauth/languages.py", "src/webauth/page_shell.py", "src/webauth/web_auth.py", "tests"]
+opened_commit = "7afb622274308e81fd06566e83d7dcde03aa1c5e"
+whole_reason = "One public error gains a field, and the six refusals that raise it over two values, its contract sentences and the tests that pin its text change together."
