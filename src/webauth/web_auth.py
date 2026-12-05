@@ -301,8 +301,24 @@ class WebAuth:
             )
         self._require_a_bearer_that_fits(bearer)
         people_routes = self._people_routes_that_fit(bearer, people)
-        settings = self._settings
         sign_in, sessions = tracked_transactions(self._stores.sign_in, self._stores.sessions)
+        self._install_middleware(app, bearer, sessions, sign_in)
+        self._installed = True
+        installed = self._installed_record(sessions, sign_in)
+        _installed.install_web_auth(app, installed)
+        if self._oidc is not None:
+            self._install_oidc_routes(app, self._oidc, sign_in, bearer)
+        if people_routes is not None:
+            people_routes.add_to(app, installed)
+
+    def _install_middleware(
+        self,
+        app: FastAPI,
+        bearer: BearerGate | None,
+        sessions: SessionTransaction,
+        sign_in: SignInTransaction,
+    ) -> None:
+        settings = self._settings
         built = self._oidc
         _stack.install_web_auth_middleware(
             app,
@@ -327,13 +343,6 @@ class WebAuth:
                 ),
             ),
         )
-        self._installed = True
-        installed = self._installed_record(sessions, sign_in)
-        _installed.install_web_auth(app, installed)
-        if built is not None:
-            self._install_oidc_routes(app, built, sign_in, bearer)
-        if people_routes is not None:
-            people_routes.add_to(app, installed)
 
     def _installed_record(
         self, sessions: SessionTransaction, sign_in: SignInTransaction
