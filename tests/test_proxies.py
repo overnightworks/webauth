@@ -543,7 +543,7 @@ def test_a_trusted_unix_socket_peer_names_the_forwarded_client(
     client: tuple[str, int] | None,
     expected: str,
 ) -> None:
-    """PROXY-10: with `unix_socket_peer`, a unix-socket peer is trusted, client or not."""
+    """PROXY-10, PROXY-15: with `unix_socket_peer`, a unix-socket peer is trusted, client or not."""
     scope = a_connection_scope(kind=kind, client=client, headers=_forwarded(chain))
 
     assert recorded_by_the_writer(_UNIX_PEER_ON, scope).address == expected
@@ -582,8 +582,8 @@ def test_a_peer_that_is_not_a_trusted_unix_socket_keeps_what_the_server_reports(
     client: tuple[str, int] | None,
     expected: str,
 ) -> None:
-    """PROXY-10: off, a unix-socket peer is never trusted, and neither is a scope that is no
-    unix socket's: a forwarded address stays unread."""
+    """PROXY-13, PROXY-14: off, a unix-socket peer is never trusted, and neither is a scope that
+    is no unix socket's: a forwarded address stays unread."""
     scope = a_connection_scope(kind=kind, server=server, client=client, headers=_forwarded(_CLIENT))
 
     assert recorded_by_the_writer(trusted_proxies, scope).address == expected
@@ -593,7 +593,7 @@ def test_a_peer_that_is_not_a_trusted_unix_socket_keeps_what_the_server_reports(
 def test_a_tcp_scope_is_judged_by_the_networks_alone_with_the_flag_on(
     kind: Literal["http", "websocket"],
 ) -> None:
-    """PROXY-10: a TCP scope (an integer port) trusts its listed peer, with the flag on or off."""
+    """PROXY-14: a TCP scope (an integer port) trusts its listed peer, with the flag on or off."""
     scope = a_connection_scope(
         kind=kind,
         server=("172.16.0.1", 8000),
@@ -629,7 +629,7 @@ def test_a_trusted_unix_socket_peer_is_believed_about_the_scheme(
     forwarded_proto: str,
     https: bool,
 ) -> None:
-    """PROXY-10: `X-Forwarded-Proto` counts from a trusted unix-socket peer, as from a TCP one."""
+    """PROXY-12: `X-Forwarded-Proto` counts from a trusted unix-socket peer, as from a TCP one."""
     scope = a_connection_scope(
         kind=kind, server=server, headers={"x-forwarded-proto": forwarded_proto}
     )
@@ -647,7 +647,7 @@ def test_a_trusted_unix_socket_peer_is_believed_about_the_scheme(
 def test_forwarded_addresses_behind_a_unix_socket_hold_budgets_of_their_own(
     trusted_proxies: TrustedProxies, budgets: int
 ) -> None:
-    """PROXY-10: the rate-limit budget carries the forwarded address."""
+    """PROXY-12: the rate-limit budget carries the forwarded address."""
     scopes = [
         a_connection_scope(headers=_forwarded(visitor)) for visitor in (_CLIENT, "203.0.113.8")
     ]
@@ -660,5 +660,5 @@ def test_forwarded_addresses_behind_a_unix_socket_hold_budgets_of_their_own(
 
 
 def test_the_flag_is_keyword_only() -> None:
-    """PROXY-10: it is never the second positional argument next to the networks."""
+    """PROXY-16: it is never the second positional argument next to the networks."""
     assert_keyword_only(TrustedProxies, "unix_socket_peer")

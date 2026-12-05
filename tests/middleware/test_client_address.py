@@ -149,7 +149,7 @@ def test_the_rate_limiter_alone_reads_the_address_before_its_exemption_check() -
 def test_the_writer_rewrites_neither_the_peer_nor_the_server_of_a_unix_socket_scope(
     kind: Literal["http", "websocket"],
 ) -> None:
-    """PROXY-10: the forwarded address is recorded beside the scope, not written into it."""
+    """PROXY-12: the forwarded address is recorded beside the scope, not written into it."""
     scope = a_connection_scope(kind=kind, headers={"x-forwarded-for": "203.0.113.7"})
 
     recorded_by_the_writer(TrustedProxies(unix_socket_peer=True), scope)
@@ -160,7 +160,7 @@ def test_the_writer_rewrites_neither_the_peer_nor_the_server_of_a_unix_socket_sc
 def test_the_request_line_of_a_unix_socket_request_carries_the_forwarded_address(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """PROXY-10: the `ip` of the request line is the address the proxy forwarded."""
+    """PROXY-12: the `ip` of the request line is the address the proxy forwarded."""
     scope = a_connection_scope(headers={"x-forwarded-for": FORWARDED_CLIENT})
 
     with request_lines_written(capsys) as lines:

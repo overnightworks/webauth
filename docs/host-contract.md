@@ -12,7 +12,7 @@ must do and prove itself. A sentence with neither an ID nor a label explains.
 
 Ruled by the operator.
 
-The operator ruled PROXY-07 and PROXY-10; no other sentence of this section is ruled.
+The operator ruled PROXY-07 and PROXY-10, which PROXY-12 to PROXY-16 split into rules of their own; no other sentence of this section is ruled.
 
 `TrustedProxies.parse("10.0.0.0/8")` names the trusted proxy addresses for the host, as the `front`
 of the composition call or the `trusted_proxies` of `web_auth_front`. Those are the two places a
@@ -40,14 +40,15 @@ host configures them; `WebAuthConfig` carries none.
   address or scheme from those headers.
 - PROXY-10: `TrustedProxies(unix_socket_peer=True)` also trusts the peer of a connection whose
   ASGI `server` is a path and `None`, the form uvicorn reports for a unix socket, whether or not
-  the scope carries a client: `X-Forwarded-For` is read from the right and `X-Forwarded-Proto` is
-  believed, as for a trusted TCP peer, so `client_address`, the request line's `ip` and the
-  rate-limit budget carry the forwarded address, for HTTP and WebSocket alike. The flag is off by
-  default, and a unix-socket peer is then never trusted. A TCP scope is judged by `networks` alone,
-  and a scope whose `server` is `None` (the form hypercorn and daphne give a unix socket) is never
-  trusted as a unix peer and reads `unknown`. A trusted unix-socket peer that sends no usable
-  `X-Forwarded-For` reads `unknown`. The flag is keyword-only, and `TrustedProxies.parse` has no token
-  for it.
+  the scope carries a client.
+- PROXY-12: From a trusted unix-socket peer `X-Forwarded-For` is read from the right and
+  `X-Forwarded-Proto` is believed, as for a trusted TCP peer, so `client_address`, the request
+  line's `ip` and the rate-limit budget carry the forwarded address, for HTTP and WebSocket alike.
+- PROXY-13: The flag is off by default, and a unix-socket peer is then never trusted.
+- PROXY-14: A TCP scope is judged by `networks` alone, and a scope whose `server` is `None` (the
+  form hypercorn and daphne give a unix socket) is never trusted as a unix peer and reads `unknown`.
+- PROXY-15: A trusted unix-socket peer that sends no usable `X-Forwarded-For` reads `unknown`.
+- PROXY-16: The flag is keyword-only, and `TrustedProxies.parse` has no token for it.
 - **Host duty:** every process that can open the socket may name any client. Under uvicorn's `--uds`
   the socket itself is world-writable (mode `0o666`), so the boundary is its directory, which only
   the app's user and the proxy can enter, or a pre-bound `0600` socket handed to uvicorn with
@@ -1189,7 +1190,7 @@ Decided by the head.
 - DISCOVERY-07: `fetch_provider_metadata_over_https` is the production `fetch_provider_metadata`: the posture of the key-set fetch (https only under the system's trusted certificates, a timeout per operation and a total deadline, no redirect, no retry) and a bound of 64 KiB enforced as a refusal, valid JSON included. A failure raises `ProviderMetadataFetchError`, a `WebAuthError` whose `failure` names why; the error and the `provider_metadata_fetch.ended` line (LOG-05) carry no part of the URL. An exception other than an `OSError` that the host's propagator raises is no such failure: it propagates unchanged; an `OSError` fails the fetch like a transport error (LOG-05's reason by its class, `broken-off` for most).
 - DISCOVERY-08: A failure of the fetch propagates unchanged from `discover_oidc_client_config`.
 - DISCOVERY-09: The call reads the document once and keeps nothing: no cache, no refresh, nothing read at login time. `OidcRelyingParty` and the sign-in routes do not know of the document.
-- DISCOVERY-10: The `OidcClientConfig` constructor with every URL stays for an issuer that publishes no document. It states whether the issuer sends `iss` as `authorization_response_iss_parameter_supported`, which defaults to `False`; a host whose issuer sends `iss` with every authorization response (Keycloak does) sets it `True`.
+- DISCOVERY-10: The `OidcClientConfig` constructor with every URL stays for an issuer that publishes no document. `authorization_response_iss_parameter_supported` states whether the issuer sends `iss`; it defaults to `False`, and a host whose issuer sends it with every authorization response (Keycloak) sets `True`.
 - DISCOVERY-11: An `issuer` that `OidcClientConfig` refuses (not an https URL, or with a query or fragment) raises that same `WebAuthSettingError` with `field` `issuer`, before any fetch and without repeating the value.
 - DISCOVERY-12: The document's `authorization_response_iss_parameter_supported` (RFC 9207 section 2.3) becomes the field of the same name: `true` and `false` as given, a missing member `False`; any other value raises `OidcDiscoveryError` naming the member.
 - DISCOVERY-13: When `authorization_response_iss_parameter_supported` is `True`, the sign-in callback refuses a response without `iss` as `ISSUER_MISMATCH` (RFC 9207 section 2.4), an error response included, and exchanges no code; an `iss` that differs from `issuer` is `ISSUER_MISMATCH` whatever the field says. The callback's other checks keep their order: state, the pending login's age, then `iss`, then the IdP's `error`.
