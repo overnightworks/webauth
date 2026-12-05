@@ -645,11 +645,15 @@ def test_the_metadata_route_runs_the_hosts_app_level_dependencies(
         pytest.param("https://app.example:8443/mcp", "/mcp", id="port"),
         pytest.param("https://app.example/api/mcp", "/api/mcp", id="segments"),
         pytest.param("https://app.example/a-b/c.d_e~f/9", "/a-b/c.d_e~f/9", id="unreserved"),
+        pytest.param("http://localhost/mcp", "/mcp", id="loopback-name"),
+        pytest.param("http://127.0.0.1:8000/mcp", "/mcp", id="loopback-ipv4-port"),
+        pytest.param("http://[::1]:8000/mcp", "/mcp", id="loopback-ipv6-port"),
         *(
             pytest.param(url, None, id=f"refused-{at}")
             for at, url in enumerate(
                 [
                     "http://app.example/mcp",
+                    "http://localhost/mcp/",
                     "https://app.example",
                     "https://app.example/",
                     "https://app.example/mcp?x=1",
@@ -677,13 +681,21 @@ def test_a_url_is_the_resource_only_inside_the_resource_url_rule_and_its_path_is
     url: str,
     entry_point: str | None,
 ) -> None:
-    """RESOURCE-02, COMPOSE-32: an endpoint URL with a plain host, an
-    optional port and unreserved segments is the resource and its path is the entry point; any
-    other `url` is refused naming `url`."""
+    """RESOURCE-02, RESOURCE-88, RESOURCE-89, COMPOSE-32: an endpoint URL with a plain host, an
+    optional port and unreserved segments (or an http URL on a loopback host) is the resource
+    and its path is the entry point; any other `url` is refused naming `url`."""
     if entry_point is None:
         assert_refused_naming("url", lambda: a_resource(url))
     else:
         assert a_resource(url).entry_point == entry_point
+
+
+def test_an_http_loopback_resource_announces_a_metadata_url_with_the_http_scheme() -> None:
+    """RESOURCE-89, RESOURCE-07: the metadata URL keeps the scheme of `url`."""
+    resource = a_resource("http://localhost:8000/mcp")
+
+    assert urlsplit(resource.metadata_url).scheme == "http"
+    assert urlsplit(resource.metadata_url).netloc == "localhost:8000"
 
 
 @pytest.mark.parametrize(
