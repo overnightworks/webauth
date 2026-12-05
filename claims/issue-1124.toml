@@ -1,8 +1,0 @@
-claim_id = "e4b3979dddaa43c0bc2135f361113456"
-agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
-role = "builder"
-base = "69b76ef2be403c9bfe9f4245255cac291a3777ca"
-branch = "claude/issue-1124-postgresstoredkeysessions-and-admitted-a"
-scope = ["docs/ARCHITECTURE.md", "docs/host-contract.md", "src/webauth/middleware", "src/webauth/oidc_login/_steps.py", "src/webauth/postgres.py", "tests"]
-opened_commit = "fb2563479944cd82b696964057523dede35b2843"
-whole_reason = "Two dead public names leave with every sentence, test and support use that names them, which spans the middleware package, the Postgres extra and the tests directory."
