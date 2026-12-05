@@ -1,8 +1,0 @@
-claim_id = "9ab7339c91d94fe1bcb0103b59986171"
-agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
-role = "builder"
-base = "a73125e90d899a8aabcd962f64f2eb18f176e763"
-branch = "claude/issue-1123-account-language-of-session-leaves-hosts"
-scope = ["docs/host-contract.md", "src/webauth/_outage.py", "src/webauth/dependencies", "tests"]
-opened_commit = "dda38aefca3243aa48efd79a6188c84961c3a00e"
-whole_reason = "One public reader leaves and its successor's outage rule changes; the dependency package, its contract section and the tests and support that call the reader change together."
