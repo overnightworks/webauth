@@ -204,10 +204,12 @@ def test_the_identity_repr_never_shows_the_key_set_url() -> None:
 
 
 @pytest.mark.parametrize(
-    ("registry", "mentions"),
+    ("registry", "rule_mentions", "peer"),
     [
-        pytest.param({}, "non-empty", id="empty"),
-        pytest.param({"": RegisteredApp("notes", an_app_admission())}, "non-empty", id="empty-key"),
+        pytest.param({}, "non-empty", None, id="empty"),
+        pytest.param(
+            {"": RegisteredApp("notes", an_app_admission())}, "non-empty", None, id="empty-key"
+        ),
         pytest.param(
             {
                 WORKLOAD_CLIENT: RegisteredApp(
@@ -219,18 +221,21 @@ def test_the_identity_repr_never_shows_the_key_set_url() -> None:
                     ),
                 )
             },
+            "bound_issuer equals",
             "identity.issuer",
             id="other-bound-issuer",
         ),
     ],
 )
 def test_an_invalid_registry_is_refused_naming_registered_apps(
-    registry: dict[str, RegisteredApp], mentions: str
+    registry: dict[str, RegisteredApp], rule_mentions: str, peer: str | None
 ) -> None:
     """COMPOSE-35: the rule names what is wrong with the registry, never a client id or app."""
-    error = assert_refused_naming("registered_apps", lambda: a_check(registered_apps=registry))
+    error = assert_refused_naming(
+        "registered_apps", lambda: a_check(registered_apps=registry), peer=peer
+    )
 
-    assert mentions in error.rule
+    assert rule_mentions in error.rule
     assert_message_keeps_identity_private(error)
 
 

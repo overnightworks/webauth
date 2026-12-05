@@ -296,7 +296,8 @@ def _require_registry(registered_apps: Mapping[str, RegisteredApp], issuer: str)
         if registered.admission.bound_issuer != issuer:
             raise WebAuthSettingError(
                 "registered_apps",
-                "must hold only apps whose admission bound_issuer is identity.issuer",
+                "must hold only apps whose admission bound_issuer equals",
+                peer="identity.issuer",
             )
 
 
