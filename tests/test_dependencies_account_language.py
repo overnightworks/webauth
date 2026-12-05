@@ -1,5 +1,5 @@
-"""The account's language at the issuer: read from the ID token at sign-in, kept on the session
-row, and kept on the session row.
+"""The account's language at the issuer: read from the ID token at sign-in and kept on the session
+row.
 
 The expected answers come from the host contract's LANGUAGE- sentences and RFC 5646 section
 4.4.1 (an implementation supports tags of at least 35 characters), never from the implementation.

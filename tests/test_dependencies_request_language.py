@@ -297,14 +297,17 @@ def _a_store_that_is_down_then_back(
     return go_down, come_back
 
 
-def _read_on_http(auth: AuthApp, path: str, cookie: str) -> tuple[int, str]:
-    response = ask(auth, path, cookie=cookie, headers={"accept-language": "fr"})
+def _read_on_http(auth: AuthApp, path: str) -> tuple[int, str]:
+    response = ask(auth, path, cookie=signed_in(auth), headers={"accept-language": "fr"})
     return response.status_code, response.json()["language"]
 
 
-def _read_at_handshake(auth: AuthApp, path: str, cookie: str) -> tuple[int, str]:
+def _read_at_handshake(auth: AuthApp, path: str) -> tuple[int, str]:
     with auth.connect(
-        path, cookie=cookie, origin=ALLOWED_ORIGIN, headers=[("accept-language", "fr")]
+        path,
+        cookie=auth.signed_cookie(),
+        origin=ALLOWED_ORIGIN,
+        headers=[("accept-language", "fr")],
     ) as ws:
         return 200, ws.receive_json()["language"]
 
@@ -321,21 +324,20 @@ def _read_at_handshake(auth: AuthApp, path: str, cookie: str) -> tuple[int, str]
 def test_a_session_store_outage_reads_as_no_account_tag_and_is_reported_once_it_recovers(
     gate: bool,
     path: str,
-    read: Callable[[AuthApp, str, str], tuple[int, str]],
+    read: Callable[[AuthApp, str], tuple[int, str]],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """LANGUAGE-31: where `request_language` reads the store itself, an outage answers from
     `Accept-Language` and is reported by the failed and recovered lines of the session store."""
     auth, store = _a_gated_language_app(account_language="de", gate=gate)
-    cookie = auth.signed_cookie() if read is _read_at_handshake else signed_in(auth)
     go_down, come_back = _a_store_that_is_down_then_back(store)
     caplog.set_level(logging.INFO)
 
     go_down()
-    during = read(auth, path, cookie)
+    during = read(auth, path)
     after_outage = _the_outage_lines(caplog)
     come_back()
-    after = read(auth, path, cookie)
+    after = read(auth, path)
 
     assert (during, after_outage) == ((200, "fr"), ["session_store_connection.failed"])
     assert (after, _the_outage_lines(caplog)) == (

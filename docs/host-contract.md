@@ -758,9 +758,10 @@ The operator ruled LANGUAGE-04; no other sentence of this section is ruled.
 one of the app's own languages for a request. `languages` is an `AppLanguages(offered, default)`
 the app builds once. `account_tag` is the account's tag as the issuer gave it, and
 `accept_language` is the request's `Accept-Language` header as one string: a host with several
-header lines joins them with commas. `request_language(connection)` from `webauth.dependencies` resolves the request's language over
-`WebAuthSettings.languages` directly, reusing the session gate's recorded `account_language` on
-gated and optional paths without opening a second store transaction.
+header lines joins them with commas. `request_language(connection)` from `webauth.dependencies`
+resolves the request's language over `WebAuthSettings.languages` directly, reusing the session
+gate's recorded `account_language` on gated and optional paths without opening a second store
+transaction.
 `SignInPages.ui_language` names the resolved language to the issuer.
 
 A host that serves its build through `webauth.page_shell` leaves the `<html lang>` write to it (SHELL-03); a host's own write is page-shell behaviour, and its copy does not grow (see "The page shell").
@@ -859,8 +860,8 @@ A host that serves its build through `webauth.page_shell` leaves the `<html lang
 characters, written at `create` and returned by the record as `account_language`; a row stored before
 the column reads `None`.
 
-**Host duty:** The app writes only
-the resolver's or `request_language`'s answer into `<html lang>`, never an account's tag as received.
+**Host duty:** The app writes only the resolver's or `request_language`'s answer into `<html lang>`,
+never an account's tag as received.
 
 **Host duty:** The `ui_language` callable answers `resolve_language`'s answer for the request, or `None` for
 a host that names no language (`lambda request: None`).
