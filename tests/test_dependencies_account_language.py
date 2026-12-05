@@ -1,5 +1,5 @@
 """The account's language at the issuer: read from the ID token at sign-in, kept on the session
-row, and answered for a request by one read-only function.
+row, and kept on the session row.
 
 The expected answers come from the host contract's LANGUAGE- sentences and RFC 5646 section
 4.4.1 (an implementation supports tags of at least 35 characters), never from the implementation.
@@ -11,26 +11,12 @@ from __future__ import annotations
 from collections.abc import Callable
 
 import pytest
-from starlette.requests import Request
 from webauth_testing import ABSENT
 
-from tests.support.gate_arrangement import (
-    A_TOKEN,
-    MACHINE_LANGUAGE_PATH,
-    a_bearer_app,
-    bearing,
-)
 from tests.support.oidc_arrangement import FakeClock
-from tests.support.oidc_login_host import (
-    LANGUAGE_PATH,
-    SUBJECT,
-    OidcHost,
-    StoreDown,
-    an_oidc_host,
-    failing,
-)
+from tests.support.oidc_login_host import OidcHost, an_oidc_host
 from tests.support.webauth_arrangement import FIXED_INSTANT, SESSION_IDLE_SECONDS
-from webauth.dependencies import account_language_of_session, admit_session
+from webauth.dependencies import admit_session
 from webauth.oidc_login import fresh_access_token
 from webauth.ports import SessionRecord
 
@@ -137,105 +123,3 @@ def test_nothing_after_the_sign_in_writes_the_language_again(
     after = host.sessions.stored_record
     assert after.account_language == before[0] == "de-CH"
     assert getattr(after, changed_member) != before[1]
-
-
-def test_the_function_answers_the_language_of_the_session_the_request_carries(
-    clock: FakeClock,
-) -> None:
-    """LANGUAGE-17: a request with a live session's cookie reads the account's language."""
-    host = a_host_signed_in_with("de-CH", clock)
-
-    assert host.account_language() == "de-CH"
-
-
-def _without_a_cookie(host: OidcHost, _clock: FakeClock) -> None:
-    host.client.cookies.clear()
-
-
-def _with_a_forged_cookie(host: OidcHost, _clock: FakeClock) -> None:
-    host.client.cookies.clear()
-    host.client.cookies.set(host.config.session_cookie_name, "forged.value")
-
-
-def _with_the_row_gone(host: OidcHost, _clock: FakeClock) -> None:
-    host.sessions.delete_for_user(SUBJECT)
-
-
-def _with_the_row_expired(_host: OidcHost, clock: FakeClock) -> None:
-    clock.now += SESSION_IDLE_SECONDS + 1
-
-
-@pytest.mark.parametrize(
-    "spoil",
-    [
-        pytest.param(_without_a_cookie, id="no cookie"),
-        pytest.param(_with_a_forged_cookie, id="a forged cookie"),
-        pytest.param(_with_the_row_gone, id="a row the store does not know"),
-        pytest.param(_with_the_row_expired, id="a row outside its lifetime"),
-    ],
-)
-def test_the_function_answers_none_when_the_request_names_no_live_session(
-    spoil: Callable[[OidcHost, FakeClock], None], clock: FakeClock
-) -> None:
-    """LANGUAGE-18: no cookie, a forged one, an unknown row and an expired row read `None`."""
-    host = a_host_signed_in_with("de-CH", clock)
-    assert host.account_language() == "de-CH"
-
-    spoil(host, clock)
-
-    assert host.account_language() is None
-
-
-def test_the_function_answers_none_when_the_live_row_holds_no_language(clock: FakeClock) -> None:
-    """LANGUAGE-18: a live session whose row holds no language reads `None`."""
-    host = a_host_signed_in_with(ABSENT, clock)
-
-    assert host.account_language() is None
-
-
-def test_the_function_answers_none_to_a_request_the_bearer_gate_admitted() -> None:
-    """LANGUAGE-18: a request admitted by its bearer token carries no session, its cookie
-    notwithstanding."""
-    app = a_bearer_app()
-    app.auth.sessions.stored_record.account_language = "de-CH"
-
-    response = app.ask(MACHINE_LANGUAGE_PATH, authorization=bearing(A_TOKEN), cookie=True)
-
-    assert (response.status_code, response.json()) == (200, {"language": None})
-
-
-def test_the_function_only_loads_and_never_renews_or_sets_a_cookie(clock: FakeClock) -> None:
-    """LANGUAGE-19: the read leaves the row's `expires_at` as it is and sets no cookie, where a
-    request the gate admits at the same instant renews it."""
-    host = a_host_signed_in_with("de-CH", clock)
-    session = host.sessions.stored_record
-    expiry = session.expires_at
-    clock.now += SESSION_IDLE_SECONDS / 2
-
-    response = host.client.get(LANGUAGE_PATH)
-
-    assert response.json() == {"language": "de-CH"}
-    assert "set-cookie" not in response.headers
-    assert host.sessions.stored_record.expires_at == expiry
-    admit_session(session.id, sessions=host.sessions, config=host.config)
-    assert host.sessions.stored_record.expires_at > expiry
-
-
-def test_a_failing_store_lets_the_function_raise(
-    monkeypatch: pytest.MonkeyPatch, clock: FakeClock
-) -> None:
-    """LANGUAGE-20: a store that cannot load raises; the function never answers `None` for it."""
-    host = a_host_signed_in_with("de-CH", clock)
-    cookie = host.client.cookies[host.config.session_cookie_name]
-    request = Request(
-        {
-            "type": "http",
-            "method": "GET",
-            "path": "/",
-            "headers": [(b"cookie", f"{host.config.session_cookie_name}={cookie}".encode())],
-        }
-    )
-    failing(host.sessions, "load", monkeypatch)
-
-    with pytest.raises(StoreDown):
-        account_language_of_session(request, sessions=host.sessions, config=host.config)

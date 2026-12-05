@@ -34,12 +34,11 @@ from webauth.config import (
 from webauth.cookies import MAX_SESSION_COOKIE_CHARS
 from webauth.cookies._signed import cookie_values, verify_session_cookie
 from webauth.languages import resolve_language
-from webauth.ports import SessionRenewalStore
+from webauth.ports import SessionRenewalStore, StoreUnavailableError
 
 __all__ = [
     "LoginRedirect",
     "ConnectionRefusal",
-    "account_language_of_session",
     "admin_user",
     "admit_session",
     "authenticate_websocket",
@@ -411,39 +410,6 @@ def admit_session(
     return admitted if isinstance(admitted, ConnectionRefusal) else admitted[0]
 
 
-def _account_language_of_session_id(
-    session_id: str,
-    *,
-    sessions: SessionRenewalStore,
-    config: WebAuthConfig,
-) -> str | None:
-    record = sessions.load(session_id)
-    if record is None or not is_admitted(config.session_lifetime, record, whole_second_now(config)):
-        return None
-    return record.account_language
-
-
-def account_language_of_session(
-    connection: HTTPConnection,
-    *,
-    sessions: SessionRenewalStore,
-    config: WebAuthConfig,
-) -> str | None:
-    """The account's language tag of the session the connection's cookie names, as the issuer
-    gave it at that session's sign-in, uninterpreted.
-
-    ``None`` when ``session_id_from_request`` answers ``None``, when the store holds no such
-    row, when the row is outside its lifetime by the rule ``admit_session`` applies, and when
-    the row holds none. It only calls ``load``: it never renews a session, refuses a request
-    or sets a cookie, so a public page may call it without sliding a session's expiry. A
-    failing store raises.
-    """
-    session_id = session_id_from_request(connection, config)
-    if session_id is None:
-        return None
-    return _account_language_of_session_id(session_id, sessions=sessions, config=config)
-
-
 def request_language(connection: HTTPConnection) -> str:
     """The app's offered language for this connection, from the installed ``WebAuth`` handle.
 
@@ -453,9 +419,10 @@ def request_language(connection: HTTPConnection) -> str:
     gate's recorded admission without opening ``stores.sessions`` again. On a public path, on an
     app without a session gate, or on a WebSocket handshake, opens ``stores.sessions`` only when
     the connection carries a validly signed session cookie (and never on a bearer-admitted
-    request), reading with ``load`` alone so no session expiry slides. A failing store raises;
-    ``RuntimeError`` is raised when no ``WebAuth`` is installed or ``WebAuthSettings.languages``
-    was not given.
+    request), reading with ``load`` alone so no session expiry slides. There a store that is
+    unavailable reads as no account tag, reported by the session store's outage lines; behind
+    the gate it is the gate's 503. ``RuntimeError`` is raised when no ``WebAuth`` is installed or
+    ``WebAuthSettings.languages`` was not given.
 
     Usable directly as ``Depends(request_language)``, as ``PageShell.load(..., language_of=...)``
     and as ``SignInPages(..., ui_language=...)``.
@@ -486,8 +453,16 @@ def _request_account_language(
     reading = read_session_cookie(connection, installed.config)
     if isinstance(reading, ConnectionRefusal):
         return None
-    with installed.sessions() as sessions:
-        return _account_language_of_session_id(reading, sessions=sessions, config=installed.config)
+    try:
+        with installed.sessions() as sessions:
+            record = sessions.load(reading)
+    except StoreUnavailableError:
+        return None
+    if record is None or not is_admitted(
+        installed.config.session_lifetime, record, whole_second_now(installed.config)
+    ):
+        return None
+    return record.account_language
 
 
 def _resolve_session(

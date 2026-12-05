@@ -8,6 +8,8 @@ present (never on an anonymous or bearer-admitted request) and calls ``load`` al
 
 from __future__ import annotations
 
+import logging
+from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
 
@@ -51,6 +53,7 @@ OPTIONAL_PATH = "/optional-language"
 PUBLIC_PATH = "/public-language"
 DEPENDS_PATH = "/depends-language"
 WEBSOCKET_LANGUAGE_PATH = "/ws-language"
+WEBSOCKET_HANDSHAKE_PATH = "/ws-handshake-language"
 
 
 def _add_language_routes(auth: AuthApp) -> AuthApp:
@@ -74,6 +77,13 @@ def _add_language_routes(auth: AuthApp) -> AuthApp:
     async def websocket_language(websocket: WebSocket) -> None:
         await websocket.accept()
         await websocket.send_json({"language": request_language(websocket)})
+        await websocket.close()
+
+    @auth.app.websocket(WEBSOCKET_HANDSHAKE_PATH)
+    async def websocket_handshake_language(websocket: WebSocket) -> None:
+        language = request_language(websocket)
+        await websocket.accept()
+        await websocket.send_json({"language": language})
         await websocket.close()
 
     return auth
@@ -233,16 +243,105 @@ def test_public_route_with_expired_session_falls_back_to_accept_language() -> No
     assert (counted(store, "open"), counted(store, "load"), counted(store, "touch")) == (1, 1, 0)
 
 
-def test_public_route_propagates_store_unavailable_as_503() -> None:
-    """LANGUAGE-31: a `StoreUnavailableError` propagates to the stack's 503 outage answer and
-    never silently falls back to `Accept-Language`."""
+@pytest.mark.parametrize(
+    "stored_tag",
+    [
+        pytest.param(None, id="a row holding no tag"),
+        pytest.param("de", id="a row the store no longer holds"),
+    ],
+)
+def test_public_route_reads_no_account_tag_from_a_row_without_one_or_a_missing_row(
+    stored_tag: str | None,
+) -> None:
+    """LANGUAGE-30: a row that holds no tag, or that the store no longer holds, counts as no
+    account tag."""
+    auth, store = _a_gated_language_app(account_language=stored_tag)
+    cookie = signed_in(auth)
+    if stored_tag is not None:
+        store.delete_for_user(store.stored_record.user.id)
+
+    response = ask(auth, PUBLIC_PATH, cookie=cookie, headers={"accept-language": "fr"})
+
+    assert (response.status_code, response.json()) == (200, {"language": "fr"})
+
+
+def test_gated_route_with_a_failing_store_answers_503() -> None:
+    """LANGUAGE-31: a gated route keeps the 503 of STACK-16 when the store is unavailable."""
     auth, store = _a_gated_language_app(account_language="de")
+    cookie = signed_in(auth)
     store.load_failure = StoreUnavailableError("database down")
 
-    response = ask(auth, PUBLIC_PATH, cookie=signed_in(auth), headers={"accept-language": "fr"})
+    response = ask(auth, GATED_PATH, cookie=cookie, headers={"accept-language": "fr"})
 
     assert response.status_code == 503
     assert "retry-after" in response.headers
+
+
+def _the_outage_lines(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.getMessage().startswith("session_store_connection.")
+    ]
+
+
+def _a_store_that_is_down_then_back(
+    store: SessionRecordsInMemory,
+) -> tuple[Callable[[], None], Callable[[], None]]:
+    def go_down() -> None:
+        store.load_failure = StoreUnavailableError("database down")
+
+    def come_back() -> None:
+        store.load_failure = None
+
+    return go_down, come_back
+
+
+def _read_on_http(auth: AuthApp, path: str, cookie: str) -> tuple[int, str]:
+    response = ask(auth, path, cookie=cookie, headers={"accept-language": "fr"})
+    return response.status_code, response.json()["language"]
+
+
+def _read_at_handshake(auth: AuthApp, path: str, cookie: str) -> tuple[int, str]:
+    with auth.connect(
+        path, cookie=cookie, origin=ALLOWED_ORIGIN, headers=[("accept-language", "fr")]
+    ) as ws:
+        return 200, ws.receive_json()["language"]
+
+
+@pytest.mark.parametrize(
+    ("gate", "path", "read"),
+    [
+        pytest.param(True, PUBLIC_PATH, _read_on_http, id="public-path"),
+        pytest.param(False, GATED_PATH, _read_on_http, id="ungated-app"),
+        pytest.param(False, WEBSOCKET_HANDSHAKE_PATH, _read_at_handshake, id="websocket-handshake"),
+        pytest.param(False, WEBSOCKET_LANGUAGE_PATH, _read_at_handshake, id="accepted-websocket"),
+    ],
+)
+def test_a_session_store_outage_reads_as_no_account_tag_and_is_reported_once_it_recovers(
+    gate: bool,
+    path: str,
+    read: Callable[[AuthApp, str, str], tuple[int, str]],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """LANGUAGE-31: where `request_language` reads the store itself, an outage answers from
+    `Accept-Language` and is reported by the failed and recovered lines of the session store."""
+    auth, store = _a_gated_language_app(account_language="de", gate=gate)
+    cookie = auth.signed_cookie() if read is _read_at_handshake else signed_in(auth)
+    go_down, come_back = _a_store_that_is_down_then_back(store)
+    caplog.set_level(logging.INFO)
+
+    go_down()
+    during = read(auth, path, cookie)
+    after_outage = _the_outage_lines(caplog)
+    come_back()
+    after = read(auth, path, cookie)
+
+    assert (during, after_outage) == ((200, "fr"), ["session_store_connection.failed"])
+    assert (after, _the_outage_lines(caplog)) == (
+        (200, "de"),
+        ["session_store_connection.failed", "session_store_connection.recovered"],
+    )
 
 
 def test_multiple_accept_language_header_lines_are_joined_with_commas() -> None:
