@@ -201,43 +201,6 @@ def test_a_group_path_is_held_by_itself_or_a_path_below_among_the_groups(
     assert GroupPath("/apps/notes").is_held_in(groups) is is_held
 
 
-NOT_A_GROUP_PATH = [
-    pytest.param("/apps/lab", id="a plain str, well formed"),
-    pytest.param(None, id="none"),
-    pytest.param(7, id="an int"),
-]
-
-
-@pytest.mark.parametrize("login_group", NOT_A_GROUP_PATH)
-def test_a_login_group_that_is_not_a_group_path_is_a_type_error(login_group: object) -> None:
-    """APP-44: a login group that is not a `GroupPath` or `EverySubject` is a `TypeError`."""
-
-    with pytest.raises(TypeError, match="login_group must be a GroupPath or EverySubject"):
-        AdmissionConfig(
-            bound_issuer=BOUND_ISSUER,
-            login_group=login_group,  # pyright: ignore[reportArgumentType] -- not a GroupPath on purpose
-            admin_group=NoAdmins.IN_THIS_APP,
-        )
-
-
-@pytest.mark.parametrize(
-    "admin_group",
-    [
-        *NOT_A_GROUP_PATH,
-        pytest.param(EverySubject.OF_THE_BOUND_ISSUER, id="the every-subject value"),
-    ],
-)
-def test_an_admin_group_that_is_not_a_group_path_is_a_type_error(admin_group: object) -> None:
-    """APP-44: an admin group that is not a `GroupPath` or `NoAdmins` is a `TypeError`."""
-
-    with pytest.raises(TypeError, match="admin_group must be a GroupPath or NoAdmins"):
-        AdmissionConfig(
-            bound_issuer=BOUND_ISSUER,
-            login_group=EverySubject.OF_THE_BOUND_ISSUER,
-            admin_group=admin_group,  # pyright: ignore[reportArgumentType] -- not a GroupPath on purpose
-        )
-
-
 @pytest.mark.parametrize(
     "admin_group",
     [
@@ -314,7 +277,7 @@ def test_app_role_names_the_role_the_groups_carry(
     admission: AdmissionConfig,
     role: AppRole | None,
 ) -> None:
-    """APP-19: app_role is the role sign-in admission stores, and refuses where sign-in refuses."""
+    """APP-19, APP-44: app_role is the role sign-in admission stores, refusing where it refuses."""
     derived = app_role(groups, admission)
     host = an_oidc_host(groups_claim=list(groups), admission=admission)
 

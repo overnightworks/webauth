@@ -366,11 +366,7 @@ def admit_session_with_language(
             created_at=_as_instant(record.created_at),
         ),
     )
-    if type(renewed) is not bool:
-        raise TypeError(
-            f"SessionRenewalStore.touch must return a bool, not {type(renewed).__name__}",
-        )
-    if not renewed:
+    if renewed is not True:
         return ConnectionRefusal.SESSION_ENDED_OR_EXPIRED
 
     return (
@@ -397,8 +393,8 @@ def admit_session(
     ``authenticate_websocket`` applies that function's Origin rule first.
     Returns the account, or ``ConnectionRefusal.SESSION_ENDED_OR_EXPIRED`` for
     an unknown id, a session outside its lifetime, or one the store no longer
-    holds; a refused session is not renewed. Sets no cookie. A failing store,
-    or a ``touch`` that answers anything but a ``bool``, raises. Nothing here
+    holds; a refused session is not renewed. Sets no cookie. A failing store
+    raises, and a ``touch`` that answers anything but ``True`` refuses. Nothing here
     commits: the host finishes its transaction right after the call. It takes no
     connection and sets no ``sub`` on the request line: a host calls logline's
     ``set_sub`` itself, or admits the socket through ``authenticate_websocket``.

@@ -39,7 +39,6 @@ if TYPE_CHECKING:
     from webauth.oidc import OidcIdentity, OidcRelyingParty
     from webauth.ports import (
         SessionRecordStore,
-        SessionRenewalStore,
         SessionTransaction,
         SignInStores,
         SignInTransaction,
@@ -122,7 +121,7 @@ def name_the_session_of(
         return NewSession(
             account.id,
             refresh_token=identity.refresh_token,
-            id_token=SecretStr(identity.id_token) if keeps_id_token else None,
+            id_token=SecretStr(identity.id_token) if keeps_id_token is True else None,
             account_language=identity.account_language,
         )
 
@@ -229,9 +228,9 @@ def fresh_access_token(
     Call it from a worker thread, outside any open session transaction and
     outside any open session or sign-in transaction. ``session_id`` is the cookie's id,
     which ``session_id_from_request`` bounds, or, when ``session_transaction`` yields a
-    stored-key view (PGSTORE-11), the session's stored key. It raises when the store fails, when
-    ``replace_refresh_token`` answers anything but a ``bool``, or when the
-    transaction's exit fails; no token is handed out then.
+    stored-key view (PGSTORE-11), the session's stored key. It raises when the store fails or
+    when the transaction's exit fails; no token is handed out then. A
+    ``replace_refresh_token`` answer other than ``True`` ends as ``SESSION_ENDED``.
     """
     held = _evidence_of_standing_session(session_id, session_transaction, config)
     if isinstance(held, AccessTokenRefusal):
@@ -268,7 +267,7 @@ def _kept_after_grant(
             whole_second_now(config),
         )
         if stands and rotated is not None and rotated != sent:
-            stands = _stored(sessions, session_id, rotated)
+            stands = sessions.replace_refresh_token(session_id, refresh_token=rotated) is True
     return stands
 
 
@@ -338,16 +337,6 @@ def _refusal_of_grant(refusal: OidcRefusal) -> AccessTokenRefusal:
     ):
         return _SIGN_IN_AGAIN
     return AccessTokenRefusal(AccessTokenRefusalReason.ISSUER_UNAVAILABLE, refusal)
-
-
-def _stored(sessions: SessionRenewalStore, session_id: str, refresh_token: SecretStr) -> bool:
-    stored = sessions.replace_refresh_token(session_id, refresh_token=refresh_token)
-    if type(stored) is not bool:
-        raise TypeError(
-            "SessionRenewalStore.replace_refresh_token must return a bool, "
-            f"not {type(stored).__name__}",
-        )
-    return stored
 
 
 class BackchannelLogoutResult(Enum):

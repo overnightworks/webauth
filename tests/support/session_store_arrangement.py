@@ -248,6 +248,13 @@ class SessionsEndedBeforeReplacingTheRefreshToken(SessionRecordsInMemory):
         return super().replace_refresh_token(session_id, refresh_token=refresh_token)
 
 
+class SessionsFailingToReplace(SessionRecordsInMemory):
+    """A store whose ``replace_refresh_token`` raises, as a store that is down does."""
+
+    def replace_refresh_token(self, session_id: str, *, refresh_token: SecretStr) -> bool:
+        raise ConnectionError("session store down")
+
+
 class SessionsThatMustNotBeAsked(SessionRecordsInMemory):
     """A store that fails the test on the first question put to it."""
 
@@ -264,7 +271,7 @@ class SessionsThatMustNotBeAsked(SessionRecordsInMemory):
 class SessionsAnsweringTouch(SessionRecordsInMemory):
     """A store whose ``touch`` writes nothing and gives a fixed answer."""
 
-    def __init__(self, record: FakeSessionRecord, touch_answer: Any) -> None:
+    def __init__(self, record: FakeSessionRecord, touch_answer: bool) -> None:
         super().__init__(record)
         self.touch_answer = touch_answer
 
@@ -275,7 +282,7 @@ class SessionsAnsweringTouch(SessionRecordsInMemory):
 class SessionsAnsweringReplace(SessionRecordsInMemory):
     """A store whose ``replace_refresh_token`` writes nothing and gives a fixed answer."""
 
-    def __init__(self, record: FakeSessionRecord, replace_answer: Any) -> None:
+    def __init__(self, record: FakeSessionRecord, replace_answer: bool) -> None:
         super().__init__(record)
         self.replace_answer = replace_answer
 

@@ -111,14 +111,6 @@ def test_a_cross_site_cookie_samesite_is_refused_at_configuration_time(
     assert_refused_naming("cookie_samesite", lambda: a_web_auth_config(cookie_samesite=value))
 
 
-@pytest.mark.parametrize("value", ["false", 0, None])
-def test_a_cookie_secure_that_is_not_a_bool_is_refused_at_configuration_time(
-    value: object,
-) -> None:
-    """COMPOSE-27"""
-    assert_refused_naming("cookie_secure", lambda: a_web_auth_config(cookie_secure=value))
-
-
 LIFETIMES: dict[str, Callable[[object], object]] = {
     "idle_seconds": lambda seconds: SessionLifetime(
         seconds,  # pyright: ignore[reportArgumentType] -- not an int on purpose

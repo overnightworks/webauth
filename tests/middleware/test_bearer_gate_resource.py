@@ -418,15 +418,6 @@ def test_a_resource_with_anything_but_authorized_parties_raises(parties: object)
         replace(resource, authorized_parties=parties)
 
 
-@pytest.mark.parametrize("flag", [1, "yes", None])
-def test_a_resource_that_admits_the_client_audience_by_anything_but_a_bool_raises(
-    flag: object,
-) -> None:
-    """RESOURCE-84: `admits_client_audience` that is not a `bool` is a `TypeError`."""
-    with pytest.raises(TypeError, match="admits_client_audience"):
-        replace(a_resource(), admits_client_audience=flag)
-
-
 def test_a_resource_does_not_admit_the_client_audience_by_default() -> None:
     """RESOURCE-84: the flag is `False` by default."""
     assert a_resource().admits_client_audience is False

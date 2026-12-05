@@ -67,7 +67,7 @@ from tests.support.person_paths_arrangement import (
     the_challenge,
 )
 from tests.support.webauth_arrangement import ADMIN_ROLE, LOGIN_REDIRECT, SAME_ORIGIN_REQUEST
-from webauth.admission import GroupPath
+from webauth.admission import EverySubject, GroupPath
 from webauth.policies import (
     PathRules,
     PublicRule,
@@ -422,6 +422,16 @@ def test_a_token_issued_to_hal_is_admitted_the_same_way_in_apps_of_another_group
     app = a_person_app(admission=admission)
 
     response = app.ask(PERSON_ME_PATH, authorization=bearing(a_token(groups=[str(login_group)])))
+
+    assert (response.status_code, response.json()["role"]) == (200, MEMBER_ROLE)
+
+
+def test_a_token_without_groups_is_admitted_in_an_app_that_admits_every_subject() -> None:
+    """APP-44: under `EverySubject.OF_THE_BOUND_ISSUER` the groups of the token decide no entry."""
+    admission = replace(ADMISSION, login_group=EverySubject.OF_THE_BOUND_ISSUER)
+    app = a_person_app(admission=admission)
+
+    response = app.ask(PERSON_ME_PATH, authorization=bearing(a_token(groups=[])))
 
     assert (response.status_code, response.json()["role"]) == (200, MEMBER_ROLE)
 

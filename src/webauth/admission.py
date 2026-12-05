@@ -103,21 +103,18 @@ class AdmissionConfig:
     ``bound_issuer`` is the ``issuer`` of the host's ``OidcClientConfig``. Whether
     a group exists at the issuer is not checked.
 
-    ``TypeError`` at construction names a ``login_group`` that is neither a
-    ``GroupPath`` nor ``EverySubject``, and an ``admin_group`` that is neither a
-    ``GroupPath`` nor ``NoAdmins``: a plain ``str`` is refused. ``WebAuthSettingError``
-    naming ``admin_group`` refuses one that does not lie strictly below a ``login_group``
-    path, such as ``/apps/notes/admin`` below ``/apps/notes``."""
+    ``WebAuthSettingError`` naming ``admin_group`` refuses one that does not lie strictly
+    below a ``login_group`` path, such as ``/apps/notes/admin`` below ``/apps/notes``.
+    The field types are the host's type checker's to hold: ``login_group`` admits every
+    subject only as ``EverySubject.OF_THE_BOUND_ISSUER`` and ``admin_group`` names no
+    admin only as ``NoAdmins.IN_THIS_APP``; any other value is read as a ``GroupPath``,
+    so one that is none raises at the first admission that reads it and admits no one."""
 
     bound_issuer: str
     login_group: GroupPath | EverySubject
     admin_group: GroupPath | NoAdmins
 
     def __post_init__(self) -> None:
-        if not isinstance(self.login_group, GroupPath | EverySubject):
-            raise TypeError("login_group must be a GroupPath or EverySubject")
-        if not isinstance(self.admin_group, GroupPath | NoAdmins):
-            raise TypeError("admin_group must be a GroupPath or NoAdmins")
         if (
             isinstance(self.login_group, GroupPath)
             and isinstance(self.admin_group, GroupPath)
@@ -154,10 +151,10 @@ def app_role(groups: Collection[str], admission: AdmissionConfig) -> AppRole | N
     the ``frozenset`` that ``SessionGroups`` answers.
     """
     login_group = admission.login_group
-    if isinstance(login_group, GroupPath) and not login_group.is_held_in(groups):
+    if login_group is not EverySubject.OF_THE_BOUND_ISSUER and not login_group.is_held_in(groups):
         return None
     admin_group = admission.admin_group
-    if isinstance(admin_group, GroupPath) and admin_group.is_held_in(groups):
+    if admin_group is not NoAdmins.IN_THIS_APP and admin_group.is_held_in(groups):
         return AppRole.ADMIN
     return AppRole.USER
 

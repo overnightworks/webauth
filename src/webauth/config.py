@@ -99,7 +99,7 @@ class WebAuthConfig:
     ``TrustedProxies`` does not list still gets both. A browser does not send a ``Secure``
     cookie back over plain http, so a host's own session login over plain http
     works only with ``cookie_secure=False``, which drops ``Secure`` and HSTS
-    together. Any value that is not a ``bool`` is refused.
+    together. Only ``False`` relaxes it: any other value is stored as ``True``.
 
     ``session_cookie_name`` follows ``cookie_secure``: ``__Host-session_id``, or
     ``session_id`` without it. A ``__Host-`` cookie carries ``Secure`` and
@@ -146,12 +146,7 @@ class WebAuthConfig:
                 "cookie_samesite",
                 "must be 'strict' or 'lax'; a cross-site cookie is not what this library issues",
             )
-        if not isinstance(self.cookie_secure, bool):
-            raise WebAuthSettingError(
-                "cookie_secure",
-                "must be True or False; it alone decides whether the "
-                "cookies carry Secure and responses carry HSTS",
-            )
+        object.__setattr__(self, "cookie_secure", self.cookie_secure is not False)
         require_rule_kept(
             "allowed_hosts_exact",
             collection_not_one_string_rule(

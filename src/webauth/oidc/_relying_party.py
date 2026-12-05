@@ -309,7 +309,7 @@ class OidcRelyingParty:
 
     def _is_from_the_issuer(self, callback: Mapping[str, str]) -> bool:
         if "iss" not in callback:
-            return not self._config.authorization_response_iss_parameter_supported
+            return self._config.authorization_response_iss_parameter_supported is False
         return callback["iss"] == self._config.issuer
 
     def _is_unexpired(self, pending: PendingLogin) -> bool:
@@ -581,7 +581,7 @@ class OidcRelyingParty:
         admits_client_audience: bool = False,
     ) -> VerifiedAccessToken | OidcRefusal:
         admitted_audiences = {(audience,)}
-        if admits_client_audience and self._config.client_id != audience:
+        if admits_client_audience is True and self._config.client_id != audience:
             admitted_audiences |= {
                 (audience, self._config.client_id),
                 (self._config.client_id, audience),

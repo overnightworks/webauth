@@ -191,8 +191,6 @@ def _require_early_oidc_values(oidc: OidcSignIn) -> None:
         raise WebAuthSettingError("oidc", "must be an OidcSignIn or None")
     if oidc.groups.bound_issuer != oidc.client.issuer:
         raise WebAuthSettingError("oidc.groups.bound_issuer", "must be the issuer of oidc.client")
-    if not isinstance(oidc.keeps_id_token, bool):
-        raise WebAuthSettingError("oidc.keeps_id_token", "must be True or False")
     if not _routes.logout_path_comes_with_page_text(
         oidc.sign_in_paths, oidc.pages.logout_page_text
     ):
@@ -402,8 +400,9 @@ class WebAuth:
                 "bearer",
                 "must be None when oidc is None: a bearer gate verifies with the relying party",
             )
-        if bearer.machine_paths is not None and isinstance(
-            self._oidc.sign_in.groups.admin_group, NoAdmins
+        if (
+            bearer.machine_paths is not None
+            and self._oidc.sign_in.groups.admin_group is NoAdmins.IN_THIS_APP
         ):
             raise WebAuthSettingError(
                 "bearer.machine_paths",

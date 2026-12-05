@@ -222,14 +222,6 @@ def test_an_unknown_id_or_a_row_touch_no_longer_finds_is_refused(
     assert record.expires_at == stored_expiry
 
 
-@pytest.mark.parametrize("answer", [None, 1, "yes"])
-def test_a_touch_answering_anything_but_a_bool_raises(answer: object) -> None:
-    sessions = SessionsAnsweringTouch(a_session(now=FIXED_INSTANT), answer)
-
-    with pytest.raises(TypeError, match="touch must return a bool"):
-        admit(SESSION_ID, sessions)
-
-
 def test_the_clock_is_read_as_whole_seconds() -> None:
     record = a_session(now=FIXED_INSTANT, remaining=timedelta(0))
 
