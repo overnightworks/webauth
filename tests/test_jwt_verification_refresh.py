@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from tests.support.gate_arrangement import AGENT_GROUP, RESOURCE_URL
+from tests.support.gate_arrangement import AGENT_GROUP, HAL_ONLY, RESOURCE_SCOPE, RESOURCE_URL
 from tests.support.jwt_issuer import (
     KEY_SET_TTL_SECONDS,
     IssuerScenario,
@@ -34,7 +34,6 @@ from webauth.https_client import KeySetFetchError, fetch_key_set_over_https
 from webauth.jwt_verification import RejectionReason
 from webauth.jwt_verification._verifier import Rejected
 from webauth.oidc import OidcRefusal, OidcRelyingParty
-from webauth.policies import AuthorizedParties
 from webauth.service_callers import CallerRefusal
 
 # Canary whose recognisable text is the point
@@ -263,19 +262,60 @@ def test_a_caller_does_not_wait_once_the_last_refresh_failed(issuer: IssuerScena
     assert refused_at_once == Rejected(RejectionReason.KEY_SET_UNAVAILABLE)
 
 
-def _relying_party_admits(issuer: IssuerScenario) -> Callable[[], bool]:
-    relying_party = a_relying_party(
-        fetch_key_set=issuer.endpoint,
-        wall_clock=issuer.wall_clock,
-        monotonic_clock=issuer.monotonic_clock,
-    )
-    parties = AuthorizedParties(frozenset({"hal"}))
-    return lambda: (
-        not isinstance(
-            relying_party.verify_access_token(an_access_token(), authorized_parties=parties),
-            OidcRefusal,
+@dataclass
+class _OneRelyingParty:
+    """A relying party over `issuer`'s counting key-set endpoint, whose client
+    check and resource checks are the public methods a host calls."""
+
+    issuer: IssuerScenario
+    relying_party: OidcRelyingParty
+
+    @classmethod
+    def over(cls, issuer: IssuerScenario) -> _OneRelyingParty:
+        relying_party = a_relying_party(
+            fetch_key_set=issuer.endpoint,
+            wall_clock=issuer.wall_clock,
+            monotonic_clock=issuer.monotonic_clock,
         )
-    )
+        return cls(issuer, relying_party)
+
+    @property
+    def fetches(self) -> int:
+        return len(self.issuer.endpoint.fetched_urls)
+
+    def client_admits(self, *, key_id: str = "current-key", key_name: str = "current") -> bool:
+        outcome = self.relying_party.verify_access_token(
+            an_access_token(key_id=key_id, key_name=key_name), authorized_parties=HAL_ONLY
+        )
+        return not isinstance(outcome, OidcRefusal)
+
+    def resource_admits(self, *, key_id: str = "current-key", key_name: str = "current") -> bool:
+        """Builds a resource check of its own each time."""
+        check = self.relying_party.resource_token_verifier(
+            resource_url=RESOURCE_URL,
+            scope=RESOURCE_SCOPE,
+            authorized_parties=HAL_ONLY,
+            agent_group=AGENT_GROUP,
+        )
+        token = an_access_token(
+            key_id=key_id,
+            key_name=key_name,
+            claims={"aud": RESOURCE_URL, "scope": RESOURCE_SCOPE},
+        )
+        return not isinstance(check(token), OidcRefusal)
+
+    def issuer_rotates_its_signing_key(self) -> None:
+        self.issuer.serve(
+            key_set_document(
+                public_jwk(rsa_key("current"), "current-key"),
+                public_jwk(rsa_key("other"), "rotated-key"),
+            )
+        )
+        self.issuer.after_cooldown()
+
+
+def _relying_party_admits(issuer: IssuerScenario) -> Callable[[], bool]:
+    return _OneRelyingParty.over(issuer).client_admits
 
 
 def _service_caller_check_admits(issuer: IssuerScenario) -> Callable[[], bool]:
@@ -345,53 +385,6 @@ def test_a_forged_token_is_refused_by_its_signature_after_the_wait(
     assert outcome == Rejected(RejectionReason.INVALID_SIGNATURE)
 
 
-_RESOURCE_SCOPE = "mcp:tools"
-_HAL = AuthorizedParties(frozenset({"hal"}))
-
-
-@dataclass
-class _OneRelyingParty:
-    """A relying party over `issuer`'s counting key-set endpoint, whose client
-    check and resource checks are the public methods a host calls."""
-
-    issuer: IssuerScenario
-    relying_party: OidcRelyingParty
-
-    @property
-    def fetches(self) -> int:
-        return len(self.issuer.endpoint.fetched_urls)
-
-    def client_admits(self, *, key_id: str = "current-key", key_name: str = "current") -> bool:
-        outcome = self.relying_party.verify_access_token(
-            an_access_token(key_id=key_id, key_name=key_name), authorized_parties=_HAL
-        )
-        return not isinstance(outcome, OidcRefusal)
-
-    def resource_admits(self, *, key_id: str = "current-key", key_name: str = "current") -> bool:
-        """Builds a resource check of its own each time."""
-        check = self.relying_party.resource_token_verifier(
-            resource_url=RESOURCE_URL,
-            scope=_RESOURCE_SCOPE,
-            authorized_parties=_HAL,
-            agent_group=AGENT_GROUP,
-        )
-        token = an_access_token(
-            key_id=key_id,
-            key_name=key_name,
-            claims={"aud": RESOURCE_URL, "scope": _RESOURCE_SCOPE},
-        )
-        return not isinstance(check(token), OidcRefusal)
-
-    def issuer_rotates_its_signing_key(self) -> None:
-        self.issuer.serve(
-            key_set_document(
-                public_jwk(rsa_key("current"), "current-key"),
-                public_jwk(rsa_key("other"), "rotated-key"),
-            )
-        )
-        self.issuer.after_cooldown()
-
-
 def _a_resource_check_after_a_client_check(one: _OneRelyingParty) -> list[bool]:
     return [one.client_admits(), one.resource_admits()]
 
@@ -421,10 +414,12 @@ def _a_check_while_another_refreshes_after_a_failed_refresh(one: _OneRelyingPart
         with ThreadPoolExecutor(max_workers=2) as pool:
             refreshing = pool.submit(one.resource_admits)
             assert fetch_started.wait(timeout=10)
-            refused_at_once = pool.submit(one.client_admits).result(timeout=10)
+            client_check = pool.submit(one.client_admits)
+            done, _ = wait([client_check], timeout=_WHILE_WAITING_SECONDS)
+            assert done
             release_fetch.set()
             refreshing.result(timeout=10)
-    return [failed, refused_at_once]
+    return [failed, client_check.result()]
 
 
 def _a_second_resource_check(one: _OneRelyingParty) -> list[bool]:
@@ -460,13 +455,6 @@ def test_the_checks_of_one_relying_party_share_one_key_set_of_its_issuer(
 ) -> None:
     """CALLER-35: the client and resource checks share the fetch, the expiry, the refresh cooldown
     and the last refresh's outcome."""
-    one = _OneRelyingParty(
-        issuer,
-        a_relying_party(
-            fetch_key_set=issuer.endpoint,
-            wall_clock=issuer.wall_clock,
-            monotonic_clock=issuer.monotonic_clock,
-        ),
-    )
+    one = _OneRelyingParty.over(issuer)
 
     assert (drive(one), one.fetches) == (admitted, fetches)

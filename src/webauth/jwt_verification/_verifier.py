@@ -138,7 +138,7 @@ class _KeySet:
 
 
 class KeySetCache:
-    """The key set of one issuer, shared by every verifier of it.
+    """The key set of one issuer, shared by the verifiers that take it.
 
     Safe to share between request threads: the cached key set is an immutable
     snapshot swapped in whole, and one refresh runs at a time. A request with no
