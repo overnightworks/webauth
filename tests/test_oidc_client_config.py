@@ -156,7 +156,7 @@ def test_the_apps_own_two_urls_may_be_http_on_a_loopback_host(field_name: str, u
 )
 @pytest.mark.parametrize("url", _LOOPBACK_HTTP_URLS)
 def test_an_issuer_url_stays_https_even_on_a_loopback_host(field_name: str, url: str) -> None:
-    """DISCOVERY-15: loopback `http` is the app's own two URLs only; the issuer's URLs stay `https`."""
+    """DISCOVERY-15: loopback `http` covers the app's own URLs only; the issuer's stay `https`."""
     assert_refused_naming(field_name, lambda: a_realm_client_config(**{field_name: url}))
 
 
