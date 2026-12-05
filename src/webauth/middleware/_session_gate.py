@@ -11,9 +11,10 @@ from webauth._bearer_admission import bearer_admission
 from webauth._paths import has_dot_segment
 from webauth._worker import on_worker
 from webauth.config import WebAuthConfig, web_auth_config
-from webauth.dependencies import ConnectionRefusal, admit_session
+from webauth.dependencies import ConnectionRefusal
 from webauth.dependencies._session_readers import (
     GateAdmission,
+    admit_session_with_language,
     read_session_cookie,
     record_gate_admission,
     refusal_response,
@@ -62,9 +63,12 @@ class SessionGateMiddleware(RefusalMiddleware[SessionGate]):
             return None
         optional = self._is_optional(routed_path)
         if isinstance(reading, ConnectionRefusal):
-            return self._refused_or_passed(request, config, reading, reading, optional)
-        admission = await on_worker(partial(self._admit, reading, config))
-        return self._refused_or_passed(request, config, reading, admission, optional)
+            return self._refused_or_passed(request, config, reading, reading, None, optional)
+        admitted = await on_worker(partial(self._admit, reading, config))
+        if isinstance(admitted, ConnectionRefusal):
+            return self._refused_or_passed(request, config, reading, admitted, None, optional)
+        user, account_language = admitted
+        return self._refused_or_passed(request, config, reading, user, account_language, optional)
 
     def _refused_or_passed(
         self,
@@ -72,11 +76,12 @@ class SessionGateMiddleware(RefusalMiddleware[SessionGate]):
         config: WebAuthConfig,
         reading: str | ConnectionRefusal,
         admission: AuthenticatedUser | ConnectionRefusal,
+        account_language: str | None,
         optional: bool,
     ) -> Response | None:
         if isinstance(admission, ConnectionRefusal) and not optional:
             return refusal_response(request, admission, self._policy.login_redirect)
-        record_gate_admission(request, GateAdmission(config, reading, admission))
+        record_gate_admission(request, GateAdmission(config, reading, admission, account_language))
         if isinstance(admission, AuthenticatedUser):
             set_sub(request.scope, admission.id)
         return None
@@ -85,9 +90,9 @@ class SessionGateMiddleware(RefusalMiddleware[SessionGate]):
         self,
         session_id: str,
         config: WebAuthConfig,
-    ) -> AuthenticatedUser | ConnectionRefusal:
+    ) -> tuple[AuthenticatedUser, str | None] | ConnectionRefusal:
         with self._session_transaction() as sessions:
-            return admit_session(session_id, sessions=sessions, config=config)
+            return admit_session_with_language(session_id, sessions=sessions, config=config)
 
     def _is_public(self, routed_path: str, method: str) -> bool:
         return not has_dot_segment(routed_path) and any(

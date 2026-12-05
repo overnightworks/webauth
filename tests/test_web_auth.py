@@ -529,6 +529,12 @@ def _oidc_with(world: HostWorld, **changes: object) -> Composition:
             id="a-session-cap-below-one",
         ),
         pytest.param(
+            "settings.languages",
+            lambda world, value: _settings_with(world, languages=value),
+            "not-app-languages-sentinel",
+            id="languages-that-is-no-app-languages",
+        ),
+        pytest.param(
             "oidc.keeps_id_token",
             lambda world, value: _oidc_with(world, keeps_id_token=value),
             "maybe-sentinel",

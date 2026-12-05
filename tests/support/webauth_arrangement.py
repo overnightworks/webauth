@@ -259,6 +259,7 @@ def a_session(
     remaining: timedelta = timedelta(minutes=30),
     user: FakeUser | None = None,
     now: datetime | None = None,
+    account_language: str | None = None,
 ) -> FakeSessionRecord:
     now = now or datetime.now(UTC)
     return FakeSessionRecord(
@@ -266,6 +267,7 @@ def a_session(
         user=user or FakeUser(),
         created_at=now - age,
         expires_at=now + remaining,
+        account_language=account_language,
     )
 
 

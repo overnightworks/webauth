@@ -47,6 +47,7 @@ from webauth.dependencies import (
     admit_session,
     authenticate_websocket,
     current_user,
+    request_language,
     session_id_from_request,
 )
 from webauth.https_client import (
@@ -299,6 +300,7 @@ def a_host_settings(config: WebAuthConfig) -> WebAuthSettings:
                 ),
             ),
         ),
+        languages=AppLanguages(offered=("en", "de"), default="en"),
     )
 
 
@@ -382,7 +384,7 @@ def a_host_serves_its_static_build(
     shell = PageShell.load(
         build,
         AppLanguages(offered=("en", "de"), default="en"),
-        language_of=a_host_names_the_language_of_a_request,
+        language_of=request_language,
     )
     sign_in_pages: BuiltSignInPages = shell.load_sign_in_pages(
         SignInPageAddresses(signed_out="/login", no_access="/no-access")
@@ -407,7 +409,7 @@ def a_host_serves_its_static_build(
     pages = SignInPages(
         refused=sign_in_pages.refused,
         logout_page_text=lambda _request: LogoutPageText(language="en", button_label="Sign out"),
-        ui_language=a_host_names_the_language_of_a_request,
+        ui_language=request_language,
     )
     gate = SessionGate(
         login_redirect=None, public=(sign_in_pages.public_rule, framed_page.public_rule)
@@ -640,6 +642,13 @@ def a_host_reads_the_account_language(
     return account_language_of_session(connection, sessions=HostRenewals(), config=config)
 
 
+def a_host_reads_the_request_language(
+    connection: HTTPConnection,
+    language: str = Depends(request_language),
+) -> tuple[str, str]:
+    return language, request_language(connection)
+
+
 def a_host_renewal_transaction() -> AbstractContextManager[HostRenewals]:
     return nullcontext(HostRenewals())
 
@@ -689,6 +698,7 @@ def _surface_of_the_errors_and_the_verified_records() -> tuple[object, ...]:
         admit_session,
         bearer_caller,
         is_https_url,
+        request_language,
         session_id_from_request,
     )
 
