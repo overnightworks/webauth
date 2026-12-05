@@ -68,7 +68,12 @@ from webauth.jwt_verification import (
     MonotonicClock,
     RejectionReason,
 )
-from webauth.jwt_verification._verifier import JwtVerifier, Rejected, VerifiedClaims
+from webauth.jwt_verification._verifier import (
+    JwtVerifier,
+    KeySetCache,
+    Rejected,
+    VerifiedClaims,
+)
 from webauth.oidc._authorization_url import authorization_url
 from webauth.oidc._client_config import OidcClientConfig
 from webauth.oidc._locale_claim import account_language_claim
@@ -208,8 +213,12 @@ class OidcRelyingParty:
         self._post_token_request = post_token_request
         self._wall_clock = wall_clock
         self._client_authorization = _basic_authorization(config.client_id, config.client_secret)
-        self._fetch_key_set = fetch_key_set
-        self._monotonic_clock = monotonic_clock
+        self._key_set_cache = KeySetCache(
+            jwks_url=config.jwks_url,
+            fetch_key_set=fetch_key_set,
+            monotonic_clock=monotonic_clock,
+            refresh_wait_seconds=KEY_SET_REFRESH_WAIT_SECONDS,
+        )
         self._jwt_verifier = self._verifier_for(config.client_id)
         self._workload_tokens = WorkloadTokenReuse(
             self._workload_grant, monotonic_clock=monotonic_clock
@@ -219,12 +228,9 @@ class OidcRelyingParty:
         return JwtVerifier(
             issuer=self._config.issuer,
             audiences=[audience],
-            jwks_url=self._config.jwks_url,
+            key_set_cache=self._key_set_cache,
             leeway_seconds=self._config.leeway_seconds,
-            fetch_key_set=self._fetch_key_set,
             wall_clock=self._wall_clock,
-            monotonic_clock=self._monotonic_clock,
-            refresh_wait_seconds=KEY_SET_REFRESH_WAIT_SECONDS,
         )
 
     @property
@@ -534,7 +540,7 @@ class OidcRelyingParty:
     ) -> Callable[[str], VerifiedAccessToken | OidcRefusal]:
         """A check of an access token presented to the resource at `resource_url`.
 
-        The verifier owns a key-set cache, so build it once. The token's only
+        The check shares the relying party's key set. The token's only
         audience is `resource_url` and its `azp` one `authorized_parties` admits,
         unless its `groups` list holds `agent_group.path` as one element (not a path below it):
         then any `azp` passes, and the token must carry `agent_owner`, a non-empty string,
