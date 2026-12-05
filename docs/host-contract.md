@@ -12,7 +12,7 @@ must do and prove itself. A sentence with neither an ID nor a label explains.
 
 Ruled by the operator.
 
-The operator ruled PROXY-07, PROXY-10 and PROXY-12 to PROXY-16; no other sentence of this section is ruled.
+The operator ruled PROXY-07 and the unix-socket rule that PROXY-10 and PROXY-12 to PROXY-16 state; no other sentence of this section is ruled.
 
 `TrustedProxies.parse("10.0.0.0/8")` names the trusted proxy addresses for the host, as the `front`
 of the composition call or the `trusted_proxies` of `web_auth_front`. Those are the two places a
