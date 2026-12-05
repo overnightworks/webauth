@@ -42,7 +42,6 @@ from webauth.cookies import (
 from webauth.dependencies import (
     ConnectionRefusal,
     LoginRedirect,
-    account_language_of_session,
     admin_user,
     admit_session,
     authenticate_websocket,
@@ -632,13 +631,6 @@ def a_host_admits_a_session_without_a_request(
     config: WebAuthConfig,
 ) -> AuthenticatedUser | ConnectionRefusal:
     return admit_session(session_id, sessions=HostRenewals(), config=config)
-
-
-def a_host_reads_the_account_language(
-    connection: HTTPConnection,
-    config: WebAuthConfig,
-) -> str | None:
-    return account_language_of_session(connection, sessions=HostRenewals(), config=config)
 
 
 def a_host_reads_the_request_language(

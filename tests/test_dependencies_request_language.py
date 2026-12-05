@@ -2,12 +2,14 @@
 
 Behind the session gate on a gated or optional path it reads ``GateAdmission.account_language``
 recorded during the gate's single session transaction; on a public path, an ungated app or a
-WebSocket handshake it opens ``stores.sessions`` only when a validly signed session cookie is
+WebSocket it opens ``stores.sessions`` only when a validly signed session cookie is
 present (never on an anonymous or bearer-admitted request) and calls ``load`` alone.
 """
 
 from __future__ import annotations
 
+import logging
+from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
 
@@ -51,6 +53,7 @@ OPTIONAL_PATH = "/optional-language"
 PUBLIC_PATH = "/public-language"
 DEPENDS_PATH = "/depends-language"
 WEBSOCKET_LANGUAGE_PATH = "/ws-language"
+WEBSOCKET_HANDSHAKE_PATH = "/ws-handshake-language"
 
 
 def _add_language_routes(auth: AuthApp) -> AuthApp:
@@ -74,6 +77,13 @@ def _add_language_routes(auth: AuthApp) -> AuthApp:
     async def websocket_language(websocket: WebSocket) -> None:
         await websocket.accept()
         await websocket.send_json({"language": request_language(websocket)})
+        await websocket.close()
+
+    @auth.app.websocket(WEBSOCKET_HANDSHAKE_PATH)
+    async def websocket_handshake_language(websocket: WebSocket) -> None:
+        language = request_language(websocket)
+        await websocket.accept()
+        await websocket.send_json({"language": language})
         await websocket.close()
 
     return auth
@@ -233,16 +243,97 @@ def test_public_route_with_expired_session_falls_back_to_accept_language() -> No
     assert (counted(store, "open"), counted(store, "load"), counted(store, "touch")) == (1, 1, 0)
 
 
-def test_public_route_propagates_store_unavailable_as_503() -> None:
-    """LANGUAGE-31: a `StoreUnavailableError` propagates to the stack's 503 outage answer and
-    never silently falls back to `Accept-Language`."""
+@pytest.mark.parametrize(
+    ("stored_tag", "row_deleted"),
+    [
+        pytest.param(None, False, id="a row holding no tag"),
+        pytest.param("de", True, id="a row the store no longer holds"),
+    ],
+)
+def test_public_route_reads_no_account_tag_from_a_row_without_one_or_a_missing_row(
+    stored_tag: str | None,
+    row_deleted: bool,
+) -> None:
+    """LANGUAGE-30: a missing row, or one that holds no tag, counts as no account tag."""
+    auth, store = _a_gated_language_app(account_language=stored_tag)
+    cookie = signed_in(auth)
+    if row_deleted:
+        store.delete_for_user(store.stored_record.user.id)
+
+    response = ask(auth, PUBLIC_PATH, cookie=cookie, headers={"accept-language": "fr"})
+
+    assert (response.status_code, response.json()) == (200, {"language": "fr"})
+
+
+def test_gated_route_with_a_failing_store_answers_503() -> None:
+    """LANGUAGE-31: a gated route keeps the 503 of STACK-16 when the store is unavailable."""
     auth, store = _a_gated_language_app(account_language="de")
+    cookie = signed_in(auth)
     store.load_failure = StoreUnavailableError("database down")
 
-    response = ask(auth, PUBLIC_PATH, cookie=signed_in(auth), headers={"accept-language": "fr"})
+    response = ask(auth, GATED_PATH, cookie=cookie, headers={"accept-language": "fr"})
 
     assert response.status_code == 503
     assert "retry-after" in response.headers
+
+
+def _the_outage_lines(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.getMessage().startswith("session_store_connection.")
+    ]
+
+
+def _read_on_http(auth: AuthApp, path: str) -> str:
+    response = ask(auth, path, cookie=signed_in(auth), headers={"accept-language": "fr"})
+    assert response.status_code == 200
+    return response.json()["language"]
+
+
+def _read_over_websocket(auth: AuthApp, path: str) -> str:
+    with auth.connect(
+        path,
+        cookie=auth.signed_cookie(),
+        origin=ALLOWED_ORIGIN,
+        headers=[("accept-language", "fr")],
+    ) as ws:
+        return ws.receive_json()["language"]
+
+
+@pytest.mark.parametrize(
+    ("gate", "path", "read"),
+    [
+        pytest.param(True, PUBLIC_PATH, _read_on_http, id="public-path"),
+        pytest.param(False, GATED_PATH, _read_on_http, id="ungated-app"),
+        pytest.param(
+            False, WEBSOCKET_HANDSHAKE_PATH, _read_over_websocket, id="websocket-handshake"
+        ),
+        pytest.param(False, WEBSOCKET_LANGUAGE_PATH, _read_over_websocket, id="accepted-websocket"),
+    ],
+)
+def test_a_session_store_outage_reads_as_no_account_tag_and_is_reported_once_it_recovers(
+    gate: bool,
+    path: str,
+    read: Callable[[AuthApp, str], str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """LANGUAGE-31: where `request_language` reads the store itself, an outage answers from
+    `Accept-Language` and is reported by the failed and recovered lines of the session store."""
+    auth, store = _a_gated_language_app(account_language="de", gate=gate)
+    caplog.set_level(logging.INFO)
+
+    store.load_failure = StoreUnavailableError("database down")
+    during = read(auth, path)
+    after_outage = _the_outage_lines(caplog)
+    store.load_failure = None
+    after = read(auth, path)
+
+    assert (during, after_outage) == ("fr", ["session_store_connection.failed"])
+    assert (after, _the_outage_lines(caplog)) == (
+        "de",
+        ["session_store_connection.failed", "session_store_connection.recovered"],
+    )
 
 
 def test_multiple_accept_language_header_lines_are_joined_with_commas() -> None:
