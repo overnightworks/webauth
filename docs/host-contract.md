@@ -112,7 +112,7 @@ The operator ruled the form of the call (build, then install), COMPOSE-05, COMPO
 - COMPOSE-09: `oidc.groups` decides who is admitted and who is admin: a member passes `current_user`, a non-member is refused with `RefusalPage.NO_ACCESS`, and only an admin passes `admin_user`.
 - COMPOSE-10: The host's `outside` and `inside` entries keep the order given, outermost first.
 - COMPOSE-11: A `bearer` given to `install` after the last route has its resource-metadata route served and its public rule added to `gate.public`, and a token on a person path is admitted. The routes the install adds, the sign-in routes of COMPOSE-05 and the resource metadata, answer ahead of every route the host registered before, a catch-all included.
-- COMPOSE-12: Every check webauth owns raises a `ValueError` subclass naming the field, never the value, at `build` for the early values (a `WebAuthSettingError`): `oidc` (neither an `OidcSignIn` nor `None`), `oidc.groups.bound_issuer` differing from `oidc.client.issuer`, `oidc.keeps_id_token`, `oidc.pages.logout_page_text`, `settings.max_sessions`, `front` (that is no `TrustedProxies` and no `ServedBehind`), `outside` and `inside`.
+- COMPOSE-12: `build` raises `WebAuthSettingError` naming the field, never the value, for invalid early values: `oidc`, `oidc.groups.bound_issuer`, `oidc.keeps_id_token`, `oidc.pages.logout_page_text`, `settings.max_sessions`, `settings.languages`, `front`, `outside` and `inside`.
 - COMPOSE-13: A second `install` of one handle, on the same app or on another, or an app that already carries the stack of another handle, raises `RuntimeError` and leaves the app's routes, middleware and state as they were. Each app of a shared front is built and installed once. The handle's own flag cannot see a second handle on the app, so the check for another handle's stack stays; no host can name the stack classes or the client-address writer, so no check looks for one added by hand.
 - COMPOSE-14: Every check webauth owns raises a `ValueError` subclass naming the field, never the value, at `install` for the late bearer, before `install` changes the app: a `bearer` with machine paths for `oidc.groups` whose `admin_group` is `NoAdmins` (no token could pass there) raises a `WebAuthSettingError` naming `bearer.machine_paths`. `BearerGate` refuses a gate that names no kind when it is constructed.
 - COMPOSE-15: `admin_user` opens no entry and checks the identity it is given, so `app.dependency_overrides[current_user]` decides both.
@@ -761,6 +761,9 @@ the app builds once. `account_tag` is the account's tag as the issuer gave it, a
 `accept_language` is the request's `Accept-Language` header as one string: a host with several
 header lines joins them with commas. `account_language_of_session(connection, *, sessions, config)`
 from `webauth.dependencies` answers the account's tag for the request, from the session row.
+`request_language(connection)` from `webauth.dependencies` resolves the request's language over
+`WebAuthSettings.languages` directly, reusing the session gate's recorded `account_language` on
+gated and optional paths without opening a second store transaction.
 `SignInPages.ui_language` names the resolved language to the issuer.
 
 A host that serves its build through `webauth.page_shell` leaves the `<html lang>` write to it (SHELL-03); a host's own write is page-shell behaviour, and its copy does not grow (see "The page shell").
@@ -851,6 +854,20 @@ A host that serves its build through `webauth.page_shell` leaves the `<html lang
 
 - LANGUAGE-27: The value is stored in neither the pending cookie nor the session, and webauth writes it
   to no log line.
+
+- LANGUAGE-28: `request_language(connection)` from `webauth.dependencies` answers `resolve_language`
+  over `WebAuthSettings.languages`, joining multiple `Accept-Language` header lines with commas.
+  Without an installed `WebAuth` or `WebAuthSettings.languages`, it raises `RuntimeError`.
+
+- LANGUAGE-29: Behind the session gate on a gated or optional path, `request_language` reads
+  `account_language` from the gate's recorded admission without opening `stores.sessions` again.
+
+- LANGUAGE-30: On a public path, an ungated app or a WebSocket handshake, `request_language` opens
+  `stores.sessions` only for a validly signed session cookie (never anonymous or bearer-admitted)
+  and calls `load` alone.
+
+- LANGUAGE-31: A failing store lets `request_language` raise; a `StoreUnavailableError` answers the
+  503 of STACK-16 and never falls back to `Accept-Language`.
 
 **Host duty:** The session table has a nullable column of at least `MAX_ACCOUNT_LANGUAGE_CHARS`
 characters, written at `create` and returned by the record as `account_language`; a row stored before

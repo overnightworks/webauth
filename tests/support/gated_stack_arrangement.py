@@ -33,6 +33,7 @@ if TYPE_CHECKING:
 
     from webauth.config import WebAuthConfig
     from webauth.jwt_verification import KeySetFetch
+    from webauth.languages import AppLanguages
     from webauth.middleware import BearerGate, SessionGate
     from webauth.oidc import OidcClientConfig, TokenRequest
     from webauth.policies import BodySizePolicy, RateLimitPolicy
@@ -97,6 +98,7 @@ def install_the_gated_stack(
     csrf_origin: CsrfPolicy | None = None,
     body_size: BodySizePolicy | None = None,
     rate_limit: RateLimitPolicy | None = None,
+    languages: AppLanguages | None = None,
     client: OidcClientConfig | None = None,
     groups: AdmissionConfig | None = None,
     issuer_calls: IssuerCalls | None = None,
@@ -119,6 +121,7 @@ def install_the_gated_stack(
             csrf_origin=csrf_origin or CsrfPolicy(),
             body_size=body_size,
             rate_limit=rate_limit,
+            languages=languages,
         ),
         oidc=OidcSignIn(
             client=client,

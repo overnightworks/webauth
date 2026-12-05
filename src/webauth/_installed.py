@@ -10,6 +10,7 @@ if TYPE_CHECKING:
 
     from webauth.admission import EverySubject, GroupPath
     from webauth.config import WebAuthConfig
+    from webauth.languages import AppLanguages
     from webauth.policies import PathRules
     from webauth.ports import SessionTransaction, SignInTransaction
 
@@ -33,6 +34,7 @@ class InstalledWebAuth:
     max_sessions: int | None
     login_group: GroupPath | EverySubject | None
     machine_paths: PathRules | None
+    languages: AppLanguages | None = None
 
     @property
     def uses_oidc(self) -> bool:

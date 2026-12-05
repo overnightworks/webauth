@@ -21,7 +21,7 @@ from webauth._bearer_admission import (
     require_admin,
     unauthenticated_without_redirect,
 )
-from webauth._installed import installed_web_auth
+from webauth._installed import InstalledWebAuth, installed_web_auth
 from webauth._media_types import prefers_html
 from webauth._origins import OriginVerdict, origin_verdict
 from webauth._paths import requested_address, route_path_problem, same_app_path
@@ -33,6 +33,7 @@ from webauth.config import (
 )
 from webauth.cookies import MAX_SESSION_COOKIE_CHARS
 from webauth.cookies._signed import cookie_values, verify_session_cookie
+from webauth.languages import resolve_language
 from webauth.ports import SessionRenewalStore
 
 __all__ = [
@@ -43,6 +44,7 @@ __all__ = [
     "admit_session",
     "authenticate_websocket",
     "current_user",
+    "request_language",
     "session_id_from_request",
 ]
 
@@ -344,6 +346,44 @@ def is_admitted(
     )
 
 
+def admit_session_with_language(
+    session_id: str,
+    *,
+    sessions: SessionRenewalStore,
+    config: WebAuthConfig,
+) -> tuple[ports.AuthenticatedUser, str | None] | ConnectionRefusal:
+    """Admit ``session_id`` and return the account with the session row's ``account_language``."""
+    record = sessions.load(session_id)
+    now = whole_second_now(config)
+    if record is None or not is_admitted(config.session_lifetime, record, now):
+        return ConnectionRefusal.SESSION_ENDED_OR_EXPIRED
+
+    renewed = sessions.touch(
+        session_id,
+        expires_at=renewed_expiry(
+            config.session_lifetime,
+            now=now,
+            created_at=_as_instant(record.created_at),
+        ),
+    )
+    if type(renewed) is not bool:
+        raise TypeError(
+            f"SessionRenewalStore.touch must return a bool, not {type(renewed).__name__}",
+        )
+    if not renewed:
+        return ConnectionRefusal.SESSION_ENDED_OR_EXPIRED
+
+    return (
+        ports.AuthenticatedUser(
+            id=record.user.id,
+            username=record.user.username,
+            role=record.user.role,
+            agent=None,
+        ),
+        record.account_language,
+    )
+
+
 def admit_session(
     session_id: str,
     *,
@@ -371,32 +411,20 @@ def admit_session(
     cap. An admitted session is renewed to ``min(now + idle, created_at + cap)``,
     so it never outlives its cap.
     """
+    admitted = admit_session_with_language(session_id, sessions=sessions, config=config)
+    return admitted if isinstance(admitted, ConnectionRefusal) else admitted[0]
+
+
+def _account_language_of_session_id(
+    session_id: str,
+    *,
+    sessions: SessionRenewalStore,
+    config: WebAuthConfig,
+) -> str | None:
     record = sessions.load(session_id)
-    now = whole_second_now(config)
-    if record is None or not is_admitted(config.session_lifetime, record, now):
-        return ConnectionRefusal.SESSION_ENDED_OR_EXPIRED
-
-    renewed = sessions.touch(
-        session_id,
-        expires_at=renewed_expiry(
-            config.session_lifetime,
-            now=now,
-            created_at=_as_instant(record.created_at),
-        ),
-    )
-    if type(renewed) is not bool:
-        raise TypeError(
-            f"SessionRenewalStore.touch must return a bool, not {type(renewed).__name__}",
-        )
-    if not renewed:
-        return ConnectionRefusal.SESSION_ENDED_OR_EXPIRED
-
-    return ports.AuthenticatedUser(
-        id=record.user.id,
-        username=record.user.username,
-        role=record.user.role,
-        agent=None,
-    )
+    if record is None or not is_admitted(config.session_lifetime, record, whole_second_now(config)):
+        return None
+    return record.account_language
 
 
 def account_language_of_session(
@@ -417,10 +445,53 @@ def account_language_of_session(
     session_id = session_id_from_request(connection, config)
     if session_id is None:
         return None
-    record = sessions.load(session_id)
-    if record is None or not is_admitted(config.session_lifetime, record, whole_second_now(config)):
+    return _account_language_of_session_id(session_id, sessions=sessions, config=config)
+
+
+def request_language(connection: HTTPConnection) -> str:
+    """The app's offered language for this connection, from the installed ``WebAuth`` handle.
+
+    Resolves the account's language tag, then the connection's ``Accept-Language`` header lines
+    joined with commas, then ``languages.default``, through ``webauth.languages.resolve_language``.
+    Behind the session gate on a gated or optional path, reads the account's language from the
+    gate's recorded admission without opening ``stores.sessions`` again. On a public path, on an
+    app without a session gate, or on a WebSocket handshake, opens ``stores.sessions`` only when
+    the connection carries a validly signed session cookie (and never on a bearer-admitted
+    request), reading with ``load`` alone so no session expiry slides. A failing store raises;
+    ``RuntimeError`` is raised when no ``WebAuth`` is installed or ``WebAuthSettings.languages``
+    was not given.
+
+    Usable directly as ``Depends(request_language)``, as ``PageShell.load(..., language_of=...)``
+    and as ``SignInPages(..., ui_language=...)``.
+    """
+    installed = installed_web_auth(connection.app)
+    if installed.languages is None:
+        raise RuntimeError(
+            "This application calls request_language without configured languages: "
+            "pass languages=AppLanguages(...) in WebAuthSettings.",
+        )
+    accept_language = ",".join(connection.headers.getlist("accept-language")) or None
+    return resolve_language(
+        installed.languages,
+        account_tag=_request_account_language(connection, installed),
+        accept_language=accept_language,
+    )
+
+
+def _request_account_language(
+    connection: HTTPConnection,
+    installed: InstalledWebAuth,
+) -> str | None:
+    if is_bearer_admitted(connection):
         return None
-    return record.account_language
+    decided = gate_admission(connection)
+    if decided is not None and decided.admission is not None:
+        return decided.account_language
+    reading = read_session_cookie(connection, installed.config)
+    if isinstance(reading, ConnectionRefusal):
+        return None
+    with installed.sessions() as sessions:
+        return _account_language_of_session_id(reading, sessions=sessions, config=installed.config)
 
 
 def _resolve_session(
@@ -449,12 +520,14 @@ class GateAdmission:
 
     ``admission`` is the account on a gated or optional path with a live
     session, the refusal on an optional path without one, and ``None`` on a
-    public path, where the gate asked no store.
+    public path, where the gate asked no store. ``account_language`` is the
+    admitted session row's ``account_language`` tag, or ``None``.
     """
 
     config: WebAuthConfig
     cookie_reading: str | ConnectionRefusal
     admission: ports.AuthenticatedUser | ConnectionRefusal | None
+    account_language: str | None = None
 
 
 def record_gate_admission(connection: HTTPConnection, record: GateAdmission) -> None:
