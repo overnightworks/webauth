@@ -148,6 +148,7 @@ def a_jwt_verifier() -> JwtVerifier:
     "keywords",
     [
         pytest.param({"expected_media_types": frozenset({"AT+JWT"})}, id="not-lowercase"),
+        pytest.param({"expected_media_types": "at+jwt"}, id="a-bare-string"),
         pytest.param(
             {"expected_media_types": frozenset({"at+jwt"}), "expected_type": "at+jwt"},
             id="both-keywords",

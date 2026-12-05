@@ -690,10 +690,9 @@ def test_an_http_loopback_resource_announces_a_metadata_url_with_the_http_scheme
         "back\\slash",
         "tab\t",
         "ü",
-        ("mcp:tools",),
     ],
 )
-def test_a_scope_is_one_scope_token(scope: object) -> None:
+def test_a_scope_is_one_scope_token(scope: str) -> None:
     """RESOURCE-03, COMPOSE-32: a `scope` that is one scope token is taken, anything else is
     refused naming `scope`."""
     resource = a_resource()

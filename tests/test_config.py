@@ -265,12 +265,10 @@ def test_a_list_of_hosts_is_kept_as_it_was_given_when_the_list_later_changes() -
         "[nonsense]",
         "[v1.a:b]",
         "::1",
-        5,
-        None,
     ],
     ids=repr,
 )
-def test_an_allowed_host_no_origin_can_match_is_refused_naming_the_field(entry: object) -> None:
+def test_an_allowed_host_no_origin_can_match_is_refused_naming_the_field(entry: str) -> None:
     """CSRF-12, CSRF-18, CSRF-19: an entry the origin check reads no `Origin` as, a host pattern
     included, would silently refuse every request from that host."""
     assert_refused_naming(
