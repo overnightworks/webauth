@@ -259,9 +259,7 @@ def test_one_admin_token_opens_both_a_machine_path_and_a_person_path() -> None:
     assert (machine.status_code, person.status_code) == (200, 200)
 
 
-def test_a_user_token_that_opens_a_person_path_is_refused_on_a_machine_path_with_insufficient_scope() -> (  # noqa: E501
-    None
-):
+def test_a_user_token_for_a_person_path_is_refused_on_a_machine_path_as_out_of_scope() -> None:
     app = a_person_app()
 
     person = app.ask(PERSON_ME_PATH, authorization=bearing(MEMBER_TOKEN))

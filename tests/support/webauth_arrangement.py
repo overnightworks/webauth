@@ -534,7 +534,7 @@ async def drive(
     with anyio.fail_after(DRIVE_DEADLINE_SECONDS):
         try:
             await app(scope, receive, record)
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:
             raised = error
     return sent, raised
 

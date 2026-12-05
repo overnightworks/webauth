@@ -107,12 +107,12 @@ class HoldingsInMemory:
         self._reach("export")
         return self.held
 
-    def census(self, subject: str) -> PersonCounts:  # noqa: ARG002 - one person's holdings
+    def census(self, subject: str) -> PersonCounts:
         self._reach("census")
         return self.counts
 
     @contextmanager
-    def stop_work(self, subject: str) -> Iterator[tuple[KindCount, ...]]:  # noqa: ARG002
+    def stop_work(self, subject: str) -> Iterator[tuple[KindCount, ...]]:
         self._reach("stop_work")
         self.blocking += 1
         try:
@@ -121,7 +121,7 @@ class HoldingsInMemory:
             self.blocking -= 1
             self._reach("release")
 
-    def erase(self, subject: str) -> PersonCounts | ErasureIncomplete:  # noqa: ARG002
+    def erase(self, subject: str) -> PersonCounts | ErasureIncomplete:
         self._reach("erase")
         outcome = self.outcome or self.counts
         if not isinstance(outcome, ErasureIncomplete):

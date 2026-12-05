@@ -34,7 +34,7 @@ if TYPE_CHECKING:
 __all__ = []
 
 
-class UsernameTakenSignal(Exception):  # noqa: N818  # a signal inside the transaction, not an error
+class UsernameTakenSignal(Exception):
     """The store refused a new account's username. It leaves the transaction block as an
     exception, so the host's exit rolls back as it does for any failure, and the callback
     route answers it as ``AdmissionRefusal.USERNAME_TAKEN`` once the exit returned."""

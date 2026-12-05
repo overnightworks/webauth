@@ -92,7 +92,7 @@ class _Erasure:
     totals: dict[str, int]
 
 
-class _StoreLostAfterWorkWasBlocked(Exception):  # noqa: N818 - it answers the plain 500
+class _StoreLostAfterWorkWasBlocked(Exception):
     """A ``StoreUnavailableError`` after ``stop_work`` has blocked work: not the 503, which
     promises that nothing changed."""
 

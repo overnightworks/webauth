@@ -452,9 +452,7 @@ def test_a_refusal_answer_that_fails_before_start_answers_500_with_the_deletion(
     assert _is_refused_and_leaves_no_session_cookie(response, host, query)
 
 
-def test_a_refusal_hook_that_raises_before_the_pending_cookie_is_selected_answers_the_ordinary_500() -> (  # noqa: E501
-    None
-):
+def test_a_refusal_hook_raising_before_the_pending_cookie_answers_the_ordinary_500() -> None:
     host = an_oidc_host()
     host.answer_refusals = _raise_in_the_hook
     query = host.sign_in_at_issuer().replace("state=", "other=")

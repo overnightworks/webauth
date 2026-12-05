@@ -148,7 +148,7 @@ class PersonNotes:
             )
 
     @contextmanager
-    def stop_work(self, subject: str) -> Iterator[tuple[KindCount, ...]]:  # noqa: ARG002
+    def stop_work(self, subject: str) -> Iterator[tuple[KindCount, ...]]:
         """The host runs no work of its own for a person."""
         yield ()
 

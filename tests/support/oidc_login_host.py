@@ -192,11 +192,11 @@ class _Window:
 class _Guarded:
     """A record, or a store handing out guarded records, that fails once its window closed."""
 
-    def __init__(self, wrapped: Any, window: _Window) -> None:  # noqa: ANN401
+    def __init__(self, wrapped: Any, window: _Window) -> None:
         self._wrapped = wrapped
         self._window = window
 
-    def __getattr__(self, name: str) -> Any:  # noqa: ANN401
+    def __getattr__(self, name: str) -> Any:
         if not self._window.open:
             raise _WindowClosedError(f"{name} used after the sign-in transaction's exit")
         member = getattr(self._wrapped, name)
