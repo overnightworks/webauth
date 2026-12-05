@@ -90,7 +90,8 @@ MALFORMED_GROUP_PATHS_BY_RULE = {
 
 
 def test_a_group_path_reads_back_as_the_text_it_was_built_from() -> None:
-    """APP-43: `str()` of a group path is the text it was built from."""
+    """APP-40, APP-43: a group path is built from a `str` (any other type is a type error), and
+    `str()` of it is that text."""
 
     assert str(GroupPath("/apps/lab")) == "/apps/lab"
 
@@ -148,11 +149,6 @@ def test_a_malformed_group_path_refusal_never_holds_the_value(path: str, segment
     """APP-39: the refusal names the rule and never the value."""
 
     assert_refused_naming("path", lambda: GroupPath(path), value=segment)
-
-
-def test_a_group_path_is_built_from_a_str() -> None:
-    """APP-40: a group path is built from a `str`; any other type is a type error."""
-    assert str(GroupPath("/apps/lab")) == "/apps/lab"
 
 
 @pytest.mark.parametrize(
