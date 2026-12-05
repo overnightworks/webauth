@@ -228,9 +228,9 @@ def fresh_access_token(
     Call it from a worker thread, outside any open session transaction and
     outside any open session or sign-in transaction. ``session_id`` is the cookie's id,
     which ``session_id_from_request`` bounds, or, when ``session_transaction`` yields a
-    stored-key view (PGSTORE-11), the session's stored key. It raises when the store fails, when
-    ``replace_refresh_token`` answers anything but a ``bool``, or when the
-    transaction's exit fails; no token is handed out then.
+    stored-key view (PGSTORE-11), the session's stored key. It raises when the store fails or
+    when the transaction's exit fails; no token is handed out then. A
+    ``replace_refresh_token`` answer other than ``True`` ends as ``SESSION_ENDED``.
     """
     held = _evidence_of_standing_session(session_id, session_transaction, config)
     if isinstance(held, AccessTokenRefusal):
