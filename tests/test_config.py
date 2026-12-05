@@ -119,23 +119,23 @@ def test_a_cookie_secure_that_is_not_a_bool_is_refused_at_configuration_time(
     assert_refused_naming("cookie_secure", lambda: a_web_auth_config(cookie_secure=value))
 
 
-LIFETIMES: dict[str, Callable[[int], object]] = {
+LIFETIMES: dict[str, Callable[[object], object]] = {
     "idle_seconds": lambda seconds: SessionLifetime(
-        seconds,
+        seconds,  # pyright: ignore[reportArgumentType] -- not an int on purpose
         SESSION_ABSOLUTE_MAX_AGE_SECONDS,
     ),
     "absolute_max_age_seconds": lambda seconds: SessionLifetime(
         1,
-        seconds,
+        seconds,  # pyright: ignore[reportArgumentType] -- not an int on purpose
     ),
 }
 
 
 @pytest.mark.parametrize("lifetime", LIFETIMES)
-@pytest.mark.parametrize("seconds", [True, 0, -1])
-def test_a_lifetime_that_is_not_a_positive_number_of_seconds_is_refused_at_construction(
+@pytest.mark.parametrize("seconds", [True, 60.0, 1.5, "60", 0, -1])
+def test_a_lifetime_other_than_a_positive_whole_number_of_seconds_is_refused_at_construction(
     lifetime: str,
-    seconds: int,
+    seconds: object,
 ) -> None:
     """COMPOSE-27"""
     field = lifetime.split()[-1]

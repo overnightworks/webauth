@@ -85,6 +85,14 @@ class TestPathRules:
     def test_a_rule_that_names_nothing_selects_nothing(self) -> None:
         assert PathRules().matches("/anything") is False
 
+    def test_a_single_string_for_exact_is_refused(self) -> None:
+        """COMPOSE-30"""
+        assert_refused_naming(
+            "exact",
+            lambda: PathRules(exact="/hooks/stripe"),  # type: ignore[arg-type]
+            value="/hooks/stripe",
+        )
+
     @pytest.mark.parametrize(("path", "expected"), [("/hooks/stripe", True), ("/", False)])
     def test_a_frozenset_of_one_path_selects_that_path_only(
         self,
@@ -92,6 +100,10 @@ class TestPathRules:
         expected: bool,
     ) -> None:
         assert PathRules(exact=frozenset({"/hooks/stripe"})).matches(path) is expected
+
+    def test_a_single_string_for_prefixes_stays_a_whole_prefix(self) -> None:
+        assert PathRules(prefixes="/hooks/").matches("/hooks/stripe") is True  # type: ignore[arg-type]
+        assert PathRules(prefixes="/hooks/").matches("/") is False  # type: ignore[arg-type]
 
 
 class TestRateLimitPolicy:

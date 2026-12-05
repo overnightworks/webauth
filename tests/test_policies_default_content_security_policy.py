@@ -2,15 +2,10 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 import pytest
 
 from tests.support.setting_refusal import assert_refused_naming
 from webauth.policies import CspDirective, default_content_security_policy
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
 
 THE_DEFAULT_POLICY = (
     "default-src 'none'; "
@@ -34,6 +29,10 @@ ALL_DIRECTIVES = list(CspDirective)
 def directive_sources(policy: str, directive: CspDirective) -> str:
     (declaration,) = [d for d in policy.split("; ") if d.startswith(f"{directive} ")]
     return declaration.removeprefix(f"{directive} ")
+
+
+def styled(sources: object) -> dict[str, object]:
+    return {"added_sources": {CspDirective.STYLE_SRC: sources}}
 
 
 class TestDefaultContentSecurityPolicy:
@@ -327,49 +326,74 @@ class TestDefaultContentSecurityPolicy:
 
         assert directive_sources(policy, CspDirective.SCRIPT_SRC) == expected
 
+    def test_refuses_a_plain_string_for_a_directive(self) -> None:
+        with pytest.raises(TypeError, match="CspDirective") as refusal:
+            default_content_security_policy(
+                added_sources={"style-src": ["'unsafe-inline'"]},  # type: ignore[dict-item]
+            )
+
+        assert "style-src" not in str(refusal.value)
+
     @pytest.mark.parametrize(
-        ("refused_call", "field", "owner"),
+        "kwargs, owner",
         [
+            pytest.param(styled(b"x"), "style-src", id="bytes"),
+            pytest.param(styled(b""), "style-src", id="empty-bytes"),
+            pytest.param(styled(5), "style-src", id="not-a-sequence"),
             pytest.param(
-                lambda: default_content_security_policy(
-                    added_sources={CspDirective.STYLE_SRC: "'unsafe-inline'"}
-                ),
-                "added_sources",
+                {"added_sources": {CspDirective.STYLE_SRC: bytearray()}},
                 "style-src",
-                id="str",
+                id="empty-bytearray",
             ),
             pytest.param(
-                lambda: default_content_security_policy(added_sources={CspDirective.STYLE_SRC: ""}),
-                "added_sources",
+                {"added_sources": {CspDirective.STYLE_SRC: memoryview(b"")}},
                 "style-src",
-                id="empty-str",
+                id="empty-memoryview",
             ),
+            pytest.param({"script_hashes": b""}, "script-src", id="hashes-empty-bytes"),
             pytest.param(
-                lambda: default_content_security_policy(
-                    added_sources={CspDirective.FRAME_SRC: "https://a.example.test"}
-                ),
-                "added_sources",
+                {"added_sources": [(CspDirective.STYLE_SRC, [])]},
+                "Mapping",
+                id="not-a-mapping",
+            ),
+            pytest.param(styled([None]), "style-src", id="none-element"),
+            pytest.param(styled([b"x"]), "style-src", id="bytes-element"),
+            pytest.param({"script_hashes": [b"sha256-abc"]}, "script-src", id="bytes-hash"),
+        ],
+    )
+    def test_refuses_a_wrong_type_with_a_type_error(
+        self,
+        kwargs: dict[str, object],
+        owner: str,
+    ) -> None:
+        with pytest.raises(TypeError, match=owner):
+            default_content_security_policy(**kwargs)  # type: ignore[arg-type]
+
+    @pytest.mark.parametrize(
+        "kwargs, owner",
+        [
+            pytest.param(styled("'unsafe-inline'"), "style-src", id="str"),
+            pytest.param(styled(""), "style-src", id="empty-str"),
+            pytest.param(
+                {"added_sources": {CspDirective.FRAME_SRC: "https://a.example.test"}},
                 "frame-src",
                 id="frame-src-str",
             ),
-            pytest.param(
-                lambda: default_content_security_policy("sha256-abc"),
-                "script_hashes",
-                "script-src",
-                id="hashes-str",
-            ),
+            pytest.param({"script_hashes": "sha256-abc"}, "script-src", id="hashes-str"),
         ],
     )
     def test_refuses_one_string_naming_the_parameter(
         self,
-        refused_call: Callable[[], str],
-        field: str,
+        kwargs: dict[str, object],
         owner: str,
     ) -> None:
         """COMPOSE-30, COMPOSE-31"""
-        error = assert_refused_naming(field, refused_call)
+        error = assert_refused_naming(
+            next(iter(kwargs)),
+            lambda: default_content_security_policy(**kwargs),  # type: ignore[arg-type]
+        )
 
-        assert (owner in error.rule) is (field == "added_sources")
+        assert (owner in error.rule) is (next(iter(kwargs)) == "added_sources")
 
     def test_leaves_the_callers_mapping_and_lists_unchanged(self) -> None:
         hashes = ["sha256-abc"]

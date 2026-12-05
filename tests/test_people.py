@@ -9,10 +9,12 @@ import logging
 import math
 import re
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta, timezone
-from enum import StrEnum
+from datetime import UTC, date, datetime, timedelta, timezone
+from decimal import Decimal
+from enum import Enum, StrEnum
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
+from uuid import UUID
 
 import pytest
 from fastapi import FastAPI
@@ -67,7 +69,6 @@ from webauth.people import PEOPLE_PATH_PREFIX, install_people_routes
 from webauth.policies import CacheControlRule, PathRules, PathShape, SecurityHeadersPolicy
 from webauth.ports import (
     AccountKind,
-    ExportValue,
     HeldExport,
     StoreUnavailableError,
     Withheld,
@@ -273,23 +274,33 @@ def test_people_06_values_inside_data_are_written_as_the_contract_says() -> None
     assert list(data["zebra"]) == ["b", "a"]
 
 
+class _Plain(Enum):
+    ONE = 1
+
+
 @pytest.mark.parametrize(
     "value",
     [
         pytest.param(b"bytes", id="bytes"),
         pytest.param(bytearray(b"bytes"), id="bytearray"),
+        pytest.param({1, 2}, id="set"),
+        pytest.param(frozenset({1}), id="frozenset"),
+        pytest.param(UUID(int=7), id="uuid"),
+        pytest.param(Decimal("1.5"), id="decimal"),
+        pytest.param(_Plain.ONE, id="plain-enum"),
+        pytest.param(date(2026, 1, 2), id="date-without-time"),
         pytest.param(datetime(2026, 1, 2, 3, 4, 5), id="naive-datetime"),
         pytest.param(math.nan, id="nan"),
         pytest.param(math.inf, id="infinity"),
+        pytest.param({1: "one"}, id="key-that-is-no-str"),
         pytest.param([{"deep": [b"bytes"]}], id="bytes-inside-a-list-inside-a-mapping"),
+        pytest.param(object(), id="any-object"),
     ],
 )
-def test_people_06_a_held_export_refuses_a_value_the_export_cannot_carry(
-    value: ExportValue,
-) -> None:
+def test_people_06_a_held_export_refuses_a_value_the_export_cannot_carry(value: object) -> None:
     """PEOPLE-06: refused at construction, so a host's own tests fail before an export runs."""
     with pytest.raises(ValueError, match=r"HeldExport\.data"):
-        HeldExport(data={"field": value}, withheld=())
+        HeldExport(data={"field": value}, withheld=())  # type: ignore[dict-item]
 
 
 @pytest.mark.parametrize(
@@ -310,11 +321,11 @@ def test_people_12_a_withheld_kind_that_is_no_host_word_is_refused(kind: str) ->
         Withheld(kind, 1, WithheldReason.SECRET)
 
 
-@pytest.mark.parametrize("count", [-1, True], ids=repr)
-def test_people_12_a_withheld_count_is_a_whole_number_from_zero_up(count: int) -> None:
+@pytest.mark.parametrize("count", [-1, True, 1.5, "1"], ids=repr)
+def test_people_12_a_withheld_count_is_a_whole_number_from_zero_up(count: object) -> None:
     """PEOPLE-12."""
     with pytest.raises(ValueError, match=r"Withheld\.count"):
-        Withheld("audit", count, WithheldReason.OTHERS)
+        Withheld("audit", count, WithheldReason.OTHERS)  # type: ignore[arg-type]
 
 
 def test_people_12_a_held_export_may_not_hold_the_sessions_key() -> None:

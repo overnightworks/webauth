@@ -659,6 +659,15 @@ def test_forwarded_addresses_behind_a_unix_socket_hold_budgets_of_their_own(
     assert len(held) == budgets
 
 
+@pytest.mark.parametrize("flag", [1, "yes", None])
+def test_a_flag_that_is_not_a_bool_is_refused_naming_it(flag: object) -> None:
+    """PROXY-10, COMPOSE-27: a wrong type would pass silently, so construction refuses it."""
+    assert_refused_naming(
+        "unix_socket_peer",
+        lambda: TrustedProxies(unix_socket_peer=flag),  # type: ignore[arg-type]
+    )
+
+
 def test_the_flag_is_keyword_only() -> None:
     """PROXY-10: it is never the second positional argument next to the networks."""
     assert_keyword_only(TrustedProxies, "unix_socket_peer")
