@@ -648,34 +648,30 @@ def test_the_metadata_route_runs_the_hosts_app_level_dependencies(
         pytest.param("http://localhost/mcp", "/mcp", id="loopback-name"),
         pytest.param("http://127.0.0.1:8000/mcp", "/mcp", id="loopback-ipv4-port"),
         pytest.param("http://[::1]:8000/mcp", "/mcp", id="loopback-ipv6-port"),
-        *[
-            pytest.param("http://app.example/mcp", None, id="refused-http-on-a-public-host"),
-            pytest.param(
-                "http://localhost/mcp/", None, id="refused-http-loopback-with-a-trailing-slash"
-            ),
-            pytest.param("https://app.example", None, id="refused-no-path"),
-            pytest.param("https://app.example/", None, id="refused-root-path"),
-            pytest.param("https://app.example/mcp?x=1", None, id="refused-query"),
-            pytest.param("https://app.example/mcp#top", None, id="refused-fragment"),
-            pytest.param('https://app.example/m"cp', None, id="refused-double-quote-in-path"),
-            pytest.param("https://app.example/m\\cp", None, id="refused-backslash-in-path"),
-            pytest.param(
-                "https://app.example/%6Dcp", None, id="refused-percent-encoded-unreserved"
-            ),
-            pytest.param(
-                "https://app.example/%7Bid:int%7D", None, id="refused-percent-encoded-template"
-            ),
-            pytest.param("https://app.example/{id}", None, id="refused-brace-template"),
-            pytest.param("https://app.example/\u20ac", None, id="refused-non-ascii-path"),
-            pytest.param('https://app.exa"mple/mcp', None, id="refused-double-quote-in-host"),
-            pytest.param("https://app.example\\x/mcp", None, id="refused-backslash-in-host"),
-            pytest.param("https://ex%61mple/mcp", None, id="refused-percent-encoded-host"),
-            pytest.param("https://app.example/a/../mcp", None, id="refused-dot-dot-segment"),
-            pytest.param("https://app.example/./mcp", None, id="refused-dot-segment"),
-            pytest.param("https://app.example/mcp/", None, id="refused-trailing-slash"),
-            pytest.param("/mcp", None, id="refused-relative-path"),
-            pytest.param("", None, id="refused-empty"),
-        ],
+        pytest.param("http://app.example/mcp", None, id="refused-http-on-a-public-host"),
+        pytest.param(
+            "http://localhost/mcp/", None, id="refused-http-loopback-with-a-trailing-slash"
+        ),
+        pytest.param("https://app.example", None, id="refused-no-path"),
+        pytest.param("https://app.example/", None, id="refused-root-path"),
+        pytest.param("https://app.example/mcp?x=1", None, id="refused-query"),
+        pytest.param("https://app.example/mcp#top", None, id="refused-fragment"),
+        pytest.param('https://app.example/m"cp', None, id="refused-double-quote-in-path"),
+        pytest.param("https://app.example/m\\cp", None, id="refused-backslash-in-path"),
+        pytest.param("https://app.example/%6Dcp", None, id="refused-percent-encoded-unreserved"),
+        pytest.param(
+            "https://app.example/%7Bid:int%7D", None, id="refused-percent-encoded-template"
+        ),
+        pytest.param("https://app.example/{id}", None, id="refused-brace-template"),
+        pytest.param("https://app.example/\u20ac", None, id="refused-non-ascii-path"),
+        pytest.param('https://app.exa"mple/mcp', None, id="refused-double-quote-in-host"),
+        pytest.param("https://app.example\\x/mcp", None, id="refused-backslash-in-host"),
+        pytest.param("https://ex%61mple/mcp", None, id="refused-percent-encoded-host"),
+        pytest.param("https://app.example/a/../mcp", None, id="refused-dot-dot-segment"),
+        pytest.param("https://app.example/./mcp", None, id="refused-dot-segment"),
+        pytest.param("https://app.example/mcp/", None, id="refused-trailing-slash"),
+        pytest.param("/mcp", None, id="refused-relative-path"),
+        pytest.param("", None, id="refused-empty"),
     ],
 )
 def test_a_url_is_the_resource_only_inside_the_resource_url_rule_and_its_path_is_the_entry_point(

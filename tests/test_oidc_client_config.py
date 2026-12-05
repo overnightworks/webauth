@@ -144,6 +144,7 @@ _LOOPBACK_HTTP_URLS = [
 @pytest.mark.parametrize("field_name", ["redirect_uri", "post_logout_redirect_uri"])
 @pytest.mark.parametrize("url", _LOOPBACK_HTTP_URLS)
 def test_the_apps_own_two_urls_may_be_http_on_a_loopback_host(field_name: str, url: str) -> None:
+    """DISCOVERY-15: the app's own two URLs accept `http` on a loopback host."""
     config = a_realm_client_config(**{field_name: url})
 
     assert getattr(config, field_name) == url
@@ -155,6 +156,7 @@ def test_the_apps_own_two_urls_may_be_http_on_a_loopback_host(field_name: str, u
 )
 @pytest.mark.parametrize("url", _LOOPBACK_HTTP_URLS)
 def test_an_issuer_url_stays_https_even_on_a_loopback_host(field_name: str, url: str) -> None:
+    """DISCOVERY-15: the issuer's URLs stay `https` on a loopback host."""
     assert_refused_naming(field_name, lambda: a_realm_client_config(**{field_name: url}))
 
 
@@ -184,6 +186,7 @@ def test_an_issuer_url_stays_https_even_on_a_loopback_host(field_name: str, url:
 def test_the_apps_own_two_urls_refuse_http_unless_the_host_is_loopback_and_the_rest_is_plain(
     field_name: str, url: str
 ) -> None:
+    """DISCOVERY-15: `http` is refused unless the host is loopback and the rest is plain."""
     assert_refused_naming(field_name, lambda: a_realm_client_config(**{field_name: url}))
 
 
