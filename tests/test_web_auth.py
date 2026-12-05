@@ -542,14 +542,10 @@ def test_compose_12_an_early_value_is_refused_at_build_naming_the_field_never_th
     assert_refused_naming(field, composition.build, value=str(value))
 
 
-def test_compose_25_a_bound_issuer_that_is_not_the_clients_is_refused_naming_the_client_as_peer() -> (
-    None
-):
+def test_compose_25_a_bound_issuer_other_than_the_clients_is_refused_naming_its_peer() -> None:
     """COMPOSE-12, COMPOSE-25, COMPOSE-28: `field` is the bound issuer, `peer` the client's."""
     other_issuer = "https://elsewhere.example/realms/other"
-    composition = _oidc_with(
-        a_host_world(), groups=replace(ADMISSION, bound_issuer=other_issuer)
-    )
+    composition = _oidc_with(a_host_world(), groups=replace(ADMISSION, bound_issuer=other_issuer))
 
     refusal = assert_refused_naming(
         "oidc.groups.bound_issuer",
