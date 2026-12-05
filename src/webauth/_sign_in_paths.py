@@ -39,7 +39,7 @@ class SignInPaths:
         for position, (name, path) in enumerate(named):
             for earlier_name, earlier_path in named[:position]:
                 if path == earlier_path:
-                    raise WebAuthSettingError(name, f"must differ from {earlier_name}")
+                    raise WebAuthSettingError(name, "must differ from", peer=earlier_name)
 
     @property
     def login_redirect(self) -> LoginRedirect:

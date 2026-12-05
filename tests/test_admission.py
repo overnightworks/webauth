@@ -210,8 +210,10 @@ def test_an_admin_group_outside_the_login_group_is_refused_naming_admin_group(
             login_group=LOGIN_GROUP,
             admin_group=admin_group,
         ),
+        peer="login_group",
     )
 
+    assert refusal.rule == "must lie below"
     assert str(refusal) == "admin_group must lie below login_group"
 
 

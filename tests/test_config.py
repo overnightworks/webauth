@@ -55,9 +55,32 @@ def test_a_setting_error_reads_as_its_field_then_its_rule_and_survives_a_copy() 
     )
 
 
-@pytest.mark.parametrize("attribute", ["field", "rule"])
-def test_a_setting_errors_field_and_rule_cannot_be_reassigned(attribute: str) -> None:
-    """COMPOSE-24: a refusal's field and rule stay what the refusal raised."""
+def test_a_setting_error_over_one_value_has_no_peer() -> None:
+    """COMPOSE-24: `peer` is `None` and `str(error)` is the field and the rule."""
+    error = WebAuthSettingError("redirect_uri", "must be an https URL")
+
+    assert (error.peer, str(error)) == (None, "redirect_uri must be an https URL")
+
+
+def test_a_setting_error_over_two_values_reads_as_its_field_rule_and_peer_and_survives_a_copy() -> (
+    None
+):
+    """COMPOSE-24: the peer is kept apart from the rule and read after it."""
+    error = WebAuthSettingError("no_access", "must differ from", peer="signed_out")
+
+    copied = copy.copy(error)
+
+    assert (str(copied), copied.field, copied.rule, copied.peer) == (
+        "no_access must differ from signed_out",
+        "no_access",
+        "must differ from",
+        "signed_out",
+    )
+
+
+@pytest.mark.parametrize("attribute", ["field", "rule", "peer"])
+def test_a_setting_errors_field_rule_and_peer_cannot_be_reassigned(attribute: str) -> None:
+    """COMPOSE-24: a refusal's field, rule and peer stay what the refusal raised."""
     error = WebAuthSettingError("redirect_uri", "must be an https URL")
 
     with pytest.raises(AttributeError):
@@ -137,9 +160,12 @@ def test_a_lifetime_idling_as_long_as_its_cap_is_accepted() -> None:
 
 def test_a_lifetime_idling_longer_than_its_cap_is_refused_naming_the_dependent_value() -> None:
     """COMPOSE-25, COMPOSE-27: `field` is the idle time and `rule` names the cap."""
-    error = assert_refused_naming("idle_seconds", lambda: SessionLifetime(3600, 1800))
+    error = assert_refused_naming(
+        "idle_seconds", lambda: SessionLifetime(3600, 1800), peer="absolute_max_age_seconds"
+    )
 
-    assert "absolute_max_age_seconds" in error.rule
+    assert error.rule == "must not exceed"
+    assert str(error) == "idle_seconds must not exceed absolute_max_age_seconds"
 
 
 def test_an_ipv6_budget_prefix_is_refused_at_construction() -> None:

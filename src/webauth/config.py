@@ -74,9 +74,7 @@ class SessionLifetime:
             )
         if self.idle_seconds > self.absolute_max_age_seconds:
             raise WebAuthSettingError(
-                "idle_seconds",
-                "must not exceed absolute_max_age_seconds; "
-                "a session cannot idle longer than it may live",
+                "idle_seconds", "must not exceed", peer="absolute_max_age_seconds"
             )
 
 
