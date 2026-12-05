@@ -501,16 +501,18 @@ def test_a_language_tag_of_letters_and_digits_joined_by_hyphens_is_accepted(lang
         "de-123456789",
         "de-ä",
         "\u212a\u212a",
+        42,
+        None,
     ],
 )
 def test_a_language_tag_of_another_shape_is_refused_when_the_record_is_built(
-    language: str,
+    language: object,
 ) -> None:
     """SIGNIN-14, COMPOSE-31: any other shape is refused naming `language` when the record is
     built."""
     assert_refused_naming(
         "language",
-        lambda: LogoutPageText(language=language, button_label="Out"),
+        lambda: LogoutPageText(language=language, button_label="Out"),  # type: ignore[arg-type]
     )
 
 

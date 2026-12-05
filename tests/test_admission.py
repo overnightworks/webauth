@@ -90,8 +90,7 @@ MALFORMED_GROUP_PATHS_BY_RULE = {
 
 
 def test_a_group_path_reads_back_as_the_text_it_was_built_from() -> None:
-    """APP-40, APP-43: a group path is built from a `str` (any other type is a type error), and
-    `str()` of it is that text."""
+    """APP-43: `str()` of a group path is the text it was built from."""
 
     assert str(GroupPath("/apps/lab")) == "/apps/lab"
 
@@ -152,6 +151,22 @@ def test_a_malformed_group_path_refusal_never_holds_the_value(path: str, segment
 
 
 @pytest.mark.parametrize(
+    "path",
+    [
+        pytest.param(None, id="none"),
+        pytest.param(7, id="an int"),
+        pytest.param(b"/apps/lab", id="bytes"),
+        pytest.param(GroupPath("/apps/lab"), id="a group path"),
+    ],
+)
+def test_a_group_path_built_from_anything_but_a_str_is_a_type_error(path: object) -> None:
+    """APP-40: a non-`str` is a `TypeError`."""
+
+    with pytest.raises(TypeError, match="a group path is a str"):
+        GroupPath(path)  # pyright: ignore[reportArgumentType] -- not a str on purpose
+
+
+@pytest.mark.parametrize(
     ("path", "other", "lies_below"),
     [
         pytest.param("/apps/lab/admin", "/apps/lab", True, id="a child"),
@@ -186,18 +201,41 @@ def test_a_group_path_is_held_by_itself_or_a_path_below_among_the_groups(
     assert GroupPath("/apps/notes").is_held_in(groups) is is_held
 
 
-@pytest.mark.parametrize("login_group", [GroupPath("/apps/lab"), EverySubject.OF_THE_BOUND_ISSUER])
-@pytest.mark.parametrize("admin_group", [GroupPath("/apps/lab/admins"), NoAdmins.IN_THIS_APP])
-def test_an_admission_takes_a_group_path_or_its_every_subject_and_no_admins_values(
-    login_group: GroupPath | EverySubject, admin_group: GroupPath | NoAdmins
-) -> None:
-    """APP-44: `login_group` takes a `GroupPath` or `EverySubject`, `admin_group` a `GroupPath`
-    or `NoAdmins`; any other type is a type error."""
-    admission = AdmissionConfig(
-        bound_issuer=BOUND_ISSUER, login_group=login_group, admin_group=admin_group
-    )
+NOT_A_GROUP_PATH = [
+    pytest.param("/apps/lab", id="a plain str, well formed"),
+    pytest.param(None, id="none"),
+    pytest.param(7, id="an int"),
+]
 
-    assert (admission.login_group, admission.admin_group) == (login_group, admin_group)
+
+@pytest.mark.parametrize("login_group", NOT_A_GROUP_PATH)
+def test_a_login_group_that_is_not_a_group_path_is_a_type_error(login_group: object) -> None:
+    """APP-44: a login group that is not a `GroupPath` or `EverySubject` is a `TypeError`."""
+
+    with pytest.raises(TypeError, match="login_group must be a GroupPath or EverySubject"):
+        AdmissionConfig(
+            bound_issuer=BOUND_ISSUER,
+            login_group=login_group,  # pyright: ignore[reportArgumentType] -- not a GroupPath on purpose
+            admin_group=NoAdmins.IN_THIS_APP,
+        )
+
+
+@pytest.mark.parametrize(
+    "admin_group",
+    [
+        *NOT_A_GROUP_PATH,
+        pytest.param(EverySubject.OF_THE_BOUND_ISSUER, id="the every-subject value"),
+    ],
+)
+def test_an_admin_group_that_is_not_a_group_path_is_a_type_error(admin_group: object) -> None:
+    """APP-44: an admin group that is not a `GroupPath` or `NoAdmins` is a `TypeError`."""
+
+    with pytest.raises(TypeError, match="admin_group must be a GroupPath or NoAdmins"):
+        AdmissionConfig(
+            bound_issuer=BOUND_ISSUER,
+            login_group=EverySubject.OF_THE_BOUND_ISSUER,
+            admin_group=admin_group,  # pyright: ignore[reportArgumentType] -- not a GroupPath on purpose
+        )
 
 
 @pytest.mark.parametrize(

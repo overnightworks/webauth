@@ -644,6 +644,7 @@ def test_people_09_two_erasures_at_once_answer_200_and_409_and_a_dry_run_reads_z
             lambda: Leftover("file", 1, PurePosixPath("people/../other")),
             id="a-leftover-path-with-dot-dot",
         ),
+        pytest.param(lambda: Leftover("file", 1, "people/x"), id="a-leftover-path-that-is-a-str"),  # type: ignore[arg-type]
     ],
 )
 def test_people_12_a_record_that_breaks_a_host_rule_is_refused_at_construction(

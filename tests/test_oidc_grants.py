@@ -280,6 +280,9 @@ def test_the_workload_grant_posts_the_grant_type_and_the_scopes_with_the_clients
     "scopes",
     [
         pytest.param((), id="empty-tuple"),
+        pytest.param(["svc"], id="list"),
+        pytest.param("svc", id="one-string"),
+        pytest.param((1,), id="non-string-token"),
         pytest.param(("",), id="empty-token"),
         pytest.param((" svc",), id="leading-space"),
         pytest.param(("svc ",), id="trailing-space"),
@@ -292,13 +295,13 @@ def test_the_workload_grant_posts_the_grant_type_and_the_scopes_with_the_clients
     ],
 )
 def test_the_workload_grant_refuses_scopes_outside_the_scope_token_grammar_and_posts_nothing(
-    scopes: tuple[str, ...],
+    scopes: object,
 ) -> None:
     issuer = a_fake_issuer()
     grant = _granted_by(issuer).workload_access_token
 
     with pytest.raises(ValueError, match="scopes"):
-        grant(scopes=scopes)
+        grant(scopes=scopes)  # type: ignore[arg-type]
 
     assert issuer.requests == []
 

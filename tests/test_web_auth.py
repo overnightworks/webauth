@@ -619,6 +619,22 @@ def test_compose_13_an_app_that_carries_the_stack_of_another_handle_is_refused_u
     assert the_app_as_it_stands(app) == before
 
 
+def test_compose_14_a_bearer_that_is_no_bearer_gate_is_refused_before_the_app_changes() -> None:
+    """COMPOSE-14"""
+    world = a_host_world()
+    auth = _oidc_with(world, groups=NO_ADMINS).build()
+    app = FastAPI()
+    the_routes_of(world)(app, auth)
+    before = the_app_as_it_stands(app)
+
+    assert_refused_naming(
+        "bearer",
+        lambda: auth.install(app, bearer="a secret-looking string"),  # type: ignore[arg-type]
+        value="secret-looking",
+    )
+    assert the_app_as_it_stands(app) == before
+
+
 def test_compose_14_machine_paths_without_admins_are_refused_before_the_app_changes() -> None:
     """COMPOSE-14"""
     world = a_host_world()
@@ -703,7 +719,27 @@ def test_compose_17_a_socket_of_a_handle_that_was_never_installed_names_the_miss
         pass
 
 
-def test_compose_18_build_is_the_way_to_make_a_web_auth() -> None:
-    """COMPOSE-18: `WebAuth.build` makes a `WebAuth`; the constructor takes a permit that only
-    `build` holds, so a host's call of the class is a type error."""
-    assert isinstance(a_composition(a_host_world()).build(), WebAuth)
+@pytest.mark.parametrize(
+    "positional",
+    [
+        pytest.param((), id="without a positional"),
+        pytest.param((object(),), id="with a positional"),
+    ],
+)
+def test_compose_18_the_class_called_with_every_argument_of_a_build_is_refused(
+    positional: tuple[object, ...],
+) -> None:
+    """COMPOSE-18"""
+    composition = a_composition(a_host_world())
+
+    with pytest.raises(TypeError):
+        WebAuth(  # type: ignore[call-arg]
+            *positional,  # type: ignore[arg-type]
+            settings=composition.settings,
+            stores=composition.stores,
+            front=composition.front,
+            gate=None,
+            outside=(),
+            inside=(),
+            oidc=None,
+        )
