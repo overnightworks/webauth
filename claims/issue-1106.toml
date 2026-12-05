@@ -1,8 +1,0 @@
-claim_id = "ec036c711b1c430084ecffdf58c2d716"
-agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
-role = "builder"
-base = "7a65af8d41bd3b255399cd8bd6bcb72ce772db09"
-branch = "claude/issue-1106-webauth-s-tests-carry-no-type-or-pyright"
-scope = ["tests"]
-opened_commit = "e83f2b82c9504ec1e9b838a47ed1c86a68494f8a"
-whole_reason = "The 65 markers are one pattern spread over 30 test modules; one reviewer judges them together against one contract."
