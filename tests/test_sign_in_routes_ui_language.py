@@ -90,7 +90,7 @@ def test_the_value_is_stored_in_no_pending_cookie_no_session_and_no_log_line(
     callback = host.callback(query)
 
     assert callback.status_code == 303
-    assert host.account_language() is None
+    assert host.sessions.stored_record.account_language is None
     assert tag not in pending_cookie
     assert tag not in caplog.text
 
