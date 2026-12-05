@@ -1,7 +1,0 @@
-claim_id = "4a2fb454101f414c93b07c47d383fbd1"
-agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
-role = "builder"
-base = "8af0ae997948f07cbf8fc82372eea6a619ca046b"
-branch = "claude/issue-1109-the-proofs-under-tests-e2e-oidc-have-one"
-scope = ["tests/e2e/oidc/conformance.py", "tests/e2e/oidc/harness.py", "tests/e2e/oidc/prove.py"]
-opened_commit = "ca8d4783bc2b6a7ed10787ddc71a5f85f9e976ab"
