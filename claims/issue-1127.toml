@@ -1,8 +1,0 @@
-claim_id = "9a0e246876a1497f8ab7da0a03c5d9a2"
-agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
-role = "builder"
-base = "34f3326b224335bf0d8ff19fd51799acbda01f08"
-branch = "claude/issue-1127-one-key-set-cache-per-issuer"
-scope = ["docs/host-contract.md", "src/webauth/jwt_verification", "src/webauth/oidc/_relying_party.py", "src/webauth/service_callers.py", "tests"]
-opened_commit = "e33e3b2656b7dfa54cc20b98aa48a632cc921179"
-whole_reason = "One cache moves out of the verifier into an owner the relying party and the service-caller check hand to their verifiers, with its contract sentence, test builders and a shared-cache test."
