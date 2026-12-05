@@ -415,7 +415,7 @@ def test_a_resource_with_anything_but_authorized_parties_raises(parties: object)
     """RESOURCE-04: `authorized_parties` that is not an `AuthorizedParties` is a `TypeError`."""
     resource = a_resource()
     with pytest.raises(TypeError, match="authorized_parties"):
-        replace(resource, authorized_parties=parties)  # type: ignore[arg-type]
+        replace(resource, authorized_parties=parties)
 
 
 @pytest.mark.parametrize("flag", [1, "yes", None])
@@ -424,7 +424,7 @@ def test_a_resource_that_admits_the_client_audience_by_anything_but_a_bool_raise
 ) -> None:
     """RESOURCE-84: `admits_client_audience` that is not a `bool` is a `TypeError`."""
     with pytest.raises(TypeError, match="admits_client_audience"):
-        replace(a_resource(), admits_client_audience=flag)  # type: ignore[arg-type]
+        replace(a_resource(), admits_client_audience=flag)
 
 
 def test_a_resource_does_not_admit_the_client_audience_by_default() -> None:
@@ -715,11 +715,11 @@ def test_a_scope_is_one_scope_token(scope: object) -> None:
     refused naming `scope`."""
     resource = a_resource()
     if scope in {"mcp:tools", "read", "tools/read"}:
-        assert replace(resource, scope=scope).scope == scope  # type: ignore[arg-type]
+        assert replace(resource, scope=scope).scope == scope
     else:
         assert_refused_naming(
             "scope",
-            lambda: replace(resource, scope=scope),  # type: ignore[arg-type]
+            lambda: replace(resource, scope=scope),
         )
 
 

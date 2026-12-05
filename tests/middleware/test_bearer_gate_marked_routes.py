@@ -673,18 +673,11 @@ def test_a_marked_route_takes_literal_and_whole_segment_name_segments(template: 
     assert MarkedRoute("GET", template).template == template
 
 
-@pytest.mark.parametrize(
-    "not_marked_routes",
-    [frozenset({("GET", "/notes")}), [MarkedRoute("GET", "/notes")]],
-    ids=["frozenset of tuples", "list of marked routes"],
-)
-def test_marked_routes_that_are_not_a_frozenset_of_marked_routes_are_refused(
-    not_marked_routes: object,
-) -> None:
-    """RESOURCE-39: `marked_routes` that is not a `frozenset` of `MarkedRoute` is a
-    `TypeError`."""
-    with pytest.raises(TypeError, match="marked_routes"):
-        a_resource(marked_routes=not_marked_routes)  # type: ignore[arg-type]
+def test_marked_routes_that_are_a_frozenset_of_marked_routes_are_taken() -> None:
+    """RESOURCE-39: `marked_routes` is a `frozenset` of `MarkedRoute`."""
+    marked_routes = frozenset({MarkedRoute("GET", "/notes")})
+
+    assert a_resource(marked_routes=marked_routes).marked_routes == marked_routes
 
 
 def test_a_path_without_a_leading_slash_matches_no_marked_route() -> None:

@@ -7,7 +7,13 @@ from contextlib import contextmanager
 
 from opentelemetry import context, trace
 from opentelemetry.propagate import get_global_textmap, set_global_textmap
-from opentelemetry.propagators.textmap import CarrierT, Getter, Setter, TextMapPropagator
+from opentelemetry.propagators.textmap import (
+    CarrierT,
+    Getter,
+    Setter,
+    TextMapPropagator,
+    default_getter,
+)
 
 TRACEPARENT = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
 TRACESTATE = "vendor=opaque"
@@ -51,7 +57,7 @@ class _RaisingPropagator(TextMapPropagator):
         self,
         carrier: CarrierT,
         context: context.Context | None = None,
-        getter: Getter[CarrierT] = ...,  # type: ignore[assignment]
+        getter: Getter[CarrierT] = default_getter,
     ) -> context.Context:
         raise NotImplementedError
 

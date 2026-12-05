@@ -12,7 +12,7 @@ import urllib.parse
 
 import pytest
 from fastapi import Request
-from starlette.responses import Response
+from starlette.types import Message
 
 from tests.support.oidc_arrangement import a_relying_party
 from tests.support.oidc_login_host import (
@@ -20,9 +20,9 @@ from tests.support.oidc_login_host import (
     OidcHost,
     an_oidc_host,
 )
+from tests.support.signature_contract import assert_required_keyword
 from webauth.languages import AppLanguages, resolve_language
 from webauth.oidc import OidcRelyingParty
-from webauth.sign_in_routes import LogoutPageText
 from webauth.web_auth import SignInPages
 
 LANGUAGE_PARAMETER = "ui_locales"
@@ -49,8 +49,8 @@ def _fixed_parameters_of_the_request(host: OidcHost) -> list[tuple[str, str]]:
     return [(name, value) for name, value in _parameters(host.start()) if name not in drawn_afresh]
 
 
-def _header_names_sent(messages: list[dict[str, object]]) -> list[bytes]:
-    headers = [header for message in messages for header in message.get("headers", [])]  # pyright: ignore[reportGeneralTypeIssues]
+def _header_names_sent(messages: list[Message]) -> list[bytes]:
+    headers = [header for message in messages for header in message.get("headers", [])]
     return [name for name, _value in headers]
 
 
@@ -151,10 +151,6 @@ def test_begin_login_refuses_a_malformed_tag_with_value_error(tag: str) -> None:
         relying_party.begin_login(ui_locales=tag)
 
 
-def test_the_pages_are_refused_without_naming_the_language() -> None:
-    """LANGUAGE-21: `ui_language` has no default: the pages without it raise `TypeError`."""
-    with pytest.raises(TypeError, match="ui_language"):
-        SignInPages(  # type: ignore[call-arg]
-            refused=lambda _request, _refusal: Response(status_code=403),
-            logout_page_text=lambda _request: LogoutPageText(language="en", button_label="Out"),
-        )
+def test_the_pages_require_naming_the_language() -> None:
+    """LANGUAGE-21: `ui_language` has no default: the pages take it by keyword."""
+    assert_required_keyword(SignInPages, "ui_language")

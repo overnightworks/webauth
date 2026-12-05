@@ -9,8 +9,9 @@ import pkgutil
 import runpy
 import sys
 import types
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from importlib.abc import MetaPathFinder
 from pathlib import Path
 
 import pytest
@@ -638,6 +639,16 @@ def _is_webauth_or_extra_module(name: str) -> bool:
     return name.split(".")[0] in {"webauth", *OPTIONAL_EXTRAS}
 
 
+class _ImportsRefusedForTheExtras(MetaPathFinder):
+    """Finds no module of an optional extra, as on a host that did not install it."""
+
+    def find_spec(
+        self, fullname: str, path: Sequence[str] | None, target: types.ModuleType | None = None
+    ) -> None:
+        if fullname.split(".")[0] in OPTIONAL_EXTRAS:
+            raise ModuleNotFoundError(f"No module named {fullname!r}", name=fullname)
+
+
 @pytest.fixture
 def webauth_modules_imported_afresh_without_the_extras() -> Iterator[None]:
     original = {
@@ -645,11 +656,12 @@ def webauth_modules_imported_afresh_without_the_extras() -> Iterator[None]:
     }
     for name in original:
         del sys.modules[name]
-    for extra in OPTIONAL_EXTRAS:
-        sys.modules[extra] = None  # pyright: ignore[reportArgumentType] -- None blocks the import on purpose
+    refusal = _ImportsRefusedForTheExtras()
+    sys.meta_path.insert(0, refusal)
     try:
         yield
     finally:
+        sys.meta_path.remove(refusal)
         for name in [name for name in sys.modules if _is_webauth_or_extra_module(name)]:
             del sys.modules[name]
         sys.modules.update(original)

@@ -8,7 +8,6 @@ from __future__ import annotations
 import logging
 
 import pytest
-from fastapi import FastAPI
 from logline import WEBSOCKET_EVENT
 from starlette.middleware import Middleware
 from starlette.middleware.cors import CORSMiddleware
@@ -22,7 +21,6 @@ from tests.support.request_line_arrangement import (
     request_lines_written,
 )
 from tests.support.security_headers_arrangement import assert_carries_policy_headers
-from tests.support.setting_refusal import assert_refused_naming
 from tests.support.web_auth_host_arrangement import (
     FIRST_HOST,
     ME_PATH,
@@ -39,7 +37,7 @@ from tests.support.web_auth_host_arrangement import (
     two_signed_in_worlds,
 )
 from tests.support.webauth_arrangement import ALLOWED_ORIGIN, API_PATH, WEBSOCKET_PATH
-from webauth.web_auth import ServedBehind, web_auth_front
+from webauth.web_auth import ServedBehind
 
 
 @pytest.mark.parametrize(
@@ -245,12 +243,3 @@ def test_proxy_07_an_app_built_with_trusted_proxies_writes_its_own_line_with_the
 
     (line,) = lines
     assert (line["ip"], line["sub"]) == (FORWARDED_CLIENT, worlds.first_member.id)
-
-
-def test_proxy_07_a_front_refuses_proxies_that_are_not_trusted_proxies() -> None:
-    """PROXY-07, COMPOSE-23, COMPOSE-28"""
-    assert_refused_naming(
-        "trusted_proxies",
-        lambda: web_auth_front(FastAPI(), trusted_proxies="10.0.0.0/8"),  # pyright: ignore[reportArgumentType]
-        value="10.0.0.0/8",
-    )

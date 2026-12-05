@@ -17,7 +17,9 @@ from httpx import Response
 from starlette.background import BackgroundTask
 from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import JSONResponse
+from starlette.responses import Response as StarletteResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from tests.support.full_stack_arrangement import (
@@ -40,6 +42,7 @@ from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.rate_limit_arrangement import AlwaysFailingRateLimitBackend
 from tests.support.security_headers_arrangement import assert_carries_policy_headers
 from tests.support.session_store_arrangement import SessionRecordsInMemory
+from tests.support.signature_contract import assert_required_keyword
 from tests.support.webauth_arrangement import (
     ALLOWED_ORIGIN,
     API_PATH,
@@ -148,7 +151,7 @@ def get_api_twice(client: TestClient) -> Response:
 @dataclass
 class HostSightings:
     reached_inside: list[str]
-    seen_outside: list[Response]
+    seen_outside: list[StarletteResponse]
 
 
 def a_client_between_host_middlewares(
@@ -162,7 +165,7 @@ def a_client_between_host_middlewares(
     sightings = HostSightings(reached_inside=[], seen_outside=[])
 
     @app.middleware("http")
-    async def inside(request: Request, call_next):  # type: ignore[no-untyped-def]
+    async def inside(request: Request, call_next: RequestResponseEndpoint) -> StarletteResponse:
         sightings.reached_inside.append(request.url.path)
         return await call_next(request)
 
@@ -175,7 +178,7 @@ def a_client_between_host_middlewares(
     )
 
     @app.middleware("http")
-    async def outside(request: Request, call_next):  # type: ignore[no-untyped-def]
+    async def outside(request: Request, call_next: RequestResponseEndpoint) -> StarletteResponse:
         response = await call_next(request)
         sightings.seen_outside.append(response)
         return response
@@ -292,14 +295,16 @@ class TestHostMiddlewarePlacement:
     )
     def test_what_a_host_middleware_after_the_call_produces_itself_carries_no_library_headers(
         self,
-        outside: Callable[[], Response],
+        outside: Callable[[], StarletteResponse],
     ) -> None:
         """STACK-03: a response or exception made outside the library stack has no headers."""
         app = a_fresh_app()
         install_full_stack(app)
 
         @app.middleware("http")
-        async def outside_the_library(request: Request, call_next):  # type: ignore[no-untyped-def]
+        async def outside_the_library(
+            request: Request, call_next: RequestResponseEndpoint
+        ) -> StarletteResponse:
             return outside()
 
         response = TestClient(
@@ -355,12 +360,7 @@ class TestAnExemptWebhookPrefix:
 class TestRefusedInstallation:
     def test_settings_without_csrf_origin_are_refused(self) -> None:
         """CSRF-01, CSRF-02: the settings of the composition call require `csrf_origin`."""
-        with pytest.raises(TypeError, match="csrf_origin"):
-            WebAuthSettings(  # type: ignore[call-arg]
-                config=A_CONFIG,
-                max_sessions=None,
-                security_headers=HEADERS_POLICY,
-            )
+        assert_required_keyword(WebAuthSettings, "csrf_origin")
 
     def test_a_full_install_with_a_bearer_gate_runs_the_library_in_one_order(self) -> None:
         app = a_fresh_app()

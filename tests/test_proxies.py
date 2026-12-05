@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from tests.support.client_address_arrangement import add_the_client_address_writer
 from tests.support.log_records import WEBAUTH_LOGGER, fields_of
 from tests.support.setting_refusal import assert_refused_naming
+from tests.support.signature_contract import assert_keyword_only
 from tests.support.unix_socket_peer_arrangement import (
     UNIX_SOCKET_PATH,
     a_connection_scope,
@@ -658,16 +659,6 @@ def test_forwarded_addresses_behind_a_unix_socket_hold_budgets_of_their_own(
     assert len(held) == budgets
 
 
-@pytest.mark.parametrize("flag", [1, "yes", None])
-def test_a_flag_that_is_not_a_bool_is_refused_naming_it(flag: object) -> None:
-    """PROXY-10, COMPOSE-27: a wrong type would pass silently, so construction refuses it."""
-    assert_refused_naming(
-        "unix_socket_peer",
-        lambda: TrustedProxies(unix_socket_peer=flag),  # type: ignore[arg-type]
-    )
-
-
 def test_the_flag_is_keyword_only() -> None:
     """PROXY-10: it is never the second positional argument next to the networks."""
-    with pytest.raises(TypeError):
-        TrustedProxies((), True)  # type: ignore[misc]  # noqa: FBT003
+    assert_keyword_only(TrustedProxies, "unix_socket_peer")

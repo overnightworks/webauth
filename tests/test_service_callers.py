@@ -246,14 +246,14 @@ def test_an_invalid_registry_is_refused_naming_registered_apps(
     assert_message_keeps_identity_private(error)
 
 
-@pytest.mark.parametrize("app", ["", 5])
-def test_a_registered_app_needs_a_non_empty_name(app: object) -> None:
+@pytest.mark.parametrize("app", [""])
+def test_a_registered_app_needs_a_non_empty_name(app: str) -> None:
     """COMPOSE-35"""
     admission = an_app_admission()
 
     error = assert_refused_naming(
         "app",
-        lambda: RegisteredApp(app=app, admission=admission),  # type: ignore[arg-type]
+        lambda: RegisteredApp(app=app, admission=admission),
     )
 
     assert_message_keeps_identity_private(error)

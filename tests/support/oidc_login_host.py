@@ -8,6 +8,7 @@ import urllib.parse
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, replace
+from datetime import datetime
 from typing import Any, cast
 
 import anyio
@@ -17,6 +18,7 @@ from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 from httpx import Response as HttpxResponse
 from pydantic import SecretStr
+from starlette.types import Message
 from webauth_testing import ABSENT, FakeIssuer
 
 from tests.support.account_arrangement import (
@@ -62,8 +64,13 @@ from webauth.policies import (
 from webauth.ports import (
     AccountKind,
     AuthenticatedUser,
+    SessionRecord,
+    SessionRecordStore,
+    SessionSummary,
     SignInStores,
+    SubjectUserStore,
     UsernameTakenError,
+    UserRecord,
 )
 from webauth.sign_in_routes import (
     LogoutPageText,
@@ -188,28 +195,171 @@ class _Window:
     def __init__(self) -> None:
         self.open = True
 
+    def require_open(self, name: str) -> None:
+        if not self.open:
+            raise _WindowClosedError(f"{name} used after the sign-in transaction's exit")
 
-class _Guarded:
-    """A record, or a store handing out guarded records, that fails once its window closed."""
 
-    def __init__(self, wrapped: Any, window: _Window) -> None:  # noqa: ANN401
+class _GuardedUser(UserRecord):
+    """An account record that fails once its window closed."""
+
+    def __init__(self, wrapped: UserRecord, window: _Window) -> None:
         self._wrapped = wrapped
         self._window = window
 
-    def __getattr__(self, name: str) -> Any:  # noqa: ANN401
-        if not self._window.open:
-            raise _WindowClosedError(f"{name} used after the sign-in transaction's exit")
-        member = getattr(self._wrapped, name)
-        if callable(member):
-            return lambda *args, **kwargs: self._guard(member(*args, **kwargs))
-        return self._guard(member)
+    @property
+    def id(self) -> str:
+        self._window.require_open("id")
+        return self._wrapped.id
 
-    def _guard(self, value: object) -> object:
-        return (
-            value
-            if value is None or isinstance(value, (bool, int, str))
-            else (_Guarded(value, self._window))
+    @property
+    def username(self) -> str:
+        self._window.require_open("username")
+        return self._wrapped.username
+
+    @property
+    def role(self) -> str:
+        self._window.require_open("role")
+        return self._wrapped.role
+
+    @property
+    def kind(self) -> AccountKind:
+        self._window.require_open("kind")
+        return self._wrapped.kind
+
+
+class _GuardedAccounts(SubjectUserStore):
+    """The accounts, handing out records that fail once the window closed."""
+
+    def __init__(self, wrapped: SubjectUserStore, window: _Window) -> None:
+        self._wrapped = wrapped
+        self._window = window
+
+    def get(self, user_id: str) -> UserRecord | None:
+        self._window.require_open("get")
+        user = self._wrapped.get(user_id)
+        return None if user is None else _GuardedUser(user, self._window)
+
+    def create_for_subject(
+        self, subject: str, username: str, role: str, kind: AccountKind
+    ) -> UserRecord:
+        self._window.require_open("create_for_subject")
+        return _GuardedUser(
+            self._wrapped.create_for_subject(subject, username, role, kind), self._window
         )
+
+    def set_role(self, user_id: str, role: str) -> UserRecord:
+        self._window.require_open("set_role")
+        return _GuardedUser(self._wrapped.set_role(user_id, role), self._window)
+
+    def set_kind(self, user_id: str, kind: AccountKind) -> UserRecord:
+        self._window.require_open("set_kind")
+        return _GuardedUser(self._wrapped.set_kind(user_id, kind), self._window)
+
+
+class _GuardedSession(SessionRecord):
+    """A session record that fails once its window closed."""
+
+    def __init__(self, wrapped: SessionRecord, window: _Window) -> None:
+        self._wrapped = wrapped
+        self._window = window
+
+    @property
+    def id(self) -> str:
+        self._window.require_open("id")
+        return self._wrapped.id
+
+    @property
+    def user(self) -> UserRecord:
+        self._window.require_open("user")
+        return _GuardedUser(self._wrapped.user, self._window)
+
+    @property
+    def created_at(self) -> datetime:
+        self._window.require_open("created_at")
+        return self._wrapped.created_at
+
+    @property
+    def expires_at(self) -> datetime:
+        self._window.require_open("expires_at")
+        return self._wrapped.expires_at
+
+    @property
+    def refresh_token(self) -> SecretStr | None:
+        self._window.require_open("refresh_token")
+        return self._wrapped.refresh_token
+
+    @property
+    def id_token(self) -> SecretStr | None:
+        self._window.require_open("id_token")
+        return self._wrapped.id_token
+
+    @property
+    def account_language(self) -> str | None:
+        self._window.require_open("account_language")
+        return self._wrapped.account_language
+
+
+class _GuardedSessions(SessionRecordStore):
+    """The sessions, handing out records that fail once the window closed."""
+
+    def __init__(self, wrapped: SessionRecordStore, window: _Window) -> None:
+        self._wrapped = wrapped
+        self._window = window
+
+    def load(self, session_id: str) -> SessionRecord | None:
+        self._window.require_open("load")
+        record = self._wrapped.load(session_id)
+        return None if record is None else _GuardedSession(record, self._window)
+
+    def touch(self, session_id: str, *, expires_at: datetime) -> bool:
+        self._window.require_open("touch")
+        return self._wrapped.touch(session_id, expires_at=expires_at)
+
+    def replace_refresh_token(self, session_id: str, *, refresh_token: SecretStr) -> bool:
+        self._window.require_open("replace_refresh_token")
+        return self._wrapped.replace_refresh_token(session_id, refresh_token=refresh_token)
+
+    def create(
+        self,
+        user_id: str,
+        *,
+        session_id: str,
+        now: datetime,
+        expires_at: datetime,
+        refresh_token: SecretStr | None,
+        id_token: SecretStr | None,
+        account_language: str | None,
+    ) -> SessionRecord:
+        self._window.require_open("create")
+        return _GuardedSession(
+            self._wrapped.create(
+                user_id,
+                session_id=session_id,
+                now=now,
+                expires_at=expires_at,
+                refresh_token=refresh_token,
+                id_token=id_token,
+                account_language=account_language,
+            ),
+            self._window,
+        )
+
+    def delete(self, session_id: str) -> None:
+        self._window.require_open("delete")
+        self._wrapped.delete(session_id)
+
+    def delete_for_user(self, user_id: str) -> int:
+        self._window.require_open("delete_for_user")
+        return self._wrapped.delete_for_user(user_id)
+
+    def prune_overflow(self, user_id: str, keep_newest: int) -> None:
+        self._window.require_open("prune_overflow")
+        self._wrapped.prune_overflow(user_id, keep_newest)
+
+    def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
+        self._window.require_open("summaries_for_user")
+        return self._wrapped.summaries_for_user(user_id)
 
 
 class RecordingSignInTransaction:
@@ -287,8 +437,8 @@ class RecordingSignInTransaction:
         if not self._strict:
             return SignInStores(self._accounts, self._sessions, self._audit)
         return SignInStores(
-            _Guarded(self._accounts, window),  # pyright: ignore[reportArgumentType]
-            _Guarded(self._sessions, window),  # pyright: ignore[reportArgumentType]
+            _GuardedAccounts(self._accounts, window),
+            _GuardedSessions(self._sessions, window),
             self._audit,
         )
 
@@ -344,12 +494,12 @@ class OidcHost:
         params = {} if return_to is None else {"next": return_to}
         return self.client.get(START_PATH, params=params).headers["location"]
 
-    def drive_start(self) -> tuple[list[dict[str, object]], BaseException | None]:
+    def drive_start(self) -> tuple[list[Message], BaseException | None]:
         """Visit the start route below the test client: the ASGI messages it sent and the
         exception it raised, if any."""
         scope = an_http_scope(self.app, START_PATH, headers=[(b"host", b"testserver")])
         messages, raised = anyio.run(lambda: drive(self.app, scope, body_chunks=[]))
-        return [dict(message) for message in messages], raised
+        return messages, raised
 
     def sign_in_at_issuer(self, *, return_to: str | None = None) -> str:
         """Start a login and sign in at the issuer as `SUBJECT`, who holds the host's claims
