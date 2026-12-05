@@ -264,7 +264,7 @@ class TestHostMiddlewarePlacement:
             ),
         ],
     )
-    def test_a_host_middleware_before_the_call_never_sees_a_refusal_one_after_it_sees_it_with_the_headers_set(  # noqa: E501
+    def test_a_middleware_before_the_call_never_sees_a_refusal_one_after_it_sees_it_with_headers(
         self,
         arrange: Callable[[], tuple[TestClient, HostSightings]],
         send: Callable[[TestClient], Response],
@@ -559,7 +559,7 @@ class TestAStreamedBodyOverTheLimit:
 
         assert statuses == [413, 200, 429]
 
-    def test_a_parsed_body_over_the_limit_reaches_the_hosts_http_exception_handler_and_its_background_task(  # noqa: E501
+    def test_a_parsed_body_over_the_limit_reaches_the_host_exception_handler_and_background_task(
         self,
     ) -> None:
         app = an_authenticated_full_stack_app()
@@ -593,7 +593,7 @@ class TestResponsesBehindThePureAsgiMiddlewares:
             pytest.param(SPEC_WITHOUT_CONCURRENT_READER, id="spec-2.4"),
         ],
     )
-    async def test_a_response_that_fails_mid_stream_ends_incomplete_and_its_exception_reaches_the_server(  # noqa: E501
+    async def test_a_response_failing_mid_stream_ends_incomplete_and_the_server_gets_the_error(
         self, spec_version: str
     ) -> None:
         app = an_authenticated_full_stack_app()
@@ -624,7 +624,7 @@ class TestResponsesBehindThePureAsgiMiddlewares:
         assert_carries_policy_headers(Headers(raw=start["headers"]), HEADERS_POLICY, hsts=True)
 
     @pytest.mark.anyio
-    async def test_a_context_variable_set_by_an_inner_middleware_is_visible_to_the_caller_after_the_call(  # noqa: E501
+    async def test_a_context_variable_set_by_an_inner_middleware_is_visible_to_the_caller_after_it(
         self,
     ) -> None:
         """STACK-04: the middlewares run an inner middleware in the caller's task."""

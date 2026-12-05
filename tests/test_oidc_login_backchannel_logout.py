@@ -596,7 +596,7 @@ def test_a_back_channel_failure_is_raised_once_the_400_is_sent(
 
 @pytest.mark.parametrize("strict_records", [False, True], ids=["plain", "strict"])
 @pytest.mark.parametrize("kind", list(TransactionKind), ids=lambda kind: kind.name.lower())
-def test_an_accepted_back_channel_logout_enters_the_transaction_once_and_reads_no_record_after_its_exit(  # noqa: E501
+def test_an_accepted_back_channel_logout_enters_the_transaction_once_and_reads_no_record_after_it(
     kind: TransactionKind,
     *,
     strict_records: bool,

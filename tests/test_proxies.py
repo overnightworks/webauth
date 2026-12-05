@@ -670,4 +670,4 @@ def test_a_flag_that_is_not_a_bool_is_refused_naming_it(flag: object) -> None:
 def test_the_flag_is_keyword_only() -> None:
     """PROXY-10: it is never the second positional argument next to the networks."""
     with pytest.raises(TypeError):
-        TrustedProxies((), True)  # type: ignore[misc]  # noqa: FBT003
+        TrustedProxies((), True)  # type: ignore[misc]

@@ -260,7 +260,7 @@ def test_a_failed_commit_after_the_login_issues_no_cookie_and_keeps_the_replaced
     assert host.client.cookies[host.config.session_cookie_name] == cookie_before
 
 
-def test_a_failing_create_leaves_the_replaced_and_pruned_sessions_ended_and_the_next_login_restores_nothing(  # noqa: E501
+def test_a_failing_create_ends_the_replaced_and_pruned_sessions_and_the_next_login_restores_none(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """SIGNIN-26, SIGNIN-27: a per-call host keeps the sessions ended by replacement and pruning,

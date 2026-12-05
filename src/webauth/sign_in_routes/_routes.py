@@ -9,7 +9,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Final
 
 import anyio.to_thread
-from fastapi import FastAPI, Request  # noqa: TC002  # FastAPI reads the annotation at runtime
+from fastapi import FastAPI, Request
 from starlette.responses import RedirectResponse, Response
 
 from webauth._account_provisioning import UsernameTakenSignal
@@ -164,7 +164,7 @@ def _register_routes(
     routes: _SignIn,
     logout_page_text: Callable[[Request], LogoutPageText] | None,
 ) -> None:
-    def start(request: Request, next: str | None = None) -> Response:  # noqa: A002
+    def start(request: Request, next: str | None = None) -> Response:
         return routes.start(request, next)
 
     def callback(request: Request) -> Response:
