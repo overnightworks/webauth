@@ -2,7 +2,7 @@
 
 `JwtVerifier.verify` takes a raw compact JWS and answers `VerifiedClaims` or
 `Rejected(reason)`. The caller names the issuer, the audiences it accepts, the
-URL of the issuer's key set and the clock leeway; what a protocol demands of
+`KeySetCache` of the issuer's key set and the clock leeway; what a protocol demands of
 the claims beyond signature, issuer, audience, time and a valid subject — an
 ID token's nonce, a logout token's events — belongs to the caller, which reads
 them from `VerifiedClaims.claims`.
@@ -13,10 +13,12 @@ segment before PyJWT parses anything, accepts an RS256-only header whose
 signature, audience and issuer; the time claims are checked here against the
 injected wall clock, so leeway has one owner.
 
-Signing keys come from the configured key-set URL through the injected fetch.
-A fetched key set replaces the cached one only once every key in it is sound,
-so a failed or poisoned refresh never evicts the last good set; that set
-expires one hour after it was fetched, on the injected monotonic clock. Keys
+Signing keys come from the configured key-set URL through the injected fetch,
+into a `KeySetCache`. Verifiers of one issuer that take the same cache share its
+key set, its expiry, its refresh cooldown and its last refresh's outcome. A
+fetched key set replaces the cached one only once every key in it is sound, so a
+failed or poisoned refresh never evicts the last good set; that set expires one
+hour after it was fetched, on the injected monotonic clock. Keys
 published for another purpose — encryption, another algorithm or key type — are
 passed over, not refused, because issuers such as Keycloak publish them beside
 the signing keys. They do not count toward `_MAX_KEY_SET_KEYS`, which bounds the

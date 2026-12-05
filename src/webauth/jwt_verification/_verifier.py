@@ -137,8 +137,8 @@ class _KeySet:
     fetched_at: float
 
 
-class JwtVerifier:
-    """Verifies RS256 tokens of one issuer for the audiences one caller accepts.
+class KeySetCache:
+    """The key set of one issuer, shared by every verifier of it.
 
     Safe to share between request threads: the cached key set is an immutable
     snapshot swapped in whole, and one refresh runs at a time. A request with no
@@ -148,21 +148,13 @@ class JwtVerifier:
     def __init__(
         self,
         *,
-        issuer: str,
-        audiences: Collection[str],
         jwks_url: str,
-        leeway_seconds: int,
         fetch_key_set: KeySetFetch,
-        wall_clock: WallClock,
         monotonic_clock: MonotonicClock,
         refresh_wait_seconds: float,
     ) -> None:
-        self._issuer = issuer
-        self._audiences = sorted(audiences)
         self._jwks_url = jwks_url
-        self._leeway_seconds = leeway_seconds
         self._fetch_key_set = fetch_key_set
-        self._wall_clock = wall_clock
         self._monotonic_clock = monotonic_clock
         self._refresh_wait_seconds = refresh_wait_seconds
         self._key_set: _KeySet | None = None
@@ -170,102 +162,7 @@ class JwtVerifier:
         self._last_refresh_failed = False
         self._refresh_lock = threading.Lock()
 
-    def verify(
-        self,
-        token: str,
-        *,
-        expected_type: str | None = None,
-        expected_media_types: Collection[str] | None = None,
-    ) -> VerifiedClaims | Rejected:
-        """Verify ``token``; when ``expected_type`` is given, its header's
-        ``typ`` must equal it exactly. ``expected_media_types`` instead compares
-        ``typ`` as a media type (RFC 7515 section 4.1.9): an ASCII string whose
-        ASCII-lowercase form is a member. It must be a collection, not one string, of
-        non-empty lowercase ASCII strings and exclude ``expected_type``, or ``ValueError``.
-
-        A token over ``_MAX_TOKEN_CHARACTERS`` is refused as ``TOKEN_TOO_LONG``.
-        A token whose encoded header segment, the part before the first dot,
-        exceeds 512 characters is refused as ``MALFORMED_TOKEN`` even when the
-        whole token fits that limit; an issuer whose headers carry more than
-        that cannot be verified."""
-        _require_comparable_types(expected_type, expected_media_types)
-        try:
-            return self._verified_claims(token, expected_type, expected_media_types)
-        except _VerificationRefusal as refusal:
-            return Rejected(refusal.reason)
-
-    def _verified_claims(
-        self,
-        token: str,
-        expected_type: str | None,
-        expected_media_types: Collection[str] | None,
-    ) -> VerifiedClaims:
-        if len(token) > _MAX_TOKEN_CHARACTERS:
-            raise _VerificationRefusal(RejectionReason.TOKEN_TOO_LONG)
-        # RFC 7515's compact serialization is ASCII; PyJWT raises on a lone surrogate.
-        if not token.isascii():
-            raise _VerificationRefusal(RejectionReason.MALFORMED_TOKEN)
-        # PyJWT parses the header with `json.loads` before it checks anything,
-        # and hostile nesting within the token cap crashes a thread whose stack
-        # is small (musl's default); the bound keeps the depth far below that.
-        if len(token.split(".", 1)[0]) > _MAX_HEADER_SEGMENT_CHARACTERS:
-            raise _VerificationRefusal(RejectionReason.MALFORMED_TOKEN)
-        try:
-            header = jwt.get_unverified_header(token)  # NOSONAR(S5659) picks key and refusal only
-        except jwt.InvalidTokenError as error:
-            raise _VerificationRefusal(RejectionReason.MALFORMED_TOKEN) from error
-        if header.get("alg") != _ALGORITHM:
-            raise _VerificationRefusal(RejectionReason.UNSUPPORTED_ALGORITHM)
-        if not _has_expected_type(header, expected_type, expected_media_types):
-            raise _VerificationRefusal(RejectionReason.INVALID_TOKEN_TYPE)
-        key_id = _header_key_id(header)
-        claims = self._verified_payload(token, self._signing_key(key_id))
-        expires_at, issued_at = self._checked_time_claims(claims)
-        return VerifiedClaims(
-            subject=_subject(claims),
-            issuer=self._issuer,
-            audiences=_audiences(claims),
-            expires_at=expires_at,
-            issued_at=issued_at,
-            claims=claims,
-        )
-
-    def _verified_payload(self, token: str, key: RSAPublicKey) -> Mapping[str, object]:
-        try:
-            claims = jwt.decode(
-                token,
-                key=key,
-                algorithms=[_ALGORITHM],
-                audience=self._audiences,
-                issuer=self._issuer,
-                options=_library_checks(),
-            )
-        except jwt.InvalidSignatureError as error:
-            raise _VerificationRefusal(RejectionReason.INVALID_SIGNATURE) from error
-        except jwt.InvalidAudienceError as error:
-            raise _VerificationRefusal(RejectionReason.INVALID_AUDIENCE) from error
-        except jwt.InvalidIssuerError as error:
-            raise _VerificationRefusal(RejectionReason.INVALID_ISSUER) from error
-        except jwt.MissingRequiredClaimError as error:
-            raise _VerificationRefusal(RejectionReason.INVALID_CLAIM) from error
-        except jwt.InvalidTokenError as error:
-            raise _VerificationRefusal(RejectionReason.MALFORMED_TOKEN) from error
-        return MappingProxyType(claims)
-
-    def _checked_time_claims(self, claims: Mapping[str, object]) -> tuple[int, int]:
-        expires_at = _integer_claim(claims, "exp")
-        issued_at = _integer_claim(claims, "iat")
-        not_before = _integer_claim(claims, "nbf") if "nbf" in claims else None
-        now = self._wall_clock()
-        if now >= expires_at + self._leeway_seconds:
-            raise _VerificationRefusal(RejectionReason.EXPIRED)
-        if issued_at > now + self._leeway_seconds:
-            raise _VerificationRefusal(RejectionReason.ISSUED_IN_FUTURE)
-        if not_before is not None and not_before > now + self._leeway_seconds:
-            raise _VerificationRefusal(RejectionReason.NOT_YET_VALID)
-        return expires_at, issued_at
-
-    def _signing_key(self, key_id: str | None) -> RSAPublicKey:
+    def signing_key(self, key_id: str | None) -> RSAPublicKey:
         key_set = self._key_set
         if not self._is_current(key_set):
             self._refresh_key_set(wait=not self._last_refresh_failed)
@@ -331,6 +228,121 @@ class JwtVerifier:
                 self._last_refresh_failed = False
         finally:
             self._refresh_lock.release()
+
+
+class JwtVerifier:
+    """Verifies RS256 tokens of one issuer for the audiences one caller accepts,
+    against the issuer's `KeySetCache`."""
+
+    def __init__(
+        self,
+        *,
+        issuer: str,
+        audiences: Collection[str],
+        key_set_cache: KeySetCache,
+        leeway_seconds: int,
+        wall_clock: WallClock,
+    ) -> None:
+        self._issuer = issuer
+        self._audiences = sorted(audiences)
+        self._key_set_cache = key_set_cache
+        self._leeway_seconds = leeway_seconds
+        self._wall_clock = wall_clock
+
+    def verify(
+        self,
+        token: str,
+        *,
+        expected_type: str | None = None,
+        expected_media_types: Collection[str] | None = None,
+    ) -> VerifiedClaims | Rejected:
+        """Verify ``token``; when ``expected_type`` is given, its header's
+        ``typ`` must equal it exactly. ``expected_media_types`` instead compares
+        ``typ`` as a media type (RFC 7515 section 4.1.9): an ASCII string whose
+        ASCII-lowercase form is a member. It must be a collection, not one string, of
+        non-empty lowercase ASCII strings and exclude ``expected_type``, or ``ValueError``.
+
+        A token over ``_MAX_TOKEN_CHARACTERS`` is refused as ``TOKEN_TOO_LONG``.
+        A token whose encoded header segment, the part before the first dot,
+        exceeds 512 characters is refused as ``MALFORMED_TOKEN`` even when the
+        whole token fits that limit; an issuer whose headers carry more than
+        that cannot be verified."""
+        _require_comparable_types(expected_type, expected_media_types)
+        try:
+            return self._verified_claims(token, expected_type, expected_media_types)
+        except _VerificationRefusal as refusal:
+            return Rejected(refusal.reason)
+
+    def _verified_claims(
+        self,
+        token: str,
+        expected_type: str | None,
+        expected_media_types: Collection[str] | None,
+    ) -> VerifiedClaims:
+        if len(token) > _MAX_TOKEN_CHARACTERS:
+            raise _VerificationRefusal(RejectionReason.TOKEN_TOO_LONG)
+        # RFC 7515's compact serialization is ASCII; PyJWT raises on a lone surrogate.
+        if not token.isascii():
+            raise _VerificationRefusal(RejectionReason.MALFORMED_TOKEN)
+        # PyJWT parses the header with `json.loads` before it checks anything,
+        # and hostile nesting within the token cap crashes a thread whose stack
+        # is small (musl's default); the bound keeps the depth far below that.
+        if len(token.split(".", 1)[0]) > _MAX_HEADER_SEGMENT_CHARACTERS:
+            raise _VerificationRefusal(RejectionReason.MALFORMED_TOKEN)
+        try:
+            header = jwt.get_unverified_header(token)  # NOSONAR(S5659) picks key and refusal only
+        except jwt.InvalidTokenError as error:
+            raise _VerificationRefusal(RejectionReason.MALFORMED_TOKEN) from error
+        if header.get("alg") != _ALGORITHM:
+            raise _VerificationRefusal(RejectionReason.UNSUPPORTED_ALGORITHM)
+        if not _has_expected_type(header, expected_type, expected_media_types):
+            raise _VerificationRefusal(RejectionReason.INVALID_TOKEN_TYPE)
+        key_id = _header_key_id(header)
+        claims = self._verified_payload(token, self._key_set_cache.signing_key(key_id))
+        expires_at, issued_at = self._checked_time_claims(claims)
+        return VerifiedClaims(
+            subject=_subject(claims),
+            issuer=self._issuer,
+            audiences=_audiences(claims),
+            expires_at=expires_at,
+            issued_at=issued_at,
+            claims=claims,
+        )
+
+    def _verified_payload(self, token: str, key: RSAPublicKey) -> Mapping[str, object]:
+        try:
+            claims = jwt.decode(
+                token,
+                key=key,
+                algorithms=[_ALGORITHM],
+                audience=self._audiences,
+                issuer=self._issuer,
+                options=_library_checks(),
+            )
+        except jwt.InvalidSignatureError as error:
+            raise _VerificationRefusal(RejectionReason.INVALID_SIGNATURE) from error
+        except jwt.InvalidAudienceError as error:
+            raise _VerificationRefusal(RejectionReason.INVALID_AUDIENCE) from error
+        except jwt.InvalidIssuerError as error:
+            raise _VerificationRefusal(RejectionReason.INVALID_ISSUER) from error
+        except jwt.MissingRequiredClaimError as error:
+            raise _VerificationRefusal(RejectionReason.INVALID_CLAIM) from error
+        except jwt.InvalidTokenError as error:
+            raise _VerificationRefusal(RejectionReason.MALFORMED_TOKEN) from error
+        return MappingProxyType(claims)
+
+    def _checked_time_claims(self, claims: Mapping[str, object]) -> tuple[int, int]:
+        expires_at = _integer_claim(claims, "exp")
+        issued_at = _integer_claim(claims, "iat")
+        not_before = _integer_claim(claims, "nbf") if "nbf" in claims else None
+        now = self._wall_clock()
+        if now >= expires_at + self._leeway_seconds:
+            raise _VerificationRefusal(RejectionReason.EXPIRED)
+        if issued_at > now + self._leeway_seconds:
+            raise _VerificationRefusal(RejectionReason.ISSUED_IN_FUTURE)
+        if not_before is not None and not_before > now + self._leeway_seconds:
+            raise _VerificationRefusal(RejectionReason.NOT_YET_VALID)
+        return expires_at, issued_at
 
 
 def _library_checks() -> Options:
