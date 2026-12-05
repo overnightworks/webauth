@@ -7,7 +7,7 @@ import json
 import urllib.parse
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 from datetime import datetime
 from typing import Any, cast
 
@@ -300,6 +300,28 @@ class _GuardedSession(SessionRecord):
         return self._wrapped.account_language
 
 
+_SUMMARY_FIELDS = frozenset(field.name for field in fields(SessionSummary))
+
+
+class _GuardedSessionSummary(SessionSummary):
+    """A session summary whose fields fail to read once its window closed."""
+
+    def __init__(self, wrapped: SessionSummary, window: _Window) -> None:
+        super().__init__(
+            started_at=wrapped.started_at,
+            expires_at=wrapped.expires_at,
+            account_language=wrapped.account_language,
+            holds_refresh_token=wrapped.holds_refresh_token,
+            holds_id_token=wrapped.holds_id_token,
+        )
+        self._window = window
+
+    def __getattribute__(self, name: str) -> object:
+        if name in _SUMMARY_FIELDS:
+            self._window.require_open(name)
+        return super().__getattribute__(name)
+
+
 class _GuardedSessions(SessionRecordStore):
     """The sessions, handing out records that fail once the window closed."""
 
@@ -359,7 +381,10 @@ class _GuardedSessions(SessionRecordStore):
 
     def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
         self._window.require_open("summaries_for_user")
-        return self._wrapped.summaries_for_user(user_id)
+        return tuple(
+            _GuardedSessionSummary(summary, self._window)
+            for summary in self._wrapped.summaries_for_user(user_id)
+        )
 
 
 class RecordingSignInTransaction:
