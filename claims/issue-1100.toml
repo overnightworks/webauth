@@ -1,7 +1,0 @@
-claim_id = "dab3f247973e46dcbb3687b0a7db9300"
-agent = "Claude 9a54cc9a-6ca3-4fc0-a1c2-53f112825ad2"
-role = "builder"
-base = "47b1d476bed802323ed089b5adc67d6feaa9297e"
-branch = "claude/issue-1100-postgres-terminate-helper-fresh-poll"
-scope = ["tests/support/postgres_arrangement.py"]
-opened_commit = "3368aee114d1688639193e5a1b68ba73f264aeb0"
