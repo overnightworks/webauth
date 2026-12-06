@@ -68,7 +68,7 @@ def test_a_setting_error_reads_as_its_field_rule_and_peer_and_survives_a_copy(
     """COMPOSE-24: a validator that wraps the error reads no worse than the text alone."""
     copied = copy.copy(error)
 
-    assert (str(copied), copied.field, copied.rule, copied.peer) == read
+    assert read == (str(copied), copied.field, copied.rule, copied.peer)
 
 
 @pytest.mark.parametrize("attribute", ["field", "rule", "peer"])
