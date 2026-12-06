@@ -174,6 +174,34 @@ class TestAccounts:
             second,
         )
 
+    def test_remove_ends_the_account_and_its_sessions_and_counts_them(
+        self, stores: SingleProcessStores
+    ) -> None:
+        """MEMSTORE-23: remove deletes the account with every session and counts them."""
+        with_account(stores)
+        with_account(stores, SUBJECT_TWO)
+        mine = [open_session(stores) for _ in range(3)]
+        theirs = open_session(stores, SUBJECT_TWO)
+
+        assert stores.accounts.remove(SUBJECT_ONE) == 3
+
+        assert stores.accounts.get(SUBJECT_ONE) is None
+        assert held_ids(stores, mine) == []
+        assert stores.accounts.get(SUBJECT_TWO) is not None
+        assert stores.sessions.load(theirs) is not None
+
+    def test_removing_an_unknown_account_answers_zero_and_can_repeat(
+        self, stores: SingleProcessStores
+    ) -> None:
+        """MEMSTORE-23: remove of an unknown id removes nothing and answers 0."""
+        with_account(stores)
+
+        assert stores.accounts.remove("absent") == 0
+        assert stores.accounts.get(SUBJECT_ONE) is not None
+        assert stores.accounts.remove(SUBJECT_ONE) == 0
+        assert stores.accounts.remove(SUBJECT_ONE) == 0
+        assert stores.accounts.get(SUBJECT_ONE) is None
+
 
 class TestSessions:
     @pytest.mark.parametrize(
@@ -454,8 +482,9 @@ class TestSignInTransaction:
             lambda stores: stores.accounts.get(SUBJECT_ONE),
             lambda stores: stores.sessions.load("unknown"),
             lambda stores: open_session(stores),
+            lambda stores: stores.accounts.remove(SUBJECT_ONE),
         ],
-        ids=["entry", "accounts.get", "sessions.load", "sessions.create"],
+        ids=["entry", "accounts.get", "sessions.load", "sessions.create", "accounts.remove"],
     )
     def test_a_second_caller_waits_until_the_first_entry_has_exited(
         self, stores: SingleProcessStores, second_call: Callable[[SingleProcessStores], object]
@@ -597,3 +626,18 @@ class TestSignInRoutesOverTheStores:
         assert browser.gate_status() == 200
         created = [e for e in audit.account_events if e.kind is AccountEventKind.USER_CREATED]
         assert len(created) == 1
+
+    def test_the_next_sign_in_after_a_removal_creates_a_fresh_account(
+        self, stores: SingleProcessStores, audit: RecordingAuditSink
+    ) -> None:
+        """MEMSTORE-23: after remove, the next sign-in creates a fresh account."""
+        browser = Browser(stores)
+        browser.sign_in()
+
+        assert stores.accounts.remove(SUBJECT) == 1
+
+        assert browser.gate_status() == 401
+        assert browser.sign_in() == 303
+        assert browser.gate_status() == 200
+        created = [e for e in audit.account_events if e.kind is AccountEventKind.USER_CREATED]
+        assert len(created) == 2
