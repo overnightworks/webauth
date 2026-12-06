@@ -536,7 +536,7 @@ def _oidc_with(world: HostWorld, **changes: object) -> Composition:
                 world, pages=replace(an_oidc_sign_in(world).pages, logout_page_text=value)
             ),
             None,
-            id="a-logout-path-without-a-logout-page-text",
+            id="a-logout-switched-on-without-a-logout-page-text",
         ),
     ],
 )
