@@ -178,6 +178,8 @@ two values below. The details are in the sections that follow.
   session at the person's next sign-in.
 - APP-09: The session's absolute cap bounds the delay before a login-group removal
   takes effect.
+- LIFETIME-01: `SessionLifetime.opened_at(reading)` returns `(created_at, expires_at)` for a session opened at clock reading `reading`: `created_at` is the reading in whole seconds as the gate reads it, `expires_at` its first expiry within the absolute lifetime.
+- LIFETIME-02: The callback, `open_session` and `webauth_testing.signed_in_session` take a new session's instants only from `opened_at(config.wall_clock())`; the gate's renewal and `opened_at` share one expiry rule.
 
 The issuer's SSO session makes a fresh login a redirect the person does not notice;
 an immediate removal requires disabling the user at the issuer together with

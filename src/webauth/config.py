@@ -18,6 +18,7 @@ from starlette.requests import HTTPConnection
 
 from webauth._installed import installed_web_auth
 from webauth._origins import allowed_host_rule
+from webauth._session_admission import renewed_expiry, whole_second_at
 from webauth._setting_error import WebAuthSettingError, require_rule_kept
 from webauth._validation import (
     collection_not_one_string_rule,
@@ -31,6 +32,8 @@ from webauth.cookies._signed import (
 )
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from starlette.applications import Starlette
 
     from webauth.ports import (
@@ -76,6 +79,15 @@ class SessionLifetime:
             raise WebAuthSettingError(
                 "idle_seconds", "must not exceed", peer="absolute_max_age_seconds"
             )
+
+    def opened_at(self, reading: float) -> tuple[datetime, datetime]:
+        """``(created_at, expires_at)`` of a session opened at the clock ``reading``.
+
+        ``created_at`` is the reading in whole seconds as the session gate reads it;
+        ``expires_at`` is its first expiry, one idle period on, within the absolute lifetime.
+        """
+        created_at = whole_second_at(reading)
+        return created_at, renewed_expiry(self, now=created_at, created_at=created_at)
 
 
 @dataclass(frozen=True, kw_only=True)
