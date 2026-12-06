@@ -8,6 +8,7 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 from webauth._deferred_audit import DeferredAudit
+from webauth._session_admission import whole_second_at
 from webauth.ports import SessionSummary, SignInStores
 
 if TYPE_CHECKING:
@@ -82,7 +83,7 @@ class Tables:
             self.rows = dict(snapshot.rows)
 
     def drop_expired(self, now: datetime) -> int:
-        whole_seconds_now = now.replace(microsecond=0)
+        whole_seconds_now = whole_second_at(now.timestamp())
         expired = [
             session_id
             for session_id, row in self.rows.items()
