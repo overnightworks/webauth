@@ -153,16 +153,24 @@ class RateLimitRule:
     budget: RateLimitBudget
 
 
-def _repeated_budget_refusal(names: list[str], position: int) -> WebAuthSettingError:
-    """The refusal of the budget at ``position`` of sign-in, default and the rules, whose name
-    repeats an earlier one: one counter would carry two windows. ``peer`` is the earlier budget."""
-    if position == 1:
-        return WebAuthSettingError("default", "must not carry the name of", peer="sign_in")
-    earlier = names.index(names[position])
-    given = f"must give entry {position - 1} a name other than that of"
-    if earlier < 2:
-        return WebAuthSettingError("rules", given, peer=("sign_in", "default")[earlier])
-    return WebAuthSettingError("rules", f"{given} entry {earlier - 1} of", peer="rules")
+@dataclass(frozen=True)
+class _PlacedBudget:
+    """A budget of the policy named by where it sits: the field and, for a rule, its entry."""
+
+    name: str
+    field: str
+    entry: int | None = None
+
+
+def _repeated_budget_refusal(later: _PlacedBudget, earlier: _PlacedBudget) -> WebAuthSettingError:
+    """The refusal of the ``later`` budget, whose name repeats the ``earlier`` one: one counter
+    would carry two windows. ``peer`` is the earlier budget."""
+    if later.entry is None:
+        return WebAuthSettingError(later.field, "must not carry the name of", peer=earlier.field)
+    rule = f"must give entry {later.entry} a name other than that of"
+    if earlier.entry is not None:
+        rule += f" entry {earlier.entry} of"
+    return WebAuthSettingError(later.field, rule, peer=earlier.field)
 
 
 @dataclass(frozen=True)
@@ -185,10 +193,20 @@ class RateLimitPolicy:
     _sign_in_paths: PathRules | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
-        names = [self.sign_in.name, self.default.name, *(rule.budget.name for rule in self.rules)]
-        for position, name in enumerate(names[1:], 1):
-            if name in names[:position]:
-                raise _repeated_budget_refusal(names, position)
+        budgets = [
+            _PlacedBudget(self.sign_in.name, "sign_in"),
+            _PlacedBudget(self.default.name, "default"),
+            *(
+                _PlacedBudget(rule.budget.name, "rules", entry)
+                for entry, rule in enumerate(self.rules, 1)
+            ),
+        ]
+        for position, later in enumerate(budgets[1:], 1):
+            earlier = next(
+                (budget for budget in budgets[:position] if budget.name == later.name), None
+            )
+            if earlier is not None:
+                raise _repeated_budget_refusal(later, earlier)
 
     def is_exempt(self, path: str) -> bool:
         return self.exempt.matches(path)

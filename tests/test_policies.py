@@ -300,7 +300,7 @@ class TestRateLimitPolicy:
         peer: str | None,
         rule: str,
     ) -> None:
-        """COMPOSE-25, COMPOSE-30, COMPOSE-33"""
+        """COMPOSE-25, COMPOSE-30, COMPOSE-31, COMPOSE-33"""
         error = assert_refused_naming(
             field,
             lambda: RateLimitPolicy(default=default, rules=rules),
