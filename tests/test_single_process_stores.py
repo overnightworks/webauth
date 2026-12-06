@@ -482,8 +482,9 @@ class TestSignInTransaction:
             lambda stores: stores.accounts.get(SUBJECT_ONE),
             lambda stores: stores.sessions.load("unknown"),
             lambda stores: open_session(stores),
+            lambda stores: stores.accounts.remove(SUBJECT_ONE),
         ],
-        ids=["entry", "accounts.get", "sessions.load", "sessions.create"],
+        ids=["entry", "accounts.get", "sessions.load", "sessions.create", "accounts.remove"],
     )
     def test_a_second_caller_waits_until_the_first_entry_has_exited(
         self, stores: SingleProcessStores, second_call: Callable[[SingleProcessStores], object]
