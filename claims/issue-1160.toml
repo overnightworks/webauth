@@ -1,0 +1,8 @@
+claim_id = "10ec42d7a96b43649c963d127e2232bc"
+agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
+role = "builder"
+base = "a6cbb91beb22b6309ea2466aa2d8748833fce940"
+branch = "claude/issue-1160-architecture-audit-follow-ups-leaf-contr"
+scope = [".importlinter", "docs/ARCHITECTURE.md", "docs/host-contract.md", "src/webauth/_installed.py", "src/webauth/jwt_verification/_verifier.py", "src/webauth/middleware/_stack.py", "src/webauth/oidc/_relying_party.py", "src/webauth/sessions/_opener.py", "src/webauth/web_auth.py", "tests"]
+opened_commit = "56e158d1ba6beeb8fe29dd91a3a3329957d42ec1"
+whole_reason = "Six small follow-ups of one audit, each a few lines in its own owner, reviewed together in one sitting."
