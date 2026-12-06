@@ -1371,10 +1371,11 @@ The build is `index.html` (the shell) and `_app/` (its assets). Its sign-in page
 - SHELL-06: When `language_of` answers a tag that `languages` does not offer exactly as spelled, the shell raises `ValueError` naming `language_of`, the host's error. An exception `language_of` raises passes through unchanged (STACK-16 answers a `StoreUnavailableError`).
 - SHELL-07: `shell.script_hashes` holds the bare hash (`sha256-<base64>`) of each inline `<script>` of `index.html`, in document order and each once, for `default_content_security_policy(script_hashes)`.
 - SHELL-08: `shell.style_sources` is `'unsafe-hashes'` and the quoted SHA-256 hash of the one `style` attribute SvelteKit writes on its route announcer, read from the build's immutable JavaScript at `load` and hashed after decoding its character references, as the browser does, for `added_sources[CspDirective.STYLE_SRC]`.
-- SHELL-09: `shell.asset_mount`, a Starlette `Mount`, serves `build/_app` at `/_app` as Starlette's `StaticFiles` does: GET and HEAD, 304 to a matching validator, no listing, nothing outside `_app/`.
+- SHELL-09: `shell.asset_mount`, a Starlette `Mount`, serves `build/_app` at `/_app` as Starlette's `StaticFiles` does: GET and HEAD, 304 to a matching validator (SHELL-34), no listing, nothing outside `_app/`.
   - SHELL-21: A file below `_app/immutable/` answers `Cache-Control: private, max-age=31536000, immutable`, its 304 included; every other file answers `no-cache`; a 404 answers `no-store`.
   - SHELL-22: A host `cache_control_rules` entry for the path replaces the mount's `Cache-Control`.
   - SHELL-23: The request line names `/_app` as its route, never the file.
+  - SHELL-34: An asset answers a conditional request by SHELL-33's rule: with `If-None-Match` present, `304` exactly when it matches (a tag, a list or `*`) and `If-Modified-Since` is ignored; without it, `304` when the file is not newer than `If-Modified-Since`.
 - SHELL-10: `sign_in_pages.signed_out(request)` and `sign_in_pages.no_access(request)` answer their page in `language_of(request)` with 200.
 - SHELL-11: `sign_in_pages.refused(request, refusal)` fits `SignInPages.refused`:
   - `RefusalPage.NO_ACCESS` answers `303 See Other` to the `no_access` address, with no body;

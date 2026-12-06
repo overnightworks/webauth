@@ -41,6 +41,7 @@ from webauth.policies import PathRules, PublicRule
 from webauth.sign_in_routes import RefusalPage, SignInRefusal
 
 if TYPE_CHECKING:
+    from starlette.datastructures import Headers
     from starlette.types import Receive, Scope, Send
 
 __all__ = [
@@ -239,6 +240,14 @@ class _AppAssets(StaticFiles):
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         set_route(scope, _ASSET_ROUTE)
         await super().__call__(scope, receive, send)
+
+    def is_not_modified(self, response_headers: Headers, request_headers: Headers) -> bool:
+        """RFC 9110 section 13.1.3: ``If-None-Match`` decides as it does for a page, and
+        ``If-Modified-Since`` counts only when it is absent."""
+        if_none_match = request_headers.get("if-none-match")
+        if if_none_match is None:
+            return super().is_not_modified(response_headers, request_headers)
+        return _matches_weakly(response_headers["etag"], if_none_match)
 
     async def get_response(self, path: str, scope: Scope) -> Response:
         try:
