@@ -3,6 +3,6 @@ agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
 role = "builder"
 base = "d15d03fae5ccfe5cd8390f0c28137d3e2228738e"
 branch = "claude/issue-1169-browser-cookies-for-a-signed-in-session"
-scope = ["docs/host-contract.md", "packages/testing/src/webauth_testing", "packages/testing/tests", "src/webauth/cookies", "tests"]
+scope = ["docs/host-contract.md", "packages/testing/pyproject.toml", "packages/testing/src/webauth_testing", "packages/testing/tests", "src/webauth/cookies", "tests", "uv.lock"]
 opened_commit = "eea193256f7657b69be2be1f8a99c5e9f9577af6"
 whole_reason = "The cookie record, its two production callers, the kit's browser form, their tests and their contract lines change together."
