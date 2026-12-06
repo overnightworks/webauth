@@ -109,50 +109,33 @@ def test_the_account_tag_answers_before_the_header_and_the_header_before_the_def
         ("de-DE-u-co-phonebk", ("de", "en"), "de"),
         ("de-DE-u-co-phonebk", ("de-DE-u", "de", "en"), "de"),
         ("de-1-2996", ("de-1", "en"), "en"),
-    ],
-    ids=[
-        "whole-range",
-        "drops-subtags-to-a-match",
-        "to-the-language",
-        "singleton-goes-in-the-same-step",
-        "digit-singleton-goes-too",
-    ],
-)
-def test_a_range_loses_its_last_subtag_and_trailing_singletons_until_an_offered_tag_matches(
-    header: str, offered: tuple[str, ...], expected: str
-) -> None:
-    """LANGUAGE-05: Lookup drops the last subtag and any singleton left at the end, and retries."""
-    assert _answer(AppLanguages(offered=offered, default="en"), header=header) == expected
-
-
-@pytest.mark.parametrize(
-    ("header", "offered", "expected"),
-    [
         ("de", ("de-CH", "en"), "en"),
         ("de-DE", ("de-CH", "en"), "en"),
         ("de-CH", ("de", "en"), "de"),
-    ],
-    ids=["less-specific-range", "other-region", "more-specific-range-finds-the-language"],
-)
-def test_a_range_never_matches_an_offered_tag_more_specific_than_itself(
-    header: str, offered: tuple[str, ...], expected: str
-) -> None:
-    """LANGUAGE-06: a range never finds an offered tag more specific than itself."""
-    assert _answer(AppLanguages(offered=offered, default="en"), header=header) == expected
-
-
-@pytest.mark.parametrize(
-    ("header", "offered", "expected"),
-    [
         ("DE", ("de", "en"), "de"),
         ("de-de", ("de-DE", "en"), "de-DE"),
         ("EN-us", ("en", "de"), "en"),
     ],
+    ids=[
+        "lookup-whole-range",
+        "lookup-drops-subtags-to-a-match",
+        "lookup-to-the-language",
+        "lookup-singleton-goes-in-the-same-step",
+        "lookup-digit-singleton-goes-too",
+        "never-more-specific-less-specific-range",
+        "never-more-specific-other-region",
+        "never-more-specific-more-specific-range-finds-the-language",
+        "spelling-upper-case-range",
+        "spelling-lower-case-range",
+        "spelling-upper-and-lower-case-range",
+    ],
 )
-def test_the_answer_is_the_offered_tag_as_the_app_spelled_it(
+def test_a_range_is_matched_against_the_offered_tags_by_lookup_and_answered_in_the_apps_spelling(
     header: str, offered: tuple[str, ...], expected: str
 ) -> None:
-    """LANGUAGE-07: a tag given in another case is answered in the app's own spelling."""
+    """LANGUAGE-05, LANGUAGE-06, LANGUAGE-07: Lookup drops the last subtag and any singleton left
+    at the end and retries; a range never finds an offered tag more specific than itself; a tag
+    given in another case is answered in the app's own spelling."""
     assert _answer(AppLanguages(offered=offered, default="en"), header=header) == expected
 
 
@@ -166,55 +149,12 @@ def test_the_answer_is_the_offered_tag_as_the_app_spelled_it(
         ("fr;q=0.501, de;q=0.5", "fr"),
         ("de ; q=0.5, fr;q=0.4", "de"),
         ("fr;q=1.000, de;q=0.9", "fr"),
-    ],
-    ids=[
-        "heavier-later-wins",
-        "no-weight-is-one",
-        "tie-keeps-header-order",
-        "tie-later-weight-equal",
-        "three-decimals",
-        "whitespace-before-q",
-        "weight-one-with-decimals",
-    ],
-)
-def test_the_header_answers_by_descending_weight_and_keeps_the_header_order_on_ties(
-    app_languages: AppLanguages, header: str, expected: str
-) -> None:
-    """LANGUAGE-08: the header's ranges answer by descending weight, ties in header order."""
-    assert _answer(app_languages, header=header) == expected
-
-
-@pytest.mark.parametrize(
-    ("header", "expected"),
-    [("de;q=0", "en"), ("de;q=0, de", "de"), ("de;q=0, fr", "fr")],
-    ids=[
-        "alone-falls-to-default",
-        "excludes-nothing-of-the-same-tag",
-        "excludes-nothing-of-another-tag",
-    ],
-)
-def test_a_range_with_weight_zero_is_skipped_and_excludes_nothing(
-    app_languages: AppLanguages, header: str, expected: str
-) -> None:
-    """LANGUAGE-09: an element with weight 0 is skipped and excludes no other element."""
-    assert _answer(app_languages, header=header) == expected
-
-
-@pytest.mark.parametrize(
-    ("header", "expected"),
-    [("*", "en"), ("*, fr;q=0.5", "fr"), ("*;q=0.9, de;q=0.1", "de")],
-    ids=["alone-falls-to-default", "after-a-lower-range", "heavier-than-the-range"],
-)
-def test_the_wildcard_range_is_skipped(
-    app_languages: AppLanguages, header: str, expected: str
-) -> None:
-    """LANGUAGE-10: `*` is skipped, whatever its weight."""
-    assert _answer(app_languages, header=header) == expected
-
-
-@pytest.mark.parametrize(
-    ("header", "expected"),
-    [
+        ("de;q=0", "en"),
+        ("de;q=0, de", "de"),
+        ("de;q=0, fr", "fr"),
+        ("*", "en"),
+        ("*, fr;q=0.5", "fr"),
+        ("*;q=0.9, de;q=0.1", "de"),
         ("de-*, fr", "fr"),
         ("pt_BR;q=0.9, fr;q=0.5", "fr"),
         ("de;q=2, fr", "fr"),
@@ -225,20 +165,36 @@ def test_the_wildcard_range_is_skipped(
         ("de;level=1, fr", "fr"),
     ],
     ids=[
-        "bad-range",
-        "bad-range-with-weight",
-        "weight-above-one",
-        "weight-not-a-number",
-        "weight-above-one-decimal",
-        "weight-four-decimals",
-        "weight-not-ascii-digits",
-        "parameter-not-weight",
+        "weight-heavier-later-wins",
+        "weight-no-weight-is-one",
+        "weight-tie-keeps-header-order",
+        "weight-tie-later-weight-equal",
+        "weight-three-decimals",
+        "weight-whitespace-before-q",
+        "weight-one-with-decimals",
+        "zero-weight-alone-falls-to-default",
+        "zero-weight-excludes-nothing-of-the-same-tag",
+        "zero-weight-excludes-nothing-of-another-tag",
+        "wildcard-alone-falls-to-default",
+        "wildcard-after-a-lower-range",
+        "wildcard-heavier-than-the-range",
+        "malformed-bad-range",
+        "malformed-bad-range-with-weight",
+        "malformed-weight-above-one",
+        "malformed-weight-not-a-number",
+        "malformed-weight-above-one-decimal",
+        "malformed-weight-four-decimals",
+        "malformed-weight-not-ascii-digits",
+        "malformed-parameter-not-weight",
     ],
 )
-def test_a_malformed_element_is_dropped_alone_and_the_rest_of_the_header_counts(
+def test_the_header_answers_by_weight_skipping_zero_weights_wildcards_and_malformed_elements(
     app_languages: AppLanguages, header: str, expected: str
 ) -> None:
-    """LANGUAGE-11: an element with a range not in shape or a malformed weight is dropped alone."""
+    """LANGUAGE-08, LANGUAGE-09, LANGUAGE-10, LANGUAGE-11: the header's ranges answer by descending
+    weight, ties in header order; an element with weight 0 or the range `*` is skipped and
+    excludes no other element; one with a range not in shape or a malformed weight is dropped
+    alone."""
     assert _answer(app_languages, header=header) == expected
 
 
