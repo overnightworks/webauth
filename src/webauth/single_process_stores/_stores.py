@@ -166,6 +166,12 @@ class SingleProcessAccountStore:
             self._tables.accounts[user_id] = account
         return account
 
+    def remove(self, user_id: str) -> int:
+        """Remove the account with every session of it and return how many sessions ended."""
+        with self._tables.guard:
+            self._tables.accounts.pop(user_id, None)
+            return self._tables.remove_sessions_of(user_id)
+
 
 class SingleProcessSessionStore:
     """Sessions; each record answers its account from the account store, as a join would.

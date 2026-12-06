@@ -1483,6 +1483,7 @@ Decided by the head.
 - MEMSTORE-20: The sign-in routes and the session gate hold over the adapter: callback, gate, logout and back-channel logout.
 - MEMSTORE-21: `create` keeps the account's language it is given on the session, and `load` returns it.
 - MEMSTORE-22: `create` with an id already stored raises `ValueError`, expired row included, and never overwrites the row.
+- MEMSTORE-23: `SingleProcessAccountStore.remove(user_id)` removes the account and every session of it, as a foreign-key cascade does, and returns how many sessions ended; an unknown id answers `0`. The next sign-in creates a fresh account and writes `USER_CREATED`.
 - **Host duty:** an entry copies both tables, so its cost grows with the stored accounts and sessions; keep the store small by calling `delete_expired` on a timer.
 
 The adapter has no public guard, no write-lock class and no `SessionTransaction` class: the port's own docstring names `lambda: nullcontext(sessions)`.
