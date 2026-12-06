@@ -23,6 +23,7 @@ from tests.support.webauth_arrangement import (
     SESSION_COOKIE_NAME,
     SESSION_ID,
     AuthApp,
+    a_seeded_auth_app,
     a_session,
     a_web_auth_config,
     an_auth_app,
@@ -48,9 +49,7 @@ A_LOGIN_REDIRECT = LoginRedirect(path="/login", redirect_query_param="next")
 A_CONFIGURED_LOGIN_REDIRECT = LoginRedirect(path="/login", redirect_query_param="return_to")
 
 
-@pytest.fixture
-def auth_app() -> AuthApp:
-    return an_auth_app(a_session())
+auth_app = pytest.fixture(a_seeded_auth_app)
 
 
 @pytest.mark.parametrize(

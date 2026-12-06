@@ -19,7 +19,7 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field, fields, is_dataclass
 from functools import cache
 from html.parser import HTMLParser
-from typing import Any, Protocol
+from typing import Any, NoReturn, Protocol
 
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
@@ -311,6 +311,11 @@ def a_key_set_endpoint(key_name: str = "current") -> FakeKeySetEndpoint:
     return FakeKeySetEndpoint(served_key_set(key_name))
 
 
+def post_no_token_request(request: TokenRequest) -> NoReturn:
+    """The token endpoint of an app or relying party whose scenario makes no token request."""
+    raise AssertionError(f"a token request was posted to {request.url}")
+
+
 def a_relying_party(
     *,
     config: OidcClientConfig | None = None,
@@ -322,10 +327,6 @@ def a_relying_party(
     """The relying party of `config` (default: `APP_CLIENT_ID` at `REALM_ISSUER`),
     publishing the "current" key by default, that makes no token request unless the
     caller passes a poster."""
-
-    def post_no_token_request(request: TokenRequest) -> TokenEndpointAnswer:
-        raise AssertionError(f"a token request was posted to {request.url}")
-
     return OidcRelyingParty(
         config or a_realm_client_config(client_secret=SecretStr(secrets.token_urlsafe(16))),
         post_token_request=post_token_request or post_no_token_request,

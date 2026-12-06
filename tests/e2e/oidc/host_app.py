@@ -303,14 +303,18 @@ class World:
         }
 
 
+class SilentHttpHandler(BaseHTTPRequestHandler):
+    """A ``BaseHTTPRequestHandler`` that writes no access log line."""
+
+    def log_message(self, format: str, *args: object) -> None:
+        """Nothing is logged."""
+
+
 class _Observation:
     """The counts-only listener the scenarios read and reset through."""
 
     def __init__(self, port: int, served: _Served) -> None:
-        class Handler(BaseHTTPRequestHandler):
-            def log_message(self, format: str, *args: object) -> None:
-                """Nothing is logged."""
-
+        class Handler(SilentHttpHandler):
             def do_GET(self) -> None:
                 payload = json.dumps(served.world.counts()).encode()
                 self.send_response(200 if self.path == "/state" else 404)
@@ -543,15 +547,12 @@ def _app_for(settings: HostSettings, world: World, origin: str) -> FastAPI:
     ) -> str:
         return PAGE.substitute(headline=f"Album {html.escape(album_id)}", body=LOGOUT_BUTTON)
 
-    @app.get("/me")
-    def me(user: AuthenticatedUser = Depends(current_user)) -> dict[str, str]:
-        return {"username": user.username}
+    arrangement = _arrangement()
+    arrangement.webauth.add_username_route(app, "/me")
 
     _add_token_routes(app, auth.relying_party, world, auth.config)
 
-    @app.get("/admin")
-    def admin(user: AuthenticatedUser = Depends(admin_user)) -> dict[str, str]:
-        return {"username": user.username}
+    arrangement.webauth.add_username_route(app, "/admin", admin=True)
 
     notes = _notes_of_the_bearer_host(settings, world)
     if notes is not None:
@@ -691,10 +692,7 @@ def _groups_outcome(
 
 def _add_machine_routes(app: FastAPI) -> None:
     """The one route of its own under the machine paths; the people routes come with the install."""
-
-    @app.get(f"{MACHINE_ROUTES_PREFIX}session-probe")
-    def session_probe(user: AuthenticatedUser = Depends(current_user)) -> dict[str, str]:
-        return {"username": user.username}
+    _arrangement().webauth.add_username_route(app, f"{MACHINE_ROUTES_PREFIX}session-probe")
 
 
 def _add_person_routes(app: FastAPI, notes: PersonNotes) -> None:

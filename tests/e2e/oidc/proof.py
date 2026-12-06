@@ -77,8 +77,17 @@ class AppConfiguration:
     cookie_samesite: CookieSameSite
 
 
+class ObservedHost:
+    """An app or run holding a ``Host`` whose counters can be read through ``state()``."""
+
+    host: Host
+
+    def state(self) -> dict[str, Any]:
+        return host_state(self.host)
+
+
 @dataclass(frozen=True)
-class App:
+class App(ObservedHost):
     """A started app: one host process, with its own client, stores and signing secret."""
 
     configuration: AppConfiguration
@@ -88,9 +97,6 @@ class App:
     @property
     def origin(self) -> str:
         return self.configuration.origin
-
-    def state(self) -> dict[str, Any]:
-        return host_state(self.host)
 
     def reset(self) -> None:
         reset_host(self.host)

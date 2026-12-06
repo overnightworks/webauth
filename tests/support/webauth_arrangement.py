@@ -325,6 +325,16 @@ def _add_websocket_routes(
         await websocket.close()
 
 
+def add_username_route(app: FastAPI, path: str, *, admin: bool = False) -> None:
+    """Mount ``GET path`` answering ``{"username": ...}`` for the signed-in (or admin) user."""
+    dependency = admin_user if admin else current_user
+
+    def answer(user: AuthenticatedUser = Depends(dependency)) -> dict[str, str]:
+        return {"username": user.username}
+
+    app.add_api_route(path, answer, methods=["GET"])
+
+
 def _add_session_routes(auth: AuthApp) -> None:
     app, sessions = auth.app, auth.sessions
     route_runs, route_threads = auth.route_runs, auth.route_threads
@@ -352,9 +362,7 @@ def _add_session_routes(auth: AuthApp) -> None:
     for path in OPEN_PATHS:
         app.add_api_route(path, reading_admission, methods=["GET", "POST", "HEAD", "OPTIONS"])
 
-    @app.get("/admin")
-    def admin(user: AuthenticatedUser = Depends(admin_user)) -> dict[str, str]:
-        return {"username": user.username}
+    add_username_route(app, "/admin", admin=True)
 
 
 def _an_auth_app_over(
@@ -431,6 +439,11 @@ def an_auth_app(
     _add_session_routes(auth)
     _add_websocket_routes(app, auth.websocket_outcomes)
     return auth
+
+
+def a_seeded_auth_app() -> AuthApp:
+    """An auth app seeded with one active session."""
+    return an_auth_app(a_session())
 
 
 class StartSend(enum.Enum):

@@ -13,7 +13,7 @@ from typing import Any, cast
 
 import anyio
 import pytest
-from fastapi import Depends, FastAPI, Request, Response
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 from httpx import Response as HttpxResponse
@@ -43,13 +43,13 @@ from tests.support.webauth_arrangement import (
     HTTPS_TEST_SERVER,
     RecordingAuditSink,
     a_web_auth_config,
+    add_username_route,
     an_http_scope,
     drive,
 )
 from webauth.admission import AdmissionConfig, EverySubject, GroupPath, NoAdmins
 from webauth.config import WebAuthConfig
 from webauth.cookies._signed import pending_login_cookie_name, pending_login_cookie_prefix
-from webauth.dependencies import admin_user, current_user
 from webauth.jwt_verification import KeySetFetch
 from webauth.oidc import (
     OidcClientConfig,
@@ -63,7 +63,6 @@ from webauth.policies import (
 )
 from webauth.ports import (
     AccountKind,
-    AuthenticatedUser,
     SessionRecord,
     SessionRecordStore,
     SessionSummary,
@@ -536,13 +535,18 @@ def an_issuer_for_a_host(
 
 
 def _add_the_signed_in_routes(app: FastAPI) -> None:
-    @app.get("/admin")
-    def admin(user: AuthenticatedUser = Depends(admin_user)) -> dict[str, str]:
-        return {"username": user.username}
+    add_username_route(app, "/admin", admin=True)
+    add_username_route(app, "/me")
 
-    @app.get("/me")
-    def me(user: AuthenticatedUser = Depends(current_user)) -> dict[str, str]:
-        return {"username": user.username}
+
+def with_an_unissued_code(_host: OidcHost, query: str) -> str:
+    """A callback query carrying a code the issuer never issued."""
+    return query.replace("code=", "code=not-issued-")
+
+
+def raise_store_down_in_refusal_hook(_request: Request, _refusal: SignInRefusal) -> Response:
+    """A refusal hook that fails with ``StoreDown``."""
+    raise StoreDown
 
 
 @dataclass(frozen=True)

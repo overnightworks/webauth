@@ -50,6 +50,7 @@ from tests.support.oidc_login_host import (
     set_cookies,
     stored_id_tokens,
     stored_refresh_tokens,
+    with_an_unissued_code,
 )
 from tests.support.oidc_relying_party import OUTSIDE_THE_REFRESH_TOKEN_GRAMMAR
 from tests.support.person_paths_arrangement import DisabledUser
@@ -274,10 +275,6 @@ class RefusedCallback:
     returned_query: Callable[[OidcHost, str], str] = lambda _host, query: query
 
 
-def _with_another_code(_host: OidcHost, query: str) -> str:
-    return query.replace("code=", "code=not-issued-")
-
-
 def _after_the_pending_lifetime(host: OidcHost, query: str) -> str:
     host.wall_clock.now += PENDING_LOGIN_MAX_AGE_SECONDS + 1
     return query
@@ -293,7 +290,7 @@ def _with_an_undecodable_parameter(_host: OidcHost, query: str) -> str:
 
 _REFUSED_CALLBACKS = [
     pytest.param(
-        RefusedCallback("token-request-refused", returned_query=_with_another_code),
+        RefusedCallback("token-request-refused", returned_query=with_an_unissued_code),
         id="an issuer that refuses the code during the sign-in",
     ),
     pytest.param(

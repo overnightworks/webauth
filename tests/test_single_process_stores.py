@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 from itertools import chain
 
 import pytest
-from fastapi import Depends, FastAPI
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
@@ -40,14 +40,13 @@ from tests.support.webauth_arrangement import (
     HTTPS_TEST_SERVER,
     RecordingAuditSink,
     a_web_auth_config,
+    add_username_route,
 )
-from webauth.dependencies import current_user
 from webauth.policies import BodySizePolicy
 from webauth.ports import (
     AccountEvent,
     AccountEventKind,
     AccountKind,
-    AuthenticatedUser,
     SessionRecord,
     UserRecord,
 )
@@ -510,10 +509,7 @@ class Browser:
         clock = FakeClock(float(NOW))
         self.issuer = an_issuer_for_a_host(clock, (str(LOGIN_GROUP),))
         app = FastAPI()
-
-        @app.get("/me")
-        def me(user: AuthenticatedUser = Depends(current_user)) -> dict[str, str]:
-            return {"username": user.username}
+        add_username_route(app, "/me")
 
         install_the_gated_stack(
             app,

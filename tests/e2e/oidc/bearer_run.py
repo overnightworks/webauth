@@ -17,12 +17,12 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from harness import Host, cookie_name_and_value, host_state, reset_host
+from harness import Host, cookie_name_and_value, reset_host
 from host_app import HostSettings
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
-from proof import Proof
+from proof import ObservedHost, Proof
 
 from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 
@@ -54,7 +54,7 @@ class Call:
 
 
 @dataclass
-class BearerRun:
+class BearerRun(ObservedHost):
     """The bearer host, the client's tokens and every answer the host gave a machine route."""
 
     proof: Proof
@@ -90,9 +90,6 @@ class BearerRun:
         )
         self.answers.append(answer)
         return answer
-
-    def state(self) -> dict[str, Any]:
-        return host_state(self.host)
 
     def gate_lines(self) -> list[dict[str, Any]]:
         texts = self.host.log_file.read_text().splitlines()
