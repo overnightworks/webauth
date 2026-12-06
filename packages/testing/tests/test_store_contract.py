@@ -19,9 +19,9 @@ from tests.support.store_contract_arrangement import (
     ReturnsAnotherAccountsKind,
     ReturnsAnotherAccountsRole,
     ReturnsTheOldRole,
-    a_correct_single_process_adapter,
     a_file_locked_adapter,
     a_session_adapter_that_changes_the_row_before_refusing,
+    a_single_process_adapter,
     an_adapter_over_the_suites_doubles,
     an_adapter_with_a_closed_role_type,
     an_adapter_with_columns_that_fit_only_webauths_ids,
@@ -32,8 +32,9 @@ from tests.support.store_contract_arrangement import (
 from webauth.ports import SignInTransaction
 from webauth.single_process_stores import SingleProcessAccountStore
 
-CROSS_PROCESS_CHECKS = [check for check in STORE_CHECKS if check.crosses_processes]
-IN_PROCESS_CHECKS = [check for check in STORE_CHECKS if not check.crosses_processes]
+CROSS_PROCESS_CHECK_NAME = "sign_in_entries_serialise_across_processes"
+CROSS_PROCESS_CHECKS = [check for check in STORE_CHECKS if check.name == CROSS_PROCESS_CHECK_NAME]
+IN_PROCESS_CHECKS = [check for check in STORE_CHECKS if check.name != CROSS_PROCESS_CHECK_NAME]
 
 
 def test_every_check_is_paired_with_one_broken_adapter() -> None:
@@ -47,7 +48,7 @@ def test_every_check_is_paired_with_one_broken_adapter() -> None:
 @pytest.mark.parametrize(
     "build_adapter",
     [
-        a_correct_single_process_adapter,
+        a_single_process_adapter,
         an_adapter_with_unique_usernames,
         an_adapter_with_a_closed_role_type,
         an_adapter_with_columns_that_fit_only_webauths_ids,

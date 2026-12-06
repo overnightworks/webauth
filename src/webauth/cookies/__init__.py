@@ -23,7 +23,6 @@ cleared.
 from __future__ import annotations
 
 from webauth.cookies._signed import (
-    DEFAULT_SESSION_COOKIE_NAME,
     MAX_SESSION_COOKIE_CHARS,
     CookieSameSite,
     PendingLogin,
@@ -34,7 +33,6 @@ from webauth.cookies._signed import (
 )
 
 __all__ = [
-    "DEFAULT_SESSION_COOKIE_NAME",
     "MAX_SESSION_COOKIE_CHARS",
     "CookieSameSite",
     "PendingLogin",

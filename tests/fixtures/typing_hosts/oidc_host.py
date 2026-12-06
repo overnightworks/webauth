@@ -34,7 +34,6 @@ from webauth.config import (
     WebAuthSettingError,
 )
 from webauth.cookies import (
-    DEFAULT_SESSION_COOKIE_NAME,
     MAX_SESSION_COOKIE_CHARS,
     PendingLogin,
     issue_session_cookies,
@@ -689,7 +688,6 @@ def _surface_of_the_gates_and_limits() -> tuple[object, ...]:
         PersonPaths,
         ProtectedResource,
         BodySizePolicy,
-        DEFAULT_SESSION_COOKIE_NAME,
         ExchangeFailure,
         KeySetFetchError,
         LoginRedirect,

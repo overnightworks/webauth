@@ -27,6 +27,7 @@ from harness import (
 from host_app import (
     CALLBACK_PATH,
     LOGOUT_PATH,
+    session_cookie_name,
 )
 from playwright.sync_api import (
     Cookie,
@@ -56,7 +57,7 @@ from realm import (
     short_lived_tokens,
 )
 
-from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME, CookieSameSite
+from webauth.cookies import CookieSameSite
 from webauth.cookies._signed import is_pending_login_cookie_name, pending_login_cookie_prefix
 
 CALLBACK_WAIT_SECONDS = 15
@@ -346,9 +347,7 @@ def test_logout(proof: Proof, width: Width) -> str:
         signed_in(proof, page, scenario)
         cookies = app_cookies(page)
         held_names = {cookie_name_and_value(c)[0] for c in cookies}
-        session = next(
-            c for c in cookies if cookie_name_and_value(c)[0] == DEFAULT_SESSION_COOKIE_NAME
-        )
+        session = next(c for c in cookies if cookie_name_and_value(c)[0] == session_cookie_name())
 
         def nothing_of_the_app_is_left(_end_session_request: Request) -> None:
             left = held_names & {cookie_name_and_value(c)[0] for c in app_cookies(page)}
@@ -411,7 +410,7 @@ def the_browser_holds_no_id_token(proof: Proof, width: Width) -> str:
         signed_in(proof, page, scenario)
         assert proof.status_of(page, "/me") == 200
         held = sorted(cookie_name_and_value(cookie)[0] for cookie in app_cookies(page))
-        assert held == [DEFAULT_SESSION_COOKIE_NAME], f"the browser holds {held}"
+        assert held == [session_cookie_name()], f"the browser holds {held}"
         assert not jws_cookies(page), f"cookies shaped like a JWS: {jws_cookies(page)}"
     return f"after the sign-in the browser holds exactly {held} for the app, none shaped like a JWS"
 
