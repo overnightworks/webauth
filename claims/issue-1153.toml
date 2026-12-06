@@ -1,7 +1,0 @@
-claim_id = "290715edc3ce457a864f4bc5d5d52ee8"
-agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
-role = "builder"
-base = "5b07f58d02f1a2b03d0640ed3eb9fa8a09fc6eaf"
-branch = "claude/issue-1153-test-languages-twins"
-scope = ["quality/baseline.toml", "tests/test_languages.py"]
-opened_commit = "a6d671a5740fe94a922217248de748180c690344"
