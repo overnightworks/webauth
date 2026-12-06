@@ -372,18 +372,6 @@ def test_a_host_budget_under_the_reserved_sign_in_name_fails_at_construction(
     )
 
 
-def test_a_default_budget_under_the_sign_in_name_is_refused_naming_the_sign_in_peer() -> None:
-    """SIGNIN-67, COMPOSE-25, COMPOSE-33: `field` is the default budget, `peer` the sign-in one,
-    `rule` the relation alone."""
-    refusal = assert_refused_naming(
-        "default",
-        lambda: RateLimitPolicy(default=RateLimitBudget(SIGN_IN_BUDGET_NAME, 5, 60)),
-        peer="sign_in",
-    )
-
-    assert refusal.rule == "must not carry the name of"
-
-
 def test_a_host_rule_named_default_clashes_with_the_default_budget_the_host_left_out() -> None:
     """STACK-05: the budget left out is named "default", so a rule may not take that name."""
     rule = RateLimitRule(PathRules(prefixes=("/api/",)), RateLimitBudget("default", 5, 60))

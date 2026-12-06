@@ -234,17 +234,30 @@ class TestRateLimitPolicy:
         assert (budget.max_requests, budget.window_seconds) == (max_requests, window_seconds)
 
     @pytest.mark.parametrize(
-        ("default", "rules", "field", "entry"),
+        ("default", "rules", "field", "peer", "rule_part"),
         [
             (
                 _DEFAULT,
                 (RateLimitRule(PathRules(), _BULK), RateLimitRule(PathRules(), _BULK)),
                 "rules",
+                None,
                 "entry 2",
             ),
-            (_DEFAULT, (RateLimitRule(PathRules(), _a_budget("default", 99)),), "rules", "entry 1"),
-            (_DEFAULT, (RateLimitRule(PathRules(), _DEFAULT),), "rules", "entry 1"),
-            (_a_budget("sign-in"), (), "default", None),
+            (
+                _DEFAULT,
+                (RateLimitRule(PathRules(), _a_budget("default", 99)),),
+                "rules",
+                None,
+                "entry 1",
+            ),
+            (_DEFAULT, (RateLimitRule(PathRules(), _DEFAULT),), "rules", None, "entry 1"),
+            (
+                _a_budget("sign-in"),
+                (),
+                "default",
+                "sign_in",
+                "must not carry the name of",
+            ),
         ],
         ids=["two-rules", "rule-and-default", "equal-limits", "default-and-sign-in"],
     )
@@ -253,14 +266,18 @@ class TestRateLimitPolicy:
         default: RateLimitBudget,
         rules: tuple[RateLimitRule, ...],
         field: str,
-        entry: str | None,
+        peer: str | None,
+        rule_part: str,
     ) -> None:
         """COMPOSE-30, COMPOSE-33"""
         error = assert_refused_naming(
-            field, lambda: RateLimitPolicy(default=default, rules=rules), value=default.name
+            field,
+            lambda: RateLimitPolicy(default=default, rules=rules),
+            peer=peer,
+            value=default.name,
         )
 
-        assert entry is None or entry in error.rule
+        assert rule_part in error.rule
 
 
 METHOD_RULES = [PublicRule, partial(BodySizeRule, max_bytes=1)]
