@@ -98,26 +98,26 @@ def test_compose_21_a_path_that_is_a_sign_in_path_elsewhere_is_gated_like_any_ot
     assert location_prefix is None or response.headers["location"].startswith(location_prefix)
 
 
-def test_compose_22_a_bearer_is_refused_before_the_app_changes_naming_bearer() -> None:
-    """COMPOSE-22, COMPOSE-23, COMPOSE-28"""
-    world = a_host_world()
-    host = a_composed_host(world, a_composition(world, oidc=None), installed=False)
-    before = the_app_as_it_stands(host.app)
-    bearer = a_resource_and_person_paths()(host.auth)
-
-    assert_refused_naming("bearer", lambda: host.auth.install(host.app, bearer=bearer, people=None))
-    assert the_app_as_it_stands(host.app) == before
-
-
 @pytest.mark.parametrize(
-    ("bearer_of", "setting"),
+    ("bearer_of", "with_people", "setting"),
     [
-        pytest.param(None, "people", id="people-alone-is-refused-naming-people"),
-        pytest.param(a_resource_and_person_paths(), "bearer", id="the-bearer-refusal-comes-first"),
+        pytest.param(
+            a_resource_and_person_paths(),
+            False,
+            "bearer",
+            id="a-bearer-alone-is-refused-naming-bearer",
+        ),
+        pytest.param(None, True, "people", id="people-alone-is-refused-naming-people"),
+        pytest.param(
+            a_resource_and_person_paths(),
+            True,
+            "bearer",
+            id="the-bearer-refusal-comes-first",
+        ),
     ],
 )
-def test_compose_22_people_is_refused_before_the_app_changes_naming_people_after_the_bearer(
-    bearer_of: Callable[[WebAuth], BearerGate] | None, setting: str
+def test_compose_22_a_bearer_then_people_is_refused_before_the_app_changes_naming_the_first(
+    bearer_of: Callable[[WebAuth], BearerGate] | None, with_people: bool, setting: str
 ) -> None:
     """COMPOSE-22, COMPOSE-23, COMPOSE-28"""
     world = a_host_world()
@@ -125,9 +125,15 @@ def test_compose_22_people_is_refused_before_the_app_changes_naming_people_after
     before = the_app_as_it_stands(host.app)
     bearer = None if bearer_of is None else bearer_of(host.auth)
 
-    assert_refused_naming(
-        setting, lambda: host.auth.install(host.app, bearer=bearer, people=HoldingsInMemory())
+    refusal = assert_refused_naming(
+        setting,
+        lambda: host.auth.install(
+            host.app, bearer=bearer, people=HoldingsInMemory() if with_people else None
+        ),
+        peer="oidc",
     )
+
+    assert str(refusal) == f"{setting} must not be given without oidc"
     assert the_app_as_it_stands(host.app) == before
 
 

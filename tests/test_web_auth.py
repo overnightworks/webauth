@@ -618,8 +618,8 @@ def test_compose_13_an_app_that_carries_the_stack_of_another_handle_is_refused_u
     assert the_app_as_it_stands(app) == before
 
 
-def test_compose_14_machine_paths_without_admins_are_refused_before_the_app_changes() -> None:
-    """COMPOSE-14"""
+def test_compose_14_machine_paths_without_admins_are_refused_naming_their_peer() -> None:
+    """COMPOSE-14, COMPOSE-25, COMPOSE-28"""
     world = a_host_world()
     auth = _oidc_with(world, groups=NO_ADMINS).build()
     app = FastAPI()
@@ -627,9 +627,15 @@ def test_compose_14_machine_paths_without_admins_are_refused_before_the_app_chan
     before = the_app_as_it_stands(app)
     machine_paths = MachinePaths(PathRules(prefixes=("/api/admin/",)), HAL_ONLY)
 
-    assert_refused_naming(
+    refusal = assert_refused_naming(
         "bearer.machine_paths",
         lambda: auth.install(app, bearer=BearerGate(machine_paths=machine_paths), people=None),
+        peer="oidc.groups.admin_group",
+    )
+
+    assert str(refusal) == (
+        "bearer.machine_paths must be None unless an admin group is named in "
+        "oidc.groups.admin_group"
     )
     assert the_app_as_it_stands(app) == before
 

@@ -388,17 +388,15 @@ class WebAuth:
         if bearer is None:
             return
         if self._oidc is None:
-            raise WebAuthSettingError(
-                "bearer",
-                "must be None when oidc is None: a bearer gate verifies with the relying party",
-            )
+            raise WebAuthSettingError("bearer", "must not be given without", peer="oidc")
         if (
             bearer.machine_paths is not None
             and self._oidc.sign_in.groups.admin_group is NoAdmins.IN_THIS_APP
         ):
             raise WebAuthSettingError(
                 "bearer.machine_paths",
-                "must be None when oidc.groups has no admin group: no token could pass there",
+                "must be None unless an admin group is named in",
+                peer="oidc.groups.admin_group",
             )
 
     def _people_routes_that_fit(
@@ -409,10 +407,7 @@ class WebAuth:
         if people is None:
             return None
         if self._oidc is None:
-            raise WebAuthSettingError(
-                "people",
-                "must be None when oidc is None: the people routes need the login group",
-            )
+            raise WebAuthSettingError("people", "must not be given without", peer="oidc")
         machine_paths = None if bearer is None else bearer.machine_paths
         return _people_routes.people_routes_of(
             people,
