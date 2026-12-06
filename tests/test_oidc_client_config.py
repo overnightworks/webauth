@@ -144,42 +144,49 @@ def test_the_apps_own_two_urls_may_be_http_on_a_loopback_host(field_name: str, u
 
 
 @pytest.mark.parametrize(
-    "field_name",
-    ["issuer", "authorization_endpoint", "token_endpoint", "jwks_url", "end_session_endpoint"],
-)
-@pytest.mark.parametrize("url", _LOOPBACK_HTTP_URLS)
-def test_an_issuer_url_stays_https_even_on_a_loopback_host(field_name: str, url: str) -> None:
-    """DISCOVERY-15: loopback `http` covers the app's own URLs only; the issuer's stay `https`."""
-    assert_refused_naming(field_name, lambda: a_realm_client_config(**{field_name: url}))
-
-
-@pytest.mark.parametrize("field_name", ["redirect_uri", "post_logout_redirect_uri"])
-@pytest.mark.parametrize(
-    "url",
+    ("field_name", "url"),
     [
-        "http://127.0.0.2/cb",
-        "http://localhost.example/cb",
-        "http://0.0.0.0/cb",
-        "http://example.test/cb",
-        "http://user:pass@localhost:8080/cb",
-        "http://localhost:8080/cb?next=/",
-        "http://localhost:8080/cb#top",
-        "ftp://localhost/cb",
-        "ws://localhost/cb",
-        "http://127.0.0.1.nip.io/cb",
-        "http://localhost./cb",
-        "http://local\thost/cb",
-        "http://local\nhost/cb",
-        "http://localhost /cb",
-        "http://localhost:99999/cb",
-        "http://localhost@evil.test/cb",
-        "http://[::1/cb",
+        *(
+            pytest.param(field_name, url, id=f"issuer-stays-https-{field_name}-{url}")
+            for field_name in (
+                "issuer",
+                "authorization_endpoint",
+                "token_endpoint",
+                "jwks_url",
+                "end_session_endpoint",
+            )
+            for url in _LOOPBACK_HTTP_URLS
+        ),
+        *(
+            pytest.param(field_name, url, id=f"app-url-refused-{field_name}-{reason}")
+            for field_name in ("redirect_uri", "post_logout_redirect_uri")
+            for reason, url in (
+                ("non-loopback-127-address", "http://127.0.0.2/cb"),
+                ("localhost-subdomain", "http://localhost.example/cb"),
+                ("wildcard-bind-address", "http://0.0.0.0/cb"),
+                ("remote-host", "http://example.test/cb"),
+                ("loopback-with-userinfo", "http://user:pass@localhost:8080/cb"),
+                ("loopback-with-query", "http://localhost:8080/cb?next=/"),
+                ("loopback-with-fragment", "http://localhost:8080/cb#top"),
+                ("ftp-scheme", "ftp://localhost/cb"),
+                ("ws-scheme", "ws://localhost/cb"),
+                ("ip-prefix-domain", "http://127.0.0.1.nip.io/cb"),
+                ("trailing-dot-localhost", "http://localhost./cb"),
+                ("tab-in-host", "http://local\thost/cb"),
+                ("newline-in-host", "http://local\nhost/cb"),
+                ("space-in-host", "http://localhost /cb"),
+                ("port-out-of-range", "http://localhost:99999/cb"),
+                ("localhost-as-userinfo", "http://localhost@evil.test/cb"),
+                ("unclosed-ipv6-bracket", "http://[::1/cb"),
+            )
+        ),
     ],
 )
-def test_the_apps_own_two_urls_refuse_http_unless_the_host_is_loopback_and_the_rest_is_plain(
+def test_http_urls_outside_the_apps_plain_loopback_exception_are_refused(
     field_name: str, url: str
 ) -> None:
-    """DISCOVERY-15: `http` is refused unless the host is loopback and the rest is plain."""
+    """DISCOVERY-15: loopback `http` covers only the app's own plain URLs; issuer URLs stay
+    `https`."""
     assert_refused_naming(field_name, lambda: a_realm_client_config(**{field_name: url}))
 
 

@@ -24,10 +24,7 @@
 "tests/support/webauth_arrangement.py" = { helpers = 1 }
 "tests/test_dependencies.py" = { helpers = 2 }
 "tests/test_dependencies_websocket_auth.py" = { helpers = 1 }
-"tests/test_oidc_client_config.py" = { twins = 1 }
-"tests/test_oidc_discovery.py" = { twins = 1 }
 "tests/test_oidc_login_callback.py" = { helpers = 1 }
-"tests/test_policies.py" = { twins = 1 }
 "tests/test_sign_in_routes.py" = { helpers = 1 }
 "tests/test_sign_in_routes_log.py" = { helpers = 2 }
 "tests/test_single_process_stores.py" = { helpers = 1 }
