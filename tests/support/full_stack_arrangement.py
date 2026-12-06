@@ -61,6 +61,10 @@ def a_rate_limit_policy(max_requests: int) -> RateLimitPolicy:
     return RateLimitPolicy(default=RateLimitBudget("api", max_requests, 60))
 
 
+async def echo_body_length(request: Request) -> dict[str, int]:
+    return {"length": len(await request.body())}
+
+
 def a_fresh_app() -> FastAPI:
     app = FastAPI()
     app.state.background_ran = []
@@ -71,9 +75,7 @@ def a_fresh_app() -> FastAPI:
     def raising() -> None:
         raise RuntimeError("route failed")
 
-    @app.post(READING_PATH)
-    async def reading(request: Request) -> dict[str, int]:
-        return {"length": len(await request.body())}
+    app.add_api_route(READING_PATH, echo_body_length, methods=["POST"])
 
     @app.post(TYPED_PATH)
     async def typed(body: TypedBody) -> dict[str, int]:

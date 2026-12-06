@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from fastapi import Depends, FastAPI, Request
 from starlette.middleware import Middleware
-from starlette.websockets import WebSocket
 
 from tests.support.gate_arrangement import (
     A_TOKEN,
@@ -28,8 +27,10 @@ from tests.support.gate_arrangement import (
     BearerApp,
     a_bearer_app,
     a_token,
+    add_reaching_websocket,
     assert_answers_no_store,
     bearing,
+    echo_admitted_user,
     relayed,
     the_accounts,
     the_transaction,
@@ -247,10 +248,7 @@ def a_sub_app(auth: BearerApp, *, csrf: bool, session_gate: SessionGate | None =
     def session_route(user: Any = Depends(current_user)) -> dict[str, str]:
         return {"ran": user.username}
 
-    @inner.api_route(ADMITTED_USER_PATH, methods=["DELETE"])
-    def admitted_user_route(request: Request) -> dict[str, str | None]:
-        user = admitted_user(request)
-        return {"ran": None if user is None else user.username}
+    inner.add_api_route(ADMITTED_USER_PATH, echo_admitted_user, methods=["DELETE"])
 
     @inner.api_route(ADMIN_USER_PATH, methods=["DELETE"])
     def admin_user_route(user: Any = Depends(admin_user)) -> dict[str, str]:
@@ -734,12 +732,7 @@ class TestAWebSocketIsNotGated:
     ) -> None:
         """MACHINE-31: a WebSocket scope on a gated path passes the bearer gate unread."""
         app = a_bearer_app()
-
-        @app.auth.app.websocket(SOCKET_PATH)
-        async def socket(websocket: WebSocket) -> None:
-            await websocket.accept()
-            await websocket.send_json({"reached": True})
-            await websocket.close()
+        add_reaching_websocket(app, SOCKET_PATH)
 
         with app.auth.client.websocket_connect(SOCKET_PATH, headers=headers) as connection:
             assert connection.receive_json() == {"reached": True}

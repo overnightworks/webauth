@@ -11,6 +11,7 @@ from fastapi import FastAPI, Request
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse, StreamingResponse
 
+from tests.support.full_stack_arrangement import echo_body_length
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.security_headers_arrangement import assert_carries_policy_headers
 from tests.support.session_store_arrangement import SessionRecordsInMemory
@@ -88,9 +89,7 @@ def _add_the_body_reading_routes(app: FastAPI) -> None:
     async def sees_the_first_message(request: Request) -> dict[str, str]:
         return {"type": (await request.receive())["type"]}
 
-    @app.post("/reads")
-    async def reads(request: Request) -> dict[str, int]:
-        return {"length": len(await request.body())}
+    app.add_api_route("/reads", echo_body_length, methods=["POST"])
 
     @app.post("/reads-stream")
     async def reads_stream(request: Request) -> dict[str, int]:

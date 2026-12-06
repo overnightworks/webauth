@@ -13,7 +13,7 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI
 from httpx import Response
 from webauth_testing import ABSENT
 
@@ -39,6 +39,7 @@ from tests.support.gate_arrangement import (
     a_resource,
     a_token,
     bearing,
+    echo_admitted_user,
     relayed,
 )
 from tests.support.oidc_arrangement import APP_CLIENT_ID, OPERATOR_SUBJECT
@@ -71,7 +72,6 @@ from tests.support.webauth_arrangement import ADMIN_ROLE
 from webauth.admission import NoAdmins
 from webauth.dependencies import current_user
 from webauth.https_client import KeySetFetchError
-from webauth.middleware import admitted_user
 from webauth.policies import (
     AuthorizedParties,
     PathRules,
@@ -785,10 +785,7 @@ class TestAPersonAdmissionIsNotHonouredByAnotherApplication:
         ) -> dict[str, str]:
             return {"ran": "current_user"}
 
-        @inner.get("/admitted")
-        def admitted(request: Request) -> dict[str, str | None]:
-            user = admitted_user(request)
-            return {"ran": None if user is None else user.username}
+        inner.add_api_route("/admitted", echo_admitted_user, methods=["GET"])
 
         path = f"{PERSON_PREFIX}sub/{'current' if route == 'current_user' else 'admitted'}"
         response = app.ask(path, authorization=bearing(ADMIN_TOKEN))

@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from fastapi import Depends, Request
+from fastapi import Depends, Request, WebSocket
 from httpx import Response
 from starlette.middleware import Middleware
 from starlette.requests import HTTPConnection
@@ -159,6 +159,10 @@ def a_resource(
         parties,
         marked_routes,
     )
+
+
+def a_marked_resource() -> ProtectedResource:
+    return a_resource(marked_routes=MARKED_ROUTES)
 
 
 def a_known_person(role: str = MEMBER_ROLE) -> FakeUser:
@@ -677,6 +681,25 @@ def the_transaction(app: BearerApp) -> RecordingSignInTransaction:
 def the_accounts(app: BearerApp) -> list[FakeUser]:
     assert app.accounts is not None
     return app.accounts.list()
+
+
+def the_account_of_the_token(app: BearerApp) -> FakeUser | None:
+    return next((user for user in the_accounts(app) if user.id == OPERATOR_SUBJECT), None)
+
+
+def echo_admitted_user(request: Request) -> dict[str, str | None]:
+    user = admitted_user(request)
+    return {"ran": None if user is None else user.username}
+
+
+def add_reaching_websocket(app: BearerApp, path: str) -> None:
+    """A WebSocket route on `path` that accepts, answers `{"reached": True}` and closes."""
+
+    @app.auth.app.websocket(path)
+    async def socket(websocket: WebSocket) -> None:
+        await websocket.accept()
+        await websocket.send_json({"reached": True})
+        await websocket.close()
 
 
 REFUSED_AS_RUNTIME_ERROR = 418

@@ -40,6 +40,7 @@ from tests.support.gate_arrangement import (
     RewritingTheRequest,
     a_bearer_app,
     a_known_person,
+    a_marked_resource,
     a_resource,
     a_resource_token,
     a_token,
@@ -61,10 +62,7 @@ from tests.support.webauth_arrangement import ADMIN_ROLE
 from webauth.admission import GroupPath
 from webauth.middleware import MarkedRoute, ProtectedResource
 
-
-@pytest.fixture
-def resource() -> ProtectedResource:
-    return a_resource(marked_routes=MARKED_ROUTES)
+resource = pytest.fixture(name="resource")(a_marked_resource)
 
 
 @pytest.fixture

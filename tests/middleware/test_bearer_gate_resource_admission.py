@@ -39,6 +39,7 @@ from tests.support.gate_arrangement import (
     bearing,
     between_the_bearer_gate_and_csrf,
     relayed,
+    the_account_of_the_token,
     the_accounts,
     the_transaction,
 )
@@ -125,10 +126,6 @@ def marked_resource() -> ProtectedResource:
     return a_resource(
         marked_routes=frozenset({MARKED_ADMISSION_PROBE, MARKED_PERSON_ADMISSION_PROBE})
     )
-
-
-def the_account_of_the_token(app: BearerApp) -> FakeUser | None:
-    return next((user for user in the_accounts(app) if user.id == OPERATOR_SUBJECT), None)
 
 
 @pytest.mark.parametrize("method", ["GET", "POST", "PUT", "PATCH"])

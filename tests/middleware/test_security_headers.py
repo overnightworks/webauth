@@ -461,22 +461,26 @@ HOST_POLICY = SecurityHeadersPolicy(
 )
 
 
-def add_a_base_http_host_middleware(app: FastAPI) -> None:
+def add_a_base_http_host_middleware(app: FastAPI, seen: list[str]) -> None:
     @app.middleware("http")
     async def pass_through(request: Request, call_next: RequestResponseEndpoint) -> Response:
+        seen.append(request.url.path)
         return await call_next(request)
 
 
 class PureAsgiHostMiddleware:
-    def __init__(self, app: ASGIApp) -> None:
+    def __init__(self, app: ASGIApp, seen: list[str]) -> None:
         self._app = app
+        self._seen = seen
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            self._seen.append(scope["path"])
         await self._app(scope, receive, send)
 
 
-def add_a_pure_asgi_host_middleware(app: FastAPI) -> None:
-    app.add_middleware(PureAsgiHostMiddleware)
+def add_a_pure_asgi_host_middleware(app: FastAPI, seen: list[str]) -> None:
+    app.add_middleware(PureAsgiHostMiddleware, seen=seen)
 
 
 def the_logout_app(
@@ -548,17 +552,19 @@ def test_the_logout_page_keeps_its_policy_and_no_store_and_gets_the_other_header
 
 
 @pytest.mark.parametrize(
-    "host_middleware",
+    "install_host_middleware",
     [
         pytest.param(add_a_base_http_host_middleware, id="base-http-middleware"),
         pytest.param(add_a_pure_asgi_host_middleware, id="pure-asgi-middleware"),
     ],
 )
 def test_a_host_middleware_inside_the_stack_does_not_cost_the_page_its_policy(
-    host_middleware: Callable[[FastAPI], None],
+    install_host_middleware: Callable[[FastAPI, list[str]], None],
 ) -> None:
-    page = the_logout_page(host_middleware=host_middleware)
+    seen: list[str] = []
+    page = the_logout_page(host_middleware=lambda app: install_host_middleware(app, seen))
 
+    assert seen == [LOGOUT_PATH]
     assert page.headers["content-security-policy"] == the_logout_policy_of(page)
     assert page.headers["cache-control"] == "no-store"
     assert "webauth-own-policy" not in page.headers
