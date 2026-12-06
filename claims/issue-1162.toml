@@ -1,8 +1,0 @@
-claim_id = "f320c198ebc84853880e2c89c4aabb4a"
-agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
-role = "builder"
-base = "d15d03fae5ccfe5cd8390f0c28137d3e2228738e"
-branch = "claude/issue-1162-webauth-testing-exports-one-self-signed"
-scope = ["pyproject.toml", "tests/support/loopback_arrangement.py", "tests/test_jwt_verification_https_fetch.py", "uv.lock"]
-opened_commit = "a7b556ddeddbd53c7836bf046a4ee0d808468bfa"
-whole_reason = "The dependency, the arrangement that uses it and the one docstring that names its certificate change together."
