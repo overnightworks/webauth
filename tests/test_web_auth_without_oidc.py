@@ -105,7 +105,11 @@ def test_compose_22_a_bearer_is_refused_before_the_app_changes_naming_bearer() -
     before = the_app_as_it_stands(host.app)
     bearer = a_resource_and_person_paths()(host.auth)
 
-    assert_refused_naming("bearer", lambda: host.auth.install(host.app, bearer=bearer, people=None))
+    refusal = assert_refused_naming(
+        "bearer", lambda: host.auth.install(host.app, bearer=bearer, people=None), peer="oidc"
+    )
+
+    assert str(refusal) == "bearer must not be given without oidc"
     assert the_app_as_it_stands(host.app) == before
 
 
@@ -125,9 +129,13 @@ def test_compose_22_people_is_refused_before_the_app_changes_naming_people_after
     before = the_app_as_it_stands(host.app)
     bearer = None if bearer_of is None else bearer_of(host.auth)
 
-    assert_refused_naming(
-        setting, lambda: host.auth.install(host.app, bearer=bearer, people=HoldingsInMemory())
+    refusal = assert_refused_naming(
+        setting,
+        lambda: host.auth.install(host.app, bearer=bearer, people=HoldingsInMemory()),
+        peer="oidc",
     )
+
+    assert str(refusal) == f"{setting} must not be given without oidc"
     assert the_app_as_it_stands(host.app) == before
 
 
