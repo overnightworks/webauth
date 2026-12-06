@@ -22,6 +22,7 @@ from webauth.oidc import (
     OidcRefusal,
     OidcRefusalReason,
 )
+from webauth.oidc._relying_party import end_session_form, refreshed_groups
 from webauth.ports import (
     AccountEvent,
     AccountEventKind,
@@ -146,7 +147,7 @@ def log_out(
     _session_id, id_token = end_session_with(
         request, config, transaction, read_the_row=_id_token_of_session
     )
-    form = relying_party._end_session_form(id_token_hint=id_token)
+    form = end_session_form(relying_party, id_token_hint=id_token)
     answer = end_session_page(form, language=language, button_label=button_label)
     clear_session_cookies(answer, config)
     return answer
@@ -294,7 +295,7 @@ def current_groups(
     held = _evidence_of_standing_session(session_id, session_transaction, config)
     if isinstance(held, AccessTokenRefusal):
         return held
-    refreshed = relying_party._refreshed_groups(held.refresh_token, subject=held.subject)
+    refreshed = refreshed_groups(relying_party, held.refresh_token, subject=held.subject)
     if isinstance(refreshed, OidcRefusal):
         return _refusal_of_grant(refreshed)
     if not _kept_after_grant(

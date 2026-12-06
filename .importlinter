@@ -205,3 +205,15 @@ protected_modules =
     webauth.people
 allowed_importers =
     webauth.people
+
+# The token grants and the access-token judgements are roles of the relying party, built from
+# webauth.oidc's own configuration and verifiers: no package outside it reaches them, so the
+# relying party's module functions stay the one way in.
+[importlinter:contract:only-oidc-imports-its-grants-and-access-token-modules]
+name = only webauth.oidc imports webauth.oidc._grants and webauth.oidc._access_tokens
+type = protected
+protected_modules =
+    webauth.oidc._grants
+    webauth.oidc._access_tokens
+allowed_importers =
+    webauth.oidc
