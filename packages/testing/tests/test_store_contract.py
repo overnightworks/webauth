@@ -32,8 +32,9 @@ from tests.support.store_contract_arrangement import (
 from webauth.ports import SignInTransaction
 from webauth.single_process_stores import SingleProcessAccountStore
 
-CROSS_PROCESS_CHECKS = [check for check in STORE_CHECKS if check.crosses_processes]
-IN_PROCESS_CHECKS = [check for check in STORE_CHECKS if not check.crosses_processes]
+CROSS_PROCESS_CHECK_NAME = "sign_in_entries_serialise_across_processes"
+CROSS_PROCESS_CHECKS = [check for check in STORE_CHECKS if check.name == CROSS_PROCESS_CHECK_NAME]
+IN_PROCESS_CHECKS = [check for check in STORE_CHECKS if check.name != CROSS_PROCESS_CHECK_NAME]
 
 
 def test_every_check_is_paired_with_one_broken_adapter() -> None:

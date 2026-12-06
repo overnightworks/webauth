@@ -41,7 +41,10 @@ _SIGN_IN_SESSION_ID_LENGTH = 43
 def a_correct_single_process_adapter() -> StoreAdapter:
     stores = SingleProcessStores(audit=RecordingAuditSink())
     return StoreAdapter(
-        accounts=stores.accounts, sessions=stores.sessions, transaction=stores.transaction
+        accounts=stores.accounts,
+        sessions=stores.sessions,
+        transaction=stores.transaction,
+        transaction_in_another_process=LocklessTransactionFactory(),
     )
 
 
@@ -55,7 +58,12 @@ def an_adapter_over_the_suites_doubles() -> StoreAdapter:
     def transaction() -> Iterator[SignInStores]:
         yield SignInStores(users, sessions, RecordingAuditSink())
 
-    return StoreAdapter(accounts=users, sessions=sessions, transaction=transaction)
+    return StoreAdapter(
+        accounts=users,
+        sessions=sessions,
+        transaction=transaction,
+        transaction_in_another_process=LocklessTransactionFactory(),
+    )
 
 
 def _adapter_over(
@@ -65,6 +73,7 @@ def _adapter_over(
         accounts=accounts,
         sessions=sessions,
         transaction=SingleProcessSignInTransaction(sessions, audit=RecordingAuditSink()),
+        transaction_in_another_process=LocklessTransactionFactory(),
     )
 
 

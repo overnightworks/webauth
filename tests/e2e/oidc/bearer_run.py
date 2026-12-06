@@ -18,13 +18,11 @@ from typing import Any
 
 import httpx
 from harness import Host, cookie_name_and_value, reset_host
-from host_app import HostSettings
+from host_app import HostSettings, session_cookie_name
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from proof import ObservedHost, Proof
-
-from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 
 BEARER_CLIENT = "d1-bearer"
 HOST_SCOPE = "openid aud-d1-host"
@@ -238,6 +236,6 @@ def assert_person_answer(
 
 def session_cookies(page: Page, origin: str) -> dict[str, str]:
     """The session cookie the browser holds for the host."""
-    wanted = (DEFAULT_SESSION_COOKIE_NAME,)
+    wanted = (session_cookie_name(),)
     pairs = (cookie_name_and_value(cookie) for cookie in page.context.cookies([origin]))
     return {name: value for name, value in pairs if name in wanted}

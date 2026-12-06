@@ -10,6 +10,7 @@ from harness import (
 from host_app import (
     ACCESS_TOKEN_PATH,
     WORKLOAD_TOKEN_PATH,
+    session_cookie_name,
 )
 from logout import (
     host_answer,
@@ -27,14 +28,10 @@ from proof import (
     app_cookies,
 )
 
-from webauth.cookies import (
-    DEFAULT_SESSION_COOKIE_NAME,
-)
-
 
 def session_cookie(page: Page) -> Cookie:
     return next(
-        c for c in app_cookies(page) if cookie_name_and_value(c)[0] == DEFAULT_SESSION_COOKIE_NAME
+        c for c in app_cookies(page) if cookie_name_and_value(c)[0] == session_cookie_name()
     )
 
 

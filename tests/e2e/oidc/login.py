@@ -10,6 +10,7 @@ import urllib.parse
 from harness import (
     cookie_name_and_value,
 )
+from host_app import session_cookie_name
 from proof import (
     APP_ORIGIN,
     UNTRUSTED_HOST,
@@ -28,10 +29,6 @@ from realm import (
     OUTSIDER_NAME,
     REALM,
     USER_NAME,
-)
-
-from webauth.cookies import (
-    DEFAULT_SESSION_COOKIE_NAME,
 )
 
 
@@ -136,7 +133,7 @@ def test_outsider_is_refused(proof: Proof, width: Width) -> str:
         proof.assert_fits(page, "h1")
         proof.shot(page, scenario, "result")
         carried = {cookie_name_and_value(c)[0] for c in app_cookies(page)}
-        assert DEFAULT_SESSION_COOKIE_NAME not in carried, "a session cookie was issued"
+        assert session_cookie_name() not in carried, "a session cookie was issued"
         assert not jws_cookies(page), "a refused sign-in left a cookie shaped like a JWS"
     held = proof.host_state()
     assert (held["accounts"], held["sessions"]) == (0, 0), f"the host holds {held}"

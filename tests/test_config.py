@@ -27,9 +27,6 @@ from webauth.config import (
     WebAuthSettingError,
     web_auth_config,
 )
-from webauth.cookies import (
-    DEFAULT_SESSION_COOKIE_NAME,
-)
 
 
 def test_a_secret_shorter_than_the_floor_is_refused() -> None:
@@ -99,7 +96,7 @@ def test_the_secret_never_shows_up_in_the_configuration_it_belongs_to() -> None:
 def test_names_default_to_the_conventional_ones() -> None:
     config = a_web_auth_config()
 
-    assert config.session_cookie_name == DEFAULT_SESSION_COOKIE_NAME == "__Host-session_id"
+    assert config.session_cookie_name == "__Host-session_id"
     assert config.cookie_samesite == "strict"
     assert config.cookie_secure is True
 
@@ -197,7 +194,7 @@ def test_an_ipv6_budget_prefix_is_refused_at_construction() -> None:
 def test_the_session_cookie_name_follows_cookie_secure_through_construction_and_replace(
     cookie_secure: bool,
 ) -> None:
-    expected = DEFAULT_SESSION_COOKIE_NAME if cookie_secure else "session_id"
+    expected = "__Host-session_id" if cookie_secure else "session_id"
     opposite = a_web_auth_config(cookie_secure=not cookie_secure)
 
     built = a_web_auth_config(cookie_secure=cookie_secure)

@@ -181,6 +181,11 @@ def _arrangement() -> Any:
     )
 
 
+def session_cookie_name() -> str:
+    """The name of the session cookie the host's configuration issues."""
+    return str(_arrangement().webauth.SESSION_COOKIE_NAME)
+
+
 @dataclass(frozen=True)
 class HostSettings:
     """Everything a host process is told; the file that carries it is deleted with the run."""

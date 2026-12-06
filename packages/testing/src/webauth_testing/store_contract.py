@@ -73,14 +73,13 @@ class StoreAdapter:
 
     ``transaction_in_another_process`` is any picklable callable without arguments that builds, in a
     process that shares nothing with this one, a ``SignInTransaction`` over the same database as
-    ``transaction``, for example a frozen dataclass that carries the database location. A host that
-    runs one worker leaves it ``None`` and runs the checks whose ``crosses_processes`` is false.
+    ``transaction``, for example a frozen dataclass that carries the database location.
     """
 
     accounts: SubjectUserStore
     sessions: SessionRecordStore
     transaction: SignInTransaction
-    transaction_in_another_process: Callable[[], SignInTransaction] | None = None
+    transaction_in_another_process: Callable[[], SignInTransaction]
 
 
 @dataclass(frozen=True)
@@ -89,7 +88,6 @@ class StoreCheck:
 
     name: str
     run: Callable[[StoreAdapter], None]
-    crosses_processes: bool = False
 
 
 def _require(condition: object, message: str) -> None:
@@ -516,17 +514,12 @@ def _end(process: BaseProcess) -> None:
 
 
 def _sign_in_entries_serialise_across_processes(adapter: StoreAdapter) -> None:
-    build_transaction = adapter.transaction_in_another_process
-    _require(
-        build_transaction is not None,
-        "the adapter supplies no transaction_in_another_process to enter from a second process",
-    )
     subject = _a_subject()
     context = multiprocessing.get_context("spawn")
     messages, other_end = context.Pipe(duplex=False)
     other = context.Process(
         target=_enter_in_the_other_process,
-        args=(build_transaction, subject, other_end),
+        args=(adapter.transaction_in_another_process, subject, other_end),
     )
     with ExitStack() as cleanup:
         cleanup.callback(messages.close)
@@ -591,6 +584,5 @@ STORE_CHECKS: Final = (
     StoreCheck(
         "sign_in_entries_serialise_across_processes",
         _sign_in_entries_serialise_across_processes,
-        crosses_processes=True,
     ),
 )

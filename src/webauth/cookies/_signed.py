@@ -21,7 +21,6 @@ if TYPE_CHECKING:
     from webauth.config import WebAuthConfig
 
 __all__ = [
-    "DEFAULT_SESSION_COOKIE_NAME",
     "MAX_SESSION_COOKIE_CHARS",
     "CookieSameSite",
     "PendingLogin",
@@ -91,9 +90,6 @@ def cookie_name(plain_name: str, *, secure: bool) -> str:
     is the one that still works.
     """
     return f"{_HOST_ONLY_COOKIE_PREFIX}{plain_name}" if secure else plain_name
-
-
-DEFAULT_SESSION_COOKIE_NAME: Final = cookie_name(PLAIN_SESSION_COOKIE_NAME, secure=True)
 
 
 def pending_login_cookie_prefix(*, secure: bool) -> str:
