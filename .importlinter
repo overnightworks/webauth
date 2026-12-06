@@ -1,8 +1,9 @@
 # The library holds no schema and no ORM of its own: everything durable reaches it
 # through the ports the host application implements, and the optional Postgres
 # module is the one place that reaches SQLAlchemy. quality's CI gate (its
-# import-contract rule) checks these contracts over the real import graph, so
-# an indirect chain is caught as well as a direct import.
+# import-contract rule) checks these contracts over the real import graph. A
+# `protected` contract checks direct imports only; a `forbidden` contract also
+# catches an indirect chain.
 [importlinter]
 include_external_packages = True
 root_packages =
@@ -95,8 +96,9 @@ allowed_importers =
 # webauth.admission is the leaf the sign-in steps, the bearer gate and services all
 # apply, so it imports only the standard library and the setting-error leaf: no other webauth
 # module and no third-party runtime dependency (the existing contracts hold jwt, cryptography,
-# urllib3 and redis). The refusal shape every setting shares is the one exception, and the
-# contract below keeps that leaf on the standard library.
+# urllib3, redis and sqlalchemy). The refusal shape every setting shares is the one exception,
+# and the contract below keeps that leaf on the standard library. The forbidden list repeats
+# sqlalchemy as the one extra and names the other runtime dependencies, logline included.
 [importlinter:contract:admission-imports-only-the-standard-library]
 name = webauth.admission imports no other webauth module but the setting-error leaf and no third-party runtime dependency
 type = forbidden
@@ -104,15 +106,18 @@ source_modules =
     webauth.admission
 forbidden_modules =
     webauth.*
+    sqlalchemy
     fastapi
     starlette
     pydantic
     anyio
+    logline
 ignore_imports =
     webauth.admission -> webauth._setting_error
 
 # webauth._setting_error is the leaf every refusing module imports, webauth.admission among
-# them, so it imports only the standard library.
+# them, so it imports only the standard library. Its forbidden list names every runtime dependency,
+# logline included.
 [importlinter:contract:the-setting-error-leaf-imports-only-the-standard-library]
 name = webauth._setting_error imports no webauth module and no third-party runtime dependency
 type = forbidden
@@ -124,10 +129,12 @@ forbidden_modules =
     cryptography
     urllib3
     redis
+    sqlalchemy
     fastapi
     starlette
     pydantic
     anyio
+    logline
 
 # webauth._bearer_admission is the leaf below every reader of the bearer gate's record (the
 # session readers, both gates and the CSRF check), so it reaches none of them: importing

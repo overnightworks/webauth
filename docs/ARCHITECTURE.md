@@ -41,7 +41,7 @@ A public module whose non-public code other modules need becomes a package that 
 - `single_process_stores` implements the account, session and sign-in transaction ports in process memory for a one-worker host; no other module imports it.
 - `postgres` is the optional `[postgres]` extra: the session table, the session store and the sign-in shell over a connection the host opened, on the host's side of the ports; no other module imports it, and it alone imports SQLAlchemy.
 - `ports` defines host Protocols (`PersonHoldings` among them), `AuthenticatedUser` and `BearerCaller`; `jwt_verification` verifies RS256 against cached issuer keys.
-- `oidc` owns authorization URLs, PKCE, callback/code/ID-token checks, access-token verification, refresh, client-credentials and token-exchange grants, and the client configuration read from the issuer's discovery document.
+- `oidc` owns authorization URLs, PKCE, callback/code/ID-token checks, access-token verification, back-channel logout token verification, refresh, client-credentials and token-exchange grants, and the client configuration read from the issuer's discovery document.
 - `service_callers` is how a service proves the caller of its API ([host contract](host-contract.md#a-services-callers)); it holds no policy and logs nothing.
 - `session_groups` reads a session's current groups for an async host on a worker thread.
 - `languages` resolves a person's language from the account's tag, the `Accept-Language` header and the app's languages with no I/O, and takes the shape of a language tag from the private leaf `_language_tag`, which imports only the standard library ([host contract](host-contract.md#a-persons-language)).

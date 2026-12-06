@@ -80,15 +80,21 @@ class HandleBinding:
     oidc: OidcBinding | None
 
 
+@dataclass(frozen=True, kw_only=True)
+class _StackPolicies:
+    """The policies the stack's middleware read, and the rule that selects the session probe,
+    which the sign-in paths derive."""
+
+    body_size: BodySizePolicy
+    rate_limit: RateLimitPolicy
+    csrf_origin: CsrfPolicy
+    session_gate: SessionGate | None
+    session_probe: PathRules
+
+
 def _with_sign_in_rules(
-    sign_in_paths: SignInPaths,
-    *,
-    body_size: BodySizePolicy,
-    rate_limit: RateLimitPolicy,
-    csrf_origin: CsrfPolicy,
-    session_gate: SessionGate | None,
-    bearer_gate: BearerGate | None,
-) -> tuple[BodySizePolicy, RateLimitPolicy, CsrfPolicy, SessionGate | None, PathRules]:
+    sign_in_paths: SignInPaths, policies: _StackPolicies, *, bearer_gate: BearerGate | None
+) -> _StackPolicies:
     """The host's policies with the rules the sign-in paths derive put ahead of the host's own,
     and the public rule of the bearer gate's resource behind them, and the rule that selects the
     session probe, which both gates leave to the route."""
@@ -96,6 +102,7 @@ def _with_sign_in_rules(
     browser = PathRules(exact=rate_limited_paths(sign_in_paths))
     posted = signed_out_post_paths(sign_in_paths)
     backchannel = PathRules(exact=backchannel_paths(sign_in_paths))
+    session_gate = policies.session_gate
     if session_gate is not None:
         public = (PublicRule(sign_in_page, methods=frozenset({"GET"})),)
         if posted:
@@ -105,27 +112,31 @@ def _with_sign_in_rules(
         session_gate = replace(
             session_gate, public=(*public, *session_gate.public, *resource_public)
         )
-    return (
-        replace(
-            body_size,
+    return _StackPolicies(
+        body_size=replace(
+            policies.body_size,
             rules=(
                 BodySizeRule(backchannel, _BACKCHANNEL_MAX_BODY_BYTES, methods=frozenset({"POST"})),
-                *body_size.rules,
+                *policies.body_size.rules,
             ),
         ),
-        replace(
-            rate_limit,
+        rate_limit=replace(
+            policies.rate_limit,
             _sign_in_paths=browser,
-            exempt=replace(rate_limit.exempt, exact={*rate_limit.exempt.exact, *backchannel.exact}),
-        ),
-        replace(
-            csrf_origin,
             exempt=replace(
-                csrf_origin.exempt, exact={*csrf_origin.exempt.exact, *backchannel.exact}
+                policies.rate_limit.exempt,
+                exact={*policies.rate_limit.exempt.exact, *backchannel.exact},
             ),
         ),
-        session_gate,
-        PathRules(exact=session_paths(sign_in_paths)),
+        csrf_origin=replace(
+            policies.csrf_origin,
+            exempt=replace(
+                policies.csrf_origin.exempt,
+                exact={*policies.csrf_origin.exempt.exact, *backchannel.exact},
+            ),
+        ),
+        session_gate=session_gate,
+        session_probe=PathRules(exact=session_paths(sign_in_paths)),
     )
 
 
@@ -166,24 +177,21 @@ def _library_middleware(
     sessions entry and, with OpenID Connect, to the relying party, the admission and the sign-in
     transaction of its ``WebAuth``; ``security_headers`` is the effective policy
     ``_effective_security_headers`` derives."""
-    body_size = body_size or BodySizePolicy()
-    rate_limit = rate_limit or RateLimitPolicy()
     oidc = binding.oidc
-    session_probe = PathRules()
+    policies = _StackPolicies(
+        body_size=body_size or BodySizePolicy(),
+        rate_limit=rate_limit or RateLimitPolicy(),
+        csrf_origin=csrf_origin,
+        session_gate=session_gate,
+        session_probe=PathRules(),
+    )
     if oidc is not None:
-        body_size, rate_limit, csrf_origin, session_gate, session_probe = _with_sign_in_rules(
-            oidc.sign_in_paths,
-            body_size=body_size,
-            rate_limit=rate_limit,
-            csrf_origin=csrf_origin,
-            session_gate=session_gate,
-            bearer_gate=oidc.bearer_gate,
-        )
+        policies = _with_sign_in_rules(oidc.sign_in_paths, policies, bearer_gate=oidc.bearer_gate)
     entries = [
         Middleware(SecurityHeadersMiddleware, policy=security_headers),
         Middleware(PathRefusalMiddleware),
-        Middleware(BodySizeLimitMiddleware, policy=body_size),
-        Middleware(IpRateLimitMiddleware, policy=rate_limit),
+        Middleware(BodySizeLimitMiddleware, policy=policies.body_size),
+        Middleware(IpRateLimitMiddleware, policy=policies.rate_limit),
         Middleware(StoreOutageMiddleware),
     ]
     if oidc is not None and oidc.bearer_gate is not None:
@@ -194,17 +202,17 @@ def _library_middleware(
                 relying_party=oidc.relying_party,
                 admission=oidc.admission,
                 sign_in=oidc.sign_in,
-                session_probe=session_probe,
+                session_probe=policies.session_probe,
             )
         )
-    entries.append(Middleware(CsrfOriginMiddleware, policy=csrf_origin))
-    if session_gate is not None:
+    entries.append(Middleware(CsrfOriginMiddleware, policy=policies.csrf_origin))
+    if policies.session_gate is not None:
         entries.append(
             Middleware(
                 SessionGateMiddleware,
-                policy=session_gate,
+                policy=policies.session_gate,
                 session_transaction=binding.sessions,
-                session_probe=session_probe,
+                session_probe=policies.session_probe,
             )
         )
     return entries
