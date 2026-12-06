@@ -1,8 +1,0 @@
-claim_id = "ebd368b570de4faf864c1272b4b0c02d"
-agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
-role = "builder"
-base = "670888aba44314549d77ec78d8f78c843b7defc5"
-branch = "claude/issue-1181-dead-code-public-names"
-scope = ["docs/host-contract.md", "packages/testing/src/webauth_testing/store_contract.py", "packages/testing/tests/test_store_contract.py", "src/webauth/cookies", "tests/e2e/oidc", "tests/fixtures/typing_hosts/oidc_host.py", "tests/support/store_contract_arrangement.py", "tests/test_config.py"]
-opened_commit = "c108cfe77fa2e5615268d23d4d67dfa9b9a7ccf1"
-whole_reason = "One public-name cleanup before the dead-code release; the deletions and their readers change together."
