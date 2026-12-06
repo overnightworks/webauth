@@ -115,7 +115,8 @@ ignore_imports =
     webauth.admission -> webauth._setting_error
 
 # webauth._setting_error is the leaf every refusing module imports, webauth.admission among
-# them, so it imports only the standard library. Its forbidden list names every runtime dependency, logline included.
+# them, so it imports only the standard library. Its forbidden list names every runtime dependency,
+# logline included.
 [importlinter:contract:the-setting-error-leaf-imports-only-the-standard-library]
 name = webauth._setting_error imports no webauth module and no third-party runtime dependency
 type = forbidden
