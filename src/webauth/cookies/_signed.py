@@ -197,15 +197,20 @@ class SessionCookie:
     max_age: int
 
 
+def _session_cookie_name_and_attributes(config: WebAuthConfig) -> tuple[str, _CookieAttributes]:
+    """The name and attributes of the session cookie: what setting it and taking it back share."""
+    return config.session_cookie_name, _cookie_attributes(config, config.cookie_samesite)
+
+
 def session_cookie(session_id: str, config: WebAuthConfig) -> SessionCookie:
     """The signed cookie for ``session_id`` under ``config``, the one owner of its attributes.
 
     The cookie lives as long as ``session_lifetime.absolute_max_age_seconds``, the cap.
     Raises ``ValueError`` as ``sign_session_id`` does.
     """
-    attributes = _cookie_attributes(config, config.cookie_samesite)
+    name, attributes = _session_cookie_name_and_attributes(config)
     return SessionCookie(
-        name=config.session_cookie_name,
+        name=name,
         value=sign_session_id(session_id, config.signing_key),
         path=attributes["path"],
         secure=attributes["secure"],
@@ -246,10 +251,8 @@ def clear_session_cookies(response: Response, config: WebAuthConfig) -> None:
     The deletion repeats the attributes the cookie was set with, so a browser
     that only lets a secure context overwrite a ``Secure`` cookie accepts it.
     """
-    response.delete_cookie(
-        config.session_cookie_name,
-        **_cookie_attributes(config, config.cookie_samesite),
-    )
+    name, attributes = _session_cookie_name_and_attributes(config)
+    response.delete_cookie(name, **attributes)
 
 
 @dataclass(frozen=True)
