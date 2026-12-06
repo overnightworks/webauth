@@ -544,19 +544,13 @@ _VALID_PATHS = {
         pytest.param({"callback": "/callback#top"}, id="a fragment in callback"),
         pytest.param({"logout": "/logout?x=1"}, id="a query in logout"),
         pytest.param({"backchannel_logout": "/back?x=1"}, id="a query in the back-channel"),
-        pytest.param({"callback": "/login"}, id="one path for start and callback"),
-        pytest.param({"logout": "/login"}, id="one path for start and logout"),
-        pytest.param({"logout": "/callback"}, id="one path for callback and logout"),
-        pytest.param({"backchannel_logout": "/login"}, id="the back-channel equal to start"),
-        pytest.param({"backchannel_logout": "/logout"}, id="the back-channel equal to logout"),
-        pytest.param({"backchannel_logout": "/callback"}, id="the back-channel equal to callback"),
     ],
 )
 def test_a_path_that_is_not_an_absolute_distinct_path_of_this_app_is_refused_at_construction(
     override: dict[str, str],
 ) -> None:
-    """SIGNIN-42, COMPOSE-31, COMPOSE-33: a path that is relative, has a dot segment, a query or a
-    fragment, or equals another is refused naming the faulty path, the later of two equal ones."""
+    """SIGNIN-42, COMPOSE-31: a path that is relative or has a dot segment, a query or a fragment is
+    refused naming the faulty path."""
     ((field, path),) = override.items()
 
     assert_refused_naming(
@@ -564,3 +558,26 @@ def test_a_path_that_is_not_an_absolute_distinct_path_of_this_app_is_refused_at_
         lambda: SignInPaths(**{**_VALID_PATHS, **override}),
         value=path if path.startswith("/") else None,
     )
+
+
+@pytest.mark.parametrize(
+    ("field", "peer"),
+    [
+        pytest.param("callback", "start", id="one path for start and callback"),
+        pytest.param("logout", "start", id="one path for start and logout"),
+        pytest.param("logout", "callback", id="one path for callback and logout"),
+        pytest.param("backchannel_logout", "start", id="the back-channel equal to start"),
+        pytest.param("backchannel_logout", "logout", id="the back-channel equal to logout"),
+        pytest.param("backchannel_logout", "callback", id="the back-channel equal to callback"),
+    ],
+)
+def test_a_path_equal_to_an_earlier_one_is_refused_naming_it_as_the_peer(
+    field: str, peer: str
+) -> None:
+    """SIGNIN-42, COMPOSE-25, COMPOSE-33: the later of two equal paths is the field and the earlier
+    one the peer."""
+    paths = {**_VALID_PATHS, field: _VALID_PATHS[peer]}
+
+    refusal = assert_refused_naming(field, lambda: SignInPaths(**paths), peer=peer)
+
+    assert (refusal.rule, str(refusal)) == ("must differ from", f"{field} must differ from {peer}")

@@ -118,7 +118,7 @@ class AdmissionConfig:
             and isinstance(self.admin_group, GroupPath)
             and not self.admin_group.lies_below(self.login_group)
         ):
-            raise WebAuthSettingError("admin_group", "must lie below login_group")
+            raise WebAuthSettingError("admin_group", "must lie below", peer="login_group")
 
 
 def _is_below(group_path: str, group: str) -> bool:
