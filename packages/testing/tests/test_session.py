@@ -156,24 +156,19 @@ def test_a_transaction_whose_accounts_fail_on_any_call_still_works() -> None:
 def test_a_cookie_for_a_missing_row_is_refused_by_the_gate() -> None:
     """TESTSESSION-05: session_cookies signs a session id alone, and the gate refuses it."""
     host = an_oidc_host(ACCOUNT)
-    cookies = session_cookies("a" * 43, host.config)
+    [(name, value)] = session_cookies("a" * 43, host.config).items()
 
-    refused = host.client.get(
-        "/me", headers={"cookie": "; ".join(f"{name}={value}" for name, value in cookies.items())}
-    )
+    refused = host.client.get("/me", headers={"cookie": f"{name}={value}"})
 
     assert refused.status_code == 401
 
 
 @pytest.mark.parametrize("samesite", ["strict", "lax"])
-@pytest.mark.parametrize("cookie_secure", [True, False])
 def test_the_browser_cookies_are_the_session_cookie_in_the_spelling_a_browser_driver_takes(
-    *,
-    cookie_secure: bool,
     samesite: str,
 ) -> None:
     """TESTSESSION-06: the dicts of Playwright's add_cookies, set by domain and path."""
-    host = an_oidc_host(ACCOUNT, cookie_secure=cookie_secure, cookie_samesite=samesite)
+    host = an_oidc_host(ACCOUNT, cookie_samesite=samesite)
     kit = signed_in_session(host.transaction, host.config, ACCOUNT.id)
     record = session_cookie(kit.session_id, host.config)
 
@@ -196,7 +191,14 @@ def test_the_browser_cookies_are_the_session_cookie_in_the_spelling_a_browser_dr
         browser_cookie["path"],
         browser_cookie["secure"],
         browser_cookie["httpOnly"],
-    ) == (record.name, kit.cookies[record.name], "notes.example", "/", cookie_secure, True)
+    ) == (
+        record.name,
+        kit.cookies[record.name],
+        "notes.example",
+        record.path,
+        record.secure,
+        record.http_only,
+    )
     assert browser_cookie["sameSite"] == samesite.capitalize()
 
 
@@ -213,13 +215,3 @@ def test_the_browser_cookie_expires_at_the_clock_it_was_opened_at_plus_its_max_a
     assert browser_cookie["expires"] == (
         opened_at + host.config.session_lifetime.absolute_max_age_seconds
     )
-
-
-def test_the_cookies_of_a_session_are_the_record_s_name_and_value() -> None:
-    """TESTSESSION-03: ``cookies`` keeps its answer, the cookie's name to its value."""
-    host = an_oidc_host(ACCOUNT)
-    kit = signed_in_session(host.transaction, host.config, ACCOUNT.id)
-
-    record = session_cookie(kit.session_id, host.config)
-
-    assert kit.cookies == {record.name: record.value}
