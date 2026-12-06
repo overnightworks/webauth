@@ -13,6 +13,7 @@ from webauth._sign_in_paths import (
     backchannel_paths,
     no_store_paths,
     rate_limited_paths,
+    session_paths,
     signed_out_get_paths,
     signed_out_post_paths,
 )
@@ -87,9 +88,10 @@ def _with_sign_in_rules(
     csrf_origin: CsrfPolicy,
     session_gate: SessionGate | None,
     bearer_gate: BearerGate | None,
-) -> tuple[BodySizePolicy, RateLimitPolicy, CsrfPolicy, SessionGate | None]:
+) -> tuple[BodySizePolicy, RateLimitPolicy, CsrfPolicy, SessionGate | None, PathRules]:
     """The host's policies with the rules the sign-in paths derive put ahead of the host's own,
-    and the public rule of the bearer gate's resource behind them."""
+    and the public rule of the bearer gate's resource behind them, and the rule that selects the
+    session probe, which both gates leave to the route."""
     sign_in_page = PathRules(exact=signed_out_get_paths(sign_in_paths))
     browser = PathRules(exact=rate_limited_paths(sign_in_paths))
     posted = signed_out_post_paths(sign_in_paths)
@@ -123,6 +125,7 @@ def _with_sign_in_rules(
             ),
         ),
         session_gate,
+        PathRules(exact=session_paths(sign_in_paths)),
     )
 
 
@@ -166,8 +169,9 @@ def _library_middleware(
     body_size = body_size or BodySizePolicy()
     rate_limit = rate_limit or RateLimitPolicy()
     oidc = binding.oidc
+    session_probe = PathRules()
     if oidc is not None:
-        body_size, rate_limit, csrf_origin, session_gate = _with_sign_in_rules(
+        body_size, rate_limit, csrf_origin, session_gate, session_probe = _with_sign_in_rules(
             oidc.sign_in_paths,
             body_size=body_size,
             rate_limit=rate_limit,
@@ -190,6 +194,7 @@ def _library_middleware(
                 relying_party=oidc.relying_party,
                 admission=oidc.admission,
                 sign_in=oidc.sign_in,
+                session_probe=session_probe,
             )
         )
     entries.append(Middleware(CsrfOriginMiddleware, policy=csrf_origin))
@@ -199,6 +204,7 @@ def _library_middleware(
                 SessionGateMiddleware,
                 policy=session_gate,
                 session_transaction=binding.sessions,
+                session_probe=session_probe,
             )
         )
     return entries
@@ -261,7 +267,8 @@ def install_web_auth_middleware(
     lookup and a forged state-changing request is refused before it renews a session.
 
     The rules the sign-in paths and the bearer gate's resource derive are put ahead of the host's
-    own, so the first match is the derived one. Without OpenID Connect nothing derives a rule and
+    own, so the first match is the derived one; the session gate also takes the session path, which
+    no rule of the host opens. Without OpenID Connect nothing derives a rule and
     the stack holds no bearer gate: the host's policies are exactly the host's.
     """
     _refuse_an_app_that_has_a_stack(app)

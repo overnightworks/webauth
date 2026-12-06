@@ -12,7 +12,7 @@ serves several built apps behind one client-address writer and one request line.
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from typing import TYPE_CHECKING
 
@@ -33,7 +33,7 @@ from webauth.oidc import OidcRelyingParty
 from webauth.oidc_transport import post_token_request_over_https
 from webauth.people import _routes as _people_routes
 from webauth.proxies import TrustedProxies
-from webauth.sign_in_routes import _routes
+from webauth.sign_in_routes import SignInPaths, _routes
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -47,7 +47,7 @@ if TYPE_CHECKING:
     from webauth.oidc import OidcClientConfig, TokenRequestPost
     from webauth.policies import BodySizePolicy, CsrfPolicy, RateLimitPolicy, SecurityHeadersPolicy
     from webauth.ports import PersonHoldings, SessionTransaction, SignInTransaction
-    from webauth.sign_in_routes import LogoutPageText, SignInPaths, SignInRefusal
+    from webauth.sign_in_routes import LogoutPageText, SignInRefusal
 
 __all__ = [
     "IssuerCalls",
@@ -142,16 +142,17 @@ class OidcSignIn:
     """What a host on an OpenID Connect provider hands ``WebAuth.build`` as ``oidc``.
 
     ``client`` is the host's ``OidcClientConfig``, discovered at startup or built by hand.
+    ``sign_in_paths`` is the fleet's ``SignInPaths()`` unless the host names another.
     ``keeps_id_token`` has no default: ``True`` stores the ID token as the logout hint, ``False``
     none. ``groups`` is the admission, ``pages`` what the host shows around the sign-in routes.
     ``issuer_calls`` is ``None`` for the HTTPS calls.
     """
 
     client: OidcClientConfig
-    sign_in_paths: SignInPaths
     keeps_id_token: bool
     groups: AdmissionConfig
     pages: SignInPages
+    sign_in_paths: SignInPaths = SignInPaths()
     issuer_calls: IssuerCalls | None = None
 
 
@@ -182,10 +183,13 @@ def _require_early_oidc_values(oidc: OidcSignIn) -> None:
 
 @dataclass(frozen=True)
 class _BuiltOidc:
-    """The host's ``OidcSignIn`` and the relying party built from it."""
+    """The host's ``OidcSignIn``, the relying party built from it and the sign-in paths as served:
+    without a session gate there is no decision for the session probe to answer, so its path is
+    dropped."""
 
     sign_in: OidcSignIn
     relying_party: OidcRelyingParty
+    served_paths: SignInPaths
 
 
 class _Permit:
@@ -255,9 +259,7 @@ class WebAuth:
             gate=gate,
             outside=outside,
             inside=inside,
-            oidc=None
-            if oidc is None
-            else _BuiltOidc(oidc, _relying_party_of(oidc, settings.config)),
+            oidc=None if oidc is None else _built_oidc(oidc, settings.config, gate=gate),
         )
 
     @property
@@ -337,7 +339,7 @@ class WebAuth:
                 oidc=None
                 if built is None
                 else _stack.OidcBinding(
-                    sign_in_paths=built.sign_in.sign_in_paths,
+                    sign_in_paths=built.served_paths,
                     relying_party=built.relying_party,
                     admission=built.sign_in.groups,
                     sign_in=sign_in,
@@ -369,7 +371,7 @@ class WebAuth:
         routes_of_the_host = len(app.router.routes)
         _routes.install_sign_in_routes(
             app,
-            paths=oidc.sign_in_paths,
+            paths=built.served_paths,
             relying_party=built.relying_party,
             admission=oidc.groups,
             transaction=sign_in,
@@ -419,15 +421,19 @@ class WebAuth:
         )
 
 
-def _relying_party_of(oidc: OidcSignIn, config: WebAuthConfig) -> OidcRelyingParty:
+def _built_oidc(oidc: OidcSignIn, config: WebAuthConfig, *, gate: SessionGate | None) -> _BuiltOidc:
     calls = oidc.issuer_calls or IssuerCalls()
-    return OidcRelyingParty(
+    relying_party = OidcRelyingParty(
         oidc.client,
         post_token_request=calls.post_token_request,
         fetch_key_set=calls.fetch_key_set,
         wall_clock=config.wall_clock,
         monotonic_clock=calls.monotonic_clock,
     )
+    served_paths = (
+        oidc.sign_in_paths if gate is not None else replace(oidc.sign_in_paths, session=None)
+    )
+    return _BuiltOidc(oidc, relying_party, served_paths)
 
 
 def _without_oidc(name: str) -> RuntimeError:

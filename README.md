@@ -29,7 +29,7 @@ from webauth.policies import CsrfPolicy, SecurityHeadersPolicy, default_content_
 from webauth.ports import AuthenticatedUser
 from webauth.proxies import TrustedProxies
 from webauth.rate_limit import SingleProcessRateLimitBackend
-from webauth.sign_in_routes import LogoutPageText, SignInPaths
+from webauth.sign_in_routes import LogoutPageText
 from webauth.web_auth import OidcSignIn, SignInPages, WebAuth, WebAuthSettings, WebAuthStores
 
 client = discover_oidc_client_config(
@@ -58,10 +58,6 @@ auth = WebAuth.build(
     ),
     oidc=OidcSignIn(
         client=client,
-        sign_in_paths=SignInPaths(
-            start="/login/oidc", callback="/auth/callback", logout="/logout",
-            backchannel_logout="/auth/backchannel-logout",
-        ),
         keeps_id_token=True,
         groups=AdmissionConfig(
             bound_issuer=client.issuer,
@@ -102,7 +98,7 @@ An app that keeps data about people answers platform's export and erasure of one
 
 An app the operator ruled off the OpenID Connect provider builds with `oidc=None`: no relying party is made and `install` mounts no sign-in route and derives no rule. The host checks who someone is itself and then calls `open_session(request, response, account_id)` and `end_session(request, response)` from `webauth.sessions`, so the session, its cookie, the Origin rule, the WebSocket handshake and the limits per address are webauth's ([a session after the host's own proof](docs/host-contract.md#a-session-after-the-hosts-own-proof)). webauth runs no proof.
 
-`install` derives the policies of the sign-in routes from `oidc.sign_in_paths` and applies them ahead of the host's own, so the host lists them once; it also applies a rate limit and a body limit when the host passes none. The sign-in routes are in the [host contract](docs/host-contract.md#the-sign-in-routes); [`tests/fixtures/typing_hosts/oidc_host.py`](tests/fixtures/typing_hosts/oidc_host.py)
+The host names no sign-in path: `oidc.sign_in_paths` is `SignInPaths()`, the fleet's paths ([web host auth paths](docs/host-contract.md#web-host-auth-paths)), and `install` derives the policies of the sign-in routes from it and applies them ahead of the host's own, so the host lists them once; it also applies a rate limit and a body limit when the host passes none. The sign-in routes are in the [host contract](docs/host-contract.md#the-sign-in-routes); [`tests/fixtures/typing_hosts/oidc_host.py`](tests/fixtures/typing_hosts/oidc_host.py)
 is a complete host, checked in CI against the built wheel.
 
 ## Documentation

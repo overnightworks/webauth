@@ -1,5 +1,5 @@
-"""The start, callback, logout and back-channel logout routes of signing in through an
-OpenID Connect issuer.
+"""The start, callback, logout, back-channel logout and session-probe routes of signing in
+through an OpenID Connect issuer.
 
 ``WebAuth.install`` registers the routes on the host's ``FastAPI`` app. The start, callback and
 logout routes are synchronous and run in the threadpool; the back-channel route reads its body
@@ -60,6 +60,11 @@ at the issuer ends. The route answers in this order:
 The host's transaction rolls back when the block raises, also when the audit sink fails after
 the deletion, and commits only for an accepted token. A per-call host keeps the sessions
 ended before the failure and emits no event again.
+
+The session probe at ``SignInPaths.session`` answers ``GET`` with an empty 204 once the session
+gate admitted the request's cookie session, so a refusal (the gate's 401, or its 503 on a store
+outage) never reaches it. It is mounted only on a host built with a session gate, reads no
+bearer credential, and the gate never redirects it.
 
 The route is open to anyone who can reach it, and the token is its only control: the host lets
 the issuer reach it over an internal network alone, never the public route (tunnel, CDN,

@@ -94,23 +94,25 @@ SUBJECT = "5f0c2a1e-7d4b-4c55-9a51-2f8e3c6b1d90"
 LEGACY_ADMIN = FakeUser(id=SUBJECT, username="lena.legacy", role=ADMIN_ROLE)
 
 
+def the_path(path: str | None) -> str:
+    """A path of the default `SignInPaths`, all of which are set."""
+    assert path is not None
+    return path
+
+
 NOW = 1_800_000_000
 CLIENT_ID = "lab-app <\"&'>"
-START_PATH = "/login/oidc"
-CALLBACK_PATH = "/auth/callback"
-LOGOUT_PATH = "/logout"
 BOUND_DISCOVERY = json.loads(a_provider_metadata(BOUND_ISSUER))
 END_SESSION_ENDPOINT = BOUND_DISCOVERY["end_session_endpoint"]
 LOGOUT_BUTTON_LABEL = "Sign <out> & \"go'"
 LOGOUT_LANGUAGE = "en-US"
 LOGOUT_PAGE_TEXT = LogoutPageText(language=LOGOUT_LANGUAGE, button_label=LOGOUT_BUTTON_LABEL)
-BACKCHANNEL_LOGOUT_PATH = "/auth/backchannel-logout"
-SIGN_IN_PATHS = SignInPaths(
-    start=START_PATH,
-    callback=CALLBACK_PATH,
-    logout=LOGOUT_PATH,
-    backchannel_logout=BACKCHANNEL_LOGOUT_PATH,
-)
+SIGN_IN_PATHS = SignInPaths()
+START_PATH = SIGN_IN_PATHS.start
+CALLBACK_PATH = SIGN_IN_PATHS.callback
+LOGOUT_PATH = the_path(SIGN_IN_PATHS.logout)
+BACKCHANNEL_LOGOUT_PATH = the_path(SIGN_IN_PATHS.backchannel_logout)
+SESSION_PATH = the_path(SIGN_IN_PATHS.session)
 BACKCHANNEL_LOGOUT_MAX_BODY_BYTES = 32 * 1024
 DEFAULT_MAX_BODY_BYTES = 1024
 

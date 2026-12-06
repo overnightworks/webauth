@@ -32,7 +32,6 @@ from tests.support.oidc_login_host import (
     LOGIN_GROUP,
     LOGOUT_PAGE_TEXT,
     NOW,
-    SIGN_IN_PATHS,
     START_PATH,
     SUBJECT,
     RecordingSignInTransaction,
@@ -180,7 +179,6 @@ def an_oidc_sign_in(world: HostWorld, **changes: object) -> OidcSignIn:
 
     oidc = OidcSignIn(
         client=a_client_config(),
-        sign_in_paths=SIGN_IN_PATHS,
         keeps_id_token=True,
         groups=ADMISSION,
         pages=SignInPages(

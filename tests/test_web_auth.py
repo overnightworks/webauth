@@ -79,7 +79,7 @@ from webauth.dependencies import ConnectionRefusal, current_user
 from webauth.middleware import BearerGate, MachinePaths, SessionGate
 from webauth.policies import PathRules, RateLimitBudget, RateLimitPolicy
 from webauth.ports import AuthenticatedUser
-from webauth.sign_in_routes import LogoutPageText, RefusalPage, SignInPaths
+from webauth.sign_in_routes import LogoutPageText, RefusalPage
 from webauth.web_auth import ServedBehind, WebAuth
 
 if TYPE_CHECKING:
@@ -572,8 +572,7 @@ def test_compose_25_a_bound_issuer_other_than_the_clients_is_refused_naming_its_
 
 
 def _without_a_logout_path(world: HostWorld) -> Composition:
-    paths = SignInPaths(start=SIGN_IN_PATHS.start, callback=SIGN_IN_PATHS.callback)
-    return _oidc_with(world, sign_in_paths=paths)
+    return _oidc_with(world, sign_in_paths=replace(SIGN_IN_PATHS, logout=None))
 
 
 @pytest.mark.parametrize("name", ["bearer", "people"])

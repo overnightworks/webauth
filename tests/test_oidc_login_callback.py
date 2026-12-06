@@ -88,7 +88,7 @@ def test_a_start_sets_one_lax_http_only_pending_cookie_and_answers_the_issuer_ur
 ) -> None:
     host = an_oidc_host(cookie_secure=cookie_secure)
 
-    response = host.client.get("/login/oidc")
+    response = host.client.get(START_PATH)
 
     url = response.headers["location"]
     assert response.status_code == 303
@@ -756,7 +756,8 @@ def _a_forged_pending_cookie(host: OidcHost) -> str:
 def _the_newest_genuine_pending_cookie_twice(host: OidcHost) -> str:
     name = host.pending_cookie_name(host.sign_in_at_issuer())
     value = host.client.cookies[name]
-    host.client.cookies.set(name, value, domain="testserver.local", path="/login")
+    start_directory = START_PATH.rsplit("/", 1)[0]
+    host.client.cookies.set(name, value, domain="testserver.local", path=start_directory)
     return name
 
 
@@ -776,7 +777,7 @@ def test_a_start_at_the_cap_evicts_an_unranked_pending_cookie_before_any_genuine
         host.wall_clock.now += 1
     unranked = unranked_cookie(host)
 
-    response = host.client.get("/login/oidc")
+    response = host.client.get(START_PATH)
 
     assert [name for name in set_cookies(response) if is_cleared(response, name)] == [unranked]
 
@@ -787,7 +788,7 @@ def test_a_start_at_the_cap_leaves_a_prefixed_cookie_of_another_shape_alone() ->
     stranger = f"{pending_login_cookie_prefix(secure=True)}a@b"
     host.client.cookies.set(stranger, "x", domain="testserver.local", path="/")
 
-    response = host.client.get("/login/oidc")
+    response = host.client.get(START_PATH)
 
     newest = host.pending_cookie_name(urllib.parse.urlsplit(response.headers["location"]).query)
     assert host.pending_cookie_names() == genuine | {stranger, newest}

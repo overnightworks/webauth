@@ -17,6 +17,7 @@ from tests.support.account_arrangement import UsersInMemory, WriteLockInMemory
 from tests.support.client_address_arrangement import add_the_client_address_writer
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.oidc_arrangement import LogoutPage
+from tests.support.oidc_login_host import LOGOUT_PATH
 from tests.support.security_headers_arrangement import (
     A_CONTENT_SECURITY_POLICY,
     a_content_security_policy_rule,
@@ -452,7 +453,6 @@ def test_an_answer_with_the_own_policy_marker_keeps_its_policy_and_loses_the_mar
     )
 
 
-LOGOUT_PATH = "/logout"
 HOST_POLICY = SecurityHeadersPolicy(
     A_CONTENT_SECURITY_POLICY,
     cache_control_rules=(
@@ -498,7 +498,7 @@ def the_logout_app(
         config=a_web_auth_config(cookie_secure=cookie_secure),
         sessions=sessions.in_transaction,
         sign_in=lambda: nullcontext(stores),
-        sign_in_paths=SignInPaths(start="/login", callback="/callback", logout=LOGOUT_PATH),
+        sign_in_paths=SignInPaths(),
         security_headers=host_policy,
     )
     return app

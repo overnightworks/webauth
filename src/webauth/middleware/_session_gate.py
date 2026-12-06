@@ -11,7 +11,7 @@ from webauth._bearer_admission import bearer_admission
 from webauth._paths import has_dot_segment
 from webauth._worker import on_worker
 from webauth.config import WebAuthConfig, web_auth_config
-from webauth.dependencies import ConnectionRefusal
+from webauth.dependencies import ConnectionRefusal, LoginRedirect
 from webauth.dependencies._session_readers import (
     GateAdmission,
     admit_session_with_language,
@@ -22,6 +22,7 @@ from webauth.dependencies._session_readers import (
 from webauth.middleware._refusal import RefusalMiddleware
 from webauth.middleware._route_path import route_path
 from webauth.middleware.session_gate import SessionGate
+from webauth.policies import PathRules
 from webauth.ports import AuthenticatedUser
 
 if TYPE_CHECKING:
@@ -39,7 +40,9 @@ class SessionGateMiddleware(RefusalMiddleware[SessionGate]):
 
     The decision is recorded for the request, so ``current_user`` and its
     dependants return it instead of admitting the session a second time. The admitted
-    account's ``id`` goes on the request line as its ``sub``.
+    account's ``id`` goes on the request line as its ``sub``. At ``session_probe``, the installer's
+    session path, no ``public`` or ``optional`` rule of the host opens the route and a refusal is
+    the 401, never the ``login_redirect``.
     """
 
     def __init__(
@@ -48,9 +51,11 @@ class SessionGateMiddleware(RefusalMiddleware[SessionGate]):
         policy: SessionGate,
         *,
         session_transaction: SessionTransaction,
+        session_probe: PathRules,
     ) -> None:
         super().__init__(app, policy)
         self._session_transaction = session_transaction
+        self._session_probe = session_probe
 
     async def _refusal(self, request: Request) -> Response | None:
         if bearer_admission(request) is not None:
@@ -61,14 +66,15 @@ class SessionGateMiddleware(RefusalMiddleware[SessionGate]):
         if self._is_public(routed_path, request.method):
             record_gate_admission(request, GateAdmission(config, reading, None))
             return None
-        optional = self._is_optional(routed_path)
         if isinstance(reading, ConnectionRefusal):
-            return self._refused_or_passed(request, config, reading, reading, None, optional)
+            return self._refused_or_passed(request, config, reading, reading, None, routed_path)
         admitted = await on_worker(partial(self._admit, reading, config))
         if isinstance(admitted, ConnectionRefusal):
-            return self._refused_or_passed(request, config, reading, admitted, None, optional)
+            return self._refused_or_passed(request, config, reading, admitted, None, routed_path)
         user, account_language = admitted
-        return self._refused_or_passed(request, config, reading, user, account_language, optional)
+        return self._refused_or_passed(
+            request, config, reading, user, account_language, routed_path
+        )
 
     def _refused_or_passed(
         self,
@@ -77,10 +83,10 @@ class SessionGateMiddleware(RefusalMiddleware[SessionGate]):
         reading: str | ConnectionRefusal,
         admission: AuthenticatedUser | ConnectionRefusal,
         account_language: str | None,
-        optional: bool,
+        routed_path: str,
     ) -> Response | None:
-        if isinstance(admission, ConnectionRefusal) and not optional:
-            return refusal_response(request, admission, self._policy.login_redirect)
+        if isinstance(admission, ConnectionRefusal) and not self._is_optional(routed_path):
+            return refusal_response(request, admission, self._login_redirect_at(routed_path))
         record_gate_admission(request, GateAdmission(config, reading, admission, account_language))
         if isinstance(admission, AuthenticatedUser):
             set_sub(request.scope, admission.id)
@@ -95,9 +101,21 @@ class SessionGateMiddleware(RefusalMiddleware[SessionGate]):
             return admit_session_with_language(session_id, sessions=sessions, config=config)
 
     def _is_public(self, routed_path: str, method: str) -> bool:
-        return not has_dot_segment(routed_path) and any(
-            rule.applies_to(routed_path, method) for rule in self._policy.public
+        return (
+            not has_dot_segment(routed_path)
+            and not self._is_probe(routed_path)
+            and any(rule.applies_to(routed_path, method) for rule in self._policy.public)
         )
 
     def _is_optional(self, routed_path: str) -> bool:
-        return not has_dot_segment(routed_path) and self._policy.optional.matches(routed_path)
+        return (
+            not has_dot_segment(routed_path)
+            and not self._is_probe(routed_path)
+            and self._policy.optional.matches(routed_path)
+        )
+
+    def _login_redirect_at(self, routed_path: str) -> LoginRedirect | None:
+        return None if self._is_probe(routed_path) else self._policy.login_redirect
+
+    def _is_probe(self, routed_path: str) -> bool:
+        return self._session_probe.matches(routed_path)
