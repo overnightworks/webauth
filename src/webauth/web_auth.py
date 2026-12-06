@@ -183,10 +183,13 @@ def _require_early_oidc_values(oidc: OidcSignIn) -> None:
 
 @dataclass(frozen=True)
 class _BuiltOidc:
-    """The host's ``OidcSignIn`` and the relying party built from it."""
+    """The host's ``OidcSignIn``, the relying party built from it and the sign-in paths as served:
+    without a session gate there is no decision for the session probe to answer, so its path is
+    dropped."""
 
     sign_in: OidcSignIn
     relying_party: OidcRelyingParty
+    served_paths: SignInPaths
 
 
 class _Permit:
@@ -256,9 +259,7 @@ class WebAuth:
             gate=gate,
             outside=outside,
             inside=inside,
-            oidc=None
-            if oidc is None
-            else _BuiltOidc(_served_by(gate, oidc), _relying_party_of(oidc, settings.config)),
+            oidc=None if oidc is None else _built_oidc(oidc, settings.config, gate=gate),
         )
 
     @property
@@ -338,7 +339,7 @@ class WebAuth:
                 oidc=None
                 if built is None
                 else _stack.OidcBinding(
-                    sign_in_paths=built.sign_in.sign_in_paths,
+                    sign_in_paths=built.served_paths,
                     relying_party=built.relying_party,
                     admission=built.sign_in.groups,
                     sign_in=sign_in,
@@ -370,7 +371,7 @@ class WebAuth:
         routes_of_the_host = len(app.router.routes)
         _routes.install_sign_in_routes(
             app,
-            paths=oidc.sign_in_paths,
+            paths=built.served_paths,
             relying_party=built.relying_party,
             admission=oidc.groups,
             transaction=sign_in,
@@ -420,23 +421,19 @@ class WebAuth:
         )
 
 
-def _served_by(gate: SessionGate | None, oidc: OidcSignIn) -> OidcSignIn:
-    """``oidc`` as served: without a session gate there is no decision for the session probe to
-    answer, so its path is dropped."""
-    if gate is not None:
-        return oidc
-    return replace(oidc, sign_in_paths=replace(oidc.sign_in_paths, session=None))
-
-
-def _relying_party_of(oidc: OidcSignIn, config: WebAuthConfig) -> OidcRelyingParty:
+def _built_oidc(oidc: OidcSignIn, config: WebAuthConfig, *, gate: SessionGate | None) -> _BuiltOidc:
     calls = oidc.issuer_calls or IssuerCalls()
-    return OidcRelyingParty(
+    relying_party = OidcRelyingParty(
         oidc.client,
         post_token_request=calls.post_token_request,
         fetch_key_set=calls.fetch_key_set,
         wall_clock=config.wall_clock,
         monotonic_clock=calls.monotonic_clock,
     )
+    served_paths = (
+        oidc.sign_in_paths if gate is not None else replace(oidc.sign_in_paths, session=None)
+    )
+    return _BuiltOidc(oidc, relying_party, served_paths)
 
 
 def _without_oidc(name: str) -> RuntimeError:
