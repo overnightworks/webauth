@@ -3,9 +3,12 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: daily
+      interval: cron
+      cronjob: "0 5 * * *"
     cooldown:
       default-days: 7
+      exclude:
+        - "overnightworks/quality*"
     # One quality release moves every quality workflow pin together; the pin test needs them equal.
     groups:
       quality-workflows:
