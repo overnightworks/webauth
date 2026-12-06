@@ -587,7 +587,7 @@ def test_the_oidc_block_requires_stating_whether_the_host_keeps_the_id_token() -
     assert_required_keyword(OidcSignIn, "keeps_id_token")
 
 
-def test_a_host_without_a_logout_path_and_page_text_registers_no_logout_route() -> None:
+def test_a_host_switching_logout_off_without_page_text_registers_no_logout_route() -> None:
     """COMPOSE-07: a host with neither registers no logout route."""
     app = FastAPI()
 
