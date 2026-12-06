@@ -13,7 +13,12 @@ from fastapi import Depends, FastAPI
 from starlette.responses import StreamingResponse
 
 from tests.support.gate_arrangement import bearing
-from tests.support.log_records import fields_of, lines_of
+from tests.support.log_records import (
+    STORE_OUTAGE_FAILED_EVENT,
+    STORE_OUTAGE_RECOVERED_EVENT,
+    fields_of,
+    lines_of,
+)
 from tests.support.oidc_login_host import (
     BACKCHANNEL_LOGOUT_PATH,
     CALLBACK_PATH,
@@ -58,8 +63,8 @@ SECRET = "hunter2-session-token"
 PERSON_ME_PATH = "/api/me"
 STREAM_PATH = "/stream-then-fail"
 OWN_STORE_PATH = "/own-store"
-FAILED_EVENT = "session_store_connection.failed"
-RECOVERED_EVENT = "session_store_connection.recovered"
+FAILED_EVENT = STORE_OUTAGE_FAILED_EVENT
+RECOVERED_EVENT = STORE_OUTAGE_RECOVERED_EVENT
 
 
 def a_store_outage() -> StoreUnavailableError:

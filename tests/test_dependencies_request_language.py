@@ -25,7 +25,11 @@ from tests.support.gate_arrangement import (
     bearing,
     relayed,
 )
-from tests.support.log_records import lines_of
+from tests.support.log_records import (
+    STORE_OUTAGE_FAILED_EVENT,
+    STORE_OUTAGE_RECOVERED_EVENT,
+    lines_of,
+)
 from tests.support.oidc_arrangement import FakeClock
 from tests.support.session_gate_arrangement import a_gated_app, a_plain_app, ask, counted, signed_in
 from tests.support.session_store_arrangement import (
@@ -256,11 +260,9 @@ def test_public_route_reads_no_account_tag_from_a_row_without_one_or_a_missing_r
     assert (response.status_code, response.json()) == (200, {"language": "fr"})
 
 
-_OUTAGE_EVENTS = ("session_store_connection.failed", "session_store_connection.recovered")
-
-
 def _outage_events(caplog: pytest.LogCaptureFixture) -> list[str]:
-    return [record.getMessage() for record in lines_of(caplog, *_OUTAGE_EVENTS)]
+    records = lines_of(caplog, STORE_OUTAGE_FAILED_EVENT, STORE_OUTAGE_RECOVERED_EVENT)
+    return [record.getMessage() for record in records]
 
 
 def _read_on_http(auth: AuthApp, path: str) -> str:
@@ -316,7 +318,7 @@ def test_a_session_store_outage_reads_as_no_account_tag_and_is_reported_once_it_
 
 def test_multiple_accept_language_header_lines_are_joined_with_commas() -> None:
     """LANGUAGE-28: repeated `Accept-Language` header lines join with commas (RFC 9110 §5.3)."""
-    auth, store = _a_gated_language_app()
+    auth, _store = _a_gated_language_app()
 
     response = auth.client.get(
         PUBLIC_PATH,
