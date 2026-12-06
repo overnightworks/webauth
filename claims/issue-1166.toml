@@ -1,8 +1,0 @@
-claim_id = "e98b10a3e5454e368c14a172dea728a1"
-agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
-role = "builder"
-base = "3eb67d65030168986d1111b279ae0f0e1a7a954d"
-branch = "claude/issue-1166-fixed-sign-in-paths"
-scope = ["README.md", "docs", "src/webauth", "tests"]
-opened_commit = "4cac85a52963cf20afd33d5654ab3bb2184fe0f3"
-whole_reason = "The sign-in paths' one owner, every module that reads them, their tests and the documents that state them change together."
