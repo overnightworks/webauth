@@ -38,7 +38,9 @@ _UUID_LENGTH = 36
 _SIGN_IN_SESSION_ID_LENGTH = 43
 
 
-def a_correct_single_process_adapter() -> StoreAdapter:
+def a_single_process_adapter() -> StoreAdapter:
+    """Passes every in-process check; its other-process transaction takes no lock, so it fails the
+    cross-process check."""
     stores = SingleProcessStores(audit=RecordingAuditSink())
     return StoreAdapter(
         accounts=stores.accounts,
@@ -447,16 +449,6 @@ def a_file_locked_adapter(lock_path: Path) -> StoreAdapter:
     )
 
 
-def a_lockless_adapter() -> StoreAdapter:
-    stores = SingleProcessStores(audit=RecordingAuditSink())
-    return StoreAdapter(
-        accounts=stores.accounts,
-        sessions=stores.sessions,
-        transaction=stores.transaction,
-        transaction_in_another_process=LocklessTransactionFactory(),
-    )
-
-
 @dataclass(frozen=True)
 class FailsToBuild:
     """A factory whose transaction cannot be built in the other process."""
@@ -552,5 +544,5 @@ BROKEN_ADAPTERS: dict[str, Callable[[], StoreAdapter]] = {
     "a_write_on_a_missing_account_raises": with_accounts(CreatesAMissingAccountOnWrite),
     "set_role_returns_and_keeps_the_change": with_accounts(ForgetsARoleChange),
     "set_kind_returns_and_keeps_the_change": with_accounts(ReturnsTheOldKind),
-    "sign_in_entries_serialise_across_processes": a_lockless_adapter,
+    "sign_in_entries_serialise_across_processes": a_single_process_adapter,
 }

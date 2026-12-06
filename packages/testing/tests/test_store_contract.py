@@ -19,9 +19,9 @@ from tests.support.store_contract_arrangement import (
     ReturnsAnotherAccountsKind,
     ReturnsAnotherAccountsRole,
     ReturnsTheOldRole,
-    a_correct_single_process_adapter,
     a_file_locked_adapter,
     a_session_adapter_that_changes_the_row_before_refusing,
+    a_single_process_adapter,
     an_adapter_over_the_suites_doubles,
     an_adapter_with_a_closed_role_type,
     an_adapter_with_columns_that_fit_only_webauths_ids,
@@ -48,7 +48,7 @@ def test_every_check_is_paired_with_one_broken_adapter() -> None:
 @pytest.mark.parametrize(
     "build_adapter",
     [
-        a_correct_single_process_adapter,
+        a_single_process_adapter,
         an_adapter_with_unique_usernames,
         an_adapter_with_a_closed_role_type,
         an_adapter_with_columns_that_fit_only_webauths_ids,
