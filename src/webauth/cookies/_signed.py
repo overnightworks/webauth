@@ -25,7 +25,9 @@ __all__ = [
     "MAX_SESSION_COOKIE_CHARS",
     "CookieSameSite",
     "PendingLogin",
+    "SessionCookie",
     "issue_session_cookies",
+    "session_cookie",
     "sign_session_id",
 ]
 
@@ -181,25 +183,60 @@ def _cookie_attributes(config: WebAuthConfig, samesite: CookieSameSite) -> _Cook
     )
 
 
+@dataclass(frozen=True)
+class SessionCookie:
+    """The session cookie as ``issue_session_cookies`` sets it: its name, its signed value and
+    its attributes, ``Max-Age`` in seconds."""
+
+    name: str
+    value: str = field(repr=False)
+    path: str
+    secure: bool
+    http_only: bool
+    same_site: CookieSameSite
+    max_age: int
+
+
+def session_cookie(session_id: str, config: WebAuthConfig) -> SessionCookie:
+    """The signed cookie for ``session_id`` under ``config``, the one owner of its attributes.
+
+    The cookie lives as long as ``session_lifetime.absolute_max_age_seconds``, the cap.
+    Raises ``ValueError`` as ``sign_session_id`` does.
+    """
+    attributes = _cookie_attributes(config, config.cookie_samesite)
+    return SessionCookie(
+        name=config.session_cookie_name,
+        value=sign_session_id(session_id, config.signing_key),
+        path=attributes["path"],
+        secure=attributes["secure"],
+        http_only=attributes["httponly"],
+        same_site=attributes["samesite"],
+        max_age=config.session_lifetime.absolute_max_age_seconds,
+    )
+
+
 def issue_session_cookies(
     response: Response,
     session_id: str,
     config: WebAuthConfig,
 ) -> None:
-    """Hand the browser its signed session.
+    """Hand the browser its signed session, as ``session_cookie`` describes it.
 
-    The cookie lives as long as ``session_lifetime.absolute_max_age_seconds``,
-    the cap. It is issued once at login: renewing a session reissues nothing,
+    It is issued once at login: renewing a session reissues nothing,
     so the browser keeps it exactly as long as the session may last. It is
     ``HttpOnly`` and carries ``Secure`` unless the host switched
     ``cookie_secure`` off: a request's scheme is not trusted to decide it,
     because behind an unlisted TLS proxy every request looks like plain http.
     """
+    cookie = session_cookie(session_id, config)
     response.set_cookie(
-        config.session_cookie_name,
-        sign_session_id(session_id, config.signing_key),
-        max_age=config.session_lifetime.absolute_max_age_seconds,
-        **_cookie_attributes(config, config.cookie_samesite),
+        cookie.name,
+        cookie.value,
+        max_age=cookie.max_age,
+        path=cookie.path,
+        secure=cookie.secure,
+        httponly=cookie.http_only,
+        samesite=cookie.same_site,
     )
 
 

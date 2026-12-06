@@ -3,12 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from http.cookies import SimpleCookie
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final, Literal, TypedDict
 
-from starlette.responses import Response
-
-from webauth.cookies import issue_session_cookies
+from webauth.cookies import session_cookie
 from webauth.sessions import new_session_id
 
 if TYPE_CHECKING:
@@ -17,33 +14,75 @@ if TYPE_CHECKING:
     from pydantic import SecretStr
 
     from webauth.config import WebAuthConfig
+    from webauth.cookies import SessionCookie
     from webauth.ports import SignInTransaction
 
-__all__ = ["SignedInSession", "session_cookies", "signed_in_session"]
+__all__ = ["BrowserCookie", "SignedInSession", "session_cookies", "signed_in_session"]
+
+_BROWSER_SAME_SITE: Final[Mapping[str, Literal["Strict", "Lax"]]] = {
+    "strict": "Strict",
+    "lax": "Lax",
+}
+
+
+class BrowserCookie(TypedDict):
+    """A cookie as Playwright's ``add_cookies`` and CDP's ``Network.setCookie`` take it."""
+
+    name: str
+    value: str
+    domain: str
+    path: str
+    secure: bool
+    httpOnly: bool
+    sameSite: Literal["Strict", "Lax"]
+    expires: int
 
 
 @dataclass(frozen=True)
 class SignedInSession:
-    """A session a test opened: its id, its account and the cookies a browser holds for it."""
+    """A session a test opened: its id, its account, its session cookie and the clock second
+    it was issued at."""
 
     session_id: str
     account_id: str
-    cookies: Mapping[str, str]
+    session_cookie: SessionCookie
+    issued_at: int
+
+    @property
+    def cookies(self) -> Mapping[str, str]:
+        """Each cookie's name to its value, as ``issue_session_cookies`` sets them."""
+        return {self.session_cookie.name: self.session_cookie.value}
 
     @property
     def cookie_header(self) -> str:
         """The ``Cookie`` header value a browser sends back."""
         return "; ".join(f"{name}={value}" for name, value in self.cookies.items())
 
+    def browser_cookies(self, host: str) -> list[BrowserCookie]:
+        """The session cookie for ``host`` as a browser driver sets it, by domain and path.
+
+        ``expires`` is the absolute epoch second the cookie lapses at: its issue second plus
+        its ``Max-Age``.
+        """
+        cookie = self.session_cookie
+        return [
+            BrowserCookie(
+                name=cookie.name,
+                value=cookie.value,
+                domain=host,
+                path=cookie.path,
+                secure=cookie.secure,
+                httpOnly=cookie.http_only,
+                sameSite=_BROWSER_SAME_SITE[cookie.same_site],
+                expires=self.issued_at + cookie.max_age,
+            )
+        ]
+
 
 def session_cookies(session_id: str, config: WebAuthConfig) -> Mapping[str, str]:
     """Each cookie's name to its value, as ``issue_session_cookies`` sets them for a session id."""
-    response = Response()
-    issue_session_cookies(response, session_id, config)
-    jar: SimpleCookie = SimpleCookie()
-    for header in response.headers.getlist("set-cookie"):
-        jar.load(header)
-    return {name: morsel.value for name, morsel in jar.items()}
+    cookie = session_cookie(session_id, config)
+    return {cookie.name: cookie.value}
 
 
 def signed_in_session(
@@ -77,4 +116,9 @@ def signed_in_session(
             id_token=id_token,
             account_language=account_language,
         )
-    return SignedInSession(session_id, account_id, session_cookies(session_id, config))
+    return SignedInSession(
+        session_id,
+        account_id,
+        session_cookie(session_id, config),
+        int(created_at.timestamp()),
+    )

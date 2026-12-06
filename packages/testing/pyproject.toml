@@ -10,7 +10,6 @@ dependencies = [
     "cryptography",
     "pyjwt[crypto]",
     "pydantic>=2.12,<3",
-    "starlette>=0.46,<2",
 ]
 
 [build-system]

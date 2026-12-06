@@ -32,6 +32,7 @@ from webauth.cookies import (
     MAX_SESSION_COOKIE_CHARS,
     PendingLogin,
     issue_session_cookies,
+    session_cookie,
     sign_session_id,
 )
 from webauth.cookies._signed import (
@@ -454,6 +455,42 @@ def test_a_host_that_configures_lax_gets_lax_on_the_clearing() -> None:
 
     assert "SameSite=lax" in header
     assert "SameSite=strict" not in header
+
+
+@pytest.mark.parametrize("samesite", ["strict", "lax"])
+@pytest.mark.parametrize("cookie_secure", [True, False])
+def test_the_session_cookie_record_names_what_issuing_sets(
+    *,
+    cookie_secure: bool,
+    samesite: str,
+) -> None:
+    """HOSTTEST-05: the record holds the attributes ``issue_session_cookies`` sets."""
+    config = a_web_auth_config(cookie_secure=cookie_secure, cookie_samesite=samesite)
+    response = Response()
+    issue_session_cookies(response, SESSION_ID, config)
+    [header] = response.headers.getlist("set-cookie")
+    issued = SimpleCookie(header)[config.session_cookie_name]
+
+    record = session_cookie(SESSION_ID, config)
+
+    assert record.name == config.session_cookie_name
+    assert verify_session_cookie(record.value, config.signing_key) == SESSION_ID
+    assert (record.path, record.secure, record.http_only, record.same_site) == (
+        issued["path"],
+        bool(issued["secure"]),
+        bool(issued["httponly"]),
+        issued["samesite"],
+    )
+    assert record.max_age == int(issued["max-age"])
+    assert record.value == issued.value
+    assert record.max_age == config.session_lifetime.absolute_max_age_seconds
+    assert (record.secure, record.http_only, record.same_site) == (cookie_secure, True, samesite)
+
+
+def test_a_session_id_the_reader_would_refuse_has_no_session_cookie_record() -> None:
+    """HOSTTEST-05: the record is built by the signing that refuses an empty id."""
+    with pytest.raises(ValueError, match="must not be empty"):
+        session_cookie("", a_web_auth_config())
 
 
 @pytest.mark.parametrize(

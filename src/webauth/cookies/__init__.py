@@ -27,7 +27,9 @@ from webauth.cookies._signed import (
     MAX_SESSION_COOKIE_CHARS,
     CookieSameSite,
     PendingLogin,
+    SessionCookie,
     issue_session_cookies,
+    session_cookie,
     sign_session_id,
 )
 
@@ -36,6 +38,8 @@ __all__ = [
     "MAX_SESSION_COOKIE_CHARS",
     "CookieSameSite",
     "PendingLogin",
+    "SessionCookie",
     "issue_session_cookies",
+    "session_cookie",
     "sign_session_id",
 ]
