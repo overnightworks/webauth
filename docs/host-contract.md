@@ -1345,7 +1345,7 @@ The 401 goes also to a browser navigation, and no host `public` or `optional` ru
 
 Ruled by the operator.
 
-The operator ruled that webauth owns the fleet's auth paths as the fixed paths of `SignInPaths`, the five paths of PATHS-01 and that a covered host passes none; no other sentence of this section is ruled.
+The operator ruled that webauth owns the fleet's auth paths, the five paths of PATHS-01, and that a covered host passes none; no other sentence of this section is ruled.
 
 The standard covers every fleet web app that mounts webauth's sign-in routes. Today it covers board, hopin, presentator, skat and songmaker.
 
