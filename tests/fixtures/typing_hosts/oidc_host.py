@@ -661,8 +661,10 @@ def a_host_ends_a_session() -> None:
     HostSessions().delete("session-id")
 
 
-def a_host_reads_the_refused_setting(refusal: WebAuthSettingError) -> tuple[str, str]:
-    return refusal.field, refusal.rule
+def a_host_reads_the_refused_setting(
+    refusal: WebAuthSettingError,
+) -> tuple[str, str, str | None]:
+    return refusal.field, refusal.rule, refusal.peer
 
 
 def _surface_of_the_errors_and_the_verified_records() -> tuple[object, ...]:

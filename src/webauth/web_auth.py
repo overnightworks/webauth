@@ -166,7 +166,9 @@ def _require_early_values(settings: WebAuthSettings, *, oidc: OidcSignIn | None)
 
 def _require_early_oidc_values(oidc: OidcSignIn) -> None:
     if oidc.groups.bound_issuer != oidc.client.issuer:
-        raise WebAuthSettingError("oidc.groups.bound_issuer", "must be the issuer of oidc.client")
+        raise WebAuthSettingError(
+            "oidc.groups.bound_issuer", "must equal", peer="oidc.client.issuer"
+        )
     if not _routes.logout_path_comes_with_page_text(
         oidc.sign_in_paths, oidc.pages.logout_page_text
     ):

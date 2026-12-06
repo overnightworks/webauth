@@ -39,7 +39,7 @@ class AppLanguages:
             require_rule_kept("offered", rule and f"{rule}; entry {position} is not one")
         require_rule_kept("default", language_tag_rule(self.default))
         if self.default not in self.offered:
-            raise WebAuthSettingError("default", "must be one of the offered languages")
+            raise WebAuthSettingError("default", "must be one of", peer="offered")
         if len({tag.lower() for tag in self.offered}) != len(self.offered):
             raise WebAuthSettingError(
                 "offered", "must not hold two languages that are equal ignoring case"

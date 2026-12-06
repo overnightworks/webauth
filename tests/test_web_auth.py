@@ -512,12 +512,6 @@ def _oidc_with(world: HostWorld, **changes: object) -> Composition:
     ("field", "composition_of", "value"),
     [
         pytest.param(
-            "oidc.groups.bound_issuer",
-            lambda world, value: _oidc_with(world, groups=replace(ADMISSION, bound_issuer=value)),
-            "https://elsewhere.example/realms/other",
-            id="a-bound-issuer-that-is-not-the-clients",
-        ),
-        pytest.param(
             "settings.max_sessions",
             lambda world, value: _settings_with(world, max_sessions=value),
             -777,
@@ -546,6 +540,21 @@ def test_compose_12_an_early_value_is_refused_at_build_naming_the_field_never_th
     composition = composition_of(a_host_world(), value)
 
     assert_refused_naming(field, composition.build, value=str(value))
+
+
+def test_compose_25_a_bound_issuer_other_than_the_clients_is_refused_naming_its_peer() -> None:
+    """COMPOSE-12, COMPOSE-25, COMPOSE-28: `field` is the bound issuer, `peer` the client's."""
+    other_issuer = "https://elsewhere.example/realms/other"
+    composition = _oidc_with(a_host_world(), groups=replace(ADMISSION, bound_issuer=other_issuer))
+
+    refusal = assert_refused_naming(
+        "oidc.groups.bound_issuer",
+        composition.build,
+        peer="oidc.client.issuer",
+        value=other_issuer,
+    )
+
+    assert str(refusal) == "oidc.groups.bound_issuer must equal oidc.client.issuer"
 
 
 def _without_a_logout_path(world: HostWorld) -> Composition:

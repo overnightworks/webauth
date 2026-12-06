@@ -71,7 +71,11 @@ def test_the_default_is_one_of_the_offered_tags_exactly_as_spelled(
 ) -> None:
     """LANGUAGE-02, COMPOSE-31, COMPOSE-33: `default` is one of `offered` as spelled, else the
     refusal names `default`, even if none is offered."""
-    assert_refused_naming("default", lambda: AppLanguages(offered=offered, default=default))
+    error = assert_refused_naming(
+        "default", lambda: AppLanguages(offered=offered, default=default), peer="offered"
+    )
+
+    assert str(error) == "default must be one of offered"
 
 
 @pytest.mark.parametrize(

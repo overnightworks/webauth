@@ -42,22 +42,38 @@ def test_a_secret_shorter_than_the_floor_is_refused() -> None:
     )
 
 
-def test_a_setting_error_reads_as_its_field_then_its_rule_and_survives_a_copy() -> None:
+@pytest.mark.parametrize(
+    ("error", "read"),
+    [
+        pytest.param(
+            WebAuthSettingError("redirect_uri", "must be an https URL"),
+            ("redirect_uri must be an https URL", "redirect_uri", "must be an https URL", None),
+            id="a rule over one value has no peer",
+        ),
+        pytest.param(
+            WebAuthSettingError("no_access", "must differ from", peer="signed_out"),
+            (
+                "no_access must differ from signed_out",
+                "no_access",
+                "must differ from",
+                "signed_out",
+            ),
+            id="a rule over two values reads its peer after the rule",
+        ),
+    ],
+)
+def test_a_setting_error_reads_as_its_field_rule_and_peer_and_survives_a_copy(
+    error: WebAuthSettingError, read: tuple[str, str, str, str | None]
+) -> None:
     """COMPOSE-24: a validator that wraps the error reads no worse than the text alone."""
-    error = WebAuthSettingError("redirect_uri", "must be an https URL")
-
     copied = copy.copy(error)
 
-    assert (str(copied), copied.field, copied.rule) == (
-        "redirect_uri must be an https URL",
-        "redirect_uri",
-        "must be an https URL",
-    )
+    assert read == (str(copied), copied.field, copied.rule, copied.peer)
 
 
-@pytest.mark.parametrize("attribute", ["field", "rule"])
-def test_a_setting_errors_field_and_rule_cannot_be_reassigned(attribute: str) -> None:
-    """COMPOSE-24: a refusal's field and rule stay what the refusal raised."""
+@pytest.mark.parametrize("attribute", ["field", "rule", "peer"])
+def test_a_setting_errors_field_rule_and_peer_cannot_be_reassigned(attribute: str) -> None:
+    """COMPOSE-24: a refusal's field, rule and peer stay what the refusal raised."""
     error = WebAuthSettingError("redirect_uri", "must be an https URL")
 
     with pytest.raises(AttributeError):
@@ -136,10 +152,13 @@ def test_a_lifetime_idling_as_long_as_its_cap_is_accepted() -> None:
 
 
 def test_a_lifetime_idling_longer_than_its_cap_is_refused_naming_the_dependent_value() -> None:
-    """COMPOSE-25, COMPOSE-27: `field` is the idle time and `rule` names the cap."""
-    error = assert_refused_naming("idle_seconds", lambda: SessionLifetime(3600, 1800))
+    """COMPOSE-25, COMPOSE-27: `field` is the idle time, `peer` the cap, `rule` the relation."""
+    error = assert_refused_naming(
+        "idle_seconds", lambda: SessionLifetime(3600, 1800), peer="absolute_max_age_seconds"
+    )
 
-    assert "absolute_max_age_seconds" in error.rule
+    assert error.rule == "must not exceed"
+    assert str(error) == "idle_seconds must not exceed absolute_max_age_seconds"
 
 
 def test_an_ipv6_budget_prefix_is_refused_at_construction() -> None:
