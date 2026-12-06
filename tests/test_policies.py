@@ -244,6 +244,17 @@ class TestRateLimitPolicy:
                 "must give entry 2 a name other than that of entry 1 of",
             ),
             (
+                _DEFAULT,
+                (
+                    RateLimitRule(PathRules(), _BULK),
+                    RateLimitRule(PathRules(), _UPLOAD),
+                    RateLimitRule(PathRules(), _BULK),
+                ),
+                "rules",
+                "rules",
+                "must give entry 3 a name other than that of entry 1 of",
+            ),
+            (
                 _a_budget("host"),
                 (RateLimitRule(PathRules(), _a_budget("host", 99)),),
                 "rules",
@@ -274,6 +285,7 @@ class TestRateLimitPolicy:
         ],
         ids=[
             "two-rules",
+            "a-rule-repeating-a-non-adjacent-rule",
             "rule-and-default",
             "equal-limits",
             "rule-and-sign-in",
