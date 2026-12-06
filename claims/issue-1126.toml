@@ -3,6 +3,6 @@ agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
 role = "builder"
 base = "6d855cb545bd2be6cd5ab78d89e81d92372792a5"
 branch = "claude/issue-1126-live-session-clause"
-scope = ["docs/host-contract.md", "src/webauth/dependencies/_session_readers.py", "src/webauth/postgres.py", "tests"]
+scope = ["docs/host-contract.md", "src/webauth/_session_admission.py", "src/webauth/dependencies/_session_readers.py", "src/webauth/postgres.py", "tests"]
 opened_commit = "6f4b2a0cd3a203c8e244385126941c372b704d87"
 whole_reason = "One clause added to the Postgres extra shares its constants with the gate's rule in the dependencies package, with its contract sentence and Postgres tests."
