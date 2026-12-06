@@ -164,13 +164,14 @@ def test_a_cookie_for_a_missing_row_is_refused_by_the_gate() -> None:
 
 
 @pytest.mark.parametrize(
-    ("samesite", "cookie_secure"),
-    [("strict", True), ("lax", False)],
+    ("samesite", "cookie_secure", "playwright_same_site"),
+    [("strict", True, "Strict"), ("lax", False, "Lax")],
     ids=["strict-secure", "lax-plain-http"],
 )
 def test_the_browser_cookies_are_the_session_cookie_in_the_spelling_a_browser_driver_takes(
     samesite: str,
     cookie_secure: bool,
+    playwright_same_site: str,
 ) -> None:
     """TESTSESSION-06: the dicts of Playwright's add_cookies, set by domain and path."""
     host = an_oidc_host(ACCOUNT, cookie_samesite=samesite, cookie_secure=cookie_secure)
@@ -204,7 +205,7 @@ def test_the_browser_cookies_are_the_session_cookie_in_the_spelling_a_browser_dr
         record.secure,
         record.http_only,
     )
-    assert browser_cookie["sameSite"] == samesite.capitalize()
+    assert browser_cookie["sameSite"] == playwright_same_site
 
 
 def test_the_browser_cookie_expires_at_the_clock_it_was_opened_at_plus_its_max_age() -> None:
