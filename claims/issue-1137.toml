@@ -1,8 +1,0 @@
-claim_id = "d8ee211adfb54580b938f3b108b20fc9"
-agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
-role = "builder"
-base = "2665591fe1f1f1d2bf2950d8e9aefa49ddbb9f47"
-branch = "claude/issue-1137-signed-in-session-test-kit"
-scope = ["README.md", "docs/ARCHITECTURE.md", "docs/host-contract.md", "packages/testing", "uv.lock"]
-opened_commit = "270d1ebf0b851488a25fe3c30666a5ba1cf19284"
-whole_reason = "webauth_testing gives a host's tests a session the gate admits, opened exactly as sign-in opens one, with its contract section and the documents that name the distribution's contents."
