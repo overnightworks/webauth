@@ -1,8 +1,0 @@
-claim_id = "aace8706df474f619b18eeeb1542b691"
-agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
-role = "builder"
-base = "253a152cb64acd76eb1d2aff78c4660034b15b75"
-branch = "claude/issue-1145-test-polish-after-audit"
-scope = ["packages/testing/tests", "tests"]
-opened_commit = "41d336020d39363a9c816e8bf0e909978184b9b4"
-whole_reason = "Test-only polish across the test modules the audit names, with no production file."
