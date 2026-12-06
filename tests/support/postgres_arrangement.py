@@ -24,6 +24,7 @@ from sqlalchemy import (
     Text,
     create_engine,
     delete,
+    func,
     insert,
     select,
     text,
@@ -38,6 +39,7 @@ from webauth.postgres import (
     SessionStoreError,
     database_errors_as_store_errors,
     delete_expired,
+    live_session_clause,
     session_table,
     sign_in_entry,
 )
@@ -48,7 +50,7 @@ if TYPE_CHECKING:
     from sqlalchemy import Row
     from sqlalchemy.engine import Connection, Engine
 
-    from webauth.config import WebAuthConfig
+    from webauth.config import SessionLifetime, WebAuthConfig
     from webauth.ports import AuditSink, SessionRecordStore
 
 POSTGRES_URL_VARIABLE: Final = "WEBAUTH_TEST_POSTGRES_URL"
@@ -270,6 +272,15 @@ class PostgresHost:
         """The host's expiry sweep: `delete_expired` in a transaction of its own."""
         with self.engine.begin() as connection:
             return delete_expired(connection, self.tables.sessions, now)
+
+    def count_live(self, now: datetime, lifetime: SessionLifetime) -> int:
+        """How many session rows `live_session_clause` selects at `now`."""
+        with self.engine.connect() as connection:
+            return connection.execute(
+                select(func.count())
+                .select_from(self.tables.sessions)
+                .where(live_session_clause(self.tables.sessions, now, lifetime))
+            ).scalar_one()
 
     def wait_until_blocked_by(self, connection: Connection) -> None:
         """Return once another backend waits for a lock that `connection` holds."""

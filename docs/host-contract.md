@@ -1478,6 +1478,7 @@ The operator ruled the introduction, PGSTORE-01, PGSTORE-02, PGSTORE-04 and PGST
 - **Host duty:** the host schedules the sweep, in a transaction of its own (`with engine.begin() as connection:`), on any pod and on a timer: an expired session's row, with its tokens, stays until a sweep or a delete removes it. A sweep that raises `SessionStoreError`, a deadlock between two pods' sweeps included, deleted nothing; the host retries it in a fresh transaction or on its next cycle.
 - PGSTORE-10: `stored_key(session_id)` is the SHA-256 hex digest of the id (PGSTORE-04), the key the row carries and never the id.
 - PGSTORE-12: `summaries_for_user(subject)` answers as MEMSTORE-18 says, timezone-aware instants included, and equal `created_at` instants in one stable order. A database failure raises as PGSTORE-07 says.
+- PGSTORE-13: `live_session_clause(sessions_table, now, lifetime)` returns the clause selecting the rows the session gate admits at `now`, in whole seconds, under `lifetime`; it is not the complement of `delete_expired`, and a naive `now` raises `ValueError`.
 
 webauth runs the store contract kit against the extra over a real Postgres, the cross-process check included; a block that raises, an audit sink that fails and a commit that fails each leave no session row.
 
