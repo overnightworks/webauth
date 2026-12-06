@@ -1,0 +1,7 @@
+claim_id = "d834f1c799c04cbb91c8b6e56017084f"
+agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
+role = "builder"
+base = "c7c5a05f1e1f1ce532888a4497c43d33d57693b0"
+branch = "claude/issue-1135-page-shell-one-conditional-rule"
+scope = ["docs/host-contract.md", "src/webauth/page_shell.py", "tests/test_page_shell.py"]
+opened_commit = "2038a23feee89243d0dd1df52eecf4eb9ab53c98"
