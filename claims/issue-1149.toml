@@ -1,8 +1,0 @@
-claim_id = "34e853a70ca74354bdcebdd45b086c96"
-agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
-role = "builder"
-base = "3b750ee1ca841fbf44515db8a4aede3e208947bc"
-branch = "claude/issue-1149-one-owner-key-set-url-and-return-path"
-scope = ["docs/ARCHITECTURE.md", "docs/host-contract.md", "src/webauth/_sign_in_paths.py", "src/webauth/jwt_verification/_verifier.py", "src/webauth/oidc/_client_config.py", "src/webauth/service_callers.py", "src/webauth/sign_in_routes/_routes.py", "tests"]
-opened_commit = "97a5508ef560c2f65e319e3bd81d862d30debfe9"
-whole_reason = "Three small ownership fixes the audit found, each touching its owner, its caller and its test."
