@@ -104,7 +104,7 @@ The operator ruled the form of the call (build, then install), COMPOSE-05, COMPO
 - COMPOSE-02: The `outside` entries sit between the writer and the library stack. A request an `outside` layer answers itself, such as a CORS preflight, writes one line with the forwarded `ip` and never reaches the stack.
 - COMPOSE-03: The `inside` entries sit inside the stack, so they see only admitted requests, and a `ContextVar` they set is visible to an `outside` layer after the call returns (STACK-04).
 - COMPOSE-04: A WebSocket handshake through the proxy with a live session writes one line with the forwarded `ip` and the person as `sub`.
-- COMPOSE-05: With `oidc`, the install registers the start, callback, logout and back-channel logout routes of `oidc.sign_in_paths` with the policies SIGNIN-03 to SIGNIN-08 derive.
+- COMPOSE-05: With `oidc`, the install registers the start, callback, logout, back-channel logout and, with a session gate, session probe routes of `oidc.sign_in_paths` with the policies SIGNIN-03 to SIGNIN-08 derive.
 - COMPOSE-06: `build` and `install` read no environment and make no outbound call. The relying party reaches the issuer through `oidc.issuer_calls` (default: the HTTPS ones), and the clock through `settings.config.wall_clock`.
 - COMPOSE-07: `oidc.pages` is the host's: its `refused` answers a callback that ended without a session, its `logout_page_text` gives the logout page its words and language, and its `ui_language` is sent to the issuer as `ui_locales`. `logout_page_text` is `None` exactly when `oidc.sign_in_paths.logout` is.
 - COMPOSE-08: `current_user` opens and closes exactly one `stores.sessions()` entry. The session renewal is durable when the entry's exit returns, before the endpoint runs; a failing exit means no endpoint runs, and an endpoint that fails afterwards keeps the renewal. A stream's entry is closed before its first byte. A direct call `current_user(request)` does the same and bypasses `dependency_overrides`.
@@ -1326,13 +1326,13 @@ The back-channel route is open to anyone who can reach it, and the token is its 
 
 The session probe:
 
-- SESSION-01: `SignInPaths.session` is validated and kept distinct like the other sign-in paths. `None`, or a host built without a session gate, mounts no probe.
+- SESSION-01: `SignInPaths.session` is validated and kept distinct like the other sign-in paths. `None` mounts no probe.
 - SESSION-02: `GET` at the session path answers 204 with no body for a request whose cookie session admits. It never redirects.
-- SESSION-03: Without an admitting session it answers the gate's 401 (REFUSE-04), also to a browser navigation, and no host `public` or `optional` rule opens it. On a store outage it answers 503 with `Retry-After`.
+- SESSION-03: Without an admitting session it answers the gate's REFUSE-04 401. On a store outage it answers 503 with `Retry-After`.
 - SESSION-04: The session path is a derived rule of the session gate and carries `no-store`. It spends the host's default rate-limit budget and none of the sign-in budget.
 - SESSION-05: A bearer credential is not read there. The probe renews a session as any gated `GET` does.
 
-The answer follows the forward-auth convention (oauth2-proxy's `/oauth2/auth`, Traefik ForwardAuth), so a proxy or a live check reads the gate's decision without a business route. It carries no person data: the app's own account route does. `HEAD` is not served.
+The 401 goes also to a browser navigation, and no host `public` or `optional` rule opens the probe. A host built without a session gate mounts no probe, since it would answer 204 to everyone. The answer follows the forward-auth convention (oauth2-proxy's `/oauth2/auth`, Traefik ForwardAuth), so a proxy or a live check reads the gate's decision without a business route. It carries no person data: the app's own account route does. `HEAD` is not served.
 
 - SIGNIN-58: `OidcSignIn` requires the host's explicit `keeps_id_token` choice, with no
   default.
