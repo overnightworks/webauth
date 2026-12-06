@@ -1,5 +1,5 @@
 """The verifier on `fetch_key_set_over_https`, the real HTTPS boundary, served from loopback
-under a self-signed certificate.
+under a certificate of a throwaway authority.
 """
 
 from __future__ import annotations

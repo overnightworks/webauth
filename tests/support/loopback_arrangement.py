@@ -1,12 +1,10 @@
-"""The real HTTPS endpoints, served from loopback under a self-signed certificate,
+"""The real HTTPS endpoints, served from loopback under a certificate of a throwaway authority,
 and the loopback ports that accept nothing, answer nothing or are closed."""
 
 from __future__ import annotations
 
 import contextlib
-import datetime
 import gzip
-import ipaddress
 import json
 import socket
 import ssl
@@ -20,11 +18,9 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from cryptography import x509
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
+import trustme
 
-from tests.support.oidc_arrangement import rsa_key, served_key_set
+from tests.support.oidc_arrangement import served_key_set
 from tests.support.provider_metadata import (
     METADATA_LIMIT_BYTES,
     a_json_object_of_bytes,
@@ -219,11 +215,14 @@ def loopback_https_server(
     """Serves until the block ends, under a certificate written to `directory`
     that `SSL_CERT_FILE` makes the system trust; a test unsets it to see the
     certificate refused."""
-    certificate_path, key_path = _self_signed_loopback_certificate(directory)
+    authority = trustme.CA()
+    certificate_path, chain_path = directory / "ca.pem", directory / "server.pem"
+    authority.cert_pem.write_to_path(certificate_path)
+    authority.issue_cert("127.0.0.1").private_key_and_cert_chain_pem.write_to_path(chain_path)
     monkeypatch.setenv("SSL_CERT_FILE", str(certificate_path))
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.minimum_version = ssl.TLSVersion.TLSv1_2
-    tls.load_cert_chain(certificate_path, key_path)
+    tls.load_cert_chain(chain_path)
     server = _RecordingServer(_LoopbackHandler)
     server.socket = tls.wrap_socket(server.socket, server_side=True)
     serving = threading.Thread(target=server.serve_forever, daemon=True)
@@ -270,39 +269,3 @@ def unconnectable_loopback_port() -> Iterator[int]:
         listener.listen(0)
         queued.connect(listener.getsockname())
         yield listener.getsockname()[1]
-
-
-def _self_signed_loopback_certificate(directory: Path) -> tuple[Path, Path]:
-    key = rsa_key("loopback-tls")
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "127.0.0.1")])
-    now = datetime.datetime.now(datetime.UTC)
-    certificate = (
-        x509.CertificateBuilder()
-        .subject_name(name)
-        .issuer_name(name)
-        .public_key(key.public_key())
-        .serial_number(x509.random_serial_number())
-        .not_valid_before(now - datetime.timedelta(hours=1))
-        .not_valid_after(now + datetime.timedelta(hours=1))
-        .add_extension(
-            x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]),
-            critical=False,
-        )
-        .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
-        .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
-        .add_extension(
-            x509.AuthorityKeyIdentifier.from_issuer_public_key(key.public_key()), critical=False
-        )
-        .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
-        .sign(key, hashes.SHA256())
-    )
-    certificate_path, key_path = directory / "cert.pem", directory / "key.pem"
-    certificate_path.write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
-    key_path.write_bytes(
-        key.private_bytes(
-            serialization.Encoding.PEM,
-            serialization.PrivateFormat.PKCS8,
-            serialization.NoEncryption(),
-        )
-    )
-    return certificate_path, key_path
