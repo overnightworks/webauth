@@ -287,6 +287,16 @@ class TestRateLimitPolicy:
                 "sign_in",
                 "must not carry the name of",
             ),
+            (
+                _a_budget("sign-in"),
+                (
+                    RateLimitRule(PathRules(), _UPLOAD),
+                    RateLimitRule(PathRules(), _UPLOAD),
+                ),
+                "default",
+                "sign_in",
+                "must not carry the name of",
+            ),
         ],
         ids=[
             "a-rule-repeating-the-rule-before-it",
@@ -295,6 +305,7 @@ class TestRateLimitPolicy:
             "equal-limits",
             "rule-and-sign-in",
             "default-and-sign-in",
+            "default-and-sign-in-before-a-repeating-rule",
         ],
     )
     def test_a_repeated_budget_name_is_refused_naming_the_later_budget(

@@ -365,7 +365,7 @@ def test_a_host_budget_under_the_reserved_sign_in_name_fails_at_construction(
 
 
 def test_a_host_rule_named_default_clashes_with_the_default_budget_the_host_left_out() -> None:
-    """STACK-05: the budget left out is named "default", so a rule may not take that name."""
+    """STACK-05, COMPOSE-37: a rule may not take the name of the default budget left out."""
     rule = RateLimitRule(PathRules(prefixes=("/api/",)), RateLimitBudget("default", 5, 60))
 
     assert_refused_naming("rules", lambda: RateLimitPolicy(rules=(rule,)), peer="default")
