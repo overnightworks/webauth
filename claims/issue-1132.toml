@@ -1,0 +1,8 @@
+claim_id = "ffa3b3bcca6147db91157f7910a4431a"
+agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
+role = "builder"
+base = "4b565767165f6cda9bd41add2f116860bad1956c"
+branch = "claude/issue-1132-relying-party-roles-in-private-modules"
+scope = [".importlinter", "src/webauth/middleware/_bearer_gate.py", "src/webauth/oidc", "src/webauth/oidc_login/_steps.py", "tests"]
+opened_commit = "ddbd0060a54e41e6cc55512e89aaba07ff3eedb4"
+whole_reason = "TokenGrants in a new _grants.py owns the client authentication and every token-endpoint grant, _access_tokens.py owns the access-token profiles over the relying party's verifiers, and _relying_party.py keeps login, renewal, logout and the facade, with module functions for oidc_login and the bearer gate."
