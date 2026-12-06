@@ -1160,7 +1160,8 @@ By class: `UNAVAILABLE` (503) is `KEY_SET_UNAVAILABLE`; `UNAUTHENTICATED` (401) 
 - **Host duty:** which groups reach which route is the service's;
 - CALLER-32: nothing taken from a token (subject, client id, groups) appears in a repr, an error message or a log
   record of the module;
-- CALLER-33: `jwks_url` is left out of the repr of `ServiceIdentity`.
+- CALLER-33: `jwks_url` is left out of the repr of `ServiceIdentity`;
+- CALLER-36: `ServiceIdentity` accepts any https `jwks_url`, a query included, as its issuer gave it; `OidcClientConfig.jwks_url` refuses a query.
 
 ## The client configuration
 
