@@ -290,7 +290,7 @@ class TestRateLimitPolicy:
         ],
         ids=[
             "a-rule-repeating-the-rule-before-it",
-            "a-rule-repeating-a-later-non-adjacent-rule",
+            "a-rule-repeating-an-earlier-non-adjacent-rule",
             "rule-and-default",
             "equal-limits",
             "rule-and-sign-in",
