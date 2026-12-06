@@ -40,7 +40,7 @@ def an_own_proof_host_composes_its_auth(front: TrustedProxies) -> WebAuth:
 
 
 def an_own_proof_host_installs_its_auth(app: FastAPI, auth: WebAuth) -> None:
-    auth.install(app, bearer=None)
+    auth.install(app, bearer=None, people=None)
 
 
 def an_own_proof_host_opens_the_session_of_a_proven_account(

@@ -17,7 +17,6 @@ from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 import pytest
-from fastapi import FastAPI
 from webauth_testing import ABSENT
 
 from tests.support.account_arrangement import FakeUser
@@ -38,6 +37,7 @@ from tests.support.oidc_login_host import (
     NOW,
 )
 from tests.support.people_arrangement import (
+    MACHINE_GATE,
     OPERATOR_SUBJECT,
     PERSON,
     HoldingsInMemory,
@@ -47,13 +47,13 @@ from tests.support.people_arrangement import (
     a_stored_session_of,
     a_world_with_two_sessions_of_the_person,
     an_admin_token,
-    an_installed_host,
     export_path,
     unpacked,
 )
 from tests.support.postgres_arrangement import PostgresHost, a_stored_session
 from tests.support.setting_refusal import assert_refused_naming
 from tests.support.web_auth_host_arrangement import (
+    a_composed_host,
     a_composition,
     a_host_world,
     an_oidc_sign_in,
@@ -65,7 +65,7 @@ from tests.support.web_auth_host_arrangement import (
 )
 from webauth.admission import EverySubject, GroupPath
 from webauth.middleware import BearerGate, PersonPaths
-from webauth.people import PEOPLE_PATH_PREFIX, install_people_routes
+from webauth.people import PEOPLE_PATH_PREFIX
 from webauth.policies import CacheControlRule, PathRules, PathShape, SecurityHeadersPolicy
 from webauth.ports import (
     AccountKind,
@@ -80,7 +80,7 @@ if TYPE_CHECKING:
 
     from httpx import Response
 
-    from tests.support.web_auth_host_arrangement import ComposedHost, HostWorld
+    from tests.support.web_auth_host_arrangement import Composition, HostWorld
 
 UNKNOWN_SUBJECT = "a-subject-no-account-has"
 
@@ -573,110 +573,92 @@ def test_people_13_the_export_writes_one_line_that_names_neither_subject_nor_cal
     ]
 
 
-def _an_installed_host_with(
-    bearer: BearerGate | None, **changes: object
-) -> Callable[[HostWorld], ComposedHost]:
-    def host_of(world: HostWorld) -> ComposedHost:
-        return an_installed_host(world, a_composition(world, **changes), bearer=bearer)
+def _a_composition_with(**changes: object) -> Callable[[HostWorld], Composition]:
+    def composition_of(world: HostWorld) -> Composition:
+        return a_composition(world, **changes)
 
-    return host_of
+    return composition_of
 
 
-def _an_installed_host_with_groups(
+def _a_composition_with_groups(
     login_group: GroupPath | EverySubject, admin_group: GroupPath
-) -> Callable[[HostWorld], ComposedHost]:
-    def host_of(world: HostWorld) -> ComposedHost:
+) -> Callable[[HostWorld], Composition]:
+    def composition_of(world: HostWorld) -> Composition:
         groups = replace(ADMISSION, login_group=login_group, admin_group=admin_group)
-        oidc = an_oidc_sign_in(world, groups=groups)
-        return an_installed_host(world, a_composition(world, oidc=oidc))
+        return a_composition(world, oidc=an_oidc_sign_in(world, groups=groups))
 
-    return host_of
-
-
-def _an_installed_host_without_oidc(world: HostWorld) -> ComposedHost:
-    return an_installed_host(world, a_composition(world, oidc=None), bearer=None)
+    return composition_of
 
 
 @pytest.mark.parametrize(
-    ("host_of", "setting"),
+    ("composition_of", "bearer", "setting"),
     [
-        pytest.param(_an_installed_host_without_oidc, "oidc", id="a-handle-without-oidc"),
-        pytest.param(_an_installed_host_with(None), "bearer.machine_paths", id="no-bearer-gate"),
+        pytest.param(_a_composition_with(), None, "bearer.machine_paths", id="no-bearer-gate"),
         pytest.param(
-            _an_installed_host_with(
-                BearerGate(person_paths=PersonPaths(PathRules(prefixes=("/api/",)), HAL_ONLY))
-            ),
+            _a_composition_with(),
+            BearerGate(person_paths=PersonPaths(PathRules(prefixes=("/api/",)), HAL_ONLY)),
             "bearer.machine_paths",
             id="a-gate-with-person-paths-only",
         ),
         pytest.param(
-            _an_installed_host_with(
-                a_bearer_gate(paths=PathRules(prefixes=("/api/admin/other/",)))
-            ),
+            _a_composition_with(),
+            a_bearer_gate(paths=PathRules(prefixes=("/api/admin/other/",))),
             "bearer.machine_paths",
             id="machine-paths-elsewhere",
         ),
         pytest.param(
-            _an_installed_host_with(
-                a_bearer_gate(paths=PathRules(shapes=(PathShape(PEOPLE_PATH_PREFIX, "/export"),)))
-            ),
+            _a_composition_with(),
+            a_bearer_gate(paths=PathRules(shapes=(PathShape(PEOPLE_PATH_PREFIX, "/export"),))),
             "bearer.machine_paths",
             id="machine-paths-that-select-only-the-export",
         ),
         pytest.param(
-            _an_installed_host_with_groups(
+            _a_composition_with_groups(
                 EverySubject.OF_THE_BOUND_ISSUER, GroupPath("/apps/x/admin")
             ),
+            MACHINE_GATE,
             "oidc.groups.login_group",
             id="every-subject-has-no-app-name",
         ),
         pytest.param(
-            _an_installed_host_with_groups(
+            _a_composition_with_groups(
                 GroupPath("/apps/lab/team"), GroupPath("/apps/lab/team/admin")
             ),
+            MACHINE_GATE,
             "oidc.groups.login_group",
             id="a-login-group-below-the-app",
         ),
         pytest.param(
-            _an_installed_host_with_groups(GroupPath("/teams/lab"), GroupPath("/teams/lab/admin")),
+            _a_composition_with_groups(GroupPath("/teams/lab"), GroupPath("/teams/lab/admin")),
+            MACHINE_GATE,
             "oidc.groups.login_group",
             id="a-login-group-outside-apps",
         ),
     ],
 )
 def test_people_02_a_composition_it_cannot_serve_is_refused_before_the_app_changes(
-    host_of: Callable[[HostWorld], ComposedHost], setting: str
+    composition_of: Callable[[HostWorld], Composition], bearer: BearerGate | None, setting: str
 ) -> None:
     """PEOPLE-02, COMPOSE-28: `WebAuthSettingError` names the setting, never a value."""
-    composed = host_of(a_host_world(PERSON))
+    world = a_host_world(PERSON)
+    composed = a_composed_host(world, composition_of(world), installed=False)
     before = the_app_as_it_stands(composed.app)
 
     assert_refused_naming(
-        setting, lambda: install_people_routes(composed.app, holdings=HoldingsInMemory())
+        setting,
+        lambda: composed.auth.install(composed.app, bearer=bearer, people=HoldingsInMemory()),
     )
     assert the_app_as_it_stands(composed.app) == before
 
 
-def test_people_02_an_app_without_an_installed_web_auth_is_refused() -> None:
-    """PEOPLE-02."""
-    app = FastAPI()
-    before = the_app_as_it_stands(app)
+def test_people_02_a_host_that_passes_no_people_serves_neither_route() -> None:
+    """PEOPLE-02: `people=None` installs no people route, so an admitted admin gets 404."""
+    world = a_host_world(PERSON)
+    composed = a_composed_host(world, bearer_of=lambda _auth: MACHINE_GATE)
+    host = PeopleHost(composed, HoldingsInMemory())
 
-    with pytest.raises(RuntimeError, match=r"auth\.install"):
-        install_people_routes(app, holdings=HoldingsInMemory())
-
-    assert the_app_as_it_stands(app) == before
-
-
-def test_people_02_a_second_call_on_one_app_is_refused_before_the_app_changes() -> None:
-    """PEOPLE-02."""
-    host = a_people_host()
-    before = the_app_as_it_stands(host.composed.app)
-
-    with pytest.raises(RuntimeError, match="mounted"):
-        install_people_routes(host.composed.app, holdings=HoldingsInMemory())
-
-    assert the_app_as_it_stands(host.composed.app) == before
+    assert host.exporting(PERSON.id).status_code == 404
+    assert host.erasing(PERSON.id).status_code == 404
 
 
 def test_people_05_the_sessions_of_a_person_come_from_the_postgres_store(
@@ -713,9 +695,12 @@ def test_people_02_a_machine_pattern_that_matches_only_the_probe_leaves_the_rout
     probe_pattern = re.compile(f"{re.escape(PEOPLE_PATH_PREFIX)}subject(/export)?")
     only_the_probe = PathRules(patterns=(probe_pattern,))
     world = a_host_world(PERSON)
-    composed = an_installed_host(world, bearer=a_bearer_gate(paths=only_the_probe))
     holdings = HoldingsInMemory()
-    install_people_routes(composed.app, holdings=holdings)
+    composed = a_composed_host(
+        world,
+        bearer_of=lambda _auth: a_bearer_gate(paths=only_the_probe),
+        people=holdings,
+    )
 
     response = PeopleHost(composed, holdings).exporting(PERSON.id)
 

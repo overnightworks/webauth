@@ -196,15 +196,16 @@ protected_modules =
 allowed_importers =
     webauth.page_shell
 
-# The people routes are a leaf the host imports: they read the installed record, the bearer gate's
-# caller and the ports, and no webauth module reaches back into them.
-[importlinter:contract:no-webauth-module-imports-the-people-routes]
-name = webauth.people is imported by no other webauth module
+# The people routes are a leaf `WebAuth.install` adds: they read the installed record, the bearer
+# gate's caller and the ports, and only `webauth.web_auth` reaches into them.
+[importlinter:contract:only-web-auth-imports-the-people-routes]
+name = webauth.people._routes is imported only by webauth.web_auth
 type = protected
 protected_modules =
-    webauth.people
+    webauth.people._routes
 allowed_importers =
-    webauth.people
+    webauth.web_auth
+    webauth.people._routes
 
 # The token grants and the access-token judgements are roles of the relying party, built from
 # webauth.oidc's own configuration and verifiers: no package outside it reaches them, so the

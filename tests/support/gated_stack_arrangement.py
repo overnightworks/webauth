@@ -139,5 +139,5 @@ def install_the_gated_stack(
         outside=tuple(outside),
         inside=tuple(inside),
     )
-    auth.install(app, bearer=None if bearer_of is None else bearer_of(auth))
+    auth.install(app, bearer=None if bearer_of is None else bearer_of(auth), people=None)
     return auth

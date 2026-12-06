@@ -1,5 +1,6 @@
-"""The people routes at a real Keycloak: ``webauth.people``'s export and erasure, mounted on the
-bearer host over Postgres, answer real access tokens (scenarios 77 to 83, the matrix's PH1 to PH7).
+"""The people routes at a real Keycloak: the export and erasure ``auth.install`` serves for its
+``people`` slot, on the bearer host over Postgres, answer real access tokens (scenarios 77 to 83,
+the matrix's PH1 to PH7).
 
 The person is ``d1-user``: signed in at the host in a browser (one session), with two notes the
 host keeps for the account behind the member's own token (``POST /api/me/notes``). The
