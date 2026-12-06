@@ -49,6 +49,7 @@ from tests.support.request_line_arrangement import (
 )
 from tests.support.security_headers_arrangement import assert_carries_policy_headers
 from tests.support.setting_refusal import assert_refused_naming
+from tests.support.signature_contract import assert_required_keyword
 from tests.support.web_auth_host_arrangement import (
     A_MEMBER,
     ADMIN_PATH,
@@ -244,7 +245,7 @@ def test_compose_06_build_and_install_make_no_outbound_call_and_the_login_uses_t
 
     with monkeypatch.context() as patch:
         patch.setattr(os, "environ", ForbiddenEnvironment(only_from=Path(webauth.__file__).parent))
-        composition.build().install(app, bearer=None)
+        composition.build().install(app, bearer=None, people=None)
 
     assert (world.issuer.requests, world.issuer.key_set_fetches) == ([], [])
     host = a_composed_host(world)
@@ -574,13 +575,19 @@ def _without_a_logout_path(world: HostWorld) -> Composition:
     return _oidc_with(world, sign_in_paths=replace(SIGN_IN_PATHS, logout=None))
 
 
+@pytest.mark.parametrize("name", ["bearer", "people"])
+def test_the_install_takes_each_slot_as_a_required_keyword(name: str) -> None:
+    """The composition signature of `docs/host-contract.md`."""
+    assert_required_keyword(WebAuth.install, name)
+
+
 def test_compose_13_a_second_install_is_refused_and_leaves_the_app_as_it_was() -> None:
     """COMPOSE-13"""
     host = a_composed_host(a_host_world())
     before = the_app_as_it_stands(host.app)
 
     with pytest.raises(RuntimeError, match="install"):
-        host.auth.install(host.app, bearer=None)
+        host.auth.install(host.app, bearer=None, people=None)
 
     assert the_app_as_it_stands(host.app) == before
 
@@ -592,7 +599,7 @@ def test_compose_13_a_handle_installed_on_one_app_is_refused_on_a_second_app() -
     before = the_app_as_it_stands(second_app)
 
     with pytest.raises(RuntimeError, match="installed on an app"):
-        host.auth.install(second_app, bearer=None)
+        host.auth.install(second_app, bearer=None, people=None)
 
     assert the_app_as_it_stands(second_app) == before
 
@@ -606,7 +613,7 @@ def test_compose_13_an_app_that_carries_the_stack_of_another_handle_is_refused_u
     auth = a_composition(world).build()
 
     with pytest.raises(RuntimeError, match="another WebAuth"):
-        auth.install(app, bearer=None)
+        auth.install(app, bearer=None, people=None)
 
     assert the_app_as_it_stands(app) == before
 
@@ -622,7 +629,7 @@ def test_compose_14_machine_paths_without_admins_are_refused_before_the_app_chan
 
     assert_refused_naming(
         "bearer.machine_paths",
-        lambda: auth.install(app, bearer=BearerGate(machine_paths=machine_paths)),
+        lambda: auth.install(app, bearer=BearerGate(machine_paths=machine_paths), people=None),
     )
     assert the_app_as_it_stands(app) == before
 

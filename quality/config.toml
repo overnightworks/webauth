@@ -29,3 +29,9 @@ what = 'import contract "webauth.admission imports no other webauth module and n
 item = "#1047"
 date = 2026-12-03
 reason = "the operator ruled (item #1047, ruling A) that a refused group path names its field, so webauth.admission may import webauth._setting_error, a leaf a new contract keeps on the standard library"
+
+[[gate.loosened]]
+what = 'import contract "webauth.people is imported by no other webauth module" removed'
+item = "#1087"
+date = 2026-12-06
+reason = "the operator ruled (item #1087, line 1, option A) that WebAuth.install mounts the people routes, so the contract is replaced by one that allows only webauth.web_auth to import webauth.people._routes"

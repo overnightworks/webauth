@@ -2,11 +2,11 @@
 
 ``WebAuth.build`` checks every early value and builds the configuration and, for a host on an
 OpenID Connect provider (its ``OidcSignIn``), the relying party and the admission the host's
-routes take; ``auth.install(app, bearer=...)`` composes the library's middleware in its one
-order, the sign-in routes of such a host and the readers' handle on the app. A host built with
-``oidc=None`` proves who someone is itself and opens its sessions with ``webauth.sessions``.
-Neither call reads the environment or calls the issuer. ``web_auth_front`` serves several built
-apps behind one client-address writer and one request line.
+routes take; ``auth.install(app, bearer=..., people=...)`` composes the library's middleware in
+its one order, the sign-in routes and the people routes of such a host and the readers' handle on
+the app. A host built with ``oidc=None`` proves who someone is itself and opens its sessions with
+``webauth.sessions``. Neither call reads the environment or calls the issuer. ``web_auth_front``
+serves several built apps behind one client-address writer and one request line.
 """
 
 from __future__ import annotations
@@ -31,6 +31,7 @@ from webauth.middleware._client_address import front_entries
 from webauth.middleware.bearer_gate import BearerGate
 from webauth.oidc import OidcRelyingParty
 from webauth.oidc_transport import post_token_request_over_https
+from webauth.people import _routes as _people_routes
 from webauth.proxies import TrustedProxies
 from webauth.sign_in_routes import SignInPaths, _routes
 
@@ -45,7 +46,7 @@ if TYPE_CHECKING:
     from webauth.middleware import SessionGate
     from webauth.oidc import OidcClientConfig, TokenRequestPost
     from webauth.policies import BodySizePolicy, CsrfPolicy, RateLimitPolicy, SecurityHeadersPolicy
-    from webauth.ports import SessionTransaction, SignInTransaction
+    from webauth.ports import PersonHoldings, SessionTransaction, SignInTransaction
     from webauth.sign_in_routes import LogoutPageText, SignInRefusal
 
 __all__ = [
@@ -276,28 +277,51 @@ class WebAuth:
             raise _without_oidc("admission")
         return self._oidc.sign_in.groups
 
-    def install(self, app: FastAPI, *, bearer: BearerGate | None) -> None:
-        """Place the stack, the sign-in routes and the sessions entry the readers open on ``app``.
+    def install(
+        self, app: FastAPI, *, bearer: BearerGate | None, people: PersonHoldings | None
+    ) -> None:
+        """Place the stack, the sign-in routes, the people routes and the sessions entry the
+        readers open on ``app``.
 
-        Call it after the last route of the host.
+        Call it after the last route of the host. ``people`` is the host's ``PersonHoldings``, or
+        ``None`` when the host has no people client: then the people routes do not exist.
 
         Outermost first: logline's request line and the client-address writer, both only when
         ``front`` is ``TrustedProxies`` (``SHARED_FRONT`` leaves them to ``web_auth_front``),
         ``outside``, the library's stack, ``inside``. A ``bearer`` that does not fit
         the early values or is given to a handle built with ``oidc=None`` raises a
-        ``WebAuthSettingError``; a second install of the handle, on any app, or an app that already
+        ``WebAuthSettingError``; so does a ``people`` that is not ``None`` for such a handle, for a
+        ``bearer`` whose machine paths do not select both people routes, or for a login group that
+        is not ``/apps/<name>``. A second install of the handle, on any app, or an app that already
         carries another ``WebAuth``'s stack, raises ``RuntimeError``. Both are refused before the
         app changes. Without OpenID Connect the install registers no route and derives no rule:
-        the routes and policies are the host's. With it, the sign-in routes and the resource
-        metadata route answer ahead of every route the host added before.
+        the routes and policies are the host's. With it, the sign-in routes, the resource
+        metadata route and the people routes answer ahead of every route the host added before.
         """
         if self._installed:
             raise RuntimeError(
                 "This WebAuth is installed on an app already; build one WebAuth for each app.",
             )
         self._require_a_bearer_that_fits(bearer)
-        settings = self._settings
+        people_routes = self._people_routes_that_fit(bearer, people)
         sign_in, sessions = tracked_transactions(self._stores.sign_in, self._stores.sessions)
+        self._install_middleware(app, bearer, sessions, sign_in)
+        self._installed = True
+        installed = self._installed_record(sessions, sign_in)
+        _installed.install_web_auth(app, installed)
+        if self._oidc is not None:
+            self._install_oidc_routes(app, self._oidc, sign_in, bearer)
+        if people_routes is not None:
+            people_routes.add_to(app, installed)
+
+    def _install_middleware(
+        self,
+        app: FastAPI,
+        bearer: BearerGate | None,
+        sessions: SessionTransaction,
+        sign_in: SignInTransaction,
+    ) -> None:
+        settings = self._settings
         built = self._oidc
         _stack.install_web_auth_middleware(
             app,
@@ -322,25 +346,16 @@ class WebAuth:
                 ),
             ),
         )
-        self._installed = True
-        _installed.install_web_auth(app, self._installed_record(sessions, sign_in, bearer))
-        if built is not None:
-            self._install_oidc_routes(app, built, sign_in, bearer)
 
     def _installed_record(
-        self,
-        sessions: SessionTransaction,
-        sign_in: SignInTransaction,
-        bearer: BearerGate | None,
+        self, sessions: SessionTransaction, sign_in: SignInTransaction
     ) -> _installed.InstalledWebAuth:
-        machine_paths = None if bearer is None else bearer.machine_paths
         return _installed.InstalledWebAuth(
             config=self._settings.config,
             sessions=sessions,
             sign_in=sign_in,
             max_sessions=self._settings.max_sessions,
             login_group=None if self._oidc is None else self._oidc.sign_in.groups.login_group,
-            machine_paths=None if machine_paths is None else machine_paths.paths,
             languages=self._settings.languages,
         )
 
@@ -384,6 +399,25 @@ class WebAuth:
                 "bearer.machine_paths",
                 "must be None when oidc.groups has no admin group: no token could pass there",
             )
+
+    def _people_routes_that_fit(
+        self, bearer: BearerGate | None, people: PersonHoldings | None
+    ) -> _people_routes.PeopleRoutes | None:
+        """The people routes over ``people``, or ``None`` without them; ``people`` that this handle
+        cannot serve raises."""
+        if people is None:
+            return None
+        if self._oidc is None:
+            raise WebAuthSettingError(
+                "people",
+                "must be None when oidc is None: the people routes need the login group",
+            )
+        machine_paths = None if bearer is None else bearer.machine_paths
+        return _people_routes.people_routes_of(
+            people,
+            machine_paths=None if machine_paths is None else machine_paths.paths,
+            login_group=self._oidc.sign_in.groups.login_group,
+        )
 
 
 def _served_by(gate: SessionGate | None, oidc: OidcSignIn) -> OidcSignIn:

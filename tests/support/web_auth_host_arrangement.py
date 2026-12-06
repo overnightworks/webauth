@@ -82,6 +82,7 @@ if TYPE_CHECKING:
     from starlette.types import ASGIApp
 
     from webauth.config import WebAuthConfig
+    from webauth.ports import PersonHoldings
 
 ME_PATH = "/me"
 ADMIN_PATH = "/admin"
@@ -355,14 +356,16 @@ def a_composed_host(
     *,
     routes: Callable[[FastAPI, WebAuth], None] | None = None,
     bearer_of: Callable[[WebAuth], BearerGate] | None = None,
+    people: PersonHoldings | None = None,
     installed: bool = True,
 ) -> ComposedHost:
-    """An app built only by `WebAuth.build`, the host's routes and `auth.install`."""
+    """An app built only by `WebAuth.build`, the host's routes and `auth.install`, which hands
+    `people` as its people slot."""
     auth = (composition or a_composition(world)).build()
     app = FastAPI()
     (routes or the_routes_of(world))(app, auth)
     if installed:
-        auth.install(app, bearer=None if bearer_of is None else bearer_of(auth))
+        auth.install(app, bearer=None if bearer_of is None else bearer_of(auth), people=people)
     return ComposedHost(world, auth, app, a_client_of(app))
 
 

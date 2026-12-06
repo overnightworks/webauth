@@ -9,7 +9,7 @@ listens on fails, and Playwright's failed request names the code), posts the cod
 itself, and sends the access token as the ``Authorization`` header to the bearer host:
 ``build_app`` with ``bearer_authorized_parties``, over Postgres (``throwaway_postgres.py``),
 whose routes under ``/api/admin/`` are E (the people export), D (the people erasure), both
-``webauth.people``'s own, and P (session probe); its person path ``/api/me`` (GET and POST)
+the ``people`` slot's, and P (session probe); its person path ``/api/me`` (GET and POST)
 answers the account behind the token. ``CHECK bearer-token-header-type`` records the
 header ``typ`` of the first minted token. Each scenario's id is the matrix id of the item.
 

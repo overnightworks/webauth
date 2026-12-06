@@ -75,7 +75,6 @@ from webauth.oidc import (
 )
 from webauth.oidc_login import AccessTokenRefusal, current_groups, fresh_access_token
 from webauth.oidc_transport import post_token_request_over_https
-from webauth.people import install_people_routes
 from webauth.policies import (
     AuthorizedParties,
     BodySizePolicy,
@@ -563,9 +562,7 @@ def _app_for(settings: HostSettings, world: World, origin: str) -> FastAPI:
     notes = _notes_of_the_bearer_host(settings, world)
     if notes is not None:
         _add_bearer_routes(app, settings, notes)
-    auth.install(app, bearer=_bearer_of(settings))
-    if notes is not None:
-        install_people_routes(app, holdings=notes)
+    auth.install(app, bearer=_bearer_of(settings), people=notes)
     return app
 
 
