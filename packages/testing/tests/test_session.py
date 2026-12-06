@@ -163,12 +163,17 @@ def test_a_cookie_for_a_missing_row_is_refused_by_the_gate() -> None:
     assert refused.status_code == 401
 
 
-@pytest.mark.parametrize("samesite", ["strict", "lax"])
+@pytest.mark.parametrize(
+    ("samesite", "cookie_secure"),
+    [("strict", True), ("lax", False)],
+    ids=["strict-secure", "lax-plain-http"],
+)
 def test_the_browser_cookies_are_the_session_cookie_in_the_spelling_a_browser_driver_takes(
     samesite: str,
+    cookie_secure: bool,
 ) -> None:
     """TESTSESSION-06: the dicts of Playwright's add_cookies, set by domain and path."""
-    host = an_oidc_host(ACCOUNT, cookie_samesite=samesite)
+    host = an_oidc_host(ACCOUNT, cookie_samesite=samesite, cookie_secure=cookie_secure)
     kit = signed_in_session(host.transaction, host.config, ACCOUNT.id)
     record = session_cookie(kit.session_id, host.config)
 
