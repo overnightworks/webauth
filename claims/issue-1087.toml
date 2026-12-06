@@ -1,8 +1,0 @@
-claim_id = "02e02eef838b4e2b98566b9fc99a92d9"
-agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
-role = "builder"
-base = "69b76ef2be403c9bfe9f4245255cac291a3777ca"
-branch = "claude/issue-1087-the-people-routes-are-installed-by-insta"
-scope = [".importlinter", "README.md", "docs/ARCHITECTURE.md", "docs/host-contract.md", "docs/runbooks/run-the-browser-proof.md", "quality/config.toml", "src/webauth/_installed.py", "src/webauth/people", "src/webauth/people.py", "src/webauth/web_auth.py", "tests"]
-opened_commit = "c583cb26f00afae5c87cde7642de2f586fd2c41f"
-whole_reason = "One public install call gains its people slot; the moved route code, its import contract, every install call site in tests and every document naming the old call change together."
