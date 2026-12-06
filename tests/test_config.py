@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 from collections.abc import Callable
 from dataclasses import replace
+from datetime import UTC, datetime
 
 import pytest
 from fastapi import Depends, FastAPI
@@ -119,6 +120,32 @@ LIFETIMES: dict[str, Callable[[int], object]] = {
     "idle_seconds": lambda seconds: SessionLifetime(seconds, SESSION_ABSOLUTE_MAX_AGE_SECONDS),
     "absolute_max_age_seconds": lambda seconds: SessionLifetime(1, seconds),
 }
+
+
+@pytest.mark.parametrize(
+    ("lifetime", "reading", "created_at", "expires_at"),
+    [
+        pytest.param(
+            SessionLifetime(1800, 43200),
+            1_700_000_000.9,
+            datetime(2023, 11, 14, 22, 13, 20, tzinfo=UTC),
+            datetime(2023, 11, 14, 22, 43, 20, tzinfo=UTC),
+            id="a_fractional_reading_is_dropped_to_its_whole_second_and_expires_one_idle_later",
+        ),
+        pytest.param(
+            SessionLifetime(43200, 43200),
+            1_700_000_000.0,
+            datetime(2023, 11, 14, 22, 13, 20, tzinfo=UTC),
+            datetime(2023, 11, 15, 10, 13, 20, tzinfo=UTC),
+            id="an_idle_period_as_long_as_the_cap_expires_at_the_cap",
+        ),
+    ],
+)
+def test_a_session_opened_at_a_reading_is_created_in_whole_seconds_and_expires_within_the_cap(
+    lifetime: SessionLifetime, reading: float, created_at: datetime, expires_at: datetime
+) -> None:
+    """LIFETIME-01"""
+    assert lifetime.opened_at(reading) == (created_at, expires_at)
 
 
 @pytest.mark.parametrize("lifetime", LIFETIMES)

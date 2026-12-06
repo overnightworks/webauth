@@ -138,6 +138,8 @@ The operator ruled the form of the call (build, then install), COMPOSE-05, COMPO
 - COMPOSE-35: `ServiceIdentity` names `issuer`, `audience`, `jwks_url`, `workload_role`, `group_claim` or `leeway_seconds`; `RegisteredApp` names `app`; `ServiceCallerCheck` names `registered_apps`, with `identity.issuer` as `peer` for an app whose bound issuer differs.
 - COMPOSE-36: `GroupPath` names `path`; `AdmissionConfig` names `admin_group` when it does not lie below `login_group`.
 - **Host duty:** a host without OpenID Connect names its own public paths and its `LoginRedirect` in `gate`, and gives its proof routes their own `RateLimitRule`; the reserved `sign-in` budget stays unused.
+- LIFETIME-01: `SessionLifetime.opened_at(reading)` returns `(created_at, expires_at)` for a session opened at clock reading `reading`: `created_at` is the reading in whole seconds as the gate reads it, `expires_at` its first expiry within the absolute lifetime.
+- LIFETIME-02: The callback, `open_session` and `webauth_testing.signed_in_session` take a new session's instants only from `opened_at(config.wall_clock())`; the gate's renewal and `opened_at` share one expiry rule.
 
 ## What every app gets
 

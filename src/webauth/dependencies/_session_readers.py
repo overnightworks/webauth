@@ -25,7 +25,7 @@ from webauth._installed import InstalledWebAuth, installed_web_auth
 from webauth._media_types import prefers_html
 from webauth._origins import OriginVerdict, origin_verdict
 from webauth._paths import requested_address, route_path_problem, same_app_path
-from webauth._session_admission import CLOCK_TOLERANCE, whole_second_at
+from webauth._session_admission import CLOCK_TOLERANCE, renewed_expiry, whole_second_at
 from webauth._setting_error import require_rule_kept
 from webauth.config import (
     SessionLifetime,
@@ -317,17 +317,6 @@ def _as_instant(stored: datetime) -> datetime:
 
 def whole_second_now(config: WebAuthConfig) -> datetime:
     return whole_second_at(config.wall_clock())
-
-
-def renewed_expiry(
-    lifetime: SessionLifetime,
-    *,
-    now: datetime,
-    created_at: datetime,
-) -> datetime:
-    idle = timedelta(seconds=lifetime.idle_seconds)
-    remaining_cap = timedelta(seconds=lifetime.absolute_max_age_seconds) - (now - created_at)
-    return now + min(idle, remaining_cap)
 
 
 def is_admitted(

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
 from http.cookies import SimpleCookie
 from typing import TYPE_CHECKING
 
@@ -64,7 +63,7 @@ def signed_in_session(
     the account keeps at most that many sessions. Only the entry's session store and ``config``
     are used: accounts and audit stay untouched, and the host's transaction commits.
     """
-    now = datetime.fromtimestamp(int(config.wall_clock()), UTC)
+    created_at, expires_at = config.session_lifetime.opened_at(config.wall_clock())
     session_id = new_session_id()
     with sign_in() as stores:
         if max_sessions is not None:
@@ -72,8 +71,8 @@ def signed_in_session(
         stores.sessions.create(
             account_id,
             session_id=session_id,
-            now=now,
-            expires_at=now + timedelta(seconds=config.session_lifetime.idle_seconds),
+            now=created_at,
+            expires_at=expires_at,
             refresh_token=refresh_token,
             id_token=id_token,
             account_language=account_language,
