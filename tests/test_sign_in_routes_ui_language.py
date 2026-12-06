@@ -21,7 +21,8 @@ from tests.support.oidc_login_host import (
     an_oidc_host,
 )
 from tests.support.signature_contract import assert_required_keyword
-from webauth.languages import AppLanguages, resolve_language
+from webauth._language_negotiation import resolve_language
+from webauth.languages import AppLanguages
 from webauth.oidc import OidcRelyingParty
 from webauth.web_auth import SignInPages
 

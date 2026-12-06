@@ -20,8 +20,9 @@ from tests.support.web_auth_host_arrangement import (
     an_oidc_sign_in,
     the_routes_of,
 )
+from webauth._language_negotiation import resolve_language
 from webauth.admission import AdmissionRefusal
-from webauth.languages import AppLanguages, resolve_language
+from webauth.languages import AppLanguages
 from webauth.middleware import SessionGate
 from webauth.page_shell import (
     BuiltSignInPages,
@@ -166,7 +167,7 @@ def write_in(build: Path, relative: str, content: str | bytes) -> None:
 
 
 def the_language_of_the_header(request: Request) -> str:
-    """The decider a host hands every language user: the browser's header, then the default."""
+    """The request's language from its header alone, for a shell without an installed WebAuth."""
     return resolve_language(
         LANGUAGES, account_tag=None, accept_language=request.headers.get("accept-language")
     )
