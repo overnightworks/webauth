@@ -5,34 +5,40 @@ Each case drives a FastAPI host through a `TestClient` over a stateful fake issu
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from starlette.responses import Response
 from webauth_testing import FakeIssuer
 
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.oidc_arrangement import a_fake_issuer
 from tests.support.oidc_login_host import (
-    ADMISSION,
     BACKCHANNEL_LOGOUT_MAX_BODY_BYTES,
     BACKCHANNEL_LOGOUT_PATH,
     CALLBACK_PATH,
-    LOGOUT_PAGE_TEXT,
     LOGOUT_PATH,
     SAME_ORIGIN_FORM,
     SESSION_PATH,
     SIGN_IN_PATHS,
     START_PATH,
-    a_client_config,
 )
 from tests.support.rate_limit_arrangement import CheckedBudget, RecordingRateLimitBackend
 from tests.support.security_headers_arrangement import A_CONTENT_SECURITY_POLICY
 from tests.support.session_store_arrangement import SessionRecordsInMemory
 from tests.support.setting_refusal import assert_refused_naming
+from tests.support.web_auth_host_arrangement import (
+    a_composed_host,
+    a_composition,
+    a_signed_in_world,
+    an_oidc_sign_in,
+    forwarded_by_the_proxy,
+)
 from tests.support.webauth_arrangement import HTTPS_TEST_SERVER, a_web_auth_config
+from webauth._sign_in_paths import named_sign_in_paths
 from webauth.config import WebAuthSettingError
 from webauth.middleware import SessionGate
 from webauth.policies import (
@@ -40,6 +46,7 @@ from webauth.policies import (
     BodySizeRule,
     CacheControlRule,
     PathRules,
+    PublicRule,
     RateLimitBudget,
     RateLimitPolicy,
     RateLimitRule,
@@ -49,7 +56,7 @@ from webauth.ports import RateLimitBackend
 from webauth.sign_in_routes import (
     SignInPaths,
 )
-from webauth.web_auth import IssuerCalls, OidcSignIn, SignInPages
+from webauth.web_auth import IssuerCalls
 
 FORM_HEADER = {"content-type": SAME_ORIGIN_FORM["content-type"]}
 HEADERS_POLICY = SecurityHeadersPolicy(content_security_policy=A_CONTENT_SECURITY_POLICY)
@@ -67,6 +74,7 @@ def _a_gated_host(
     *,
     sign_in_paths: SignInPaths = SIGN_IN_PATHS,
     gated: bool = True,
+    public: tuple[PublicRule, ...] = (),
     security_headers: SecurityHeadersPolicy = HEADERS_POLICY,
     body_size: BodySizePolicy | None = None,
     rate_limit: RateLimitPolicy | None = None,
@@ -96,7 +104,7 @@ def _a_gated_host(
         security_headers=security_headers,
         body_size=body_size,
         rate_limit=rate_limit,
-        session_gate=SessionGate(login_redirect=sign_in_paths.login_redirect, public=())
+        session_gate=SessionGate(login_redirect=sign_in_paths.login_redirect, public=public)
         if gated
         else None,
         issuer_calls=IssuerCalls(
@@ -120,39 +128,27 @@ def _backchannel_post(host: GatedHost, size: int = 0) -> int:
 
 def test_the_default_sign_in_paths_are_the_fleets_five_paths() -> None:
     """PATHS-01: `SignInPaths()` names the fleet's start, callback, logout, back-channel logout
-    and session-check paths."""
-    paths = SignInPaths()
+    and session-check paths, in the order the standard lists them."""
+    contract = (Path(__file__).parents[1] / "docs" / "host-contract.md").read_text()
+    standard = next(line for line in contract.splitlines() if line.startswith("- PATHS-01:"))
+    standard_paths = re.findall(r"`(/[^`]*)`", standard)
 
-    assert (
-        paths.start,
-        paths.callback,
-        paths.logout,
-        paths.backchannel_logout,
-        paths.session,
-    ) == (
-        "/auth/start",
-        "/auth/callback",
-        "/logout",
-        "/auth/backchannel-logout",
-        "/auth/session",
-    )
+    assert [path for _, path in named_sign_in_paths(SignInPaths())] == standard_paths
 
 
-def test_the_oidc_block_without_sign_in_paths_takes_the_defaults() -> None:
+def test_the_oidc_block_of_a_composed_host_takes_the_default_sign_in_paths() -> None:
     """SIGNIN-64, PATHS-02: `OidcSignIn.sign_in_paths` defaults to `SignInPaths()`, so a covered
-    host passes no path literal."""
-    oidc = OidcSignIn(
-        client=a_client_config(),
-        keeps_id_token=False,
-        groups=ADMISSION,
-        pages=SignInPages(
-            refused=lambda _request, _refusal: Response(),
-            logout_page_text=lambda _request: LOGOUT_PAGE_TEXT,
-            ui_language=lambda _request: None,
-        ),
+    host passes no path literal and serves its session probe at the default."""
+    world = a_signed_in_world()
+    host = a_composed_host(
+        world, a_composition(world, gate=SessionGate(login_redirect=None, public=()))
     )
 
-    assert oidc.sign_in_paths == SignInPaths()
+    answer = host.client.get(
+        SESSION_PATH, headers={**forwarded_by_the_proxy(), **world.signed_cookie()}
+    )
+
+    assert (an_oidc_sign_in(world).sign_in_paths, answer.status_code) == (SignInPaths(), 204)
 
 
 def test_a_signed_out_page_is_sent_to_start() -> None:
@@ -529,19 +525,27 @@ def test_without_a_session_gate_a_signed_out_request_reaches_any_route() -> None
     assert host.client.get("/albums/1").status_code == 200
 
 
-def test_sign_in_paths_with_none_for_logout_and_back_channel_derive_no_rule_for_them() -> None:
+def test_sign_in_paths_with_none_for_logout_back_channel_and_session_derive_no_rule_for_them() -> (
+    None
+):
     """SIGNIN-68, PATHS-02: a route the paths leave out as `None` gets no rule."""
-    host = _a_gated_host(sign_in_paths=SignInPaths(logout=None, backchannel_logout=None))
+    paths = SignInPaths(logout=None, backchannel_logout=None, session=None)
+    host = _a_gated_host(sign_in_paths=paths)
+    host_with_public_rule = _a_gated_host(
+        sign_in_paths=paths, public=(PublicRule(PathRules(prefixes=("/",))),)
+    )
 
     forged_logout = host.client.post(LOGOUT_PATH, headers=FORM_HEADER)
     signed_out_logout = host.client.post(LOGOUT_PATH, headers=SAME_ORIGIN_FORM)
     forged_back_channel = host.client.post(BACKCHANNEL_LOGOUT_PATH, headers=FORM_HEADER)
+    unserved_session = host_with_public_rule.client.get(SESSION_PATH)
 
     assert (
         forged_logout.status_code,
         signed_out_logout.status_code,
         forged_back_channel.status_code,
-    ) == (403, 401, 403)
+        unserved_session.status_code,
+    ) == (403, 401, 403, 404)
     assert "cache-control" not in signed_out_logout.headers
 
 
