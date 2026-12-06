@@ -1,4 +1,7 @@
-"""The constants of the session gate's rule, shared by the gate and the `postgres` clause."""
+"""The session gate's clock reading, expiry rule and tolerance.
+
+Shared by the gate, the lifetime, the stores and the `postgres` clause.
+"""
 
 from __future__ import annotations
 
