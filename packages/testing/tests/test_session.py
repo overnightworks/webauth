@@ -14,22 +14,26 @@ from tests.support.account_arrangement import FakeUser
 from tests.support.oidc_login_host import SUBJECT, OidcHost, an_oidc_host
 from tests.support.session_store_arrangement import FakeSessionRecord
 from tests.support.webauth_arrangement import SESSION_IDLE_SECONDS
-from webauth.ports import SignInStores, SubjectUserStore
+from webauth.ports import AuditSink, SignInStores, SubjectUserStore
 
 ACCOUNT = FakeUser(id="account-1", username="lena")
 
 
-class _AccountsThatFailTheTest:
+class _StoreThatFailsTheTest:
+    def __init__(self, label: str) -> None:
+        self._label = label
+
     def __getattr__(self, name: str) -> object:
-        raise AssertionError(f"the kit called accounts.{name}")
+        raise AssertionError(f"the kit called {self._label}.{name}")
 
 
 def _transaction_without_accounts(host: OidcHost) -> AbstractContextManager[SignInStores]:
     @contextmanager
     def entered() -> Iterator[SignInStores]:
         with host.lock.hold():
-            accounts = cast("SubjectUserStore", _AccountsThatFailTheTest())
-            yield SignInStores(accounts, host.sessions, host.audit)
+            accounts = cast("SubjectUserStore", _StoreThatFailsTheTest("accounts"))
+            audit = cast("AuditSink", _StoreThatFailsTheTest("audit"))
+            yield SignInStores(accounts, host.sessions, audit)
 
     return entered()
 
@@ -85,6 +89,15 @@ def test_the_session_holds_its_ids_and_the_cookies_the_browser_sends_back() -> N
     assert kit.cookies == session_cookies(kit.session_id, host.config)
 
 
+def test_the_session_is_opened_inside_one_entry_of_the_transaction() -> None:
+    """TESTSESSION-01: pruning and creating happen inside one entry of the host's transaction."""
+    host = an_oidc_host(ACCOUNT)
+
+    signed_in_session(host.transaction, host.config, ACCOUNT.id, max_sessions=2)
+
+    assert host.transaction.entries == 1
+
+
 def test_the_account_keeps_at_most_max_sessions() -> None:
     """TESTSESSION-02: under max_sessions=2 a third session leaves the newest two."""
     host = an_oidc_host(ACCOUNT)
@@ -122,7 +135,7 @@ def test_the_row_keeps_what_the_caller_names() -> None:
 
 
 def test_a_transaction_whose_accounts_fail_on_any_call_still_works() -> None:
-    """TESTSESSION-04: the kit never reads or writes the accounts."""
+    """TESTSESSION-04: the kit never reads or writes the accounts or the audit."""
     host = an_oidc_host(ACCOUNT)
 
     kit = signed_in_session(lambda: _transaction_without_accounts(host), host.config, ACCOUNT.id)
@@ -136,7 +149,7 @@ def test_a_cookie_for_a_missing_row_is_refused_by_the_gate() -> None:
     cookies = session_cookies("a" * 43, host.config)
 
     refused = host.client.get(
-        "/me", headers={"cookie": "; ".join(f"{name}={value}" for name, value in cookies.items())}
+        "/me", headers={"cookie": SignedInSession("a" * 43, ACCOUNT.id, cookies).cookie_header}
     )
 
     assert refused.status_code == 401
