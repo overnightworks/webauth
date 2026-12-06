@@ -1,0 +1,7 @@
+claim_id = "c82f61567e5a427c97198383280d8a5f"
+agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
+role = "builder"
+base = "15548df38bc37bf6a92d2466b159724a9b467123"
+branch = "claude/issue-1177-audit-follow-ups-of-v0-57-0"
+scope = ["packages/testing/tests/test_session.py", "src/webauth/sign_in_routes/_routes.py", "tests/e2e/oidc/certificates.py"]
+opened_commit = "1c60bfcbd3592aec2114e0b78c46a7aecd6d7878"
