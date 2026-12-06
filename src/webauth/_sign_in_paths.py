@@ -9,9 +9,9 @@ from webauth._paths import route_path_problem
 from webauth._setting_error import WebAuthSettingError, require_rule_kept
 from webauth.dependencies import LoginRedirect
 
-__all__ = ["SignInPaths"]
+__all__ = ["RETURN_PATH_QUERY_NAME", "SignInPaths"]
 
-_RETURN_PATH_QUERY_NAME = "next"
+RETURN_PATH_QUERY_NAME = "next"
 
 
 @dataclass(frozen=True)
@@ -47,7 +47,7 @@ class SignInPaths:
 
         The path is browser-absolute, so it is right for an app at its origin's root; a
         host below a ``root_path`` builds its own ``LoginRedirect``."""
-        return LoginRedirect(self.start, _RETURN_PATH_QUERY_NAME)
+        return LoginRedirect(self.start, RETURN_PATH_QUERY_NAME)
 
 
 def named_sign_in_paths(paths: SignInPaths) -> tuple[tuple[str, str], ...]:

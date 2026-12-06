@@ -196,6 +196,13 @@ def test_a_key_set_url_that_is_no_https_url_is_refused_by_the_identity(jwks_url:
     assert_message_keeps_identity_private(error)
 
 
+def test_a_key_set_url_with_a_query_is_accepted_by_the_identity() -> None:
+    """CALLER-36: `ServiceIdentity` accepts any https `jwks_url`, a query included."""
+    jwks_url = f"https://login.example.org{SECRET_PATH}?tenant=1"
+
+    assert a_service_identity(jwks_url=jwks_url).jwks_url == jwks_url
+
+
 def test_the_identity_repr_never_shows_the_key_set_url() -> None:
     """CALLER-33: `jwks_url` is left out of the repr of `ServiceIdentity`."""
     secret_url = f"https://login.example.org{SECRET_PATH}"

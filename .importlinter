@@ -72,8 +72,9 @@ allowed_importers =
 # and webauth.oidc import only the client's vocabulary and send nothing
 # themselves: their key-set fetch and token request arrive injected.
 # webauth.web_auth names the HTTPS fetch and post as the defaults of IssuerCalls.
+# webauth.service_callers judges a ServiceIdentity key-set URL by the client's https_url_rule.
 [importlinter:contract:only-the-verifier-the-relying-party-and-the-token-transport-import-the-https-client]
-name = webauth.https_client is imported only by jwt_verification, oidc_transport, oidc and web_auth
+name = webauth.https_client is imported only by jwt_verification, oidc_transport, oidc, service_callers and web_auth
 type = protected
 protected_modules =
     webauth.https_client
@@ -82,6 +83,7 @@ allowed_importers =
     webauth.oidc_transport
     webauth.oidc
     webauth.web_auth
+    webauth.service_callers
 
 # redis is the optional `[redis]` extra; only the Redis backend's module may reach it.
 [importlinter:contract:only-the-rate-limit-module-imports-redis]
