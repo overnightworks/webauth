@@ -11,14 +11,19 @@ logout.
 
 The OpenID Connect callback and logout route run the same private bodies, so the sequence of
 opening and ending a session exists once. Nothing here commits: the host's transaction does.
+
+`whole_second_at` is the instant the session gate reads for a clock's timestamp, so an adapter that
+compares expiry against the clock reads it the same way.
 """
 
 from __future__ import annotations
 
+from webauth._session_admission import whole_second_at
 from webauth.sessions._opener import end_session, new_session_id, open_session
 
 __all__ = [
     "end_session",
     "new_session_id",
     "open_session",
+    "whole_second_at",
 ]

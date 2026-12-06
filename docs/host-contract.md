@@ -1454,40 +1454,6 @@ Both functions are synchronous and enter `stores.sign_in` of the installed handl
 - **Host duty:** a socket outlives its session: call `authenticate_websocket` again before protected work on an open socket and close it on a refusal, as that function's contract says. The id `end_session` returns only lets the host close the signed-out socket at once; a session also ends by replacement, by the cap, by expiry and by revocation, none of which returns an id.
 - **Host duty:** what a per-call host keeps when the entry or its exit fails is what SIGNIN-24 to SIGNIN-27 state for the callback.
 
-## The single-process stores
-
-Decided by the head.
-
-`webauth.single_process_stores` implements the account, session and sign-in transaction ports in the memory of one process, for a host that runs one worker.
-
-- **Host duty:** one worker only, because a restart forgets every account and session and a second worker sees none of the first's. A host with several workers, or one that keeps sessions across a restart, implements the ports over its database.
-- MEMSTORE-01: `SingleProcessStores(audit=...)` bundles `accounts` (a `SubjectUserStore`), `sessions` (a `SessionRecordStore`) and `transaction` (a `SignInTransaction`) over one set of tables; the host passes its own `AuditSink`, and webauth ships no logging sink.
-- MEMSTORE-02: `create` stores the session under the `session_id` it is given and mints none; `load` finds it under that id. STORECHECK-03's check, which runs against `SingleProcessStores`, proves it.
-- MEMSTORE-03: `get` compares the subject character for character: no case, trailing-space or Unicode-normalization folding. STORECHECK-11's check, which runs against `SingleProcessStores`, proves it.
-- MEMSTORE-04: `set_role`, `set_kind` and a session `create` for a missing account raise.
-- MEMSTORE-05: `touch` and `replace_refresh_token` on a missing session answer `False` and create no row. STORECHECK-10's check, which runs against `SingleProcessStores`, proves it.
-- MEMSTORE-06: `touch` writes the `expires_at` it is given and keeps both tokens; `replace_refresh_token` keeps the ID token.
-- MEMSTORE-07: `delete` of an unknown id is a no-op.
-- MEMSTORE-08: `prune_overflow` keeps the newest sessions by `created_at`; `0` keeps none. STORECHECK-09's check, which runs against `SingleProcessStores`, proves it.
-- MEMSTORE-09: `delete_for_user` ends every session of the account, returns how many ended, and keeps the account, as PGSTORE-06 does: a host's export or erasure after a sign-out needs it, and the next sign-in finds it and writes no `USER_CREATED`.
-- MEMSTORE-10: `create_for_subject` never raises `UsernameTakenError` and has no flag: the username is for display and the issuer decides who a subject is, so a raise would lock a re-created person out until a restart.
-- MEMSTORE-11: `load` returns an expired row, as the port says; the gate decides expiry.
-- MEMSTORE-12: `delete_expired(now)` removes the expired sessions and returns how many; `create` prunes the sessions expired at its `now`, once it has accepted its id.
-- MEMSTORE-13: An entry of the transaction holds one re-entrant guard from enter to exit, so a second entry, and every store call from another thread, waits until the first exits; an entry whose enter fails gives the guard back.
-- MEMSTORE-14: Store calls from several threads leave the stores consistent.
-- MEMSTORE-15: A raise inside an entry restores both stores from a snapshot taken at entry and drops the entry's audit events; a clean entry hands them to the sink as its last step.
-- MEMSTORE-16: A sink that fails at the exit rolls the entry back and its exception reaches the route.
-- MEMSTORE-17: Entering an entry again raises; the transaction hands out a new entry per call.
-- MEMSTORE-18: `summaries_for_user(subject)` answers `SessionSummary` values oldest first, each with its start, expiry, account language and whether it holds a refresh token and an ID token, and no session id or token; an unknown subject answers `()`. STORECHECK-07's check proves it.
-- MEMSTORE-19: `StoredAccount` and `StoredSession` implement `UserRecord` and `SessionRecord`.
-- MEMSTORE-20: The sign-in routes and the session gate hold over the adapter: callback, gate, logout and back-channel logout.
-- MEMSTORE-21: `create` keeps the account's language it is given on the session, and `load` returns it.
-- MEMSTORE-22: `create` with an id already stored raises `ValueError`, expired row included, and never overwrites the row.
-- MEMSTORE-23: `SingleProcessAccountStore.remove(user_id)` removes the account and every session of it, as a foreign-key cascade does, and returns how many sessions ended; an unknown id answers `0`. The next sign-in creates a fresh account and writes `USER_CREATED`.
-- **Host duty:** an entry copies both tables, so its cost grows with the stored accounts and sessions; keep the store small by calling `delete_expired` on a timer.
-
-The adapter has no public guard, no write-lock class and no `SessionTransaction` class: the port's own docstring names `lambda: nullcontext(sessions)`.
-
 ## The Postgres session store
 
 Ruled by the operator.
@@ -1634,3 +1600,37 @@ Decided by the head.
 - TESTSESSION-05: `session_cookies(session_id, config)` returns that mapping for a session id alone, so a test can present a signed cookie whose row does not exist and prove the gate refuses it.
 - TESTSESSION-04: The kit touches only the entry's session store and `config`: it never reads or writes accounts or the audit, never chooses a role or groups, never commits, signs only under `config`'s key, and offers no way past the gate.
 - **Host duty:** the test created the account first, and the host's transaction commits or rolls back the row as it does for a sign-in.
+
+### The single-process stores
+
+Decided by the head.
+
+`webauth_testing.single_process_stores` implements the account, session and sign-in transaction ports in the memory of one process, for a host's tests. It ships in `overnightworks-webauth-testing`, which the host pins in its dev group as [Install](../README.md#install) says.
+
+- **Host duty:** a host keeps these stores out of its production code: a restart forgets every account and session and a second worker sees none of the first's. A host's production implements the ports over its database.
+- MEMSTORE-01: `SingleProcessStores(audit=...)` bundles `accounts` (a `SubjectUserStore`), `sessions` (a `SessionRecordStore`) and `transaction` (a `SignInTransaction`) over one set of tables; the host passes its own `AuditSink`, and webauth ships no logging sink.
+- MEMSTORE-02: `create` stores the session under the `session_id` it is given and mints none; `load` finds it under that id. STORECHECK-03's check, which runs against `SingleProcessStores`, proves it.
+- MEMSTORE-03: `get` compares the subject character for character: no case, trailing-space or Unicode-normalization folding. STORECHECK-11's check, which runs against `SingleProcessStores`, proves it.
+- MEMSTORE-04: `set_role`, `set_kind` and a session `create` for a missing account raise.
+- MEMSTORE-05: `touch` and `replace_refresh_token` on a missing session answer `False` and create no row. STORECHECK-10's check, which runs against `SingleProcessStores`, proves it.
+- MEMSTORE-06: `touch` writes the `expires_at` it is given and keeps both tokens; `replace_refresh_token` keeps the ID token.
+- MEMSTORE-07: `delete` of an unknown id is a no-op.
+- MEMSTORE-08: `prune_overflow` keeps the newest sessions by `created_at`; `0` keeps none. STORECHECK-09's check, which runs against `SingleProcessStores`, proves it.
+- MEMSTORE-09: `delete_for_user` ends every session of the account, returns how many ended, and keeps the account, as PGSTORE-06 does: a host's export or erasure after a sign-out needs it, and the next sign-in finds it and writes no `USER_CREATED`.
+- MEMSTORE-10: `create_for_subject` never raises `UsernameTakenError` and has no flag: the username is for display and the issuer decides who a subject is, so a raise would lock a re-created person out until a restart.
+- MEMSTORE-11: `load` returns an expired row, as the port says; the gate decides expiry.
+- MEMSTORE-12: `delete_expired(now)` removes the expired sessions and returns how many; `create` prunes the sessions expired at its `now`, once it has accepted its id.
+- MEMSTORE-13: An entry of the transaction holds one re-entrant guard from enter to exit, so a second entry, and every store call from another thread, waits until the first exits; an entry whose enter fails gives the guard back.
+- MEMSTORE-14: Store calls from several threads leave the stores consistent.
+- MEMSTORE-15: A raise inside an entry restores both stores from a snapshot taken at entry and drops the entry's audit events; a clean entry hands them to the sink as its last step.
+- MEMSTORE-16: A sink that fails at the exit rolls the entry back and its exception reaches the route.
+- MEMSTORE-17: Entering an entry again raises; the transaction hands out a new entry per call.
+- MEMSTORE-18: `summaries_for_user(subject)` answers `SessionSummary` values oldest first, each with its start, expiry, account language and whether it holds a refresh token and an ID token, and no session id or token; an unknown subject answers `()`. STORECHECK-07's check proves it.
+- MEMSTORE-19: `StoredAccount` and `StoredSession` implement `UserRecord` and `SessionRecord`.
+- MEMSTORE-20: The sign-in routes and the session gate hold over the adapter: callback, gate, logout and back-channel logout.
+- MEMSTORE-21: `create` keeps the account's language it is given on the session, and `load` returns it.
+- MEMSTORE-22: `create` with an id already stored raises `ValueError`, expired row included, and never overwrites the row.
+- MEMSTORE-23: `SingleProcessAccountStore.remove(user_id)` removes the account and every session of it, as a foreign-key cascade does, and returns how many sessions ended; an unknown id answers `0`. The next sign-in creates a fresh account and writes `USER_CREATED`.
+- **Host duty:** an entry copies both tables, so its cost grows with the stored accounts and sessions; a test that stores many sessions calls `delete_expired`.
+
+The adapter has no public guard, no write-lock class and no `SessionTransaction` class: the port's own docstring names `lambda: nullcontext(sessions)`.

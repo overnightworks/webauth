@@ -1,4 +1,9 @@
-"""The in-memory tables and the three adapters over them."""
+"""The accounts, sessions and sign-in transaction of a host's tests, kept in one process's memory.
+
+A restart forgets every account and session, and every entry copies both tables, so this serves
+tests, not a deployment. `SingleProcessStores` builds the three adapters over one re-entrant guard
+and one set of tables, so a session and its account are both there or both gone for every reader.
+"""
 
 from __future__ import annotations
 
@@ -7,9 +12,8 @@ from contextlib import AbstractContextManager, ExitStack
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
-from webauth._deferred_audit import DeferredAudit
-from webauth._session_admission import whole_second_at
-from webauth.ports import SessionSummary, SignInStores
+from webauth.ports import DeferredAudit, SessionSummary, SignInStores
+from webauth.sessions import whole_second_at
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -69,7 +73,7 @@ class Tables:
     """The accounts and session rows of one process, and the guard every access takes."""
 
     def __init__(self) -> None:
-        self.guard = threading.RLock()
+        self.guard: threading.RLock = threading.RLock()
         self.accounts: dict[str, StoredAccount] = {}
         self.rows: dict[str, _SessionRow] = {}
 

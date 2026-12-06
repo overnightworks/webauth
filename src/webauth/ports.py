@@ -51,6 +51,7 @@ __all__ = [
     "AuditSink",
     "AuthenticatedUser",
     "BearerCaller",
+    "DeferredAudit",
     "ErasureIncomplete",
     "ExportValue",
     "HeldExport",
@@ -523,6 +524,22 @@ class AuditSink(Protocol):
         ``BACKCHANNEL_LOGOUT`` also has ``actor_id=None``, with no group decision.
         """
         ...
+
+
+class DeferredAudit:
+    """An `AuditSink` for a sign-in entry's `SignInStores.audit` that holds the entry's events until
+    the entry commits: the adapter calls ``flush_to`` with the host's sink once the block ended
+    without an exception, so a rolled-back entry reports none."""
+
+    def __init__(self) -> None:
+        self._events: list[AccountEvent] = []
+
+    def account_event(self, event: AccountEvent) -> None:
+        self._events.append(event)
+
+    def flush_to(self, audit: AuditSink) -> None:
+        for event in self._events:
+            audit.account_event(event)
 
 
 SESSIONS_DATA_KEY: Final = "sessions"

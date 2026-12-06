@@ -13,6 +13,14 @@ from datetime import datetime
 from pathlib import Path
 
 from pydantic import SecretStr
+from webauth_testing.single_process_stores import (
+    SingleProcessAccountStore,
+    SingleProcessSessionStore,
+    SingleProcessSignInTransaction,
+    SingleProcessStores,
+    StoredAccount,
+    StoredSession,
+)
 from webauth_testing.store_contract import StoreAdapter
 
 from tests.support.account_arrangement import UsersInMemory
@@ -24,14 +32,6 @@ from webauth.ports import (
     SignInStores,
     SignInTransaction,
     UsernameTakenError,
-)
-from webauth.single_process_stores import (
-    SingleProcessAccountStore,
-    SingleProcessSessionStore,
-    SingleProcessSignInTransaction,
-    SingleProcessStores,
-    StoredAccount,
-    StoredSession,
 )
 
 _UUID_LENGTH = 36

@@ -41,9 +41,9 @@ from sqlalchemy.exc import DBAPIError, OperationalError, SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from webauth import WebAuthError
-from webauth._deferred_audit import DeferredAudit
-from webauth._session_admission import CLOCK_TOLERANCE, whole_second_at
-from webauth.ports import SessionSummary, SignInStores, StoreUnavailableError
+from webauth._session_admission import CLOCK_TOLERANCE
+from webauth.ports import DeferredAudit, SessionSummary, SignInStores, StoreUnavailableError
+from webauth.sessions import whole_second_at
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
