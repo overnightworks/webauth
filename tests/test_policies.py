@@ -234,23 +234,29 @@ class TestRateLimitPolicy:
         assert (budget.max_requests, budget.window_seconds) == (max_requests, window_seconds)
 
     @pytest.mark.parametrize(
-        ("default", "rules", "field", "peer", "rule_part"),
+        ("default", "rules", "field", "peer", "rule"),
         [
             (
                 _DEFAULT,
                 (RateLimitRule(PathRules(), _BULK), RateLimitRule(PathRules(), _BULK)),
                 "rules",
                 None,
-                "entry 2",
+                "must give each budget its own name; entry 2 repeats an earlier one",
             ),
             (
                 _DEFAULT,
                 (RateLimitRule(PathRules(), _a_budget("default", 99)),),
                 "rules",
                 None,
-                "entry 1",
+                "must give each budget its own name; entry 1 repeats an earlier one",
             ),
-            (_DEFAULT, (RateLimitRule(PathRules(), _DEFAULT),), "rules", None, "entry 1"),
+            (
+                _DEFAULT,
+                (RateLimitRule(PathRules(), _DEFAULT),),
+                "rules",
+                None,
+                "must give each budget its own name; entry 1 repeats an earlier one",
+            ),
             (
                 _a_budget("sign-in"),
                 (),
@@ -267,9 +273,9 @@ class TestRateLimitPolicy:
         rules: tuple[RateLimitRule, ...],
         field: str,
         peer: str | None,
-        rule_part: str,
+        rule: str,
     ) -> None:
-        """COMPOSE-30, COMPOSE-33"""
+        """COMPOSE-25, COMPOSE-30, COMPOSE-33"""
         error = assert_refused_naming(
             field,
             lambda: RateLimitPolicy(default=default, rules=rules),
@@ -277,7 +283,7 @@ class TestRateLimitPolicy:
             value=default.name,
         )
 
-        assert rule_part in error.rule
+        assert error.rule == rule
 
 
 METHOD_RULES = [PublicRule, partial(BodySizeRule, max_bytes=1)]
