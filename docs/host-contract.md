@@ -131,7 +131,7 @@ The operator ruled the form of the call (build, then install), COMPOSE-05, COMPO
 - COMPOSE-28: `build` names the values of COMPOSE-12, `oidc.client.issuer` as the peer of `oidc.groups.bound_issuer` and `oidc.sign_in_paths.logout` as the peer of `oidc.pages.logout_page_text`; `install` names `bearer` or `bearer.machine_paths`; `install_people_routes` names `oidc`, `oidc.groups.login_group` or `bearer.machine_paths`.
 - COMPOSE-29: A `field` or `peer` value that COMPOSE-26 to COMPOSE-28 and COMPOSE-30 to COMPOSE-37 list is public; renaming one is breaking.
 - COMPOSE-30: `PathRules` names `exact`, `AuthorizedParties` `client_ids`, `BodySizeRule` and `PublicRule` `methods`, `BodySizePolicy` `start_send_seconds`, `CacheControlRule` and `ContentSecurityPolicyRule` `value`, and `SecurityHeadersPolicy` `content_security_policy` or `permissions_policy`. `RateLimitBudget` names `name`, `max_requests` or `window_seconds`, `RateLimitPolicy` `default` or `rules`, and `default_content_security_policy` `script_hashes` or `added_sources`.
-- COMPOSE-31: `SignInPaths` names `start`, `callback`, `logout` or `backchannel_logout`, `AppLanguages` `offered` or `default`, and `LogoutPageText` `language`. A refused entry of `offered`, `rules` or `script_hashes` is named in `rule` by its position from 1; one of `added_sources` by its `CspDirective`.
+- COMPOSE-31: `SignInPaths` names `start`, `callback`, `logout`, `backchannel_logout` or `session`, `AppLanguages` `offered` or `default`, and `LogoutPageText` `language`. A refused entry of `offered`, `rules` or `script_hashes` is named in `rule` by its position from 1; one of `added_sources` by its `CspDirective`.
 - COMPOSE-32: `MachinePaths` and `PersonPaths` name `paths`, `MarkedRoute` `method` or `template`, and `ProtectedResource` `url` or `scope`. `BearerGate` with no kind of credential stays a plain `ValueError`: no one field is at fault.
 - COMPOSE-33: Of two values a rule ties together, `SignInPaths` names the later of two equal paths and `AppLanguages` `default` when it is not one of `offered`.
 - COMPOSE-34: `SignInPageAddresses` names `signed_out` or `no_access`, and `no_access` when the two are equal; `PageShell.load_framed_sign_in_page` names `address`; `LoginRedirect` names `path`, which must be a route path (no query, fragment or dot segment).
@@ -1212,11 +1212,11 @@ The routes `auth.install` registers (COMPOSE-05) all read the one `auth.relying_
 So the host lists the paths once. `login_redirect` is browser-absolute, so it is right for an app at its origin's root.
 
 - **Host duty:** a host below a `root_path` builds its own `LoginRedirect`.
-- SIGNIN-64: `sign_in_paths` is a required field of `OidcSignIn`; without it the block raises `TypeError`.
+- SIGNIN-64: `sign_in_paths` of `OidcSignIn` defaults to `SignInPaths()` (PATHS-01); a host passes none (PATHS-02).
 - SIGNIN-65: The derived rules come ahead of the host's own in every policy, so the first match is the derived one (a host exemption wins: SIGNIN-69).
 - SIGNIN-66: The sign-in budget is `RateLimitPolicy.sign_in`, 40 requests per 600 seconds per address unless the host's policy sets another, and it is the first rate rule.
 - SIGNIN-67: The name of the `sign_in` budget (`"sign-in"` unless the host renames it) is reserved: a `RateLimitPolicy` whose default or rule carries it raises a `WebAuthSettingError` naming `default` or `rules` when it is built.
-- SIGNIN-68: A `SignInPaths` without `logout` or `backchannel_logout` derives no rule for the route it leaves out.
+- SIGNIN-68: A `SignInPaths` with `None` for `logout`, `backchannel_logout` or `session` derives no rule for the route it leaves out.
 - SIGNIN-69: A path in the host's `RateLimitPolicy.exempt` spends no budget, a sign-in path included.
 - SIGNIN-70: The rate limit counts every method on a path, so `HEAD` and `OPTIONS` on a sign-in path spend the sign-in budget; a host's CORS middleware installed outside the stack answers preflights first.
 - SIGNIN-10: The library serves the logout route at `SignInPaths.logout` for `POST` only,
@@ -1320,6 +1320,16 @@ The back-channel route is open to anyone who can reach it, and the token is its 
 - **Host duty:** the host lets the issuer reach it over an internal network alone, never the public route
   (tunnel, CDN, access proxy); its URL may name the public hostname through an internal alias.
 
+The session probe:
+
+- SESSION-01: `SignInPaths.session` is validated and kept distinct like the other sign-in paths. `None`, or a host built without a session gate, mounts no probe.
+- SESSION-02: `GET` at the session path answers 204 with no body for a request whose cookie session admits. It never redirects.
+- SESSION-03: Without an admitting session it answers the gate's 401 (REFUSE-04), also to a browser navigation, and no host `public` or `optional` rule opens it. On a store outage it answers 503 with `Retry-After`.
+- SESSION-04: The session path is a derived rule of the session gate and carries `no-store`. It spends the host's default rate-limit budget and none of the sign-in budget.
+- SESSION-05: A bearer credential is not read there. The probe renews a session as any gated `GET` does.
+
+The answer follows the forward-auth convention (oauth2-proxy's `/oauth2/auth`, Traefik ForwardAuth), so a proxy or a live check reads the gate's decision without a business route. It carries no person data: the app's own account route does. `HEAD` is not served.
+
 - SIGNIN-58: `OidcSignIn` requires the host's explicit `keeps_id_token` choice, with no
   default.
 - **Host duty:** a host that serves no logout route passes `False`.
@@ -1327,6 +1337,21 @@ The back-channel route is open to anyone who can reach it, and the token is its 
 - SIGNIN-61: With `True`, the row keeps the login's ID token for logout.
 - SIGNIN-62: Renewal and refresh-token rotation preserve the original token of a row that keeps it,
 - SIGNIN-63: and the choice of a row that keeps none.
+
+## Web host auth paths
+
+Ruled by the operator.
+
+The operator ruled that webauth owns the fleet's auth paths as the defaults of `SignInPaths`, the five paths of PATHS-01 and that a covered host passes none; no other sentence of this section is ruled.
+
+The standard covers every fleet web app that mounts webauth's sign-in routes. Today it covers board, hopin, presentator, skat and songmaker.
+
+The trigger is the webauth release carrying `SignInPaths.session`. A covered app takes the defaults at that release, in an item webauth's head opens on the app's board, naming the release. The edge's refusal of the back-channel path from the internet holds because every app mounts the same path.
+
+Only the operator rules a deviation from the standard, and a ruled one is recorded in this section. A covered app's head asks for one as "How a standard works" in [marketplace's `docs/standards.md`](https://github.com/overnightworks/marketplace/blob/main/docs/standards.md) says: a request that names enduring harm, which webauth's head reviews. None is recorded.
+
+- PATHS-01: `SignInPaths()` names the fleet's paths: start `/auth/start`, callback `/auth/callback`, logout `/logout`, back-channel logout `/auth/backchannel-logout`, session check `/auth/session`.
+- PATHS-02: A covered host takes these defaults and passes no path literal. A secondary host that ends no sessions passes `None` for `logout` and `backchannel_logout`.
 
 ## The page shell
 
