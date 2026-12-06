@@ -38,7 +38,7 @@ from tests.support.web_auth_host_arrangement import (
     forwarded_by_the_proxy,
 )
 from tests.support.webauth_arrangement import HTTPS_TEST_SERVER, a_web_auth_config
-from webauth._sign_in_paths import named_sign_in_paths
+from webauth._sign_in_paths import served_sign_in_paths
 from webauth.config import WebAuthSettingError
 from webauth.middleware import SessionGate
 from webauth.policies import (
@@ -126,14 +126,14 @@ def _backchannel_post(host: GatedHost, size: int = 0) -> int:
     return host.client.post(BACKCHANNEL_LOGOUT_PATH, content=body, headers=FORM_HEADER).status_code
 
 
-def test_the_default_sign_in_paths_are_the_fleets_five_paths() -> None:
-    """PATHS-01: `SignInPaths()` names the fleet's start, callback, logout, back-channel logout
+def test_the_fixed_sign_in_paths_are_the_fleets_five_paths() -> None:
+    """PATHS-01: `SignInPaths()` serves the fleet's start, callback, logout, back-channel logout
     and session-check paths, in the order the standard lists them."""
     contract = (Path(__file__).parents[1] / "docs" / "host-contract.md").read_text()
     standard = next(line for line in contract.splitlines() if line.startswith("- PATHS-01:"))
     standard_paths = re.findall(r"`(/[^`]*)`", standard)
 
-    assert [path for _, path in named_sign_in_paths(SignInPaths())] == standard_paths
+    assert list(served_sign_in_paths(SignInPaths())) == standard_paths
 
 
 def test_the_oidc_block_of_a_composed_host_takes_the_default_sign_in_paths() -> None:

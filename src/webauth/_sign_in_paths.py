@@ -44,23 +44,20 @@ class SignInPaths:
         return LoginRedirect(self.start, RETURN_PATH_QUERY_NAME)
 
 
-def named_sign_in_paths(paths: SignInPaths) -> tuple[tuple[str, str], ...]:
-    """Every served sign-in route as its name and path."""
-    optional = (
-        ("logout", paths.logout, paths.logout_path),
-        ("backchannel_logout", paths.backchannel_logout, paths.backchannel_logout_path),
-        ("session", paths.session, paths.session_path),
+def served_sign_in_paths(paths: SignInPaths) -> tuple[str, ...]:
+    """Every served sign-in route's path: start, callback, then logout, back-channel logout and
+    session probe when switched on."""
+    switched = (
+        (paths.logout, paths.logout_path),
+        (paths.backchannel_logout, paths.backchannel_logout_path),
+        (paths.session, paths.session_path),
     )
-    return (
-        ("start", paths.start),
-        ("callback", paths.callback),
-        *((name, path) for name, served, path in optional if served),
-    )
+    return (paths.start, paths.callback, *(path for served, path in switched if served))
 
 
 def no_store_paths(paths: SignInPaths) -> frozenset[str]:
-    """The routes whose answers are never cached: every configured one."""
-    return frozenset(path for _, path in named_sign_in_paths(paths))
+    """The routes whose answers are never cached: every served one."""
+    return frozenset(served_sign_in_paths(paths))
 
 
 def rate_limited_paths(paths: SignInPaths) -> frozenset[str]:
@@ -75,14 +72,7 @@ def signed_out_get_paths(paths: SignInPaths) -> frozenset[str]:
 
 def signed_out_post_paths(paths: SignInPaths) -> frozenset[str]:
     """The routes a signed-out browser may POST: logout and back-channel logout, when served."""
-    return frozenset(
-        path
-        for path, served in (
-            (paths.logout_path, paths.logout),
-            (paths.backchannel_logout_path, paths.backchannel_logout),
-        )
-        if served
-    )
+    return _served(paths.logout, paths.logout_path) | backchannel_paths(paths)
 
 
 def backchannel_paths(paths: SignInPaths) -> frozenset[str]:
