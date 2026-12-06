@@ -24,6 +24,7 @@ from tests.support.webauth_arrangement import (
     a_session,
     a_web_auth_config,
 )
+from webauth._session_admission import CLOCK_TOLERANCE
 from webauth.config import SessionLifetime
 from webauth.dependencies import ConnectionRefusal, admit_session
 from webauth.ports import AuthenticatedUser
@@ -31,7 +32,6 @@ from webauth.ports import AuthenticatedUser
 THIRTY_DAYS = timedelta(days=30)
 SECOND = timedelta(seconds=1)
 IDLE = timedelta(seconds=SESSION_IDLE_SECONDS)
-TOLERANCE = timedelta(seconds=60)
 CAP = timedelta(seconds=SESSION_ABSOLUTE_MAX_AGE_SECONDS)
 HALF_AN_HOUR = timedelta(minutes=30)
 FIVE_MINUTES = timedelta(minutes=5)
@@ -92,7 +92,7 @@ def test_a_session_of_an_account_marked_disabled_is_still_admitted() -> None:
         pytest.param(FIVE_MINUTES, IDLE, True, IDLE, id="admitted at the idle bound"),
         pytest.param(
             FIVE_MINUTES,
-            IDLE + TOLERANCE,
+            IDLE + CLOCK_TOLERANCE,
             True,
             IDLE,
             id="admitted at the tolerance bound",
@@ -129,7 +129,7 @@ def test_a_session_of_an_account_marked_disabled_is_still_admitted() -> None:
         ),
         pytest.param(
             FIVE_MINUTES,
-            IDLE + TOLERANCE + SECOND,
+            IDLE + CLOCK_TOLERANCE + SECOND,
             False,
             None,
             id="refused past the tolerance",
@@ -141,9 +141,11 @@ def test_a_session_of_an_account_marked_disabled_is_still_admitted() -> None:
             None,
             id="refused when a store wrote a 30-day expiry",
         ),
-        pytest.param(-TOLERANCE, IDLE, True, IDLE, id="admitted created at the tolerance ahead"),
         pytest.param(
-            -TOLERANCE - SECOND,
+            -CLOCK_TOLERANCE, IDLE, True, IDLE, id="admitted created at the tolerance ahead"
+        ),
+        pytest.param(
+            -CLOCK_TOLERANCE - SECOND,
             IDLE,
             False,
             None,
@@ -178,11 +180,11 @@ def test_a_session_is_admitted_inside_its_lifetime_and_renewed_no_further_than_i
 
 def test_a_session_whose_store_never_renews_ends_once_its_old_expiry_passes() -> None:
     clock = [FIXED_INSTANT.timestamp()]
-    record = a_session(now=FIXED_INSTANT, remaining=TOLERANCE)
+    record = a_session(now=FIXED_INSTANT, remaining=CLOCK_TOLERANCE)
     sessions = SessionsAnsweringTouch(record, True)
 
     first = admit(record.id, sessions, wall_clock=lambda: clock[0])
-    clock[0] += (TOLERANCE + SECOND).total_seconds()
+    clock[0] += (CLOCK_TOLERANCE + SECOND).total_seconds()
     second = admit(record.id, sessions, wall_clock=lambda: clock[0])
 
     assert isinstance(first, AuthenticatedUser)
@@ -303,7 +305,9 @@ def test_a_stored_instant_at_the_edge_of_the_calendar_is_refused_not_a_server_er
     other_field_expired: bool,
     stored_as: Callable[[datetime], datetime],
 ) -> None:
-    record = a_session(now=FIXED_INSTANT, remaining=-SECOND if other_field_expired else TOLERANCE)
+    record = a_session(
+        now=FIXED_INSTANT, remaining=-SECOND if other_field_expired else CLOCK_TOLERANCE
+    )
     setattr(record, edge_field, stored_as(edge))
 
     outcome = admit(record.id, SessionRecordsInMemory(record))
