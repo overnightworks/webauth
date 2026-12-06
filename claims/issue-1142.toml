@@ -1,0 +1,8 @@
+claim_id = "3b3aa40ab0a84c909153c37aa3fa79e5"
+agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
+role = "builder"
+base = "40683da63cd550e056d6a83ee17db7440a27380b"
+branch = "claude/issue-1142-canonical-sign-in-paths-and-a-session-ch"
+scope = ["README.md", "docs/host-contract.md", "src/webauth/_sign_in_paths.py", "src/webauth/middleware/_stack.py", "src/webauth/sign_in_routes", "src/webauth/web_auth.py", "tests"]
+opened_commit = "04f138229431b5f56f3120aa298bb7a49948b535"
+whole_reason = "The sign-in paths owner gains the fleet defaults and the probe route with its derived gate rule; its contract lines, the README example, the worked host and every test pinning the old defaults change together."
