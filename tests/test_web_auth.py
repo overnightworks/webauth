@@ -74,6 +74,7 @@ from tests.support.webauth_arrangement import (
     ALLOWED_ORIGIN,
     API_PATH,
     WEBSOCKET_PATH,
+    add_username_route,
 )
 from webauth.dependencies import ConnectionRefusal, current_user
 from webauth.middleware import BearerGate, MachinePaths, SessionGate
@@ -420,10 +421,7 @@ def test_compose_11_a_bearer_given_after_the_routes_is_served_and_admitted() -> 
 
     def routes(app: FastAPI, auth: WebAuth) -> None:
         the_routes_of(world)(app, auth)
-
-        @app.get("/api/me")
-        def person_me(user: AuthenticatedUser = Depends(current_user)) -> dict[str, str]:
-            return {"username": user.username}
+        add_username_route(app, "/api/me")
 
     host = a_composed_host(
         world,
@@ -453,10 +451,7 @@ def test_compose_19_the_stores_given_once_serve_the_gate_and_the_person_paths() 
 
     def routes(app: FastAPI, auth: WebAuth) -> None:
         the_routes_of(world)(app, auth)
-
-        @app.get("/api/me")
-        def person_me(user: AuthenticatedUser = Depends(current_user)) -> dict[str, str]:
-            return {"username": user.username}
+        add_username_route(app, "/api/me")
 
     host = a_composed_host(
         world,

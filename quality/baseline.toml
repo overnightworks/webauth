@@ -3,18 +3,3 @@
 [clones]
 
 [test_twins]
-"tests/e2e/oidc/bearer_run.py" = { helpers = 1 }
-"tests/e2e/oidc/host_app.py" = { helpers = 3 }
-"tests/e2e/oidc/proof.py" = { helpers = 1 }
-"tests/e2e/oidc/shim.py" = { helpers = 1 }
-"tests/support/gated_stack_arrangement.py" = { helpers = 1 }
-"tests/support/oidc_arrangement.py" = { helpers = 1 }
-"tests/support/oidc_login_host.py" = { helpers = 2 }
-"tests/support/webauth_arrangement.py" = { helpers = 1 }
-"tests/test_dependencies.py" = { helpers = 1 }
-"tests/test_dependencies_websocket_auth.py" = { helpers = 1 }
-"tests/test_oidc_login_callback.py" = { helpers = 1 }
-"tests/test_sign_in_routes.py" = { helpers = 1 }
-"tests/test_sign_in_routes_log.py" = { helpers = 2 }
-"tests/test_single_process_stores.py" = { helpers = 1 }
-"tests/test_web_auth.py" = { helpers = 1 }

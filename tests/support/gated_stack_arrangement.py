@@ -11,6 +11,7 @@ from tests.support.oidc_arrangement import (
     a_key_set_endpoint,
     a_realm_client_config,
     an_issuer_called_through,
+    post_no_token_request,
 )
 from tests.support.security_headers_arrangement import A_CONTENT_SECURITY_POLICY
 from tests.support.session_store_arrangement import SessionRecordsInMemory
@@ -35,7 +36,7 @@ if TYPE_CHECKING:
     from webauth.jwt_verification import KeySetFetch
     from webauth.languages import AppLanguages
     from webauth.middleware import BearerGate, SessionGate
-    from webauth.oidc import OidcClientConfig, TokenRequest
+    from webauth.oidc import OidcClientConfig
     from webauth.policies import BodySizePolicy, RateLimitPolicy
     from webauth.ports import SessionTransaction, SignInTransaction
     from webauth.proxies import TrustedProxies
@@ -51,16 +52,11 @@ def a_sign_in_that_never_runs() -> NoReturn:
     raise AssertionError("this app's scenario does not enter a sign-in transaction")
 
 
-def a_token_post_nobody_makes(request: TokenRequest) -> NoReturn:
-    """The token endpoint of an app whose scenario makes no token request."""
-    raise AssertionError(f"a token request was posted to {request.url}")
-
-
 def an_issuer_nobody_calls(fetch_key_set: KeySetFetch | None = None) -> IssuerCalls:
     """The relying party's calls of an app whose scenario signs nobody in; its key set is
     `fetch_key_set`, else one publishing the "issuer" key."""
     return an_issuer_called_through(
-        a_token_post_nobody_makes, fetch_key_set or a_key_set_endpoint("issuer")
+        post_no_token_request, fetch_key_set or a_key_set_endpoint("issuer")
     )
 
 

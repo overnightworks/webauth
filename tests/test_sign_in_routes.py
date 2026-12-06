@@ -48,6 +48,7 @@ from tests.support.oidc_login_host import (
     an_oidc_host,
     failing,
     is_cleared,
+    raise_store_down_in_refusal_hook,
     set_cookies,
 )
 from tests.support.session_store_arrangement import SessionRecordsInMemory
@@ -83,10 +84,6 @@ BOTH_KINDS = [
 class _AnswerFailingBeforeItsStart(Response):
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         raise StoreDown
-
-
-def _raise_in_the_hook(_request: Request, _refusal: SignInRefusal) -> Response:
-    raise StoreDown
 
 
 def _answer_failing_before_its_start(_request: Request, _refusal: SignInRefusal) -> Response:
@@ -429,7 +426,7 @@ def test_a_refusal_hook_that_raises_answers_500_with_the_deletion(
     behind_base_http_middleware: bool,
 ) -> None:
     host = an_oidc_host(groups_claim=(), behind_base_http_middleware=behind_base_http_middleware)
-    host.answer_refusals = _raise_in_the_hook
+    host.answer_refusals = raise_store_down_in_refusal_hook
     query = host.sign_in_at_issuer()
 
     response = host.callback(query)
@@ -453,7 +450,7 @@ def test_a_refusal_answer_that_fails_before_start_answers_500_with_the_deletion(
 
 def test_a_refusal_hook_raising_before_the_pending_cookie_answers_the_ordinary_500() -> None:
     host = an_oidc_host()
-    host.answer_refusals = _raise_in_the_hook
+    host.answer_refusals = raise_store_down_in_refusal_hook
     query = host.sign_in_at_issuer().replace("state=", "other=")
 
     response = host.callback(query)
@@ -491,7 +488,7 @@ def _drive_the_callback(host: OidcHost, query: str) -> tuple[list[Message], obje
 
 @pytest.mark.parametrize(
     "answer",
-    [_raise_in_the_hook, _answer_failing_before_its_start],
+    [raise_store_down_in_refusal_hook, _answer_failing_before_its_start],
     ids=["the hook raises", "the answer fails before its start"],
 )
 def test_a_failure_before_the_start_is_raised_once_the_500_is_sent(
@@ -643,7 +640,7 @@ def test_a_refusal_before_the_admission_decision_enters_no_transaction(
         pytest.param((str(LOGIN_GROUP),), None, None, id="an admitted login"),
         pytest.param((), None, None, id="a refusal"),
         pytest.param((str(LOGIN_GROUP),), None, "create_for_subject", id="a failure in the block"),
-        pytest.param((), _raise_in_the_hook, None, id="a hook that raises"),
+        pytest.param((), raise_store_down_in_refusal_hook, None, id="a hook that raises"),
         pytest.param(
             (), _answer_failing_before_its_start, None, id="an answer that fails before its start"
         ),

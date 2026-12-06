@@ -29,6 +29,7 @@ from tests.support.webauth_arrangement import (
     WEBSOCKET_DEPENDENCY_PATH,
     WEBSOCKET_PATH,
     AuthApp,
+    a_seeded_auth_app,
     a_session,
     a_web_auth_config,
     an_auth_app,
@@ -48,9 +49,7 @@ ALICE = AuthenticatedUser(id="user-1", username="alice", role=MEMBER_ROLE, agent
 LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1"})
 
 
-@pytest.fixture
-def auth_app() -> AuthApp:
-    return an_auth_app(a_session())
+auth_app = pytest.fixture(a_seeded_auth_app)
 
 
 def the_refusal_of(

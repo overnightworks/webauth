@@ -22,6 +22,8 @@ from tests.support.oidc_login_host import (
     TransactionKind,
     after_signing_in,
     an_oidc_host,
+    raise_store_down_in_refusal_hook,
+    with_an_unissued_code,
 )
 from webauth.admission import AdmissionRefusal
 from webauth.jwt_verification import RejectionReason
@@ -51,10 +53,6 @@ def _the_state_dropped(_host: OidcHost, query: str) -> str:
     return query.replace("state=", "other=")
 
 
-def _the_code_of_another_login(_host: OidcHost, query: str) -> str:
-    return query.replace("code=", "code=not-issued-")
-
-
 def _denied_with(error: str) -> Callable[[OidcHost, str], str]:
     def denied(_host: OidcHost, query: str) -> str:
         state = urllib.parse.parse_qs(query)["state"][0]
@@ -81,7 +79,7 @@ _REFUSALS = [
     ),
     pytest.param(
         an_oidc_host,
-        _the_code_of_another_login,
+        with_an_unissued_code,
         {
             "reason": OidcRefusalReason.TOKEN_REQUEST_REFUSED.value,
             "idp_error": IdpErrorCode.INVALID_GRANT.value,
@@ -215,11 +213,7 @@ def test_a_hook_that_raises_leaves_one_refused_line_and_the_500(
 ) -> None:
     """SIGNIN-31, LOG-11: the line stands once, the answer is the plain 500."""
     host = an_oidc_host(groups_claim=())
-
-    def raising_hook(_request: Request, _refusal: SignInRefusal) -> Response:
-        raise StoreDown
-
-    host.answer_refusals = raising_hook
+    host.answer_refusals = raise_store_down_in_refusal_hook
     caplog.set_level(logging.DEBUG)
 
     response = host.callback(host.sign_in_at_issuer())

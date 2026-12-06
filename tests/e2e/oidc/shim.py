@@ -47,7 +47,12 @@ from pathlib import Path
 from types import TracebackType
 
 from certificates import ThrowawayTls
-from host_app import BACKCHANNEL_LOGOUT_MAX_BODY_BYTES, BACKCHANNEL_LOGOUT_PATH, FORM_CONTENT_TYPE
+from host_app import (
+    BACKCHANNEL_LOGOUT_MAX_BODY_BYTES,
+    BACKCHANNEL_LOGOUT_PATH,
+    FORM_CONTENT_TYPE,
+    SilentHttpHandler,
+)
 from stack import HeldStack, StackError, docker
 
 LOOPBACK = "127.0.0.1"
@@ -148,15 +153,12 @@ class _ShimServer(ThreadingHTTPServer):
 def _forwarding_handler(
     upstream_port: int, public_host: str, tls_context: ssl.SSLContext
 ) -> type[BaseHTTPRequestHandler]:
-    class Forwarding(BaseHTTPRequestHandler):
+    class Forwarding(SilentHttpHandler):
         protocol_version = "HTTP/1.1"
 
         def setup(self) -> None:
             self.request = tls_context.wrap_socket(self.request, server_side=True)
             super().setup()
-
-        def log_message(self, format: str, *args: object) -> None:
-            """Nothing is logged."""
 
         def _forward(self) -> None:
             length = int(self.headers.get("Content-Length") or 0)
@@ -287,12 +289,9 @@ class CallbackBridge:
 
 
 def _callback_handler(host_port: int, host_trust: ssl.SSLContext) -> type[BaseHTTPRequestHandler]:
-    class Callback(BaseHTTPRequestHandler):
+    class Callback(SilentHttpHandler):
         protocol_version = "HTTP/1.1"
         timeout = BRIDGE_TIMEOUT_SECONDS
-
-        def log_message(self, format: str, *args: object) -> None:
-            """Nothing is logged, a Logout Token least of all."""
 
         def do_POST(self) -> None:
             if self.path != BACKCHANNEL_LOGOUT_PATH:
