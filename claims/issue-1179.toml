@@ -1,0 +1,8 @@
+claim_id = "0fb52f7023a34c42a6bd1cd85934555e"
+agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
+role = "builder"
+base = "15548df38bc37bf6a92d2466b159724a9b467123"
+branch = "claude/issue-1179-single-process-account-remove"
+scope = ["docs/host-contract.md", "src/webauth/single_process_stores", "tests/test_single_process_stores.py"]
+opened_commit = "6ccec766431a1bde51cbd42da5448e6720e8d9a8"
+whole_reason = "One adapter module, its tests and its contract rows change together for one operation."
