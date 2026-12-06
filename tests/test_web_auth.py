@@ -509,22 +509,28 @@ def _oidc_with(world: HostWorld, **changes: object) -> Composition:
 
 
 @pytest.mark.parametrize(
-    ("field", "composition_of", "value"),
+    ("field", "peer", "rule", "composition_of", "value"),
     [
         pytest.param(
             "settings.max_sessions",
+            None,
+            None,
             lambda world, value: _settings_with(world, max_sessions=value),
             -777,
             id="a-session-cap-below-one",
         ),
         pytest.param(
             "oidc.pages.logout_page_text",
+            "oidc.sign_in_paths.logout",
+            "must be given exactly when",
             lambda world, value: _without_a_logout_path(world),
             None,
             id="a-logout-page-text-without-a-logout-path",
         ),
         pytest.param(
             "oidc.pages.logout_page_text",
+            "oidc.sign_in_paths.logout",
+            "must be given exactly when",
             lambda world, value: _oidc_with(
                 world, pages=replace(an_oidc_sign_in(world).pages, logout_page_text=value)
             ),
@@ -534,12 +540,19 @@ def _oidc_with(world: HostWorld, **changes: object) -> Composition:
     ],
 )
 def test_compose_12_an_early_value_is_refused_at_build_naming_the_field_never_the_value(
-    field: str, composition_of: Callable[[HostWorld, object], Composition], value: object
+    field: str,
+    peer: str | None,
+    rule: str | None,
+    composition_of: Callable[[HostWorld, object], Composition],
+    value: object,
 ) -> None:
-    """COMPOSE-12, COMPOSE-23, COMPOSE-25, COMPOSE-28"""
+    """COMPOSE-12, COMPOSE-23, COMPOSE-25, COMPOSE-28: a rule over two values names the other as
+    `peer` and holds the relation alone."""
     composition = composition_of(a_host_world(), value)
 
-    assert_refused_naming(field, composition.build, value=str(value))
+    refusal = assert_refused_naming(field, composition.build, peer=peer, value=str(value))
+
+    assert rule is None or refusal.rule == rule
 
 
 def test_compose_25_a_bound_issuer_other_than_the_clients_is_refused_naming_its_peer() -> None:

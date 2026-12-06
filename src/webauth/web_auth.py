@@ -174,7 +174,8 @@ def _require_early_oidc_values(oidc: OidcSignIn) -> None:
     ):
         raise WebAuthSettingError(
             "oidc.pages.logout_page_text",
-            "must be given exactly when oidc.sign_in_paths.logout is",
+            "must be given exactly when",
+            peer="oidc.sign_in_paths.logout",
         )
 
 

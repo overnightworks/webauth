@@ -157,7 +157,7 @@ def _repeated_budget_refusal(position: int) -> WebAuthSettingError:
     """The refusal of the budget at ``position`` of sign-in, default and the rules, which repeats
     the name of an earlier one: one counter would carry two windows."""
     if position == 1:
-        return WebAuthSettingError("default", "must not carry the name of the sign_in budget")
+        return WebAuthSettingError("default", "must not carry the name of", peer="sign_in")
     return WebAuthSettingError(
         "rules", f"must give each budget its own name; entry {position - 1} repeats an earlier one"
     )

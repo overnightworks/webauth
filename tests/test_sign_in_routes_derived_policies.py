@@ -321,10 +321,14 @@ _DEFAULT_SIGN_IN_BUDGET = RateLimitPolicy(default=RateLimitBudget("host", 5, 60)
 
 
 @pytest.mark.parametrize(
-    ("default", "rules", "field"),
+    ("default", "rules", "field", "peer"),
     [
         pytest.param(
-            RateLimitBudget(SIGN_IN_BUDGET_NAME, 5, 60), (), "default", id="as the default"
+            RateLimitBudget(SIGN_IN_BUDGET_NAME, 5, 60),
+            (),
+            "default",
+            "sign_in",
+            id="as the default",
         ),
         pytest.param(
             RateLimitBudget("host", 5, 60),
@@ -334,18 +338,21 @@ _DEFAULT_SIGN_IN_BUDGET = RateLimitPolicy(default=RateLimitBudget("host", 5, 60)
                 ),
             ),
             "rules",
+            None,
             id="as a rule",
         ),
         pytest.param(
             _DEFAULT_SIGN_IN_BUDGET,
             (),
             "default",
+            "sign_in",
             id="the default sign-in budget as the default",
         ),
         pytest.param(
             RateLimitBudget("host", 5, 60),
             (RateLimitRule(PathRules(prefixes=("/api/",)), _DEFAULT_SIGN_IN_BUDGET),),
             "rules",
+            None,
             id="the default sign-in budget as a rule",
         ),
     ],
@@ -354,11 +361,27 @@ def test_a_host_budget_under_the_reserved_sign_in_name_fails_at_construction(
     default: RateLimitBudget,
     rules: tuple[RateLimitRule, ...],
     field: str,
+    peer: str | None,
 ) -> None:
     """SIGNIN-67: the name is reserved, and the refusal names the budget that carries it."""
     assert_refused_naming(
-        field, lambda: RateLimitPolicy(default=default, rules=rules), value=SIGN_IN_BUDGET_NAME
+        field,
+        lambda: RateLimitPolicy(default=default, rules=rules),
+        peer=peer,
+        value=SIGN_IN_BUDGET_NAME,
     )
+
+
+def test_a_default_budget_under_the_sign_in_name_is_refused_naming_the_sign_in_peer() -> None:
+    """SIGNIN-67, COMPOSE-25, COMPOSE-33: `field` is the default budget, `peer` the sign-in one,
+    `rule` the relation alone."""
+    refusal = assert_refused_naming(
+        "default",
+        lambda: RateLimitPolicy(default=RateLimitBudget(SIGN_IN_BUDGET_NAME, 5, 60)),
+        peer="sign_in",
+    )
+
+    assert refusal.rule == "must not carry the name of"
 
 
 def test_a_host_rule_named_default_clashes_with_the_default_budget_the_host_left_out() -> None:
