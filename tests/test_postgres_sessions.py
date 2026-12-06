@@ -7,6 +7,7 @@ import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager, nullcontext
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from operator import attrgetter
 
@@ -44,6 +45,8 @@ from tests.support.postgres_arrangement import (
     postgres_url,
     what_a_log_shows_of,
 )
+from tests.support.webauth_arrangement import a_web_auth_config
+from webauth._session_admission import CLOCK_TOLERANCE
 from webauth.dependencies import ConnectionRefusal, admit_session
 from webauth.ports import (
     AccountEvent,
@@ -65,6 +68,7 @@ ABC_DIGEST = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 
 EXPIRED_SESSIONS_PER_SWEEP = 25
 ONE_SECOND = timedelta(seconds=1)
+LIFETIME = a_web_auth_config().session_lifetime
 
 
 class BlockFailed(Exception):
@@ -498,6 +502,99 @@ def test_the_sweep_refuses_a_naive_now_and_deletes_no_row(
         host.sweep(an_instant(scenario.instant, aware=aware))
 
     assert host.count_rows(host.tables.sessions) == int(not aware)
+
+
+@dataclass(frozen=True)
+class GateBoundary:
+    """A session lying `offset` seconds past one of the gate's four conditions' boundary."""
+
+    name: str
+    created_at: Callable[[datetime, int], datetime]
+    expires_at: Callable[[datetime, int], datetime]
+
+
+IDLE = LIFETIME.idle_seconds
+CAP = LIFETIME.absolute_max_age_seconds
+TOLERANCE = CLOCK_TOLERANCE.total_seconds()
+GATE_BOUNDARIES = [
+    GateBoundary(
+        "created ahead of the clock",
+        lambda now, offset: now + timedelta(seconds=TOLERANCE + offset),
+        lambda now, offset: now + timedelta(seconds=IDLE),
+    ),
+    GateBoundary(
+        "expiry behind the clock",
+        lambda now, offset: now - timedelta(seconds=IDLE),
+        lambda now, offset: now + timedelta(seconds=offset),
+    ),
+    GateBoundary(
+        "expiry beyond the idle window",
+        lambda now, offset: now - timedelta(seconds=IDLE // 3),
+        lambda now, offset: now + timedelta(seconds=IDLE + TOLERANCE + offset),
+    ),
+    GateBoundary(
+        "lifetime beyond the cap",
+        lambda now, offset: now - timedelta(seconds=CAP - IDLE // 2),
+        lambda now, offset: now + timedelta(seconds=IDLE // 2 + offset),
+    ),
+]
+BOUNDARY_CASES = pytest.mark.parametrize(
+    ("boundary", "offset"),
+    [
+        pytest.param(boundary, offset, id=f"{boundary.name}, {offset:+d} s")
+        for boundary in GATE_BOUNDARIES
+        for offset in (-1, 0, 1)
+    ],
+)
+
+
+def a_session_at(
+    host: PostgresHost, scenario: ExpirySweepScenario, boundary: GateBoundary, offset: int
+) -> str:
+    return a_stored_session(
+        host.sessions,
+        an_account(host),
+        now=boundary.created_at(scenario.instant, offset),
+        expires_at=boundary.expires_at(scenario.instant, offset),
+    )
+
+
+@BOUNDARY_CASES
+def test_the_live_session_clause_selects_a_row_exactly_when_the_gate_admits_it(
+    host: PostgresHost, scenario: ExpirySweepScenario, boundary: GateBoundary, offset: int
+) -> None:
+    """PGSTORE-13: the clause and the gate agree at every condition's boundary second."""
+    session_id = a_session_at(host, scenario, boundary, offset)
+    fraction = timedelta(milliseconds=500)
+
+    selected = host.count_live(scenario.instant + fraction, LIFETIME)
+    admitted = admit_session(
+        session_id, sessions=host.sessions, config=scenario.gate_config(after=fraction)
+    )
+
+    assert selected == int(not isinstance(admitted, ConnectionRefusal))
+
+
+@BOUNDARY_CASES
+def test_the_sweep_deletes_no_row_the_live_session_clause_selects(
+    host: PostgresHost, scenario: ExpirySweepScenario, boundary: GateBoundary, offset: int
+) -> None:
+    """PGSTORE-13: the sweep keeps every live row, and a row refused now can still go on."""
+    a_session_at(host, scenario, boundary, offset)
+    live_before = host.count_live(scenario.instant, LIFETIME)
+
+    scenario.sweep()
+
+    assert host.count_live(scenario.instant, LIFETIME) == live_before
+
+
+@AWARENESS
+def test_the_live_session_clause_refuses_a_naive_now(
+    host: PostgresHost, scenario: ExpirySweepScenario, aware: bool
+) -> None:
+    """PGSTORE-13."""
+    with refusal_unless(aware):
+        host.count_live(an_instant(scenario.instant, aware=aware), LIFETIME)
 
 
 def test_a_session_whose_account_the_hosts_store_no_longer_knows_loads_as_none(

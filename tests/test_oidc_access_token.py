@@ -31,7 +31,7 @@ from tests.support.oidc_arrangement import (
 from tests.support.setting_refusal import assert_refused_naming
 from webauth.https_client import KeySetFetchError
 from webauth.jwt_verification import KEY_SET_REFRESH_WAIT_SECONDS, RejectionReason
-from webauth.jwt_verification._verifier import JwtVerifier
+from webauth.jwt_verification._verifier import JwtVerifier, KeySetCache
 from webauth.oidc import (
     OidcRefusal,
     OidcRefusalReason,
@@ -135,12 +135,14 @@ def a_jwt_verifier() -> JwtVerifier:
     return JwtVerifier(
         issuer=REALM_ISSUER,
         audiences=[APP_CLIENT_ID],
-        jwks_url=REALM_JWKS_URL,
+        key_set_cache=KeySetCache(
+            jwks_url=REALM_JWKS_URL,
+            fetch_key_set=a_key_set(),
+            monotonic_clock=FakeClock(5_000.0),
+            refresh_wait_seconds=KEY_SET_REFRESH_WAIT_SECONDS,
+        ),
         leeway_seconds=ACCESS_TOKEN_LEEWAY_SECONDS,
-        fetch_key_set=a_key_set(),
         wall_clock=FakeClock(float(ACCESS_TOKEN_NOW)),
-        monotonic_clock=FakeClock(5_000.0),
-        refresh_wait_seconds=KEY_SET_REFRESH_WAIT_SECONDS,
     )
 
 

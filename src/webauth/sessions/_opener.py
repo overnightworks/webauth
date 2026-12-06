@@ -13,7 +13,6 @@ from webauth._own_policy import NO_STORE
 from webauth.cookies import issue_session_cookies
 from webauth.cookies._signed import clear_session_cookies
 from webauth.dependencies import session_id_from_request
-from webauth.dependencies._session_readers import renewed_expiry, whole_second_now
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -132,7 +131,7 @@ def open_session_with(
     replaced_session_id = session_id_from_request(request, config)
     with transaction() as stores:
         named = name_the_session(stores)
-        now = whole_second_now(config)
+        created_at, expires_at = config.session_lifetime.opened_at(config.wall_clock())
         if replaced_session_id is not None:
             stores.sessions.delete(replaced_session_id)
         if max_sessions is not None:
@@ -140,8 +139,8 @@ def open_session_with(
         session = stores.sessions.create(
             named.account_id,
             session_id=new_session_id(),
-            now=now,
-            expires_at=renewed_expiry(config.session_lifetime, now=now, created_at=now),
+            now=created_at,
+            expires_at=expires_at,
             refresh_token=named.refresh_token,
             id_token=named.id_token,
             account_language=named.account_language,

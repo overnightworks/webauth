@@ -393,7 +393,10 @@ def test_shell_13_an_address_that_is_no_route_path_names_the_field_and_never_the
 def test_shell_13_two_equal_addresses_name_the_later_field_and_the_other() -> None:
     """SHELL-13, COMPOSE-34"""
     error = assert_refused_naming(
-        "no_access", lambda: SignInPageAddresses(signed_out="/x", no_access="/x")
+        "no_access",
+        lambda: SignInPageAddresses(signed_out="/x", no_access="/x"),
+        peer="signed_out",
     )
 
-    assert "signed_out" in error.rule
+    assert error.rule == "must differ from"
+    assert str(error) == "no_access must differ from signed_out"

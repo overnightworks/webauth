@@ -25,6 +25,7 @@ from webauth._installed import InstalledWebAuth, installed_web_auth
 from webauth._media_types import prefers_html
 from webauth._origins import OriginVerdict, origin_verdict
 from webauth._paths import requested_address, route_path_problem, same_app_path
+from webauth._session_admission import CLOCK_TOLERANCE, renewed_expiry, whole_second_at
 from webauth._setting_error import require_rule_kept
 from webauth.config import (
     SessionLifetime,
@@ -50,7 +51,6 @@ __all__ = [
 
 _INVALID_SESSION_DETAIL: Final = "Invalid session"
 _SESSION_EXPIRED_DETAIL: Final = "Session expired"
-_EXPIRY_TOLERANCE: Final = timedelta(seconds=60)
 
 
 @dataclass(frozen=True)
@@ -316,18 +316,7 @@ def _as_instant(stored: datetime) -> datetime:
 
 
 def whole_second_now(config: WebAuthConfig) -> datetime:
-    return datetime.fromtimestamp(int(config.wall_clock()), UTC)
-
-
-def renewed_expiry(
-    lifetime: SessionLifetime,
-    *,
-    now: datetime,
-    created_at: datetime,
-) -> datetime:
-    idle = timedelta(seconds=lifetime.idle_seconds)
-    remaining_cap = timedelta(seconds=lifetime.absolute_max_age_seconds) - (now - created_at)
-    return now + min(idle, remaining_cap)
+    return whole_second_at(config.wall_clock())
 
 
 def is_admitted(
@@ -338,9 +327,9 @@ def is_admitted(
     created_at = _as_instant(record.created_at)
     expires_at = _as_instant(record.expires_at)
     return (
-        created_at <= now + _EXPIRY_TOLERANCE
+        created_at <= now + CLOCK_TOLERANCE
         and now <= expires_at
-        and expires_at - now <= timedelta(seconds=lifetime.idle_seconds) + _EXPIRY_TOLERANCE
+        and expires_at - now <= timedelta(seconds=lifetime.idle_seconds) + CLOCK_TOLERANCE
         and expires_at - created_at <= timedelta(seconds=lifetime.absolute_max_age_seconds)
     )
 

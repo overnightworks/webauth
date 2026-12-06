@@ -123,21 +123,24 @@ The operator ruled the form of the call (build, then install), COMPOSE-05, COMPO
 - COMPOSE-20: `oidc` is a required keyword with no default, so a build that forgets it raises `TypeError`. A build with `oidc=None` constructs no relying party: `auth.relying_party` and `auth.admission` raise `RuntimeError` naming `oidc`.
 - COMPOSE-21: The install of such a handle registers no route and derives no rule: the routes are the host's own, and the session gate's public rules, the rate-limit rules and exemptions, the body-size rules, the CSRF exemptions and the cache-control rules are exactly the host's, so a path that is a sign-in path elsewhere is gated like any other. The stack and the readers behave as with OpenID Connect: security headers, path refusal, body size, rate limit, store outage, CSRF origin rule and session gate, and `current_user`, `admin_user` and `authenticate_websocket` over the installed handle. `admin_user` passes the stored role `admin`, which only the host writes.
 - COMPOSE-22: The install of such a handle refuses a `bearer`, then a `people` that is not `None`, before the app changes, with a `WebAuthSettingError` naming `bearer` or `people`: a bearer gate needs the relying party, the people routes the login group.
-- COMPOSE-23: `WebAuthSettingError` is `webauth.config.WebAuthSettingError`, a `ValueError`; `build`, `install` and the calls COMPOSE-26, COMPOSE-27 and COMPOSE-30 to COMPOSE-36 list raise it for a value they refuse.
-- COMPOSE-24: A `WebAuthSettingError` carries read-only `str` attributes `field` and `rule`, and `str(error)` is `f"{field} {rule}"`. `rule` is the rule broken, worded as a `must …` predicate after the field; neither holds the value.
-- COMPOSE-25: `field` is the path, from the host's call, of the value refused: the parameter that supplied it, dotted into a value that call checks. For a rule over two values it names the dependent one and `rule` the other.
+- COMPOSE-23: `WebAuthSettingError` is `webauth.config.WebAuthSettingError`, a `ValueError`; `build`, `install` and the calls COMPOSE-26, COMPOSE-27 and COMPOSE-30 to COMPOSE-37 list raise it for a value they refuse.
+- COMPOSE-24: A `WebAuthSettingError` carries read-only `field` and `rule` (`str`) and `peer` (`str | None`); `str(error)` is `field`, `rule` and, when set, `peer` joined by spaces. `rule` is a `must …` predicate; none holds the value.
+- COMPOSE-25: `field` is the refused value's path from the host's call: its parameter, dotted into a value that call checks. For a rule relating two values, `field` names the dependent one, `peer` the other by path, `rule` the relation alone.
 - COMPOSE-26: `OidcClientConfig` and, for its own arguments, `discover_oidc_client_config` name `issuer`, `authorization_endpoint`, `token_endpoint`, `jwks_url`, `end_session_endpoint`, `redirect_uri`, `post_logout_redirect_uri`, `client_id`, `client_secret`, `scopes` or `leeway_seconds`.
 - COMPOSE-27: `WebAuthConfig` names `session_secret`, `cookie_samesite` or `allowed_hosts_exact`; `SessionLifetime` names `idle_seconds` or `absolute_max_age_seconds`; `TrustedProxies.parse` names `raw` (PROXY-11).
-- COMPOSE-28: `build` names the values of COMPOSE-12; `install` names `bearer`, `bearer.machine_paths`, `people` or `oidc.groups.login_group`.
-- COMPOSE-29: A `field` value that COMPOSE-26 to COMPOSE-28 and COMPOSE-30 to COMPOSE-36 list is public; renaming one is breaking.
+- COMPOSE-28: `build` names the values of COMPOSE-12, `oidc.client.issuer` as the peer of `oidc.groups.bound_issuer` and `oidc.sign_in_paths.logout` as the peer of `oidc.pages.logout_page_text`; `install` names `bearer`, `bearer.machine_paths`, `people` or `oidc.groups.login_group`.
+- COMPOSE-29: A `field` or `peer` value that COMPOSE-26 to COMPOSE-28 and COMPOSE-30 to COMPOSE-37 list is public; renaming one is breaking.
 - COMPOSE-30: `PathRules` names `exact`, `AuthorizedParties` `client_ids`, `BodySizeRule` and `PublicRule` `methods`, `BodySizePolicy` `start_send_seconds`, `CacheControlRule` and `ContentSecurityPolicyRule` `value`, and `SecurityHeadersPolicy` `content_security_policy` or `permissions_policy`. `RateLimitBudget` names `name`, `max_requests` or `window_seconds`, `RateLimitPolicy` `default` or `rules`, and `default_content_security_policy` `script_hashes` or `added_sources`.
-- COMPOSE-31: `SignInPaths` names `start`, `callback`, `logout` or `backchannel_logout`, `AppLanguages` `offered` or `default`, and `LogoutPageText` `language`. A refused entry of `offered` or `script_hashes` is named in `rule` by its position from 1, one of `added_sources` by its `CspDirective`.
+- COMPOSE-31: `SignInPaths` names `start`, `callback`, `logout` or `backchannel_logout`, `AppLanguages` `offered` or `default`, and `LogoutPageText` `language`. A refused entry of `offered`, `rules` or `script_hashes` is named in `rule` by its position from 1; one of `added_sources` by its `CspDirective`.
 - COMPOSE-32: `MachinePaths` and `PersonPaths` name `paths`, `MarkedRoute` `method` or `template`, and `ProtectedResource` `url` or `scope`. `BearerGate` with no kind of credential stays a plain `ValueError`: no one field is at fault.
-- COMPOSE-33: Of two values a rule ties together, `SignInPaths` names the later of two equal paths, `AppLanguages` `default` when it is not one of `offered`, and `RateLimitPolicy` `default` when it repeats the `sign_in` budget's name, else `rules`.
+- COMPOSE-33: Of two values a rule ties together, `SignInPaths` names the later of two equal paths and `AppLanguages` `default` when it is not one of `offered`.
 - COMPOSE-34: `SignInPageAddresses` names `signed_out` or `no_access`, and `no_access` when the two are equal; `PageShell.load_framed_sign_in_page` names `address`; `LoginRedirect` names `path`, which must be a route path (no query, fragment or dot segment).
-- COMPOSE-35: `ServiceIdentity` names `issuer`, `audience`, `jwks_url`, `workload_role`, `group_claim` or `leeway_seconds`; `RegisteredApp` names `app`; `ServiceCallerCheck` names `registered_apps`.
+- COMPOSE-35: `ServiceIdentity` names `issuer`, `audience`, `jwks_url`, `workload_role`, `group_claim` or `leeway_seconds`; `RegisteredApp` names `app`; `ServiceCallerCheck` names `registered_apps`, with `identity.issuer` as `peer` for an app whose bound issuer differs.
 - COMPOSE-36: `GroupPath` names `path`; `AdmissionConfig` names `admin_group` when it does not lie below `login_group`.
+- COMPOSE-37: `RateLimitPolicy` names `default`, with `sign_in` as `peer`, when it repeats the `sign_in` budget's name, else `rules`, with the earlier budget it repeats as `peer` (`sign_in`, `default` or `rules`); `rule` gives the earlier entry of `rules` by its position from 1.
 - **Host duty:** a host without OpenID Connect names its own public paths and its `LoginRedirect` in `gate`, and gives its proof routes their own `RateLimitRule`; the reserved `sign-in` budget stays unused.
+- LIFETIME-01: `SessionLifetime.opened_at(reading)` returns `(created_at, expires_at)` for a session opened at clock reading `reading`: `created_at` is the reading in whole seconds as the gate reads it, `expires_at` its first expiry within the absolute lifetime.
+- LIFETIME-02: The callback, `open_session` and `webauth_testing.signed_in_session` take a new session's instants only from `opened_at(config.wall_clock())`; the gate's renewal and `opened_at` share one expiry rule.
 
 **COMPOSE-01, in detail.** The writer is the one for `front`. A request the stack refuses (the 400 for a path, the CSRF 403, the 429) writes exactly one request line whose `ip` is the forwarded client, and carries the security headers.
 
@@ -1145,6 +1148,9 @@ The verifier stage keeps the verifier's own order:
 - CALLER-34: any token verification, not only a service caller's, that finds no current key set while another
   request refreshes waits for that refresh, at most `KEY_SET_REFRESH_WAIT_SECONDS`, unless the last refresh attempt
   failed; it then uses the key set the refresh left or is refused `KEY_SET_UNAVAILABLE`;
+- CALLER-35: one relying party keeps one key set of its issuer: its ID-token, logout-token, access-token and
+  resource checks share its fetch, its one-hour expiry, its refresh cooldown and its last refresh's outcome; each
+  `ServiceCallerCheck` keeps its own;
 - CALLER-26: every other verifier refusal is `TOKEN_REJECTED` (401) with its `token_rejection`; a `sub` that is not a non-empty string of valid text (no lone surrogate, which a JSON `\ud800` escape or a surrogate encoded in the payload bytes, `ED A0 80`, carries) is `INVALID_CLAIM` for every token kind, so a bearer gate, a sign-in and a back-channel logout refuse it too.
 
 By class: `UNAVAILABLE` (503) is `KEY_SET_UNAVAILABLE`; `UNAUTHENTICATED` (401) is `MISSING_TOKEN`, `TOKEN_REJECTED`,
@@ -1159,7 +1165,8 @@ By class: `UNAVAILABLE` (503) is `KEY_SET_UNAVAILABLE`; `UNAUTHENTICATED` (401) 
 - **Host duty:** which groups reach which route is the service's;
 - CALLER-32: nothing taken from a token (subject, client id, groups) appears in a repr, an error message or a log
   record of the module;
-- CALLER-33: `jwks_url` is left out of the repr of `ServiceIdentity`.
+- CALLER-33: `jwks_url` is left out of the repr of `ServiceIdentity`;
+- CALLER-36: `ServiceIdentity` accepts any https `jwks_url`, a query included, as its issuer gave it; `OidcClientConfig.jwks_url` refuses a query.
 
 ## The client configuration
 
@@ -1372,10 +1379,11 @@ The build is `index.html` (the shell) and `_app/` (its assets). Its sign-in page
 - SHELL-06: When `language_of` answers a tag that `languages` does not offer exactly as spelled, the shell raises `ValueError` naming `language_of`, the host's error. An exception `language_of` raises passes through unchanged (STACK-16 answers a `StoreUnavailableError`).
 - SHELL-07: `shell.script_hashes` holds the bare hash (`sha256-<base64>`) of each inline `<script>` of `index.html`, in document order and each once, for `default_content_security_policy(script_hashes)`.
 - SHELL-08: `shell.style_sources` is `'unsafe-hashes'` and the quoted SHA-256 hash of the one `style` attribute SvelteKit writes on its route announcer, read from the build's immutable JavaScript at `load` and hashed after decoding its character references, as the browser does, for `added_sources[CspDirective.STYLE_SRC]`.
-- SHELL-09: `shell.asset_mount`, a Starlette `Mount`, serves `build/_app` at `/_app` as Starlette's `StaticFiles` does: GET and HEAD, 304 to a matching validator, no listing, nothing outside `_app/`.
+- SHELL-09: `shell.asset_mount`, a Starlette `Mount`, serves `build/_app` at `/_app` as Starlette's `StaticFiles` does: GET and HEAD, 304 to a matching validator (SHELL-34), no listing, nothing outside `_app/`.
   - SHELL-21: A file below `_app/immutable/` answers `Cache-Control: private, max-age=31536000, immutable`, its 304 included; every other file answers `no-cache`; a 404 answers `no-store`.
   - SHELL-22: A host `cache_control_rules` entry for the path replaces the mount's `Cache-Control`.
   - SHELL-23: The request line names `/_app` as its route, never the file.
+  - SHELL-34: An asset answers a conditional request by SHELL-33's rule: with `If-None-Match` present, `304` exactly when it matches (a tag, a list or `*`) and `If-Modified-Since` is ignored; without it, `304` when the file is not newer than `If-Modified-Since`.
 - SHELL-10: `sign_in_pages.signed_out(request)` and `sign_in_pages.no_access(request)` answer their page in `language_of(request)` with 200.
 - SHELL-11: `sign_in_pages.refused(request, refusal)` fits `SignInPages.refused`:
   - `RefusalPage.NO_ACCESS` answers `303 See Other` to the `no_access` address, with no body;
@@ -1482,6 +1490,7 @@ The operator ruled the introduction, PGSTORE-01, PGSTORE-02, PGSTORE-04 and PGST
 - **Host duty:** the host schedules the sweep, in a transaction of its own (`with engine.begin() as connection:`), on any pod and on a timer: an expired session's row, with its tokens, stays until a sweep or a delete removes it. A sweep that raises `SessionStoreError`, a deadlock between two pods' sweeps included, deleted nothing; the host retries it in a fresh transaction or on its next cycle.
 - PGSTORE-10: `stored_key(session_id)` is the SHA-256 hex digest of the id (PGSTORE-04), the key the row carries and never the id.
 - PGSTORE-12: `summaries_for_user(subject)` answers as MEMSTORE-18 says, timezone-aware instants included, and equal `created_at` instants in one stable order. A database failure raises as PGSTORE-07 says.
+- PGSTORE-13: `live_session_clause(sessions_table, now, lifetime)` returns the clause selecting the rows the session gate admits at `now`, in whole seconds, under `lifetime`; it is not the complement of `delete_expired`, and a naive `now` raises `ValueError`.
 
 webauth runs the store contract kit against the extra over a real Postgres, the cross-process check included; a block that raises, an audit sink that fails and a commit that fails each leave no session row.
 
@@ -1589,3 +1598,16 @@ The fake follows one rule: it answers the members Keycloak answers, wherever web
 - FAKEISSUER-09: `refuse_authorization(authorization_url)` answers the callback query of a person who did not sign in: `error` `access_denied`, `state` and `iss`.
 - FAKEISSUER-11: `end_session(form)` answers the end-session endpoint the logout page posts to. It ends the issuer's session as `end_sso_session()` does and returns where it sends the browser: the form's `post_logout_redirect_uri`. It checks nothing in the form; webauth's own tests prove the form.
 - **Host duty:** the fake serves no socket. A browser test answers the browser's requests to the authorization and end-session endpoints itself, for example with a Playwright route that redirects to the host's callback with `authorize`'s query.
+
+### A signed-in session for a host's tests
+
+Decided by the head.
+
+`webauth_testing` opens a session in a host's own store, so a test needs neither an issuer nor a hand-built row. It signs under the config's key, imports no test framework and offers no way past the gate.
+
+- TESTSESSION-01: `signed_in_session(sign_in, config, account_id, *, max_sessions=None, refresh_token=None, id_token=None, account_language=None)` opens a session for an existing account inside one entry of the host's `SignInTransaction` and returns a `SignedInSession`.
+- TESTSESSION-02: The row matches what the callback writes at the same `config.wall_clock` second: a `new_session_id()` id, created then, expiring one idle period later within the absolute lifetime; under `max_sessions` the account keeps at most that many.
+- TESTSESSION-03: `SignedInSession` holds `session_id`, `account_id`, `cookies` (each cookie's name to its value, as `issue_session_cookies` sets them) and `cookie_header`, the `Cookie` value a browser sends back.
+- TESTSESSION-05: `session_cookies(session_id, config)` returns that mapping for a session id alone, so a test can present a signed cookie whose row does not exist and prove the gate refuses it.
+- TESTSESSION-04: The kit touches only the entry's session store and `config`: it never reads or writes accounts or the audit, never chooses a role or groups, never commits, signs only under `config`'s key, and offers no way past the gate.
+- **Host duty:** the test created the account first, and the host's transaction commits or rolls back the row as it does for a sign-in.

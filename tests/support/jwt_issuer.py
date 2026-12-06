@@ -27,8 +27,9 @@ from tests.support.oidc_arrangement import (
 from webauth.jwt_verification import (
     KEY_SET_REFRESH_COOLDOWN_SECONDS,
     KEY_SET_REFRESH_WAIT_SECONDS,
+    KeySetFetch,
 )
-from webauth.jwt_verification._verifier import JwtVerifier, VerifiedClaims
+from webauth.jwt_verification._verifier import JwtVerifier, KeySetCache, VerifiedClaims
 
 KEY_SET_TTL_SECONDS = 60 * 60
 
@@ -81,16 +82,26 @@ class IssuerScenario:
     def after_cooldown(self) -> None:
         self.monotonic_clock.now += KEY_SET_REFRESH_COOLDOWN_SECONDS
 
-    def verifier_with(self, **changes: Any) -> JwtVerifier:
+    def verifier_with(
+        self,
+        *,
+        jwks_url: str = REALM_JWKS_URL,
+        fetch_key_set: KeySetFetch | None = None,
+        refresh_wait_seconds: float = KEY_SET_REFRESH_WAIT_SECONDS,
+        **changes: Any,
+    ) -> JwtVerifier:
+        """A verifier of `REALM_ISSUER` over a cache of its own; `changes` replace its arguments."""
         arguments = {
             "issuer": REALM_ISSUER,
             "audiences": [APP_CLIENT_ID],
-            "jwks_url": REALM_JWKS_URL,
+            "key_set_cache": KeySetCache(
+                jwks_url=jwks_url,
+                fetch_key_set=fetch_key_set or self.endpoint,
+                monotonic_clock=self.monotonic_clock,
+                refresh_wait_seconds=refresh_wait_seconds,
+            ),
             "leeway_seconds": ACCESS_TOKEN_LEEWAY_SECONDS,
-            "fetch_key_set": self.endpoint,
             "wall_clock": self.wall_clock,
-            "monotonic_clock": self.monotonic_clock,
-            "refresh_wait_seconds": KEY_SET_REFRESH_WAIT_SECONDS,
         }
         return JwtVerifier(**{**arguments, **changes})
 

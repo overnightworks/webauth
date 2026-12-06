@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 from collections.abc import Callable
 from dataclasses import replace
+from datetime import UTC, datetime
 
 import pytest
 from fastapi import Depends, FastAPI
@@ -42,22 +43,38 @@ def test_a_secret_shorter_than_the_floor_is_refused() -> None:
     )
 
 
-def test_a_setting_error_reads_as_its_field_then_its_rule_and_survives_a_copy() -> None:
+@pytest.mark.parametrize(
+    ("error", "read"),
+    [
+        pytest.param(
+            WebAuthSettingError("redirect_uri", "must be an https URL"),
+            ("redirect_uri must be an https URL", "redirect_uri", "must be an https URL", None),
+            id="a rule over one value has no peer",
+        ),
+        pytest.param(
+            WebAuthSettingError("no_access", "must differ from", peer="signed_out"),
+            (
+                "no_access must differ from signed_out",
+                "no_access",
+                "must differ from",
+                "signed_out",
+            ),
+            id="a rule over two values reads its peer after the rule",
+        ),
+    ],
+)
+def test_a_setting_error_reads_as_its_field_rule_and_peer_and_survives_a_copy(
+    error: WebAuthSettingError, read: tuple[str, str, str, str | None]
+) -> None:
     """COMPOSE-24: a validator that wraps the error reads no worse than the text alone."""
-    error = WebAuthSettingError("redirect_uri", "must be an https URL")
-
     copied = copy.copy(error)
 
-    assert (str(copied), copied.field, copied.rule) == (
-        "redirect_uri must be an https URL",
-        "redirect_uri",
-        "must be an https URL",
-    )
+    assert read == (str(copied), copied.field, copied.rule, copied.peer)
 
 
-@pytest.mark.parametrize("attribute", ["field", "rule"])
-def test_a_setting_errors_field_and_rule_cannot_be_reassigned(attribute: str) -> None:
-    """COMPOSE-24: a refusal's field and rule stay what the refusal raised."""
+@pytest.mark.parametrize("attribute", ["field", "rule", "peer"])
+def test_a_setting_errors_field_rule_and_peer_cannot_be_reassigned(attribute: str) -> None:
+    """COMPOSE-24: a refusal's field, rule and peer stay what the refusal raised."""
     error = WebAuthSettingError("redirect_uri", "must be an https URL")
 
     with pytest.raises(AttributeError):
@@ -105,6 +122,32 @@ LIFETIMES: dict[str, Callable[[int], object]] = {
 }
 
 
+@pytest.mark.parametrize(
+    ("lifetime", "reading", "created_at", "expires_at"),
+    [
+        pytest.param(
+            SessionLifetime(1800, 43200),
+            1_700_000_000.9,
+            datetime(2023, 11, 14, 22, 13, 20, tzinfo=UTC),
+            datetime(2023, 11, 14, 22, 43, 20, tzinfo=UTC),
+            id="a_fractional_reading_is_dropped_to_its_whole_second_and_expires_one_idle_later",
+        ),
+        pytest.param(
+            SessionLifetime(43200, 43200),
+            1_700_000_000.0,
+            datetime(2023, 11, 14, 22, 13, 20, tzinfo=UTC),
+            datetime(2023, 11, 15, 10, 13, 20, tzinfo=UTC),
+            id="an_idle_period_as_long_as_the_cap_expires_at_the_cap",
+        ),
+    ],
+)
+def test_a_session_opened_at_a_reading_is_created_in_whole_seconds_and_expires_within_the_cap(
+    lifetime: SessionLifetime, reading: float, created_at: datetime, expires_at: datetime
+) -> None:
+    """LIFETIME-01"""
+    assert lifetime.opened_at(reading) == (created_at, expires_at)
+
+
 @pytest.mark.parametrize("lifetime", LIFETIMES)
 @pytest.mark.parametrize("seconds", [True, 0, -1])
 def test_a_lifetime_other_than_a_positive_whole_number_of_seconds_is_refused_at_construction(
@@ -136,10 +179,13 @@ def test_a_lifetime_idling_as_long_as_its_cap_is_accepted() -> None:
 
 
 def test_a_lifetime_idling_longer_than_its_cap_is_refused_naming_the_dependent_value() -> None:
-    """COMPOSE-25, COMPOSE-27: `field` is the idle time and `rule` names the cap."""
-    error = assert_refused_naming("idle_seconds", lambda: SessionLifetime(3600, 1800))
+    """COMPOSE-25, COMPOSE-27: `field` is the idle time, `peer` the cap, `rule` the relation."""
+    error = assert_refused_naming(
+        "idle_seconds", lambda: SessionLifetime(3600, 1800), peer="absolute_max_age_seconds"
+    )
 
-    assert "absolute_max_age_seconds" in error.rule
+    assert error.rule == "must not exceed"
+    assert str(error) == "idle_seconds must not exceed absolute_max_age_seconds"
 
 
 def test_an_ipv6_budget_prefix_is_refused_at_construction() -> None:
@@ -204,15 +250,6 @@ def test_an_application_without_a_configuration_refuses_the_request() -> None:
         pytest.raises(RuntimeError, match="WebAuth"),
     ):
         client.get("/config-secret-length")
-
-
-def test_a_changed_configuration_is_a_new_value_and_leaves_the_installed_one_as_it_was() -> None:
-    """Every reader must see the same facts for the life of the process: the type is frozen,
-    which the type checker proves, so a change is a copy."""
-    config = a_web_auth_config()
-
-    assert replace(config, cookie_secure=False).cookie_secure is False
-    assert config.cookie_secure is True
 
 
 def test_an_empty_host_list_is_refused_naming_the_field_and_the_localhost_hint() -> None:

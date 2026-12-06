@@ -11,6 +11,9 @@ if TYPE_CHECKING:
 WEBAUTH_LOGGER = "webauth"
 """The one logger name the host contract promises; the names below it follow webauth's modules."""
 
+STORE_OUTAGE_FAILED_EVENT = "session_store_connection.failed"
+STORE_OUTAGE_RECOVERED_EVENT = "session_store_connection.recovered"
+
 _STANDARD_ATTRIBUTES = frozenset(vars(logging.makeLogRecord({}))) | {"message", "asctime"}
 
 

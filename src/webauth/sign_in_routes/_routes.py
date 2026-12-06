@@ -6,10 +6,10 @@ import logging
 from dataclasses import dataclass
 from enum import StrEnum
 from functools import partial
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Annotated, Final
 
 import anyio.to_thread
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Query, Request
 from starlette.responses import RedirectResponse, Response
 
 from webauth._account_provisioning import UsernameTakenSignal
@@ -18,7 +18,7 @@ from webauth._language_tag import language_tag_rule
 from webauth._outage import session_store_unavailable_answer
 from webauth._paths import same_app_path
 from webauth._setting_error import require_rule_kept
-from webauth._sign_in_paths import SignInPaths
+from webauth._sign_in_paths import RETURN_PATH_QUERY_NAME, SignInPaths
 from webauth.admission import AdmissionConfig, AdmissionRefusal
 from webauth.config import WebAuthConfig, web_auth_config
 from webauth.cookies._signed import take_pending_login
@@ -164,8 +164,11 @@ def _register_routes(
     routes: _SignIn,
     logout_page_text: Callable[[Request], LogoutPageText] | None,
 ) -> None:
-    def start(request: Request, next: str | None = None) -> Response:
-        return routes.start(request, next)
+    def start(
+        request: Request,
+        return_path: Annotated[str | None, Query(alias=RETURN_PATH_QUERY_NAME)] = None,
+    ) -> Response:
+        return routes.start(request, return_path)
 
     def callback(request: Request) -> Response:
         return routes.callback(request)

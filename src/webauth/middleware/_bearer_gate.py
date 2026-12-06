@@ -22,7 +22,7 @@ from webauth.middleware._refusal import RefusalMiddleware
 from webauth.middleware._route_path import route_path
 from webauth.middleware.bearer_gate import BearerGate
 from webauth.oidc import OidcRefusal, OidcRefusalReason, VerifiedAccessToken
-from webauth.oidc._relying_party import names_another_audience
+from webauth.oidc._relying_party import names_another_audience, token_exchange
 from webauth.ports import BearerCaller
 
 if TYPE_CHECKING:
@@ -184,7 +184,7 @@ class BearerGateMiddleware(RefusalMiddleware[BearerGate]):
             request,
             person,
             resource_method=request.method,
-            token_exchange=self._relying_party._token_exchange,
+            token_exchange=partial(token_exchange, self._relying_party),
         )
         set_sub(request.scope, person.id)
         return None

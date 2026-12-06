@@ -408,6 +408,40 @@ def test_shell_09_a_matching_validator_answers_304_with_the_same_cache_control(
     assert (response.status_code, response.headers["cache-control"]) == (304, cache_control)
 
 
+@pytest.mark.parametrize(
+    ("if_none_match", "if_modified_since", "status"),
+    [
+        pytest.param("*", None, 304, id="any-tag"),
+        pytest.param("W/{etag}", None, 304, id="weak-tag"),
+        pytest.param('"other", {etag}', None, 304, id="listed-tag"),
+        pytest.param('"other"', "{last_modified}", 200, id="non-matching-tag-over-fresh-date"),
+        pytest.param(None, "{last_modified}", 304, id="date-not-newer-alone"),
+        pytest.param(None, "Mon, 01 Jan 1990 00:00:00 GMT", 200, id="date-older-alone"),
+    ],
+)
+def test_shell_09_an_asset_answers_a_conditional_request_by_one_rule_with_the_pages(
+    tmp_path: Path, if_none_match: str | None, if_modified_since: str | None, status: int
+) -> None:
+    """SHELL-09, SHELL-34"""
+    client = a_client_of_the_shell(a_page_shell(a_page_build(tmp_path)))
+    served = client.get(VERSION_FILE)
+    given = {
+        "if-none-match": if_none_match,
+        "if-modified-since": if_modified_since,
+    }
+    headers = {
+        name: value.format(
+            etag=served.headers["etag"], last_modified=served.headers["last-modified"]
+        )
+        for name, value in given.items()
+        if value is not None
+    }
+
+    response = client.get(VERSION_FILE, headers=headers)
+
+    assert response.status_code == status
+
+
 def test_shell_09_the_mount_answers_head_and_no_other_method(tmp_path: Path) -> None:
     """SHELL-09"""
     client = a_client_of_the_shell(a_page_shell(a_page_build(tmp_path)))
