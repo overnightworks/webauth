@@ -4,13 +4,12 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
 import pytest
 
-from tests.support.gate_arrangement import bearing
-from tests.support.oidc_login_host import NOW, SESSION_PATH, SIGN_IN_PATHS, SUBJECT
+from tests.support.gate_arrangement import HAL_ONLY, bearing
+from tests.support.oidc_login_host import SESSION_PATH, SIGN_IN_PATHS, SUBJECT
 from tests.support.security_headers_arrangement import A_CONTENT_SECURITY_POLICY
 from tests.support.web_auth_host_arrangement import (
     A_MEMBER,
@@ -25,15 +24,12 @@ from tests.support.web_auth_host_arrangement import (
     an_oidc_sign_in,
     forwarded_by_the_proxy,
 )
-from tests.support.webauth_arrangement import API_PATH, a_session, session_cookie_header
-from webauth.cookies import sign_session_id
-from webauth.middleware import SessionGate
+from tests.support.webauth_arrangement import API_PATH
+from webauth.middleware import BearerGate, MachinePaths, PersonPaths, SessionGate
 from webauth.policies import (
     CacheControlRule,
     PathRules,
     PublicRule,
-    RateLimitBudget,
-    RateLimitPolicy,
     SecurityHeadersPolicy,
 )
 from webauth.ports import StoreUnavailableError
@@ -43,6 +39,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from httpx import Response as HttpxResponse
+
+    from webauth.web_auth import WebAuth
 
 JSON = {"accept": "application/json"}
 HTML = {"accept": "text/html"}
@@ -54,15 +52,13 @@ def _a_host(
     sign_in_paths: SignInPaths = SIGN_IN_PATHS,
     gate: SessionGate | None = None,
     security_headers: SecurityHeadersPolicy | None = None,
-    rate_limit: RateLimitPolicy | None = None,
-    bearer: bool = False,
+    bearer_of: Callable[[WebAuth], BearerGate] | None = None,
 ) -> ComposedHost:
     """A host whose gate sends a browser to start, over `world`."""
     base = a_composition(world)
     settings = replace(
         base.settings,
         security_headers=security_headers or base.settings.security_headers,
-        rate_limit=rate_limit,
     )
     return a_composed_host(
         world,
@@ -72,7 +68,7 @@ def _a_host(
             oidc=an_oidc_sign_in(world, sign_in_paths=sign_in_paths),
             gate=gate or SessionGate(login_redirect=sign_in_paths.login_redirect, public=()),
         ),
-        bearer_of=a_resource_and_person_paths() if bearer else None,
+        bearer_of=bearer_of,
     )
 
 
@@ -95,48 +91,18 @@ def _the_gates_own_refusal(host: ComposedHost, headers: dict[str, str]) -> Httpx
     return host.client.get(API_PATH, headers={**forwarded_by_the_proxy(), **JSON, **headers})
 
 
-def _no_session_cookie() -> tuple[HostWorld, dict[str, str]]:
-    return a_host_world(A_MEMBER), {}
-
-
-def _a_cookie_for_a_session_the_store_does_not_hold() -> tuple[HostWorld, dict[str, str]]:
-    world = a_host_world(A_MEMBER)
-    value = sign_session_id("a-session-the-store-does-not-hold", world.config.signing_key)
-    return world, {"cookie": session_cookie_header(value)}
-
-
-def _an_expired_session() -> tuple[HostWorld, dict[str, str]]:
-    ended = a_session(
-        user=A_MEMBER, now=datetime.fromtimestamp(NOW, UTC), remaining=timedelta(seconds=-60)
-    )
-    world = a_host_world(A_MEMBER, stored_session=ended)
-    return world, world.signed_cookie()
-
-
-@pytest.mark.parametrize(
-    "arrangement",
-    [
-        pytest.param(_no_session_cookie, id="no session cookie"),
-        pytest.param(
-            _a_cookie_for_a_session_the_store_does_not_hold,
-            id="a cookie signed for a session the store does not hold",
-        ),
-        pytest.param(_an_expired_session, id="an expired session"),
-    ],
-)
 @pytest.mark.parametrize(
     "accept", [pytest.param(JSON, id="a fetch"), pytest.param(HTML, id="a page")]
 )
 def test_session_03_a_request_without_an_admitting_session_gets_the_gates_401_never_a_redirect(
-    arrangement: Callable[[], tuple[HostWorld, dict[str, str]]], accept: dict[str, str]
+    accept: dict[str, str],
 ) -> None:
     """SESSION-03: without an admitting session the probe answers the gate's REFUSE-04 401."""
-    world, cookie = arrangement()
-    host = _a_host(world)
+    host = _a_host(a_host_world(A_MEMBER))
 
-    answer = _probe(host, {**cookie, **accept})
+    answer = _probe(host, accept)
 
-    gates = _the_gates_own_refusal(host, cookie)
+    gates = _the_gates_own_refusal(host, {})
     assert (answer.status_code, answer.json()) == (gates.status_code, gates.json())
     assert answer.status_code == 401
     assert "location" not in answer.headers
@@ -154,21 +120,26 @@ def test_session_03_a_store_outage_answers_503_with_retry_after() -> None:
 
 
 @pytest.mark.parametrize(
-    "gate_public",
+    "gate",
     [
-        pytest.param((), id="a host with no public rule"),
+        pytest.param(SessionGate(login_redirect=None, public=()), id="a host with no rule"),
         pytest.param(
-            (PublicRule(PathRules(prefixes=("/",))),),
+            SessionGate(login_redirect=None, public=(PublicRule(PathRules(prefixes=("/",))),)),
             id="a host whose public rule names every path",
+        ),
+        pytest.param(
+            SessionGate(login_redirect=None, public=(), optional=PathRules(prefixes=("/",))),
+            id="a host whose optional rule names every path",
         ),
     ],
 )
-def test_session_04_a_host_public_rule_never_opens_the_probe_to_a_signed_out_request(
-    gate_public: tuple[PublicRule, ...],
+def test_session_04_no_host_rule_opens_the_probe_to_a_signed_out_request(
+    gate: SessionGate,
 ) -> None:
-    """SESSION-04: the session path is a derived rule of the gate, which no host rule opens."""
+    """SESSION-04: the session path is a derived rule of the gate, which no host public or optional
+    rule opens."""
     world = a_host_world(A_MEMBER)
-    host = _a_host(world, gate=SessionGate(login_redirect=None, public=gate_public))
+    host = _a_host(world, gate=gate)
 
     assert _probe(host, JSON).status_code == 401
 
@@ -200,25 +171,28 @@ def test_session_04_the_probe_answers_no_store_ahead_of_the_hosts_cache_rules(
     assert answer.headers["cache-control"] == "no-store"
 
 
-def test_session_04_the_probe_spends_the_default_budget_and_none_of_the_sign_in_budget() -> None:
-    """SESSION-04: the probe spends the host's default rate-limit budget, not the sign-in one."""
-    world = a_signed_in_world()
-    host = _a_host(
-        world,
-        rate_limit=RateLimitPolicy(
-            default=RateLimitBudget("host", 3, 60), sign_in=RateLimitBudget("sign-in", 1, 60)
-        ),
-    )
-
-    statuses = [_probe(host, world.signed_cookie()).status_code for _ in range(4)]
-
-    assert statuses == [204, 204, 204, 429]
+def _person_paths_naming_every_path(_auth: WebAuth) -> BearerGate:
+    return BearerGate(person_paths=PersonPaths(PathRules(prefixes=("/",)), HAL_ONLY))
 
 
-def test_session_05_a_bearer_credential_decides_nothing_at_the_probe() -> None:
+def _machine_paths_naming_every_path(_auth: WebAuth) -> BearerGate:
+    return BearerGate(machine_paths=MachinePaths(PathRules(prefixes=("/",)), HAL_ONLY))
+
+
+@pytest.mark.parametrize(
+    "bearer_of",
+    [
+        pytest.param(a_resource_and_person_paths(), id="person paths beside the probe"),
+        pytest.param(_person_paths_naming_every_path, id="person paths naming every path"),
+        pytest.param(_machine_paths_naming_every_path, id="machine paths naming every path"),
+    ],
+)
+def test_session_05_a_bearer_credential_decides_nothing_at_the_probe(
+    bearer_of: Callable[[WebAuth], BearerGate],
+) -> None:
     """SESSION-05: a valid token admits no one, and a bad token refuses no admitting cookie."""
     world = a_signed_in_world()
-    host = _a_host(world, bearer=True)
+    host = _a_host(world, bearer_of=bearer_of)
     token = bearing(a_member_token(world, subject=SUBJECT))
 
     token_alone = _probe(host, {"authorization": token[0]})

@@ -36,7 +36,7 @@ if TYPE_CHECKING:
     from webauth.admission import AdmissionConfig
     from webauth.middleware.bearer_gate import MachinePaths, PersonPaths, ProtectedResource
     from webauth.oidc import OidcRelyingParty
-    from webauth.policies import AuthorizedParties
+    from webauth.policies import AuthorizedParties, PathRules
     from webauth.ports import SignInTransaction
 
 __all__: list[str] = []
@@ -70,7 +70,8 @@ class BearerGateMiddleware(RefusalMiddleware[BearerGate]):
     403; an admitted agent is the capped person. On a person path a bearer
     credential is the account behind the token, recorded for the session readers; a request
     with no bearer credential is decided by the session as it is outside the gate. Every
-    method is gated, HEAD and OPTIONS included.
+    method is gated, HEAD and OPTIONS included. At ``session_probe``, the installer's session path,
+    no bearer credential is read, whatever paths the policy selects.
     """
 
     def __init__(
@@ -81,8 +82,10 @@ class BearerGateMiddleware(RefusalMiddleware[BearerGate]):
         relying_party: OidcRelyingParty,
         admission: AdmissionConfig,
         sign_in: SignInTransaction,
+        session_probe: PathRules,
     ) -> None:
         super().__init__(app, policy)
+        self._session_probe = session_probe
         self._relying_party = relying_party
         self._admission = admission
         self._sign_in = sign_in
@@ -103,6 +106,8 @@ class BearerGateMiddleware(RefusalMiddleware[BearerGate]):
 
     async def _refusal(self, request: Request) -> Response | None:
         path = route_path(request.scope)
+        if self._session_probe.matches(path):
+            return None
         machine_paths = self._policy.machine_paths
         person_paths = self._policy.person_paths
         if machine_paths is not None and machine_paths.paths.matches(path):
