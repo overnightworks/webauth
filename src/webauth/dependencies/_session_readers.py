@@ -22,6 +22,7 @@ from webauth._bearer_admission import (
     unauthenticated_without_redirect,
 )
 from webauth._installed import InstalledWebAuth, installed_web_auth
+from webauth._language_negotiation import resolve_language
 from webauth._media_types import prefers_html
 from webauth._origins import OriginVerdict, origin_verdict
 from webauth._paths import requested_address, route_path_problem, same_app_path
@@ -34,7 +35,6 @@ from webauth.config import (
 )
 from webauth.cookies import MAX_SESSION_COOKIE_CHARS
 from webauth.cookies._signed import cookie_values, verify_session_cookie
-from webauth.languages import resolve_language
 from webauth.ports import SessionRenewalStore, StoreUnavailableError
 
 __all__ = [
@@ -403,7 +403,7 @@ def request_language(connection: HTTPConnection) -> str:
     """The app's offered language for this connection, from the installed ``WebAuth`` handle.
 
     Resolves the account's language tag, then the connection's ``Accept-Language`` header lines
-    joined with commas, then ``languages.default``, through ``webauth.languages.resolve_language``.
+    joined with commas, then ``languages.default``.
     Behind the session gate on a gated or optional path, reads the account's language from the
     gate's recorded admission without opening ``stores.sessions`` again. On a public path, on an
     app without a session gate, or on a WebSocket, opens ``stores.sessions`` only when

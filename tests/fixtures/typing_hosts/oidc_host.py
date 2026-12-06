@@ -61,7 +61,7 @@ from webauth.jwt_verification import (
     KeySetFetch,
     MonotonicClock,
 )
-from webauth.languages import AppLanguages, resolve_language
+from webauth.languages import AppLanguages
 from webauth.middleware import (
     BearerGate,
     MachinePaths,
@@ -318,7 +318,7 @@ def a_host_signs_in_through_its_issuer(client: OidcClientConfig) -> OidcSignIn:
             logout_page_text=lambda _request: LogoutPageText(
                 language="en", button_label="Sign out"
             ),
-            ui_language=a_host_names_the_language_of_a_request,
+            ui_language=request_language,
         ),
         issuer_calls=IssuerCalls(
             post_token_request=token_post,
@@ -363,14 +363,6 @@ def a_host_installs_its_auth(
     app: FastAPI, auth: WebAuth, bearer: BearerGate | None, people: PersonHoldings | None
 ) -> None:
     auth.install(app, bearer=bearer, people=people)
-
-
-def a_host_names_the_language_of_a_request(request: Request) -> str:
-    return resolve_language(
-        AppLanguages(offered=("en", "de"), default="en"),
-        account_tag=None,
-        accept_language=request.headers.get("accept-language"),
-    )
 
 
 def a_host_serves_its_static_build(
