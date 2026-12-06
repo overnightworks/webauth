@@ -309,10 +309,10 @@ def test_a_session_store_outage_reads_as_no_account_tag_and_is_reported_once_it_
     store.load_failure = None
     after = read(auth, path)
 
-    assert (during, after_outage) == ("fr", ["session_store_connection.failed"])
+    assert (during, after_outage) == ("fr", [STORE_OUTAGE_FAILED_EVENT])
     assert (after, _outage_events(caplog)) == (
         "de",
-        ["session_store_connection.failed", "session_store_connection.recovered"],
+        [STORE_OUTAGE_FAILED_EVENT, STORE_OUTAGE_RECOVERED_EVENT],
     )
 
 

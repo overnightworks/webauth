@@ -63,8 +63,6 @@ SECRET = "hunter2-session-token"
 PERSON_ME_PATH = "/api/me"
 STREAM_PATH = "/stream-then-fail"
 OWN_STORE_PATH = "/own-store"
-FAILED_EVENT = STORE_OUTAGE_FAILED_EVENT
-RECOVERED_EVENT = STORE_OUTAGE_RECOVERED_EVENT
 
 
 def a_store_outage() -> StoreUnavailableError:
@@ -323,15 +321,17 @@ def test_log_08_an_outage_logs_one_failed_and_one_recovered_line_with_the_refuse
     world.sessions.load_failure = a_store_outage()
     refused = [host.client.get(ME_PATH, headers=headers) for _ in range(3)]
     host.client.get(API_PATH, headers=forwarded_by_the_proxy())
-    lines_during_the_outage = lines_of(caplog, FAILED_EVENT, RECOVERED_EVENT)
+    lines_during_the_outage = lines_of(
+        caplog, STORE_OUTAGE_FAILED_EVENT, STORE_OUTAGE_RECOVERED_EVENT
+    )
 
     world.sessions.load_failure = None
     recovered = host.client.get(ME_PATH, headers=headers)
-    lines = lines_of(caplog, FAILED_EVENT, RECOVERED_EVENT)
+    lines = lines_of(caplog, STORE_OUTAGE_FAILED_EVENT, STORE_OUTAGE_RECOVERED_EVENT)
 
     assert [response.status_code for response in refused] == [503, 503, 503]
     assert [(record.levelname, record.getMessage()) for record in lines_during_the_outage] == [
-        ("ERROR", FAILED_EVENT)
+        ("ERROR", STORE_OUTAGE_FAILED_EVENT)
     ]
     assert recovered.status_code == 200
     failed_line, recovered_line = lines
@@ -339,7 +339,7 @@ def test_log_08_an_outage_logs_one_failed_and_one_recovered_line_with_the_refuse
     assert failed_line.exc_info is None
     assert (recovered_line.levelname, recovered_line.getMessage(), fields_of(recovered_line)) == (
         "INFO",
-        RECOVERED_EVENT,
+        STORE_OUTAGE_RECOVERED_EVENT,
         {"refused_count": 3},
     )
     assert SECRET not in caplog.text
@@ -348,7 +348,7 @@ def test_log_08_an_outage_logs_one_failed_and_one_recovered_line_with_the_refuse
 def _lines_of(caplog: pytest.LogCaptureFixture) -> list[tuple[str, dict[str, object]]]:
     return [
         (record.getMessage(), fields_of(record))
-        for record in lines_of(caplog, FAILED_EVENT, RECOVERED_EVENT)
+        for record in lines_of(caplog, STORE_OUTAGE_FAILED_EVENT, STORE_OUTAGE_RECOVERED_EVENT)
     ]
 
 
@@ -380,10 +380,10 @@ def test_log_08_a_second_outage_after_a_recovery_logs_failed_and_recovered_again
         host.client.get(ME_PATH, headers=headers)
 
     assert _lines_of(caplog) == [
-        (FAILED_EVENT, {"error_type": "StoreUnavailableError"}),
-        (RECOVERED_EVENT, {"refused_count": 1}),
-        (FAILED_EVENT, {"error_type": "StoreUnavailableError"}),
-        (RECOVERED_EVENT, {"refused_count": 1}),
+        (STORE_OUTAGE_FAILED_EVENT, {"error_type": "StoreUnavailableError"}),
+        (STORE_OUTAGE_RECOVERED_EVENT, {"refused_count": 1}),
+        (STORE_OUTAGE_FAILED_EVENT, {"error_type": "StoreUnavailableError"}),
+        (STORE_OUTAGE_RECOVERED_EVENT, {"refused_count": 1}),
     ]
 
 
@@ -419,8 +419,8 @@ def test_log_08_concurrent_requests_refused_by_the_store_open_one_outage_and_all
 
     assert answers == [503] * workers
     assert _lines_of(caplog) == [
-        (FAILED_EVENT, {"error_type": "StoreUnavailableError"}),
-        (RECOVERED_EVENT, {"refused_count": workers}),
+        (STORE_OUTAGE_FAILED_EVENT, {"error_type": "StoreUnavailableError"}),
+        (STORE_OUTAGE_RECOVERED_EVENT, {"refused_count": workers}),
     ]
 
 
@@ -437,7 +437,9 @@ def test_log_08_the_failed_line_names_the_class_of_the_cause_when_there_is_one(
 
     host.client.get(ME_PATH, headers={**forwarded_by_the_proxy(), **world.signed_cookie()})
 
-    assert _lines_of(caplog) == [(FAILED_EVENT, {"error_type": "ConnectionRefusedError"})]
+    assert _lines_of(caplog) == [
+        (STORE_OUTAGE_FAILED_EVENT, {"error_type": "ConnectionRefusedError"})
+    ]
     assert SECRET not in caplog.text
 
 
@@ -470,8 +472,8 @@ def test_log_08_a_failure_that_is_no_outage_opens_none_and_stays_a_500(
         pytest.param(
             True,
             [
-                (FAILED_EVENT, {"error_type": "StoreUnavailableError"}),
-                (RECOVERED_EVENT, {"refused_count": 1}),
+                (STORE_OUTAGE_FAILED_EVENT, {"error_type": "StoreUnavailableError"}),
+                (STORE_OUTAGE_RECOVERED_EVENT, {"refused_count": 1}),
             ],
             id="an-outage-open",
         ),
@@ -519,10 +521,10 @@ def test_log_08_each_handle_keeps_its_own_outage(caplog: pytest.LogCaptureFixtur
     first_world.sessions.load_failure = None
     first.client.get(ME_PATH, headers={**forwarded_by_the_proxy(), **first_world.signed_cookie()})
 
-    assert [name for name, _fields in lines_after_the_second_answer] == [FAILED_EVENT]
+    assert [name for name, _fields in lines_after_the_second_answer] == [STORE_OUTAGE_FAILED_EVENT]
     assert _lines_of(caplog) == [
-        (FAILED_EVENT, {"error_type": "StoreUnavailableError"}),
-        (RECOVERED_EVENT, {"refused_count": 1}),
+        (STORE_OUTAGE_FAILED_EVENT, {"error_type": "StoreUnavailableError"}),
+        (STORE_OUTAGE_RECOVERED_EVENT, {"refused_count": 1}),
     ]
 
 
@@ -539,7 +541,7 @@ def test_log_08_an_outage_at_the_entry_of_a_transaction_opens_one(
 
     entry(a_store_outage(), raising=True)
 
-    assert [name for name, _fields in _lines_of(caplog)] == [FAILED_EVENT]
+    assert [name for name, _fields in _lines_of(caplog)] == [STORE_OUTAGE_FAILED_EVENT]
 
 
 def test_log_08_a_failing_bug_does_not_end_an_outage(caplog: pytest.LogCaptureFixture) -> None:
@@ -558,8 +560,8 @@ def test_log_08_a_failing_bug_does_not_end_an_outage(caplog: pytest.LogCaptureFi
     host.client.get(ME_PATH, headers=headers)
 
     assert bug.status_code == 500
-    assert [name for name, _fields in lines_after_the_bug] == [FAILED_EVENT]
-    assert _lines_of(caplog)[1] == (RECOVERED_EVENT, {"refused_count": 1})
+    assert [name for name, _fields in lines_after_the_bug] == [STORE_OUTAGE_FAILED_EVENT]
+    assert _lines_of(caplog)[1] == (STORE_OUTAGE_RECOVERED_EVENT, {"refused_count": 1})
 
 
 @pytest.mark.parametrize("where", ["body", "exit"])
@@ -580,7 +582,7 @@ def test_log_08_an_outage_in_the_body_or_at_the_exit_of_a_transaction_opens_one(
     )
 
     assert response.status_code == 503
-    assert [name for name, _fields in _lines_of(caplog)] == [FAILED_EVENT]
+    assert [name for name, _fields in _lines_of(caplog)] == [STORE_OUTAGE_FAILED_EVENT]
 
 
 def test_log_08_a_clean_sign_in_transaction_ends_an_outage_the_session_gate_opened(
@@ -599,4 +601,7 @@ def test_log_08_a_clean_sign_in_transaction_ends_an_outage_the_session_gate_open
     callback = host.client.get(f"{CALLBACK_PATH}?{query}", headers=forwarded_by_the_proxy())
 
     assert callback.status_code == 303
-    assert [name for name, _fields in _lines_of(caplog)] == [FAILED_EVENT, RECOVERED_EVENT]
+    assert [name for name, _fields in _lines_of(caplog)] == [
+        STORE_OUTAGE_FAILED_EVENT,
+        STORE_OUTAGE_RECOVERED_EVENT,
+    ]
