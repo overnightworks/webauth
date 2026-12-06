@@ -1,8 +1,0 @@
-claim_id = "3d9266d509f9433ba080c5fb14c0282a"
-agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
-role = "builder"
-base = "3eb67d65030168986d1111b279ae0f0e1a7a954d"
-branch = "claude/issue-1165-resolve-language-goes-private"
-scope = ["README.md", "docs", "src/webauth", "src/webauth/dependencies", "src/webauth/languages.py", "tests"]
-opened_commit = "4a79d23f39b4a55cf0a4faa8d5c06dab6b1c2b9d"
-whole_reason = "A public name leaves; its module, its one caller, their tests and every document naming it change together."
