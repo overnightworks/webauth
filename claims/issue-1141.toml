@@ -1,0 +1,8 @@
+claim_id = "f133746557234f2899a267a01c3fa8ea"
+agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
+role = "builder"
+base = "ff00e9085f518c56f67469a164ef8994744d6784"
+branch = "claude/issue-1141-session-lifetime-opened-at"
+scope = ["docs/host-contract.md", "packages/testing/src/webauth_testing/_session.py", "packages/testing/tests/test_session.py", "src/webauth/_session_admission.py", "src/webauth/config.py", "src/webauth/dependencies/_session_readers.py", "src/webauth/sessions/_opener.py", "tests/test_config.py"]
+opened_commit = "43ed96680ccc9af6f10c7e822e83c4c997711dd7"
+whole_reason = "One public lifetime method that the callback, the opener and the test kit share, with the expiry rule's move beside the clock rule and its contract lines."
