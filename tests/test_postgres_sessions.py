@@ -46,6 +46,7 @@ from tests.support.postgres_arrangement import (
     what_a_log_shows_of,
 )
 from tests.support.webauth_arrangement import a_web_auth_config
+from webauth._session_admission import CLOCK_TOLERANCE
 from webauth.dependencies import ConnectionRefusal, admit_session
 from webauth.ports import (
     AccountEvent,
@@ -514,7 +515,7 @@ class GateBoundary:
 
 IDLE = LIFETIME.idle_seconds
 CAP = LIFETIME.absolute_max_age_seconds
-TOLERANCE = 60
+TOLERANCE = CLOCK_TOLERANCE.total_seconds()
 GATE_BOUNDARIES = [
     GateBoundary(
         "created ahead of the clock",
