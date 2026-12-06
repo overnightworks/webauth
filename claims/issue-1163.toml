@@ -1,8 +1,0 @@
-claim_id = "99f002e0378e49e89601aa27fb267379"
-agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
-role = "builder"
-base = "f166a5a3cc7b7fa74fc495877f298d3709f9ba61"
-branch = "claude/issue-1163-the-three-install-refusals-name-their-pe"
-scope = ["docs/host-contract.md", "src/webauth/web_auth.py", "tests"]
-opened_commit = "130e41a2ce2a4d51481d24b368ed8b5124b92e67"
-whole_reason = "Three refusals in one module, their contract lines and their tests change together."
