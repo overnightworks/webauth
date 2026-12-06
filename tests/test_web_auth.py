@@ -526,7 +526,7 @@ def _oidc_with(world: HostWorld, **changes: object) -> Composition:
             "must be given exactly when",
             lambda world, value: _with_logout_switched_off(world),
             None,
-            id="a-logout-page-text-without-a-logout-path",
+            id="a-logout-page-text-with-logout-switched-off",
         ),
         pytest.param(
             "oidc.pages.logout_page_text",

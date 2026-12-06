@@ -47,12 +47,13 @@ class SignInPaths:
 def served_sign_in_paths(paths: SignInPaths) -> tuple[str, ...]:
     """Every served sign-in route's path: start, callback, then logout, back-channel logout and
     session probe when switched on."""
-    switched = (
-        (paths.logout, paths.logout_path),
-        (paths.backchannel_logout, paths.backchannel_logout_path),
-        (paths.session, paths.session_path),
+    return (
+        paths.start,
+        paths.callback,
+        *logout_paths(paths),
+        *backchannel_paths(paths),
+        *session_paths(paths),
     )
-    return (paths.start, paths.callback, *(path for served, path in switched if served))
 
 
 def no_store_paths(paths: SignInPaths) -> frozenset[str]:
@@ -72,7 +73,12 @@ def signed_out_get_paths(paths: SignInPaths) -> frozenset[str]:
 
 def signed_out_post_paths(paths: SignInPaths) -> frozenset[str]:
     """The routes a signed-out browser may POST: logout and back-channel logout, when served."""
-    return _served(paths.logout, paths.logout_path) | backchannel_paths(paths)
+    return logout_paths(paths) | backchannel_paths(paths)
+
+
+def logout_paths(paths: SignInPaths) -> frozenset[str]:
+    """The logout route when served, else none."""
+    return _served(paths.logout, paths.logout_path)
 
 
 def backchannel_paths(paths: SignInPaths) -> frozenset[str]:
