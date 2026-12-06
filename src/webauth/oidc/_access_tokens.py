@@ -67,11 +67,8 @@ def verify_access_token(
 ) -> VerifiedAccessToken | OidcRefusal:
     """The token `verifier` verified for the audience `client_id`, judged as a token
     presented to this client."""
-    outcome = _verify_access_jwt(verifier, access_token)
-    if isinstance(outcome, OidcRefusal):
-        return outcome
-    return _access_token_profile(
-        outcome, authorized_parties, audience=client_id, client_id=client_id
+    return _judged_access_token(
+        verifier, access_token, authorized_parties, audience=client_id, client_id=client_id
     )
 
 
@@ -88,20 +85,44 @@ def verify_resource_token(
 ) -> VerifiedAccessToken | OidcRefusal:
     """The token `verifier` verified for the audience `resource_url`, judged as a token
     presented to that resource, which demands `scope`."""
-    outcome = _verify_access_jwt(verifier, access_token)
-    if isinstance(outcome, OidcRefusal):
-        return outcome
-    profile = _access_token_profile(
-        outcome,
+    return _judged_access_token(
+        verifier,
+        access_token,
         authorized_parties,
         audience=resource_url,
         client_id=client_id,
         agent_group=agent_group,
         admits_client_audience=admits_client_audience,
+        scope=scope,
     )
-    if isinstance(profile, VerifiedAccessToken) and not _holds_scope(outcome.claims, scope):
+
+
+def _judged_access_token(
+    verifier: JwtVerifier,
+    access_token: str,
+    authorized_parties: AuthorizedParties,
+    *,
+    audience: str,
+    client_id: str,
+    agent_group: GroupPath | None = None,
+    admits_client_audience: bool = False,
+    scope: str | None = None,
+) -> VerifiedAccessToken | OidcRefusal:
+    verified = _verify_access_jwt(verifier, access_token)
+    if isinstance(verified, OidcRefusal):
+        return verified
+    judged = _access_token_profile(
+        verified,
+        authorized_parties,
+        audience=audience,
+        client_id=client_id,
+        agent_group=agent_group,
+        admits_client_audience=admits_client_audience,
+    )
+    lacks_scope = scope is not None and not _holds_scope(verified.claims, scope)
+    if isinstance(judged, VerifiedAccessToken) and lacks_scope:
         return OidcRefusal(OidcRefusalReason.INSUFFICIENT_SCOPE)
-    return profile
+    return judged
 
 
 def _access_token_profile(
