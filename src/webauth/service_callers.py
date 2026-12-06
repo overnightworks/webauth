@@ -28,7 +28,6 @@ from webauth._validation import (
     string_list_claim,
 )
 from webauth.admission import AdmissionConfig, AppRole, app_role
-from webauth.https_client._client import https_url_rule
 from webauth.jwt_verification import (
     KEY_SET_REFRESH_WAIT_SECONDS,
     KeySetFetch,
@@ -40,6 +39,7 @@ from webauth.jwt_verification._verifier import (
     KeySetCache,
     Rejected,
     VerifiedClaims,
+    key_set_url_rule,
 )
 from webauth.ports import WallClock
 
@@ -74,7 +74,7 @@ class ServiceIdentity:
     def __post_init__(self) -> None:
         require_rule_kept("issuer", non_empty_string_rule(self.issuer))
         require_rule_kept("audience", non_empty_string_rule(self.audience))
-        require_rule_kept("jwks_url", https_url_rule(self.jwks_url))
+        require_rule_kept("jwks_url", key_set_url_rule(self.jwks_url))
         require_rule_kept("workload_role", non_empty_string_rule(self.workload_role))
         require_rule_kept("group_claim", non_empty_string_rule(self.group_claim))
         require_rule_kept(
