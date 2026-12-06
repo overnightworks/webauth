@@ -2,7 +2,8 @@
 
 `begin_login` answers the URL a browser is sent to and the `PendingLogin` that must
 come back with it; `complete_login` answers a verified `OidcIdentity` or an
-`OidcRefusal` naming why the login does not stand.
+`OidcRefusal` naming why the login does not stand. The relying party also verifies the
+issuer's back-channel logout token.
 
 The callback is judged in a fixed order. Its state comes first, so a forged
 callback is refused as such even when it also reports an error; then the

@@ -356,7 +356,7 @@ class WebAuth:
             sessions=sessions,
             sign_in=sign_in,
             max_sessions=self._settings.max_sessions,
-            login_group=None if self._oidc is None else self._oidc.sign_in.groups.login_group,
+            uses_oidc=self._oidc is not None,
             languages=self._settings.languages,
         )
 

@@ -870,7 +870,7 @@ the column reads `None`.
 **Host duty:** The app writes only the resolver's or `request_language`'s answer into `<html lang>`,
 never an account's tag as received.
 
-**Host duty:** The `ui_language` callable answers `resolve_language`'s answer for the request, or `None` for
+**Host duty:** The `ui_language` callable answers `request_language`'s answer for the request, or `None` for
 a host that names no language (`lambda request: None`).
 
 ## The protected resource

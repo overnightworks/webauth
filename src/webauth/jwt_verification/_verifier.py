@@ -16,7 +16,6 @@ from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey, RSAPubli
 from jwt.types import Options
 
 from webauth._validation import (
-    collection_not_one_string_rule,
     is_utf8,
     is_whole_number,
     json_object,
@@ -259,15 +258,14 @@ class JwtVerifier:
         """Verify ``token``; when ``expected_type`` is given, its header's
         ``typ`` must equal it exactly. ``expected_media_types`` instead compares
         ``typ`` as a media type (RFC 7515 section 4.1.9): an ASCII string whose
-        ASCII-lowercase form is a member. It must be a collection, not one string, of
-        non-empty lowercase ASCII strings and exclude ``expected_type``, or ``ValueError``.
+        ASCII-lowercase form is a member. The caller passes it a collection of non-empty
+        lowercase ASCII strings, never together with ``expected_type``.
 
         A token over ``_MAX_TOKEN_CHARACTERS`` is refused as ``TOKEN_TOO_LONG``.
         A token whose encoded header segment, the part before the first dot,
         exceeds 512 characters is refused as ``MALFORMED_TOKEN`` even when the
         whole token fits that limit; an issuer whose headers carry more than
         that cannot be verified."""
-        _require_comparable_types(expected_type, expected_media_types)
         try:
             return self._verified_claims(token, expected_type, expected_media_types)
         except _VerificationRefusal as refusal:
@@ -359,25 +357,6 @@ def _library_checks() -> Options:
         "verify_sub": False,
         "verify_jti": False,
     }
-
-
-def _require_comparable_types(
-    expected_type: str | None,
-    expected_media_types: Collection[str] | None,
-) -> None:
-    if expected_media_types is None:
-        return
-    if expected_type is not None:
-        raise ValueError("expected_type and expected_media_types exclude each other")
-    if (
-        rule := collection_not_one_string_rule(expected_media_types, noun="media type")
-    ) is not None:
-        raise ValueError(f"expected_media_types {rule}")
-    if not all(
-        media_type and media_type.isascii() and media_type == media_type.lower()
-        for media_type in expected_media_types
-    ):
-        raise ValueError("expected_media_types must hold only non-empty lowercase ASCII strings")
 
 
 def _has_expected_type(

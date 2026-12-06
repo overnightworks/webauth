@@ -20,7 +20,6 @@ from tests.support.oidc_arrangement import (
     APP_CLIENT_ID,
     OPERATOR_SUBJECT,
     REALM_ISSUER,
-    REALM_JWKS_URL,
     FakeClock,
     FakeKeySetEndpoint,
     a_realm_client_config,
@@ -30,8 +29,7 @@ from tests.support.oidc_arrangement import (
 )
 from tests.support.setting_refusal import assert_refused_naming
 from webauth.https_client import KeySetFetchError
-from webauth.jwt_verification import KEY_SET_REFRESH_WAIT_SECONDS, RejectionReason
-from webauth.jwt_verification._verifier import JwtVerifier, KeySetCache
+from webauth.jwt_verification import RejectionReason
 from webauth.oidc import (
     OidcRefusal,
     OidcRefusalReason,
@@ -129,40 +127,6 @@ def test_only_an_rs256_at_jwt_passes(header: dict[str, Any], refusal: OidcRefusa
         assert isinstance(outcome, VerifiedAccessToken)
     else:
         assert outcome == refusal
-
-
-def a_jwt_verifier() -> JwtVerifier:
-    return JwtVerifier(
-        issuer=REALM_ISSUER,
-        audiences=[APP_CLIENT_ID],
-        key_set_cache=KeySetCache(
-            jwks_url=REALM_JWKS_URL,
-            fetch_key_set=a_key_set(),
-            monotonic_clock=FakeClock(5_000.0),
-            refresh_wait_seconds=KEY_SET_REFRESH_WAIT_SECONDS,
-        ),
-        leeway_seconds=ACCESS_TOKEN_LEEWAY_SECONDS,
-        wall_clock=FakeClock(float(ACCESS_TOKEN_NOW)),
-    )
-
-
-@pytest.mark.parametrize(
-    "keywords",
-    [
-        pytest.param({"expected_media_types": frozenset({"AT+JWT"})}, id="not-lowercase"),
-        pytest.param({"expected_media_types": "at+jwt"}, id="a-bare-string"),
-        pytest.param(
-            {"expected_media_types": frozenset({"at+jwt"}), "expected_type": "at+jwt"},
-            id="both-keywords",
-        ),
-    ],
-)
-def test_the_verifier_refuses_media_types_it_cannot_compare(keywords: dict[str, Any]) -> None:
-    verifier = a_jwt_verifier()
-    token = an_access_token()
-
-    with pytest.raises(ValueError):
-        verifier.verify(token, **keywords)
 
 
 @pytest.mark.parametrize(
