@@ -994,7 +994,7 @@ At the entry point, on every method and the exact path only:
   trailing slash, a missing leading `/`, a literal `.` or `..` segment or a literal of other characters.
 - RESOURCE-44: The match is exact, on the route path: the method equals, the segment count equals, each literal equals, each parameter is one non-empty segment other than `.` and `..`.
 - RESOURCE-45: A trailing slash, `HEAD` on a marked `GET`, a longer path below a template and a decoded `/` in a parameter do not match.
-- The gate selects machine path, entry point, marked route, person path:
+- The gate passes the session probe (SESSION-05), then selects machine path, entry point, marked route, person path:
   - RESOURCE-46: a marked template overlapping a machine path stays a machine path;
   - RESOURCE-47: a marked route at the entry point is decided as the entry point;
   - RESOURCE-48: a marked route below a person path is decided as the marked route.

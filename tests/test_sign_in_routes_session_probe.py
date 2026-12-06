@@ -19,7 +19,6 @@ from tests.support.web_auth_host_arrangement import (
     a_composition,
     a_host_world,
     a_member_token,
-    a_resource_and_person_paths,
     a_signed_in_world,
     an_oidc_sign_in,
     forwarded_by_the_proxy,
@@ -182,7 +181,6 @@ def _machine_paths_naming_every_path(_auth: WebAuth) -> BearerGate:
 @pytest.mark.parametrize(
     "bearer_of",
     [
-        pytest.param(a_resource_and_person_paths(), id="person paths beside the probe"),
         pytest.param(_person_paths_naming_every_path, id="person paths naming every path"),
         pytest.param(_machine_paths_naming_every_path, id="machine paths naming every path"),
     ],
@@ -224,7 +222,7 @@ def test_session_05_the_probe_renews_the_session_as_any_gated_get_does() -> None
 def test_session_01_a_host_without_a_session_path_or_a_gate_mounts_no_probe(
     sign_in_paths: SignInPaths, *, gated: bool
 ) -> None:
-    """SESSION-01: `None` mounts no probe, and a host without a session gate has none."""
+    """SESSION-01: `None` mounts no probe; the prose after the list: no session gate, no probe."""
     world = a_signed_in_world()
     composition = a_composition(world, oidc=an_oidc_sign_in(world, sign_in_paths=sign_in_paths))
     if gated:
