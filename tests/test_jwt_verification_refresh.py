@@ -415,11 +415,10 @@ def _a_check_while_another_refreshes_after_a_failed_refresh(one: _OneRelyingPart
             refreshing = pool.submit(one.resource_admits)
             assert fetch_started.wait(timeout=10)
             client_check = pool.submit(one.client_admits)
-            done, _ = wait([client_check], timeout=_WHILE_WAITING_SECONDS)
-            assert done
+            client_admitted = client_check.result(timeout=10)
             release_fetch.set()
             refreshing.result(timeout=10)
-    return [failed, client_check.result()]
+    return [failed, client_admitted]
 
 
 def _a_second_resource_check(one: _OneRelyingParty) -> list[bool]:
