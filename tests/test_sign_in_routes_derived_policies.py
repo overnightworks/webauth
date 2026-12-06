@@ -338,7 +338,7 @@ _DEFAULT_SIGN_IN_BUDGET = RateLimitPolicy(default=RateLimitBudget("host", 5, 60)
                 ),
             ),
             "rules",
-            None,
+            "sign_in",
             id="as a rule",
         ),
         pytest.param(
@@ -352,7 +352,7 @@ _DEFAULT_SIGN_IN_BUDGET = RateLimitPolicy(default=RateLimitBudget("host", 5, 60)
             RateLimitBudget("host", 5, 60),
             (RateLimitRule(PathRules(prefixes=("/api/",)), _DEFAULT_SIGN_IN_BUDGET),),
             "rules",
-            None,
+            "sign_in",
             id="the default sign-in budget as a rule",
         ),
     ],
@@ -376,7 +376,7 @@ def test_a_host_rule_named_default_clashes_with_the_default_budget_the_host_left
     """STACK-05: the budget left out is named "default", so a rule may not take that name."""
     rule = RateLimitRule(PathRules(prefixes=("/api/",)), RateLimitBudget("default", 5, 60))
 
-    assert_refused_naming("rules", lambda: RateLimitPolicy(rules=(rule,)))
+    assert_refused_naming("rules", lambda: RateLimitPolicy(rules=(rule,)), peer="default")
 
 
 def test_the_back_channel_is_exempt_from_the_rate_limit_and_from_csrf() -> None:

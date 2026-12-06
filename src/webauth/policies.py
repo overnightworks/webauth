@@ -153,14 +153,16 @@ class RateLimitRule:
     budget: RateLimitBudget
 
 
-def _repeated_budget_refusal(position: int) -> WebAuthSettingError:
-    """The refusal of the budget at ``position`` of sign-in, default and the rules, which repeats
-    the name of an earlier one: one counter would carry two windows."""
+def _repeated_budget_refusal(names: list[str], position: int) -> WebAuthSettingError:
+    """The refusal of the budget at ``position`` of sign-in, default and the rules, whose name
+    repeats an earlier one: one counter would carry two windows. ``peer`` is the earlier budget."""
     if position == 1:
         return WebAuthSettingError("default", "must not carry the name of", peer="sign_in")
-    return WebAuthSettingError(
-        "rules", f"must give each budget its own name; entry {position - 1} repeats an earlier one"
-    )
+    earlier = names.index(names[position])
+    given = f"must give entry {position - 1} a name other than that of"
+    if earlier < 2:
+        return WebAuthSettingError("rules", given, peer=("sign_in", "default")[earlier])
+    return WebAuthSettingError("rules", f"{given} entry {earlier - 1} of", peer="rules")
 
 
 @dataclass(frozen=True)
@@ -186,7 +188,7 @@ class RateLimitPolicy:
         names = [self.sign_in.name, self.default.name, *(rule.budget.name for rule in self.rules)]
         for position, name in enumerate(names[1:], 1):
             if name in names[:position]:
-                raise _repeated_budget_refusal(position)
+                raise _repeated_budget_refusal(names, position)
 
     def is_exempt(self, path: str) -> bool:
         return self.exempt.matches(path)
