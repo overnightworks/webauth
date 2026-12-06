@@ -1554,6 +1554,7 @@ A test that needs a signed-in person needs no issuer:
 
 - **Host duty:** it creates the account and a session, under an id it passes to `create`, inside the configured lifetime in the host's own store, or in `SingleProcessStores` ([the single-process stores](#the-single-process-stores)).
 - HOSTTEST-01: `issue_session_cookies(response, session_id, config)` from `webauth.cookies`, called on a `Response`, sets one cookie.
+- HOSTTEST-05: `session_cookie(session_id, config)` from `webauth.cookies` returns that cookie as a frozen `SessionCookie`: `name`, `value`, `path`, `secure`, `http_only`, `same_site` and `max_age`. A host reads the cookie's attributes there, never from the header.
 - **Host duty:** it copies that cookie into its client.
 - HOSTTEST-02: A request with that cookie and that session in the store is admitted as that person on a session path.
 - HOSTTEST-03: A state-changing request is admitted the same way when it also sends `Sec-Fetch-Site: same-origin` ([CSRF origin](#csrf-origin)).
@@ -1632,7 +1633,8 @@ Decided by the head.
 
 - TESTSESSION-01: `signed_in_session(sign_in, config, account_id, *, max_sessions=None, refresh_token=None, id_token=None, account_language=None)` opens a session for an existing account inside one entry of the host's `SignInTransaction` and returns a `SignedInSession`.
 - TESTSESSION-02: The row matches what the callback writes at the same `config.wall_clock` second: a `new_session_id()` id, created then, expiring one idle period later within the absolute lifetime; under `max_sessions` the account keeps at most that many.
-- TESTSESSION-03: `SignedInSession` holds `session_id`, `account_id`, `cookies` (each cookie's name to its value, as `issue_session_cookies` sets them) and `cookie_header`, the `Cookie` value a browser sends back.
+- TESTSESSION-03: `SignedInSession` holds `session_id`, `account_id`, `session_cookie` (its `SessionCookie`), `issued_at`, `cookies` (each cookie's name to its value) and `cookie_header`, the `Cookie` value a browser sends back.
+- TESTSESSION-06: `SignedInSession.browser_cookies(host)` returns the session cookie as a list of `BrowserCookie` dicts for Playwright's `add_cookies` and CDP's `Network.setCookie`: `name`, `value`, `domain` (the host), `path`, `secure`, `httpOnly`, `sameSite` (`Strict` or `Lax`) and `expires`, the issue second plus `Max-Age`.
 - TESTSESSION-05: `session_cookies(session_id, config)` returns that mapping for a session id alone, so a test can present a signed cookie whose row does not exist and prove the gate refuses it.
 - TESTSESSION-04: The kit touches only the entry's session store and `config`: it never reads or writes accounts or the audit, never chooses a role or groups, never commits, signs only under `config`'s key, and offers no way past the gate.
 - **Host duty:** the test created the account first, and the host's transaction commits or rolls back the row as it does for a sign-in.
