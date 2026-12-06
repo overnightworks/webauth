@@ -49,7 +49,7 @@ def _whoami(host: OidcHost, session: SignedInSession) -> int:
 
 
 def test_the_kit_row_matches_the_callbacks_at_one_clock() -> None:
-    """TESTSESSION-02, LIFETIME-02: the id, creation and expiry match what the callback writes."""
+    """TESTSESSION-02: the id, creation and expiry match what the callback writes."""
     host = an_oidc_host()
     host.wall_clock.now += 0.5
     host.callback(host.sign_in_at_issuer())
@@ -64,6 +64,18 @@ def test_the_kit_row_matches_the_callbacks_at_one_clock() -> None:
     )
     assert len(kit.session_id) == len(from_callback.id)
     assert kit.session_id != from_callback.id
+
+
+def test_the_gate_renews_a_session_opened_in_the_same_second_to_the_expiry_it_opened_with() -> None:
+    """LIFETIME-02: the gate's renewal and the opening share one expiry rule."""
+    host = an_oidc_host(ACCOUNT)
+    host.wall_clock.now += 0.5
+    kit = signed_in_session(host.transaction, host.config, ACCOUNT.id)
+    opened_with = _row(host, kit).expires_at
+
+    assert _whoami(host, kit) == 200
+
+    assert _row(host, kit).expires_at == opened_with
 
 
 def test_the_cookie_is_admitted_as_the_account_until_the_idle_period_passes() -> None:

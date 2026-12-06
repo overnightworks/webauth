@@ -128,8 +128,6 @@ The operator ruled the form of the call (build, then install), COMPOSE-05, COMPO
 - COMPOSE-25: `field` is the refused value's path from the host's call: its parameter, dotted into a value that call checks. For a rule relating two values, `field` names the dependent one, `peer` the other by path, `rule` the relation alone.
 - COMPOSE-26: `OidcClientConfig` and, for its own arguments, `discover_oidc_client_config` name `issuer`, `authorization_endpoint`, `token_endpoint`, `jwks_url`, `end_session_endpoint`, `redirect_uri`, `post_logout_redirect_uri`, `client_id`, `client_secret`, `scopes` or `leeway_seconds`.
 - COMPOSE-27: `WebAuthConfig` names `session_secret`, `cookie_samesite` or `allowed_hosts_exact`; `SessionLifetime` names `idle_seconds` or `absolute_max_age_seconds`; `TrustedProxies.parse` names `raw` (PROXY-11).
-- LIFETIME-01: `SessionLifetime.opened_at(reading)` returns `(created_at, expires_at)` for a session opened at clock reading `reading`: `created_at` is the reading in whole seconds as the gate reads it, `expires_at` its first expiry within the absolute lifetime.
-- LIFETIME-02: The callback, `open_session` and `webauth_testing.signed_in_session` take a new session's instants only from `opened_at(config.wall_clock())`; the gate's renewal and `opened_at` share one expiry rule.
 - COMPOSE-28: `build` names the values of COMPOSE-12, and `oidc.client.issuer` as the peer of `oidc.groups.bound_issuer`; `install` names `bearer` or `bearer.machine_paths`; `install_people_routes` names `oidc`, `oidc.groups.login_group` or `bearer.machine_paths`.
 - COMPOSE-29: A `field` or `peer` value that COMPOSE-26 to COMPOSE-28 and COMPOSE-30 to COMPOSE-36 list is public; renaming one is breaking.
 - COMPOSE-30: `PathRules` names `exact`, `AuthorizedParties` `client_ids`, `BodySizeRule` and `PublicRule` `methods`, `BodySizePolicy` `start_send_seconds`, `CacheControlRule` and `ContentSecurityPolicyRule` `value`, and `SecurityHeadersPolicy` `content_security_policy` or `permissions_policy`. `RateLimitBudget` names `name`, `max_requests` or `window_seconds`, `RateLimitPolicy` `default` or `rules`, and `default_content_security_policy` `script_hashes` or `added_sources`.
@@ -140,6 +138,8 @@ The operator ruled the form of the call (build, then install), COMPOSE-05, COMPO
 - COMPOSE-35: `ServiceIdentity` names `issuer`, `audience`, `jwks_url`, `workload_role`, `group_claim` or `leeway_seconds`; `RegisteredApp` names `app`; `ServiceCallerCheck` names `registered_apps`, with `identity.issuer` as `peer` for an app whose bound issuer differs.
 - COMPOSE-36: `GroupPath` names `path`; `AdmissionConfig` names `admin_group` when it does not lie below `login_group`.
 - **Host duty:** a host without OpenID Connect names its own public paths and its `LoginRedirect` in `gate`, and gives its proof routes their own `RateLimitRule`; the reserved `sign-in` budget stays unused.
+- LIFETIME-01: `SessionLifetime.opened_at(reading)` returns `(created_at, expires_at)` for a session opened at clock reading `reading`: `created_at` is the reading in whole seconds as the gate reads it, `expires_at` its first expiry within the absolute lifetime.
+- LIFETIME-02: The callback, `open_session` and `webauth_testing.signed_in_session` take a new session's instants only from `opened_at(config.wall_clock())`; the gate's renewal and `opened_at` share one expiry rule.
 
 ## What every app gets
 
