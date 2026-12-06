@@ -1,5 +1,6 @@
-"""The session probe at `SignInPaths.session`, driven through `WebAuth.install` over a
-`FakeIssuer` world: the gate's own decision, answered without a body."""
+"""The session probe at `SignInPaths.session_path`, mounted unless `session` is `False`, driven
+through `WebAuth.install` over a `FakeIssuer` world: the gate's own decision, answered without a
+body."""
 
 from __future__ import annotations
 
