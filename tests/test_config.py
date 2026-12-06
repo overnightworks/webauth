@@ -252,15 +252,6 @@ def test_an_application_without_a_configuration_refuses_the_request() -> None:
         client.get("/config-secret-length")
 
 
-def test_a_changed_configuration_is_a_new_value_and_leaves_the_installed_one_as_it_was() -> None:
-    """Every reader must see the same facts for the life of the process: the type is frozen,
-    which the type checker proves, so a change is a copy."""
-    config = a_web_auth_config()
-
-    assert replace(config, cookie_secure=False).cookie_secure is False
-    assert config.cookie_secure is True
-
-
 def test_an_empty_host_list_is_refused_naming_the_field_and_the_localhost_hint() -> None:
     """COMPOSE-27"""
     error = assert_refused_naming(

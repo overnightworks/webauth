@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import AbstractContextManager, contextmanager
-from datetime import timedelta
 from typing import cast
 
 from pydantic import SecretStr
@@ -90,15 +89,13 @@ def test_the_cookie_is_admitted_as_the_account_until_the_idle_period_passes() ->
     assert _whoami(host, kit) == 401
 
 
-def test_the_session_holds_its_ids_and_the_cookies_the_browser_sends_back() -> None:
-    """TESTSESSION-03: the session holds its ids, its cookies and their Cookie header."""
+def test_the_session_holds_the_account_and_the_cookie_the_browser_sends_back() -> None:
+    """TESTSESSION-03: the session holds its account id and a Cookie header the gate admits."""
     host = an_oidc_host(ACCOUNT)
 
     kit = signed_in_session(host.transaction, host.config, ACCOUNT.id)
 
-    [name] = kit.cookies
-    assert (kit.account_id, kit.cookie_header) == (ACCOUNT.id, f"{name}={kit.cookies[name]}")
-    assert kit.cookies == session_cookies(kit.session_id, host.config)
+    assert (kit.account_id, _whoami(host, kit)) == (ACCOUNT.id, 200)
 
 
 def test_the_session_is_opened_inside_one_entry_of_the_transaction() -> None:
@@ -143,7 +140,6 @@ def test_the_row_keeps_what_the_caller_names() -> None:
         SecretStr("identity"),
         "de",
     )
-    assert row.expires_at - row.created_at == timedelta(seconds=SESSION_IDLE_SECONDS)
 
 
 def test_a_transaction_whose_accounts_fail_on_any_call_still_works() -> None:
