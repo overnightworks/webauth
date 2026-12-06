@@ -49,7 +49,7 @@ def _whoami(host: OidcHost, session: SignedInSession) -> int:
 
 
 def test_the_kit_row_matches_the_callbacks_at_one_clock() -> None:
-    """TESTSESSION-02: the id, creation and expiry match what the callback writes."""
+    """LIFETIME-02, TESTSESSION-02: the id, creation and expiry match what the callback writes."""
     host = an_oidc_host()
     host.wall_clock.now += 0.5
     host.callback(host.sign_in_at_issuer())
