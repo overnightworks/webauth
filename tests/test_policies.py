@@ -45,15 +45,23 @@ _UPLOAD_RULE = RateLimitRule(paths=PathRules(prefixes=("/bulk/up",)), budget=_UP
 
 class TestPathRules:
     @pytest.mark.parametrize(
-        "path",
+        ("path", "expected"),
         [
-            "/exactly/this",
-            "/by-prefix/anything",
-            "/api/items/some-id/stream",
-            "/pattern/42",
+            pytest.param("/exactly/this", True, id="exact-match"),
+            pytest.param("/by-prefix/anything", True, id="prefix-match"),
+            pytest.param("/api/items/some-id/stream", True, id="shape-match"),
+            pytest.param("/pattern/42", True, id="pattern-match"),
+            pytest.param("/exactly/this/plus-more", False, id="exact-with-suffix-excluded"),
+            pytest.param("/by-prefix", False, id="prefix-without-slash-excluded"),
+            pytest.param("/api/items/some-id/streaming", False, id="shape-suffix-mismatch"),
+            pytest.param("/pattern/not-a-number", False, id="pattern-mismatch"),
         ],
     )
-    def test_selects_a_path_named_any_of_the_four_ways(self, path: str) -> None:
+    def test_selects_only_paths_named_by_one_of_the_four_rules(
+        self,
+        path: str,
+        expected: bool,
+    ) -> None:
         rules = PathRules(
             exact=frozenset({"/exactly/this"}),
             prefixes=("/by-prefix/",),
@@ -61,26 +69,7 @@ class TestPathRules:
             patterns=(re.compile(r"^/pattern/\d+$"),),
         )
 
-        assert rules.matches(path) is True
-
-    @pytest.mark.parametrize(
-        "path",
-        [
-            "/exactly/this/plus-more",
-            "/by-prefix",
-            "/api/items/some-id/streaming",
-            "/pattern/not-a-number",
-        ],
-    )
-    def test_leaves_a_path_no_rule_names(self, path: str) -> None:
-        rules = PathRules(
-            exact=frozenset({"/exactly/this"}),
-            prefixes=("/by-prefix/",),
-            shapes=(PathShape(starts_with="/api/items/", ends_with="/stream"),),
-            patterns=(re.compile(r"^/pattern/\d+$"),),
-        )
-
-        assert rules.matches(path) is False
+        assert rules.matches(path) is expected
 
     def test_a_rule_that_names_nothing_selects_nothing(self) -> None:
         assert PathRules().matches("/anything") is False

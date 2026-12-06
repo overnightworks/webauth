@@ -149,22 +149,39 @@ def test_a_body_that_is_not_a_json_object_is_refused(body: bytes) -> None:
 
 
 @pytest.mark.parametrize(
-    "field_name",
-    ["authorization_endpoint", "token_endpoint", "jwks_uri", "end_session_endpoint"],
-)
-@pytest.mark.parametrize(
-    "value",
+    ("field_name", "value"),
     [
-        pytest.param(ABSENT, id="missing"),
-        pytest.param(None, id="null"),
-        pytest.param(7, id="number"),
-        pytest.param(["https://login.example.org/x"], id="list"),
+        *(
+            pytest.param(field_name, value, id=f"endpoint-{field_name}-{kind}")
+            for field_name in (
+                "authorization_endpoint",
+                "token_endpoint",
+                "jwks_uri",
+                "end_session_endpoint",
+            )
+            for kind, value in (
+                ("missing", ABSENT),
+                ("null", None),
+                ("number", 7),
+                ("list", ["https://login.example.org/x"]),
+            )
+        ),
+        pytest.param("code_challenge_methods_supported", [], id="methods-empty"),
+        pytest.param("code_challenge_methods_supported", ["plain"], id="methods-plain-only"),
+        pytest.param("code_challenge_methods_supported", ["s256"], id="methods-another-case"),
+        pytest.param("code_challenge_methods_supported", "S256", id="methods-a-string"),
+        pytest.param("code_challenge_methods_supported", None, id="methods-null"),
+        pytest.param("authorization_response_iss_parameter_supported", "true", id="iss-text"),
+        pytest.param("authorization_response_iss_parameter_supported", 1, id="iss-number"),
+        pytest.param("authorization_response_iss_parameter_supported", None, id="iss-null"),
+        pytest.param("authorization_response_iss_parameter_supported", ["true"], id="iss-list"),
     ],
 )
-def test_an_endpoint_missing_or_not_a_string_is_refused_naming_the_field(
+def test_a_missing_or_malformed_metadata_member_is_refused_naming_the_member(
     field_name: str, value: object
 ) -> None:
-    """DISCOVERY-04."""
+    """DISCOVERY-03, DISCOVERY-04, DISCOVERY-06, DISCOVERY-12: missing or non-string endpoints,
+    code challenge methods without S256, and a non-boolean iss support member are refused."""
     metadata = FakeKeySetEndpoint(a_provider_metadata(REALM_ISSUER, **{field_name: value}))
 
     with pytest.raises(OidcDiscoveryError, match=field_name):
@@ -248,31 +265,6 @@ def test_a_malformed_issuer_is_refused_with_the_setting_error_before_any_fetch(
 
     assert_refused_naming("issuer", lambda: _discover(metadata, issuer), value=issuer)
     assert metadata.fetched_urls == []
-
-
-@pytest.mark.parametrize(
-    ("field_name", "value"),
-    [
-        pytest.param("code_challenge_methods_supported", [], id="methods-empty"),
-        pytest.param("code_challenge_methods_supported", ["plain"], id="methods-plain-only"),
-        pytest.param("code_challenge_methods_supported", ["s256"], id="methods-another-case"),
-        pytest.param("code_challenge_methods_supported", "S256", id="methods-a-string"),
-        pytest.param("code_challenge_methods_supported", None, id="methods-null"),
-        pytest.param("authorization_response_iss_parameter_supported", "true", id="iss-text"),
-        pytest.param("authorization_response_iss_parameter_supported", 1, id="iss-number"),
-        pytest.param("authorization_response_iss_parameter_supported", None, id="iss-null"),
-        pytest.param("authorization_response_iss_parameter_supported", ["true"], id="iss-list"),
-    ],
-)
-def test_methods_without_s256_and_a_non_boolean_iss_support_are_refused_naming_the_member(
-    field_name: str, value: object
-) -> None:
-    """DISCOVERY-03, DISCOVERY-12, DISCOVERY-06: code challenge methods without S256 and an iss
-    support member that is no boolean."""
-    metadata = FakeKeySetEndpoint(a_provider_metadata(REALM_ISSUER, **{field_name: value}))
-
-    with pytest.raises(OidcDiscoveryError, match=field_name):
-        _discover(metadata)
 
 
 @pytest.mark.parametrize(

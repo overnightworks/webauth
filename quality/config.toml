@@ -5,33 +5,3 @@ mandatory_jobs = ["checks", "lowest-direct"]
 allow = [
   { rule = "generic-api-key", file = "src/webauth/jwt_verification.py", secret_sha256 = "601cc025a76eaae2bfb9c339166aa64c82abab2b0d1490758074646d502f03cc", reason = "enum value, not a key" },
 ]
-
-[[gate.loosened]]
-what = 'import contract "only webauth.oidc imports webauth.jwt_verification" removed'
-item = "#520"
-date = 2026-10-29
-reason = "the service caller check is a second owner of the JWT verifier, so the contract is renamed and allows webauth.service_callers"
-
-[[gate.loosened]]
-what = 'import contract "webauth persists nothing itself" removed'
-item = "#779"
-date = 2026-11-16
-reason = "the optional Postgres module is the one place that reaches SQLAlchemy, so the contract is replaced by one that allows only webauth.postgres to import it"
-
-[[gate.loosened]]
-what = 'import contract "webauth.https_client is imported only by jwt_verification, oidc_transport and oidc" removed'
-item = "#838"
-date = 2026-11-21
-reason = "webauth.web_auth names the HTTPS fetch and post as the defaults of IssuerCalls, so the contract is renamed and allows webauth.web_auth"
-
-[[gate.loosened]]
-what = 'import contract "webauth.admission imports no other webauth module and no third-party runtime dependency" removed'
-item = "#1047"
-date = 2026-12-03
-reason = "the operator ruled (item #1047, ruling A) that a refused group path names its field, so webauth.admission may import webauth._setting_error, a leaf a new contract keeps on the standard library"
-
-[[gate.loosened]]
-what = 'import contract "webauth.people is imported by no other webauth module" removed'
-item = "#1087"
-date = 2026-12-06
-reason = "the operator ruled (item #1087, line 1, option A) that WebAuth.install mounts the people routes, so the contract is replaced by one that allows only webauth.web_auth to import webauth.people._routes"
