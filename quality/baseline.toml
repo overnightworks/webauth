@@ -2,8 +2,6 @@
 
 [clones]
 
-[spec_citations]
-
 [test_twins]
 "tests/e2e/oidc/bearer_run.py" = { helpers = 1 }
 "tests/e2e/oidc/host_app.py" = { helpers = 4 }
@@ -26,7 +24,6 @@
 "tests/support/webauth_arrangement.py" = { helpers = 1 }
 "tests/test_dependencies.py" = { helpers = 2 }
 "tests/test_dependencies_websocket_auth.py" = { helpers = 1 }
-"tests/test_languages.py" = { twins = 5 }
 "tests/test_oidc_client_config.py" = { twins = 1 }
 "tests/test_oidc_discovery.py" = { twins = 1 }
 "tests/test_oidc_login_callback.py" = { helpers = 1 }
