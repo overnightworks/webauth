@@ -761,14 +761,11 @@ Ruled by the operator.
 
 The operator ruled LANGUAGE-04; no other sentence of this section is ruled.
 
-`resolve_language(languages, *, account_tag, accept_language)` from `webauth.languages` answers
-one of the app's own languages for a request. `languages` is an `AppLanguages(offered, default)`
-the app builds once. `account_tag` is the account's tag as the issuer gave it, and
-`accept_language` is the request's `Accept-Language` header as one string: a host with several
-header lines joins them with commas. `request_language(connection)` from `webauth.dependencies`
-resolves the request's language over `WebAuthSettings.languages` directly, reusing the session
-gate's recorded `account_language` on gated and optional paths without opening a second store
-transaction.
+`request_language(connection)` from `webauth.dependencies` answers one of the app's own languages for a
+request, over the `AppLanguages(offered, default)` the app builds once and passes as
+`WebAuthSettings.languages`. It reads the account's tag as the issuer gave it and the request's
+`Accept-Language` header, reusing the session gate's recorded `account_language` on gated and optional
+paths without opening a second store transaction.
 `SignInPages.ui_language` names the resolved language to the issuer.
 
 A host that serves its build through `webauth.page_shell` leaves the `<html lang>` write to it (SHELL-03); a host's own write is page-shell behaviour, and its copy does not grow (see "The page shell").
@@ -819,7 +816,7 @@ A host that serves its build through `webauth.page_shell` leaves the `<html lang
   line break. The printable rule is storage hygiene, not a judgement of the tag.
 
 - LANGUAGE-14: The tag is kept as the issuer gave it: webauth neither checks its shape nor normalises it.
-  `resolve_language` is the one place that judges a tag.
+  `request_language` is the one place that judges a tag.
 
 - LANGUAGE-15: A `locale` claim never refuses a sign-in.
 
@@ -848,8 +845,8 @@ A host that serves its build through `webauth.page_shell` leaves the `<html lang
 - LANGUAGE-27: The value is stored in neither the pending cookie nor the session, and webauth writes it
   to no log line.
 
-- LANGUAGE-28: `request_language(connection)` from `webauth.dependencies` answers `resolve_language`
-  over `WebAuthSettings.languages`, joining multiple `Accept-Language` header lines with commas.
+- LANGUAGE-28: `request_language(connection)` from `webauth.dependencies` answers its language by
+  LANGUAGE-04's order over `WebAuthSettings.languages`, joining multiple `Accept-Language` header lines with commas.
   Without an installed `WebAuth` or `WebAuthSettings.languages`, it raises `RuntimeError`.
 
 - LANGUAGE-29: Behind the session gate on a gated or optional path, `request_language` reads
@@ -867,7 +864,7 @@ A host that serves its build through `webauth.page_shell` leaves the `<html lang
 characters, written at `create` and returned by the record as `account_language`; a row stored before
 the column reads `None`.
 
-**Host duty:** The app writes only the resolver's or `request_language`'s answer into `<html lang>`,
+**Host duty:** The app writes only `request_language`'s answer into `<html lang>`,
 never an account's tag as received.
 
 **Host duty:** The `ui_language` callable answers `request_language`'s answer for the request, or `None` for

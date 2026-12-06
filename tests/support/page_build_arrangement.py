@@ -20,8 +20,9 @@ from tests.support.web_auth_host_arrangement import (
     an_oidc_sign_in,
     the_routes_of,
 )
+from webauth._language_negotiation import resolve_language
 from webauth.admission import AdmissionRefusal
-from webauth.languages import AppLanguages, resolve_language
+from webauth.languages import AppLanguages
 from webauth.middleware import SessionGate
 from webauth.page_shell import (
     BuiltSignInPages,
