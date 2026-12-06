@@ -619,7 +619,7 @@ def test_compose_13_an_app_that_carries_the_stack_of_another_handle_is_refused_u
 
 
 def test_compose_14_machine_paths_without_admins_are_refused_naming_their_peer() -> None:
-    """COMPOSE-14"""
+    """COMPOSE-14, COMPOSE-25, COMPOSE-28"""
     world = a_host_world()
     auth = _oidc_with(world, groups=NO_ADMINS).build()
     app = FastAPI()
