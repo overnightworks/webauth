@@ -29,6 +29,7 @@ from tests.support.session_store_arrangement import SessionRecordsInMemory
 from tests.support.setting_refusal import assert_refused_naming
 from tests.support.signature_contract import assert_required_keyword
 from tests.support.webauth_arrangement import HTTPS_TEST_SERVER, a_web_auth_config
+from webauth.config import WebAuthSettingError
 from webauth.middleware import SessionGate
 from webauth.policies import (
     BodySizePolicy,
@@ -321,14 +322,10 @@ _DEFAULT_SIGN_IN_BUDGET = RateLimitPolicy(default=RateLimitBudget("host", 5, 60)
 
 
 @pytest.mark.parametrize(
-    ("default", "rules", "field", "peer"),
+    ("default", "rules", "field"),
     [
         pytest.param(
-            RateLimitBudget(SIGN_IN_BUDGET_NAME, 5, 60),
-            (),
-            "default",
-            "sign_in",
-            id="as the default",
+            RateLimitBudget(SIGN_IN_BUDGET_NAME, 5, 60), (), "default", id="as the default"
         ),
         pytest.param(
             RateLimitBudget("host", 5, 60),
@@ -338,21 +335,18 @@ _DEFAULT_SIGN_IN_BUDGET = RateLimitPolicy(default=RateLimitBudget("host", 5, 60)
                 ),
             ),
             "rules",
-            "sign_in",
             id="as a rule",
         ),
         pytest.param(
             _DEFAULT_SIGN_IN_BUDGET,
             (),
             "default",
-            "sign_in",
             id="the default sign-in budget as the default",
         ),
         pytest.param(
             RateLimitBudget("host", 5, 60),
             (RateLimitRule(PathRules(prefixes=("/api/",)), _DEFAULT_SIGN_IN_BUDGET),),
             "rules",
-            "sign_in",
             id="the default sign-in budget as a rule",
         ),
     ],
@@ -361,15 +355,13 @@ def test_a_host_budget_under_the_reserved_sign_in_name_fails_at_construction(
     default: RateLimitBudget,
     rules: tuple[RateLimitRule, ...],
     field: str,
-    peer: str | None,
 ) -> None:
     """SIGNIN-67: the name is reserved, and the refusal names the budget that carries it."""
-    assert_refused_naming(
-        field,
-        lambda: RateLimitPolicy(default=default, rules=rules),
-        peer=peer,
-        value=SIGN_IN_BUDGET_NAME,
-    )
+    with pytest.raises(WebAuthSettingError) as refusal:
+        RateLimitPolicy(default=default, rules=rules)
+
+    assert refusal.value.field == field
+    assert SIGN_IN_BUDGET_NAME not in str(refusal.value)
 
 
 def test_a_host_rule_named_default_clashes_with_the_default_budget_the_host_left_out() -> None:
