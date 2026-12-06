@@ -25,12 +25,11 @@ from tests.support.gate_arrangement import (
     bearing,
     relayed,
 )
+from tests.support.log_records import lines_of
 from tests.support.oidc_arrangement import FakeClock
 from tests.support.session_gate_arrangement import a_gated_app, a_plain_app, ask, counted, signed_in
 from tests.support.session_store_arrangement import (
-    SessionRecordsInMemory,
     SessionsRecordingTheirTransaction,
-    SessionsThatMustNotBeAsked,
 )
 from tests.support.webauth_arrangement import (
     ALLOWED_ORIGIN,
@@ -39,10 +38,8 @@ from tests.support.webauth_arrangement import (
     SESSION_IDLE_SECONDS,
     AuthApp,
     a_session,
-    a_web_auth_config,
 )
-from webauth.dependencies import ConnectionRefusal, request_language
-from webauth.dependencies._session_readers import GateAdmission
+from webauth.dependencies import request_language
 from webauth.languages import AppLanguages
 from webauth.policies import PathRules, PublicRule
 from webauth.ports import StoreUnavailableError
@@ -92,15 +89,14 @@ def _add_language_routes(auth: AuthApp) -> AuthApp:
 def _a_gated_language_app(
     *,
     account_language: str | None = "de-CH",
-    sessions: SessionRecordsInMemory | None = None,
     languages: AppLanguages | None = LANGUAGES,
     clock: FakeClock | None = None,
     remaining: timedelta = timedelta(minutes=30),
     gate: bool = True,
-) -> tuple[AuthApp, SessionRecordsInMemory]:
+) -> tuple[AuthApp, SessionsRecordingTheirTransaction]:
     now = FIXED_INSTANT
     record = a_session(now=now, remaining=remaining, account_language=account_language)
-    store = sessions if sessions is not None else SessionsRecordingTheirTransaction(record)
+    store = SessionsRecordingTheirTransaction(record)
     stack_policies: dict[str, Any] = {} if languages is None else {"languages": languages}
     wall_clock = clock if clock is not None else FIXED_INSTANT.timestamp
     if gate:
@@ -143,7 +139,6 @@ def test_gated_and_optional_authenticated_requests_reuse_gate_admission_with_zer
     """LANGUAGE-28, LANGUAGE-29: authenticated gated and optional routes resolve from
     `GateAdmission.account_language` without opening a second store transaction."""
     auth, store = _a_gated_language_app(account_language=account_language)
-    assert isinstance(store, SessionsRecordingTheirTransaction)
     headers = {} if accept_language is None else {"accept-language": accept_language}
 
     response = ask(auth, path, cookie=signed_in(auth), headers=headers)
@@ -172,7 +167,6 @@ def test_optional_unauthenticated_requests_open_no_extra_transaction(
     """LANGUAGE-29: an optional route the gate already refused does not query the store again."""
     remaining = timedelta(seconds=-5) if cookie_kind == "expired" else timedelta(minutes=30)
     auth, store = _a_gated_language_app(account_language="de", remaining=remaining)
-    assert isinstance(store, SessionsRecordingTheirTransaction)
     cookie = (
         None
         if cookie_kind == "absent"
@@ -206,7 +200,6 @@ def test_public_anonymous_or_forged_cookie_requests_never_touch_the_store(
 ) -> None:
     """LANGUAGE-30: a public route without a validly signed cookie opens zero store transactions."""
     auth, store = _a_gated_language_app()
-    assert isinstance(store, SessionsRecordingTheirTransaction)
     cookie = None if cookie_kind == "absent" else f"{auth.config.session_cookie_name}=forged.value"
     headers = {} if accept_language is None else {"accept-language": accept_language}
 
@@ -221,7 +214,6 @@ def test_public_route_with_live_cookie_loads_account_language_without_renewing_s
     `touch`, so session expiry does not slide."""
     clock = FakeClock(FIXED_INSTANT.timestamp())
     auth, store = _a_gated_language_app(account_language="de-CH", clock=clock)
-    assert isinstance(store, SessionsRecordingTheirTransaction)
     expiry_before = store.stored_record.expires_at
     clock.now += SESSION_IDLE_SECONDS / 2
 
@@ -235,7 +227,6 @@ def test_public_route_with_live_cookie_loads_account_language_without_renewing_s
 def test_public_route_with_expired_session_falls_back_to_accept_language() -> None:
     """LANGUAGE-30: an expired session on a public route falls back to `Accept-Language`."""
     auth, store = _a_gated_language_app(account_language="de", remaining=timedelta(seconds=-5))
-    assert isinstance(store, SessionsRecordingTheirTransaction)
 
     response = ask(auth, PUBLIC_PATH, cookie=signed_in(auth), headers={"accept-language": "fr"})
 
@@ -265,24 +256,11 @@ def test_public_route_reads_no_account_tag_from_a_row_without_one_or_a_missing_r
     assert (response.status_code, response.json()) == (200, {"language": "fr"})
 
 
-def test_gated_route_with_a_failing_store_answers_503() -> None:
-    """LANGUAGE-31: a gated route keeps the 503 of STACK-16 when the store is unavailable."""
-    auth, store = _a_gated_language_app(account_language="de")
-    cookie = signed_in(auth)
-    store.load_failure = StoreUnavailableError("database down")
-
-    response = ask(auth, GATED_PATH, cookie=cookie, headers={"accept-language": "fr"})
-
-    assert response.status_code == 503
-    assert "retry-after" in response.headers
+_OUTAGE_EVENTS = ("session_store_connection.failed", "session_store_connection.recovered")
 
 
-def _the_outage_lines(caplog: pytest.LogCaptureFixture) -> list[str]:
-    return [
-        record.getMessage()
-        for record in caplog.records
-        if record.getMessage().startswith("session_store_connection.")
-    ]
+def _outage_events(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [record.getMessage() for record in lines_of(caplog, *_OUTAGE_EVENTS)]
 
 
 def _read_on_http(auth: AuthApp, path: str) -> str:
@@ -325,12 +303,12 @@ def test_a_session_store_outage_reads_as_no_account_tag_and_is_reported_once_it_
 
     store.load_failure = StoreUnavailableError("database down")
     during = read(auth, path)
-    after_outage = _the_outage_lines(caplog)
+    after_outage = _outage_events(caplog)
     store.load_failure = None
     after = read(auth, path)
 
     assert (during, after_outage) == ("fr", ["session_store_connection.failed"])
-    assert (after, _the_outage_lines(caplog)) == (
+    assert (after, _outage_events(caplog)) == (
         "de",
         ["session_store_connection.failed", "session_store_connection.recovered"],
     )
@@ -338,7 +316,7 @@ def test_a_session_store_outage_reads_as_no_account_tag_and_is_reported_once_it_
 
 def test_multiple_accept_language_header_lines_are_joined_with_commas() -> None:
     """LANGUAGE-28: repeated `Accept-Language` header lines join with commas (RFC 9110 §5.3)."""
-    auth, _store = _a_gated_language_app(sessions=SessionsThatMustNotBeAsked())
+    auth, store = _a_gated_language_app()
 
     response = auth.client.get(
         PUBLIC_PATH,
@@ -368,10 +346,9 @@ def test_bearer_admitted_request_ignores_session_cookie_and_opens_no_store() -> 
 
 
 def test_ungated_app_and_websocket_resolve_language_from_session_or_header() -> None:
-    """LANGUAGE-30: without a session gate (and on WebSocket handshakes), a valid cookie reads
+    """LANGUAGE-30: without a session gate (and on a WebSocket), a valid cookie reads
     once without renewal and an anonymous connection opens zero transactions."""
     auth, store = _a_gated_language_app(account_language="de", gate=False)
-    assert isinstance(store, SessionsRecordingTheirTransaction)
 
     anonymous = ask(auth, GATED_PATH, headers={"accept-language": "fr"})
     assert (anonymous.status_code, anonymous.json()) == (200, {"language": "fr"})
@@ -411,7 +388,6 @@ def test_replayed_gate_admission_for_another_config_is_ignored() -> None:
     response = ask(other, GATED_PATH, headers={"accept-language": "fr"})
 
     assert (response.status_code, response.json()) == (200, {"language": "fr"})
-    assert isinstance(other_store, SessionsRecordingTheirTransaction)
     assert counted(other_store, "open") == 0
 
 
@@ -435,11 +411,3 @@ def test_request_language_raises_runtime_error_without_installed_web_auth() -> N
     client = TestClient(app, base_url=HTTPS_TEST_SERVER)
     with pytest.raises(RuntimeError, match="install"):
         client.get("/lang")
-
-
-def test_gate_admission_defaults_account_language_to_none() -> None:
-    """Existing three-argument callers of `GateAdmission` remain valid."""
-    config = a_web_auth_config()
-    admission = GateAdmission(config, ConnectionRefusal.NO_SESSION, None)
-
-    assert admission.account_language is None

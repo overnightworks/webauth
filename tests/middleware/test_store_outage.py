@@ -13,7 +13,7 @@ from fastapi import Depends, FastAPI
 from starlette.responses import StreamingResponse
 
 from tests.support.gate_arrangement import bearing
-from tests.support.log_records import fields_of
+from tests.support.log_records import fields_of, lines_of
 from tests.support.oidc_login_host import (
     BACKCHANNEL_LOGOUT_PATH,
     CALLBACK_PATH,
@@ -307,14 +307,6 @@ def test_stack_16_an_outage_after_the_response_started_is_not_answered_twice() -
         host.client.get(STREAM_PATH, headers=forwarded_by_the_proxy())
 
 
-def _outage_records(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
-    return [
-        record
-        for record in caplog.records
-        if record.getMessage() in {FAILED_EVENT, RECOVERED_EVENT}
-    ]
-
-
 def test_log_08_an_outage_logs_one_failed_and_one_recovered_line_with_the_refused_count(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -326,11 +318,11 @@ def test_log_08_an_outage_logs_one_failed_and_one_recovered_line_with_the_refuse
     world.sessions.load_failure = a_store_outage()
     refused = [host.client.get(ME_PATH, headers=headers) for _ in range(3)]
     host.client.get(API_PATH, headers=forwarded_by_the_proxy())
-    lines_during_the_outage = _outage_records(caplog)
+    lines_during_the_outage = lines_of(caplog, FAILED_EVENT, RECOVERED_EVENT)
 
     world.sessions.load_failure = None
     recovered = host.client.get(ME_PATH, headers=headers)
-    lines = _outage_records(caplog)
+    lines = lines_of(caplog, FAILED_EVENT, RECOVERED_EVENT)
 
     assert [response.status_code for response in refused] == [503, 503, 503]
     assert [(record.levelname, record.getMessage()) for record in lines_during_the_outage] == [
@@ -349,7 +341,10 @@ def test_log_08_an_outage_logs_one_failed_and_one_recovered_line_with_the_refuse
 
 
 def _lines_of(caplog: pytest.LogCaptureFixture) -> list[tuple[str, dict[str, object]]]:
-    return [(record.getMessage(), fields_of(record)) for record in _outage_records(caplog)]
+    return [
+        (record.getMessage(), fields_of(record))
+        for record in lines_of(caplog, FAILED_EVENT, RECOVERED_EVENT)
+    ]
 
 
 def test_log_08_an_answer_without_an_outage_logs_nothing(caplog: pytest.LogCaptureFixture) -> None:
