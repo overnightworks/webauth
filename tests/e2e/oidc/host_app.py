@@ -108,16 +108,19 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 LOOPBACK = "127.0.0.1"
-LOGIN_PATH = "/login/oidc"
-CALLBACK_PATH = "/auth/callback"
-LOGOUT_PATH = "/logout"
-BACKCHANNEL_LOGOUT_PATH = "/auth/backchannel-logout"
-SIGN_IN_PATHS = SignInPaths(
-    start=LOGIN_PATH,
-    callback=CALLBACK_PATH,
-    logout=LOGOUT_PATH,
-    backchannel_logout=BACKCHANNEL_LOGOUT_PATH,
-)
+SIGN_IN_PATHS = SignInPaths()
+
+
+def _served(path: str | None) -> str:
+    if path is None:
+        raise AssertionError("the worked host serves every sign-in path")
+    return path
+
+
+LOGIN_PATH = SIGN_IN_PATHS.start
+CALLBACK_PATH = SIGN_IN_PATHS.callback
+LOGOUT_PATH = _served(SIGN_IN_PATHS.logout)
+BACKCHANNEL_LOGOUT_PATH = _served(SIGN_IN_PATHS.backchannel_logout)
 LOGOUT_PAGE_TEXT = LogoutPageText(language="en", button_label="Log out")
 ACCESS_TOKEN_PATH = "/access-token"  # noqa: S105  # a route, not a credential
 WORKLOAD_TOKEN_PATH = "/workload-token"  # noqa: S105  # a route, not a credential
@@ -534,7 +537,7 @@ def _app_for(settings: HostSettings, world: World, origin: str) -> FastAPI:
     def home(user: AuthenticatedUser | None = Depends(signed_in_user)) -> str:
         if user is None:
             return PAGE.substitute(
-                headline="Signed out", body='<a id="sign-in" href="/login/oidc">Sign in</a>'
+                headline="Signed out", body=f'<a id="sign-in" href="{LOGIN_PATH}">Sign in</a>'
             )
         return PAGE.substitute(
             headline=f"Signed in as {html.escape(user.username)}", body=LOGOUT_BUTTON

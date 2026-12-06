@@ -306,12 +306,6 @@ def a_host_signs_in_through_its_issuer(client: OidcClientConfig) -> OidcSignIn:
     key_set_fetch, token_post = a_host_uses_the_production_transports()
     return OidcSignIn(
         client=client,
-        sign_in_paths=SignInPaths(
-            start="/login/oidc",
-            callback="/auth/callback",
-            logout="/logout",
-            backchannel_logout="/auth/backchannel-logout",
-        ),
         keeps_id_token=True,
         groups=AdmissionConfig(
             bound_issuer=client.issuer,

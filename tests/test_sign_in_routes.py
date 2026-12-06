@@ -595,7 +595,7 @@ def test_a_host_without_a_logout_path_and_page_text_registers_no_logout_route() 
         app,
         config=a_web_auth_config(),
         sessions=SessionRecordsInMemory().in_transaction,
-        sign_in_paths=SignInPaths(start=START_PATH, callback=CALLBACK_PATH),
+        sign_in_paths=SignInPaths(logout=None, backchannel_logout=None),
     )
 
     assert _sign_in_routes_of(app) == [START_PATH, CALLBACK_PATH]

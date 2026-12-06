@@ -100,7 +100,7 @@ from harness import (
     stop_host,
     stop_on_first_signal,
 )
-from host_app import HostSettings
+from host_app import LOGIN_PATH, HostSettings
 from playwright.sync_api import Browser, sync_playwright
 from shim import TlsShim
 from suite import PROJECT_RECORD, HeldSuite, SuiteApi
@@ -504,7 +504,7 @@ def run_module(
 
 def sign_in_at_the_relying_party(browser: Browser) -> None:
     with browser_context(browser) as context:
-        context.new_page().goto(f"{APP_ORIGIN}/login/oidc")
+        context.new_page().goto(f"{APP_ORIGIN}{LOGIN_PATH}")
 
 
 def cancel_unless_finished(api: SuiteApi, module_id: str) -> None:

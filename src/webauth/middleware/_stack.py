@@ -13,6 +13,7 @@ from webauth._sign_in_paths import (
     backchannel_paths,
     no_store_paths,
     rate_limited_paths,
+    session_paths,
     signed_out_get_paths,
     signed_out_post_paths,
 )
@@ -199,6 +200,9 @@ def _library_middleware(
                 SessionGateMiddleware,
                 policy=session_gate,
                 session_transaction=binding.sessions,
+                session_probe=PathRules(
+                    exact=frozenset() if oidc is None else session_paths(oidc.sign_in_paths)
+                ),
             )
         )
     return entries
@@ -261,7 +265,8 @@ def install_web_auth_middleware(
     lookup and a forged state-changing request is refused before it renews a session.
 
     The rules the sign-in paths and the bearer gate's resource derive are put ahead of the host's
-    own, so the first match is the derived one. Without OpenID Connect nothing derives a rule and
+    own, so the first match is the derived one; the session gate also takes the session path, which
+    no rule of the host opens. Without OpenID Connect nothing derives a rule and
     the stack holds no bearer gate: the host's policies are exactly the host's.
     """
     _refuse_an_app_that_has_a_stack(app)

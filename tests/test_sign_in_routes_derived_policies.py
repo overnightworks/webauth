@@ -10,24 +10,28 @@ from dataclasses import dataclass
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from starlette.responses import Response
 from webauth_testing import FakeIssuer
 
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.oidc_arrangement import a_fake_issuer
 from tests.support.oidc_login_host import (
+    ADMISSION,
     BACKCHANNEL_LOGOUT_MAX_BODY_BYTES,
     BACKCHANNEL_LOGOUT_PATH,
     CALLBACK_PATH,
+    LOGOUT_PAGE_TEXT,
     LOGOUT_PATH,
     SAME_ORIGIN_FORM,
+    SESSION_PATH,
     SIGN_IN_PATHS,
     START_PATH,
+    a_client_config,
 )
 from tests.support.rate_limit_arrangement import CheckedBudget, RecordingRateLimitBackend
 from tests.support.security_headers_arrangement import A_CONTENT_SECURITY_POLICY
 from tests.support.session_store_arrangement import SessionRecordsInMemory
 from tests.support.setting_refusal import assert_refused_naming
-from tests.support.signature_contract import assert_required_keyword
 from tests.support.webauth_arrangement import HTTPS_TEST_SERVER, a_web_auth_config
 from webauth.config import WebAuthSettingError
 from webauth.middleware import SessionGate
@@ -45,7 +49,7 @@ from webauth.ports import RateLimitBackend
 from webauth.sign_in_routes import (
     SignInPaths,
 )
-from webauth.web_auth import IssuerCalls, OidcSignIn
+from webauth.web_auth import IssuerCalls, OidcSignIn, SignInPages
 
 FORM_HEADER = {"content-type": SAME_ORIGIN_FORM["content-type"]}
 HEADERS_POLICY = SecurityHeadersPolicy(content_security_policy=A_CONTENT_SECURITY_POLICY)
@@ -114,9 +118,41 @@ def _backchannel_post(host: GatedHost, size: int = 0) -> int:
     return host.client.post(BACKCHANNEL_LOGOUT_PATH, content=body, headers=FORM_HEADER).status_code
 
 
-def test_the_oidc_block_requires_sign_in_paths() -> None:
-    """SIGNIN-64: `OidcSignIn` takes `sign_in_paths` by keyword and has no default."""
-    assert_required_keyword(OidcSignIn, "sign_in_paths")
+def test_the_default_sign_in_paths_are_the_fleets_five_paths() -> None:
+    """PATHS-01: `SignInPaths()` names the fleet's start, callback, logout, back-channel logout
+    and session-check paths."""
+    paths = SignInPaths()
+
+    assert (
+        paths.start,
+        paths.callback,
+        paths.logout,
+        paths.backchannel_logout,
+        paths.session,
+    ) == (
+        "/auth/start",
+        "/auth/callback",
+        "/logout",
+        "/auth/backchannel-logout",
+        "/auth/session",
+    )
+
+
+def test_the_oidc_block_without_sign_in_paths_takes_the_defaults() -> None:
+    """SIGNIN-64, PATHS-02: `OidcSignIn.sign_in_paths` defaults to `SignInPaths()`, so a covered
+    host passes no path literal."""
+    oidc = OidcSignIn(
+        client=a_client_config(),
+        keeps_id_token=False,
+        groups=ADMISSION,
+        pages=SignInPages(
+            refused=lambda _request, _refusal: Response(),
+            logout_page_text=lambda _request: LOGOUT_PAGE_TEXT,
+            ui_language=lambda _request: None,
+        ),
+    )
+
+    assert oidc.sign_in_paths == SignInPaths()
 
 
 def test_a_signed_out_page_is_sent_to_start() -> None:
@@ -242,12 +278,14 @@ def test_the_other_paths_spend_the_default_budget_of_600_per_minute(
     [
         pytest.param(START_PATH, CheckedBudget(limit=40, window_seconds=600), id="SIGNIN-66"),
         pytest.param("/albums/1", CheckedBudget(limit=600, window_seconds=60), id="STACK-05"),
+        pytest.param(SESSION_PATH, CheckedBudget(limit=600, window_seconds=60), id="SESSION-04"),
     ],
 )
 def test_a_request_is_checked_with_the_limit_and_window_its_contract_names(
     path: str, budget: CheckedBudget
 ) -> None:
-    """SIGNIN-66: sign-in is 40 per 600 seconds; STACK-05: the default is 600 per 60 seconds."""
+    """SIGNIN-66: sign-in is 40 per 600 seconds; STACK-05: the default is 600 per 60 seconds, the
+    session path's budget too (SESSION-04)."""
     recorder = RecordingRateLimitBackend()
     host = _a_gated_host(rate_limits=recorder)
 
@@ -491,9 +529,9 @@ def test_without_a_session_gate_a_signed_out_request_reaches_any_route() -> None
     assert host.client.get("/albums/1").status_code == 200
 
 
-def test_sign_in_paths_with_start_and_callback_only_derive_no_logout_or_back_channel_rule() -> None:
-    """SIGNIN-68: a route the paths do not name gets no rule."""
-    host = _a_gated_host(sign_in_paths=SignInPaths(start=START_PATH, callback=CALLBACK_PATH))
+def test_sign_in_paths_with_none_for_logout_and_back_channel_derive_no_rule_for_them() -> None:
+    """SIGNIN-68, PATHS-02: a route the paths leave out as `None` gets no rule."""
+    host = _a_gated_host(sign_in_paths=SignInPaths(logout=None, backchannel_logout=None))
 
     forged_logout = host.client.post(LOGOUT_PATH, headers=FORM_HEADER)
     signed_out_logout = host.client.post(LOGOUT_PATH, headers=SAME_ORIGIN_FORM)
@@ -528,6 +566,7 @@ _VALID_PATHS = {
     "callback": "/callback",
     "logout": "/logout",
     "backchannel_logout": "/backchannel",
+    "session": "/session",
 }
 
 
@@ -538,6 +577,11 @@ _VALID_PATHS = {
         pytest.param({"callback": "callback"}, id="a relative callback"),
         pytest.param({"logout": "logout"}, id="a relative logout"),
         pytest.param({"backchannel_logout": "backchannel"}, id="a relative back-channel"),
+        pytest.param({"session": "session"}, id="a relative session"),
+        pytest.param({"session": "//evil.example/session"}, id="a session another host serves"),
+        pytest.param({"session": "/a/../session"}, id="a dot segment in session"),
+        pytest.param({"session": "/session?x=1"}, id="a query in session"),
+        pytest.param({"session": "/session#top"}, id="a fragment in session"),
         pytest.param({"start": "//evil.example/login"}, id="a start another host serves"),
         pytest.param({"start": "/a/../login"}, id="a dot segment in start"),
         pytest.param({"callback": "/a/%2e%2e/callback"}, id="an encoded dot segment"),
@@ -552,8 +596,8 @@ _VALID_PATHS = {
 def test_a_path_that_is_not_an_absolute_distinct_path_of_this_app_is_refused_at_construction(
     override: dict[str, str],
 ) -> None:
-    """SIGNIN-42, COMPOSE-31: a path that is relative or has a dot segment, a query or a fragment is
-    refused naming the faulty path."""
+    """SIGNIN-42, SESSION-01, COMPOSE-31: a path that is relative or has a dot segment, a query or
+    a fragment is refused naming the faulty path."""
     ((field, path),) = override.items()
 
     assert_refused_naming(
@@ -572,13 +616,19 @@ def test_a_path_that_is_not_an_absolute_distinct_path_of_this_app_is_refused_at_
         pytest.param("backchannel_logout", "start", id="the back-channel equal to start"),
         pytest.param("backchannel_logout", "logout", id="the back-channel equal to logout"),
         pytest.param("backchannel_logout", "callback", id="the back-channel equal to callback"),
+        pytest.param("session", "start", id="the session path equal to start"),
+        pytest.param("session", "callback", id="the session path equal to callback"),
+        pytest.param("session", "logout", id="the session path equal to logout"),
+        pytest.param(
+            "session", "backchannel_logout", id="the session path equal to the back-channel"
+        ),
     ],
 )
 def test_a_path_equal_to_an_earlier_one_is_refused_naming_it_as_the_peer(
     field: str, peer: str
 ) -> None:
-    """SIGNIN-42, COMPOSE-25, COMPOSE-33: the later of two equal paths is the field and the earlier
-    one the peer."""
+    """SIGNIN-42, SESSION-01, COMPOSE-25, COMPOSE-33: the later of two equal paths is the field and
+    the earlier one the peer."""
     paths = {**_VALID_PATHS, field: _VALID_PATHS[peer]}
 
     refusal = assert_refused_naming(field, lambda: SignInPaths(**paths), peer=peer)

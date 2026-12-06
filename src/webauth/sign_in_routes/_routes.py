@@ -107,8 +107,8 @@ def install_sign_in_routes(
     logout_page_text: Callable[[Request], LogoutPageText] | None,
     ui_language: Callable[[Request], str | None],
 ) -> None:
-    """Register the start and callback routes of the sign-in, the logout route and the
-    back-channel logout route on ``app``.
+    """Register the start and callback routes of the sign-in, the logout route, the back-channel
+    logout route and the session probe on ``app``.
 
     The start route stores the pending login in its own signed cookie, with the ``next`` query value
     as the path to return to, and redirects (303) to the issuer. The callback clears exactly the
@@ -182,6 +182,10 @@ def _register_routes(
             return routes.logout(request, page_text)
 
         app.add_api_route(paths.logout, logout, methods=["POST"], include_in_schema=False)
+    if paths.session is not None:
+        app.add_api_route(
+            paths.session, _session_admitted, methods=["GET"], include_in_schema=False
+        )
     if paths.backchannel_logout is not None:
 
         async def backchannel_logout(request: Request) -> Response:
@@ -193,6 +197,12 @@ def _register_routes(
             methods=["POST"],
             include_in_schema=False,
         )
+
+
+def _session_admitted() -> Response:
+    """The session probe: the session gate refused every request without an admitting session
+    before this runs, so the answer is the admission itself."""
+    return Response(status_code=204)
 
 
 @dataclass(frozen=True)

@@ -12,7 +12,7 @@ apps behind one client-address writer and one request line.
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from typing import TYPE_CHECKING
 
@@ -32,7 +32,7 @@ from webauth.middleware.bearer_gate import BearerGate
 from webauth.oidc import OidcRelyingParty
 from webauth.oidc_transport import post_token_request_over_https
 from webauth.proxies import TrustedProxies
-from webauth.sign_in_routes import _routes
+from webauth.sign_in_routes import SignInPaths, _routes
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -46,7 +46,7 @@ if TYPE_CHECKING:
     from webauth.oidc import OidcClientConfig, TokenRequestPost
     from webauth.policies import BodySizePolicy, CsrfPolicy, RateLimitPolicy, SecurityHeadersPolicy
     from webauth.ports import SessionTransaction, SignInTransaction
-    from webauth.sign_in_routes import LogoutPageText, SignInPaths, SignInRefusal
+    from webauth.sign_in_routes import LogoutPageText, SignInRefusal
 
 __all__ = [
     "IssuerCalls",
@@ -141,16 +141,17 @@ class OidcSignIn:
     """What a host on an OpenID Connect provider hands ``WebAuth.build`` as ``oidc``.
 
     ``client`` is the host's ``OidcClientConfig``, discovered at startup or built by hand.
+    ``sign_in_paths`` is the fleet's ``SignInPaths()`` unless the host names another.
     ``keeps_id_token`` has no default: ``True`` stores the ID token as the logout hint, ``False``
     none. ``groups`` is the admission, ``pages`` what the host shows around the sign-in routes.
     ``issuer_calls`` is ``None`` for the HTTPS calls.
     """
 
     client: OidcClientConfig
-    sign_in_paths: SignInPaths
     keeps_id_token: bool
     groups: AdmissionConfig
     pages: SignInPages
+    sign_in_paths: SignInPaths = SignInPaths()
     issuer_calls: IssuerCalls | None = None
 
 
@@ -256,7 +257,7 @@ class WebAuth:
             inside=inside,
             oidc=None
             if oidc is None
-            else _BuiltOidc(oidc, _relying_party_of(oidc, settings.config)),
+            else _BuiltOidc(_served_by(gate, oidc), _relying_party_of(oidc, settings.config)),
         )
 
     @property
@@ -383,6 +384,14 @@ class WebAuth:
                 "bearer.machine_paths",
                 "must be None when oidc.groups has no admin group: no token could pass there",
             )
+
+
+def _served_by(gate: SessionGate | None, oidc: OidcSignIn) -> OidcSignIn:
+    """``oidc`` as served: without a session gate there is no decision for the session probe to
+    answer, so its path is dropped."""
+    if gate is not None:
+        return oidc
+    return replace(oidc, sign_in_paths=replace(oidc.sign_in_paths, session=None))
 
 
 def _relying_party_of(oidc: OidcSignIn, config: WebAuthConfig) -> OidcRelyingParty:

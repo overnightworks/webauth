@@ -42,7 +42,7 @@ if TYPE_CHECKING:
     from webauth.web_auth import ServedBehind
 
 GATED_APP_HEADERS_POLICY = SecurityHeadersPolicy(content_security_policy=A_CONTENT_SECURITY_POLICY)
-GATED_SIGN_IN_PATHS = SignInPaths(start="/sign-in/start", callback="/sign-in/callback")
+GATED_SIGN_IN_PATHS = SignInPaths()
 GATED_APP_LOGOUT_TEXT = LogoutPageText(language="en", button_label="Sign out")
 
 
