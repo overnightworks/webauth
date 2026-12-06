@@ -18,7 +18,13 @@ from webauth._language_tag import language_tag_rule
 from webauth._outage import session_store_unavailable_answer
 from webauth._paths import same_app_path
 from webauth._setting_error import require_rule_kept
-from webauth._sign_in_paths import RETURN_PATH_QUERY_NAME, SignInPaths
+from webauth._sign_in_paths import (
+    RETURN_PATH_QUERY_NAME,
+    SignInPaths,
+    backchannel_paths,
+    logout_paths,
+    session_paths,
+)
 from webauth.admission import AdmissionConfig, AdmissionRefusal
 from webauth.config import WebAuthConfig, web_auth_config
 from webauth.cookies._signed import take_pending_login
@@ -175,28 +181,22 @@ def _register_routes(
 
     app.add_api_route(paths.start, start, methods=["GET"], include_in_schema=False)
     app.add_api_route(paths.callback, callback, methods=["GET"], include_in_schema=False)
-    if paths.logout and logout_page_text is not None:
+    if logout_page_text is not None:
         page_text = logout_page_text
 
         def logout(request: Request) -> Response:
             return routes.logout(request, page_text)
 
-        app.add_api_route(paths.logout_path, logout, methods=["POST"], include_in_schema=False)
-    if paths.session:
-        app.add_api_route(
-            paths.session_path, _session_admitted, methods=["GET"], include_in_schema=False
-        )
-    if paths.backchannel_logout:
+        for path in logout_paths(paths):
+            app.add_api_route(path, logout, methods=["POST"], include_in_schema=False)
+    for path in session_paths(paths):
+        app.add_api_route(path, _session_admitted, methods=["GET"], include_in_schema=False)
 
-        async def backchannel_logout(request: Request) -> Response:
-            return await routes.backchannel_logout(request)
+    async def backchannel_logout(request: Request) -> Response:
+        return await routes.backchannel_logout(request)
 
-        app.add_api_route(
-            paths.backchannel_logout_path,
-            backchannel_logout,
-            methods=["POST"],
-            include_in_schema=False,
-        )
+    for path in backchannel_paths(paths):
+        app.add_api_route(path, backchannel_logout, methods=["POST"], include_in_schema=False)
 
 
 def _session_admitted() -> Response:
