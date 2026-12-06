@@ -18,21 +18,10 @@ checked here, as OpenID Connect Core asks of the relying party. A refresh
 token in the answer must be RFC 6749 Appendix A.17's `1*VSCHAR`, or the login
 is refused as `TOKEN_ENDPOINT_FAILED`; the access token is not read.
 
-`renew_access`, `workload_access_token` (a `client_credentials` grant for the
-host's scopes) and the bearer gate's token exchange (RFC 8693, of the access
-token a resource admitted) are each one POST with the code exchange's client
-authentication. `renew_access` and the exchange keep nothing and lock nothing,
-so each call is a fresh token. `workload_access_token` reuses the client's own
-token per scope tuple until a margin before its `expires_in` on the injected
-monotonic clock, with one grant in flight per tuple across threads; a refusal, a
-raised error and an answer without a usable lifetime are shared with the callers
-waiting on that grant and then forgotten. The issuer's answer must be a Bearer token
-(`token_type` compared in ASCII case-insensitively) whose `access_token` has RFC 6750's
-`b64token` shape; anything else is `TOKEN_ENDPOINT_FAILED`, and so is a sent or received refresh
-token outside `1*VSCHAR`, except that the token exchange never reads a
-`refresh_token`. The status handling is the code exchange's, so an issuer's
-`error` is `TOKEN_REQUEST_REFUSED`; the token exchange also reads it from a
-403. No token is decoded: judging its claims belongs to whoever receives it.
+Token grants other than the code exchange (`renew_access`, `workload_access_token` and
+the bearer gate's token exchange) belong to `TokenGrants`, and the judgement of an
+access token to `webauth.oidc._access_tokens`; the relying party builds their
+verifiers and shares its one key-set cache with them.
 
 The state, nonce and verifier are each `PENDING_SECRET_BYTES` random bytes,
 and the received state and nonce are compared in constant time. A pending
@@ -45,20 +34,17 @@ message this module writes.
 
 from __future__ import annotations
 
-import base64
 import hmac
 import secrets
 import urllib.parse
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from http import HTTPStatus
-from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from pydantic import SecretStr
 
 from webauth._end_session_page import EndSessionForm
-from webauth._validation import is_scope_token_tuple, is_utf8, string_list_claim
+from webauth._validation import is_utf8
 from webauth.admission import GroupPath
 from webauth.cookies import PendingLogin
 from webauth.cookies._signed import PENDING_SECRET_BYTES
@@ -66,7 +52,6 @@ from webauth.jwt_verification import (
     KEY_SET_REFRESH_WAIT_SECONDS,
     KeySetFetch,
     MonotonicClock,
-    RejectionReason,
 )
 from webauth.jwt_verification._verifier import (
     JwtVerifier,
@@ -74,32 +59,27 @@ from webauth.jwt_verification._verifier import (
     Rejected,
     VerifiedClaims,
 )
+from webauth.oidc._access_tokens import (
+    VerifiedAccessToken,
+    group_paths,
+    names_another_audience,
+    verify_access_token,
+    verify_resource_token,
+)
 from webauth.oidc._authorization_url import authorization_url
 from webauth.oidc._client_config import OidcClientConfig
+from webauth.oidc._grants import ExchangedAccess, RenewedAccess, TokenGrants
 from webauth.oidc._locale_claim import account_language_claim
 from webauth.oidc._token_endpoint import (
-    ACCESS_TOKEN_TYPE,
-    EXCHANGE_ERROR_STATUSES,
-    TOKEN_ERROR_STATUSES,
-    TOKEN_EXCHANGE_GRANT,
     OidcRefusal,
     OidcRefusalReason,
     RefusalError,
-    TokenEndpointError,
-    TokenRequest,
     TokenRequestPost,
-    bearer_access_token,
-    exchanged_lifetime_seconds,
     idp_error_code,
-    is_refresh_token,
     issued_refresh_token,
-    lifetime_seconds,
     raw_id_token_of,
-    token_answer_document,
 )
-from webauth.oidc._workload_token_reuse import WorkloadTokenReuse
 from webauth.policies import AuthorizedParties
-from webauth.ports import AgentFacts
 
 if TYPE_CHECKING:
     from webauth.ports import WallClock
@@ -107,12 +87,15 @@ if TYPE_CHECKING:
 __all__ = [
     "PENDING_LOGIN_MAX_AGE_SECONDS",
     "AuthorizationRequest",
-    "ExchangedAccess",
     "OidcIdentity",
     "OidcRelyingParty",
-    "RenewedAccess",
-    "VerifiedAccessToken",
+    "RefreshedGroups",
     "VerifiedLogout",
+    "callback_state",
+    "end_session_form",
+    "names_another_audience",
+    "refreshed_groups",
+    "token_exchange",
 ]
 
 _MAX_AUTHORIZATION_CODE_CHARS = 2048
@@ -152,26 +135,7 @@ class OidcIdentity:
 
 
 @dataclass(frozen=True)
-class RenewedAccess:
-    """What a refresh grant yields: the new access token, and the refresh token
-    the issuer rotated to, or `None` when it kept the one sent (RFC 6749
-    section 6)."""
-
-    access_token: SecretStr
-    refresh_token: SecretStr | None
-
-
-@dataclass(frozen=True)
-class ExchangedAccess:
-    """What a token exchange yields: the access token and the whole wall-clock second it
-    expires at."""
-
-    access_token: SecretStr
-    expires_at: int
-
-
-@dataclass(frozen=True)
-class _RefreshedGroups:
+class RefreshedGroups:
     """The rotation of a refresh grant, kept apart from what its ID token yielded."""
 
     refresh_token: SecretStr | None
@@ -183,18 +147,6 @@ class VerifiedLogout:
     """A Logout Token that held: the issuer's `subject` whose sessions end."""
 
     subject: str
-
-
-@dataclass(frozen=True)
-class VerifiedAccessToken:
-    """An access token that held: the issuer's `subject`, its full group paths, the
-    `preferred_username` it carries, `None` when absent or not a string, and the agent's facts
-    when the resource's agent group admitted it, `None` otherwise."""
-
-    subject: str
-    groups: tuple[str, ...]
-    preferred_username: str | None = None
-    agent: AgentFacts | None = None
 
 
 class OidcRelyingParty:
@@ -210,9 +162,13 @@ class OidcRelyingParty:
         monotonic_clock: MonotonicClock,
     ) -> None:
         self._config = config
-        self._post_token_request = post_token_request
         self._wall_clock = wall_clock
-        self._client_authorization = _basic_authorization(config.client_id, config.client_secret)
+        self._grants = TokenGrants(
+            config,
+            post_token_request=post_token_request,
+            wall_clock=wall_clock,
+            monotonic_clock=monotonic_clock,
+        )
         self._key_set_cache = KeySetCache(
             jwks_url=config.jwks_url,
             fetch_key_set=fetch_key_set,
@@ -220,9 +176,6 @@ class OidcRelyingParty:
             refresh_wait_seconds=KEY_SET_REFRESH_WAIT_SECONDS,
         )
         self._jwt_verifier = self._verifier_for(config.client_id)
-        self._workload_tokens = WorkloadTokenReuse(
-            self._workload_grant, monotonic_clock=monotonic_clock
-        )
 
     def _verifier_for(self, audience: str) -> JwtVerifier:
         return JwtVerifier(
@@ -257,14 +210,6 @@ class OidcRelyingParty:
             pending=pending,
         )
 
-    def _end_session_form(self, *, id_token_hint: SecretStr | None) -> EndSessionForm:
-        return EndSessionForm(
-            end_session_endpoint=self._config.end_session_endpoint,
-            client_id=self._config.client_id,
-            post_logout_redirect_uri=self._config.post_logout_redirect_uri,
-            id_token_hint=id_token_hint,
-        )
-
     def complete_login(
         self, pending: PendingLogin, callback_query: str
     ) -> OidcIdentity | OidcRefusal:
@@ -285,7 +230,7 @@ class OidcRelyingParty:
 
     def _identity(self, pending: PendingLogin, callback_query: str) -> OidcIdentity:
         code = self._authorization_code(pending, _callback_parameters(callback_query))
-        raw_id_token, refresh_token = self._exchanged_tokens(pending, code)
+        raw_id_token, refresh_token = self._grants.exchanged_tokens(pending, code)
         id_token = self._verified_id_token(raw_id_token)
         if not _is_same_secret(id_token.claims.get("nonce"), pending.nonce):
             raise RefusalError(OidcRefusal(OidcRefusalReason.NONCE_MISMATCH))
@@ -328,44 +273,7 @@ class OidcRelyingParty:
         A refresh token outside `1*VSCHAR` reaches no request. The issuer's
         `error` is carried as `idp_error`: `invalid_grant` for a refresh token it
         no longer accepts."""
-        try:
-            return self._renewed_access(refresh_token.get_secret_value())
-        except RefusalError as refusal:
-            return refusal.refusal
-
-    def _renewed_access(self, refresh_token: str) -> RenewedAccess:
-        document = self._refresh_answer(refresh_token)
-        return RenewedAccess(bearer_access_token(document), issued_refresh_token(document))
-
-    def _refresh_answer(self, refresh_token: str) -> Mapping[str, object]:
-        if not is_refresh_token(refresh_token):
-            raise RefusalError(OidcRefusal(OidcRefusalReason.TOKEN_ENDPOINT_FAILED))
-        return self._token_answer(
-            self._grant_request({"grant_type": "refresh_token", "refresh_token": refresh_token})
-        )
-
-    def _refreshed_groups(
-        self, refresh_token: SecretStr, *, subject: str
-    ) -> _RefreshedGroups | OidcRefusal:
-        """The groups of the ID token a refresh grant answers, and its rotated refresh token.
-
-        Only the issuer's refusal of the grant itself is an `OidcRefusal` here; an ID token
-        that does not hold is carried in `groups`, so the caller still stores the rotation.
-        The new ID token must carry `subject`, no `nonce` key at all (section 12.2 says it
-        SHOULD NOT, section 2 requires a present one to be verified, and nothing is kept to
-        verify it against), and an `iat` within the leeway of the grant's start
-        (OpenID Connect Core 1.0)."""
-        started_at = int(self._wall_clock())
-        try:
-            document = self._refresh_answer(refresh_token.get_secret_value())
-            rotated = issued_refresh_token(document)
-        except RefusalError as refusal:
-            return refusal.refusal
-        try:
-            groups = self._refreshed_id_token_groups(document, subject, started_at)
-        except RefusalError as refusal:
-            groups = refusal.refusal
-        return _RefreshedGroups(rotated, groups)
+        return self._grants.renew_access(refresh_token)
 
     def _refreshed_id_token_groups(
         self, document: Mapping[str, object], subject: str, started_at: int
@@ -379,7 +287,7 @@ class OidcRelyingParty:
             raise RefusalError(OidcRefusal(OidcRefusalReason.SUBJECT_MISMATCH))
         if id_token.issued_at + self._config.leeway_seconds < started_at:
             raise RefusalError(OidcRefusal(OidcRefusalReason.STALE_ID_TOKEN))
-        groups = _group_paths(id_token.claims)
+        groups = group_paths(id_token.claims)
         if groups is None:
             raise RefusalError(OidcRefusal(OidcRefusalReason.INVALID_IDENTITY_CLAIM))
         return groups
@@ -400,91 +308,7 @@ class OidcRelyingParty:
         that arrive meanwhile share its outcome, a refusal or a raised error included.
         Neither is kept, nor is an answer without a whole `expires_in` of at least 1, with one no
         longer than the margin, or with one too large for a float deadline."""
-        _require_scopes(scopes)
-        return self._workload_tokens.token(scopes)
-
-    def _workload_grant(
-        self, scopes: tuple[str, ...]
-    ) -> tuple[SecretStr, int | None] | OidcRefusal:
-        """The grant's token and the lifetime its answer states, or its refusal."""
-        try:
-            document = self._token_answer(
-                self._grant_request({"grant_type": "client_credentials", "scope": " ".join(scopes)})
-            )
-            return bearer_access_token(document), lifetime_seconds(document)
-        except RefusalError as refusal:
-            return refusal.refusal
-
-    def _token_exchange(
-        self, subject_token: str, scopes: tuple[str, ...]
-    ) -> ExchangedAccess | OidcRefusal:
-        """The access token an RFC 8693 exchange of `subject_token` for `scopes` yields.
-
-        `scopes` is judged as `workload_access_token` judges it. The grant names no audience and
-        no resource; the answer's `expires_in` counts from the wall clock read before the post,
-        and its refresh token and scope are not read. An issuer's `error` is carried also from
-        a 403."""
-        _require_scopes(scopes)
-        started_at = int(self._wall_clock())
-        try:
-            document = self._token_answer(
-                self._grant_request(
-                    {
-                        "grant_type": TOKEN_EXCHANGE_GRANT,
-                        "subject_token": subject_token,
-                        "subject_token_type": ACCESS_TOKEN_TYPE,
-                        "requested_token_type": ACCESS_TOKEN_TYPE,
-                        "scope": " ".join(scopes),
-                    }
-                ),
-                error_statuses=EXCHANGE_ERROR_STATUSES,
-            )
-            return ExchangedAccess(
-                bearer_access_token(document), started_at + exchanged_lifetime_seconds(document)
-            )
-        except RefusalError as refusal:
-            return refusal.refusal
-
-    def _grant_request(self, form: Mapping[str, str]) -> TokenRequest:
-        return TokenRequest(
-            url=self._config.token_endpoint,
-            form=MappingProxyType(dict(form)),
-            authorization=self._client_authorization,
-        )
-
-    def _exchanged_tokens(self, pending: PendingLogin, code: str) -> tuple[str, SecretStr | None]:
-        request = self._grant_request(
-            {
-                "grant_type": "authorization_code",
-                "code": code,
-                "redirect_uri": self._config.redirect_uri,
-                "code_verifier": pending.code_verifier,
-            }
-        )
-        document = self._token_answer(request)
-        return raw_id_token_of(document), issued_refresh_token(document)
-
-    def _token_answer(
-        self,
-        request: TokenRequest,
-        *,
-        error_statuses: frozenset[HTTPStatus] = TOKEN_ERROR_STATUSES,
-    ) -> Mapping[str, object]:
-        try:
-            answer = self._post_token_request(request)
-        except TokenEndpointError as error:
-            raise RefusalError(OidcRefusal(OidcRefusalReason.TOKEN_ENDPOINT_FAILED)) from error
-        document = token_answer_document(answer.body)
-        if answer.status == HTTPStatus.OK:
-            return document
-        if answer.status in error_statuses and isinstance(error := document.get("error"), str):
-            raise RefusalError(
-                OidcRefusal(
-                    OidcRefusalReason.TOKEN_REQUEST_REFUSED,
-                    idp_error=idp_error_code(error),
-                )
-            )
-        raise RefusalError(OidcRefusal(OidcRefusalReason.TOKEN_ENDPOINT_FAILED))
+        return self._grants.workload_access_token(scopes)
 
     def verify_logout_token(self, logout_token: str) -> VerifiedLogout | OidcRefusal:
         """The subject whose sessions end, or the refusal.
@@ -522,11 +346,11 @@ class OidcRelyingParty:
         client ID and whose `azp` is one `authorized_parties` admits, with a `sub`
         and `groups` absent or a list of strings. `client_id`,
         `jti` and `scope` are not read."""
-        outcome = _verify_access_jwt(self._jwt_verifier, access_token)
-        if isinstance(outcome, OidcRefusal):
-            return outcome
-        return self._access_token_profile(
-            outcome, authorized_parties, audience=self._config.client_id
+        return verify_access_token(
+            self._jwt_verifier,
+            access_token,
+            authorized_parties,
+            client_id=self._config.client_id,
         )
 
     def resource_token_verifier(
@@ -554,55 +378,18 @@ class OidcRelyingParty:
         jwt_verifier = self._verifier_for(resource_url)
 
         def verify(access_token: str) -> VerifiedAccessToken | OidcRefusal:
-            outcome = _verify_access_jwt(jwt_verifier, access_token)
-            if isinstance(outcome, OidcRefusal):
-                return outcome
-            profile = self._access_token_profile(
-                outcome,
+            return verify_resource_token(
+                jwt_verifier,
+                access_token,
                 authorized_parties,
-                audience=resource_url,
+                client_id=self._config.client_id,
+                resource_url=resource_url,
+                scope=scope,
                 agent_group=agent_group,
                 admits_client_audience=admits_client_audience,
             )
-            if isinstance(profile, VerifiedAccessToken) and not _holds_scope(outcome.claims, scope):
-                return OidcRefusal(OidcRefusalReason.INSUFFICIENT_SCOPE)
-            return profile
 
         return verify
-
-    def _access_token_profile(
-        self,
-        token: VerifiedClaims,
-        authorized_parties: AuthorizedParties,
-        *,
-        audience: str,
-        agent_group: GroupPath | None = None,
-        admits_client_audience: bool = False,
-    ) -> VerifiedAccessToken | OidcRefusal:
-        admitted_audiences = {(audience,)}
-        if admits_client_audience is True and self._config.client_id != audience:
-            admitted_audiences |= {
-                (audience, self._config.client_id),
-                (self._config.client_id, audience),
-            }
-        if token.subject is None or token.audiences not in admitted_audiences:
-            return OidcRefusal(OidcRefusalReason.INVALID_ACCESS_CLAIM)
-        groups = _group_paths(token.claims)
-        is_agent = groups is not None and agent_group is not None and agent_group.path in groups
-        if not is_agent and not authorized_parties.admits(token.claims.get("azp")):
-            return OidcRefusal(OidcRefusalReason.AUTHORIZED_PARTY_MISMATCH)
-        if groups is None:
-            return OidcRefusal(OidcRefusalReason.INVALID_ACCESS_CLAIM)
-        agent = _agent_facts(token.claims) if is_agent else None
-        if is_agent and agent is None:
-            return OidcRefusal(OidcRefusalReason.INVALID_ACCESS_CLAIM)
-        username = token.claims.get("preferred_username")
-        return VerifiedAccessToken(
-            subject=token.subject,
-            groups=groups,
-            preferred_username=username if isinstance(username, str) else None,
-            agent=agent,
-        )
 
     def _is_logout_profile(self, token: VerifiedClaims) -> bool:
         age_seconds = self._wall_clock() - token.issued_at
@@ -631,9 +418,45 @@ class OidcRelyingParty:
         return len(id_token.audiences) == 1
 
 
-def _require_scopes(scopes: object) -> None:
-    if not scopes or not is_scope_token_tuple(scopes):
-        raise ValueError("scopes must be a non-empty tuple of RFC 6749 scope tokens")
+def end_session_form(
+    relying_party: OidcRelyingParty, *, id_token_hint: SecretStr | None
+) -> EndSessionForm:
+    return EndSessionForm(
+        end_session_endpoint=relying_party._config.end_session_endpoint,
+        client_id=relying_party._config.client_id,
+        post_logout_redirect_uri=relying_party._config.post_logout_redirect_uri,
+        id_token_hint=id_token_hint,
+    )
+
+
+def refreshed_groups(
+    relying_party: OidcRelyingParty, refresh_token: SecretStr, *, subject: str
+) -> RefreshedGroups | OidcRefusal:
+    """The groups of the ID token a refresh grant answers, and its rotated refresh token.
+
+    Only the issuer's refusal of the grant itself is an `OidcRefusal` here; an ID token
+    that does not hold is carried in `groups`, so the caller still stores the rotation.
+    The new ID token must carry `subject`, no `nonce` key at all (section 12.2 says it
+    SHOULD NOT, section 2 requires a present one to be verified, and nothing is kept to
+    verify it against), and an `iat` within the leeway of the grant's start
+    (OpenID Connect Core 1.0)."""
+    started_at = int(relying_party._wall_clock())
+    try:
+        document = relying_party._grants.refresh_answer(refresh_token.get_secret_value())
+        rotated = issued_refresh_token(document)
+    except RefusalError as refusal:
+        return refusal.refusal
+    try:
+        groups = relying_party._refreshed_id_token_groups(document, subject, started_at)
+    except RefusalError as refusal:
+        groups = refusal.refusal
+    return RefreshedGroups(rotated, groups)
+
+
+def token_exchange(
+    relying_party: OidcRelyingParty, subject_token: str, scopes: tuple[str, ...]
+) -> ExchangedAccess | OidcRefusal:
+    return relying_party._grants.token_exchange(subject_token, scopes)
 
 
 def callback_state(callback_query: str) -> str | OidcRefusal:
@@ -666,18 +489,6 @@ def _is_backchannel_logout_events(events: object) -> bool:
     )
 
 
-def names_another_audience(refusal: OidcRefusal) -> bool:
-    return refusal.token_rejection is RejectionReason.INVALID_AUDIENCE
-
-
-def _basic_authorization(client_id: str, client_secret: SecretStr) -> SecretStr:
-    """RFC 6749 section 2.3.1: both parts form-encoded before Basic encoding."""
-    credentials = ":".join(
-        urllib.parse.quote_plus(part) for part in (client_id, client_secret.get_secret_value())
-    )
-    return SecretStr(f"Basic {base64.b64encode(credentials.encode()).decode()}")
-
-
 def _is_same_secret(received: object, expected: str) -> bool:
     if not expected or not isinstance(received, str) or not is_utf8(received):
         return False
@@ -705,7 +516,7 @@ def _callback_parameters(callback_query: str) -> Mapping[str, str]:
 def _identity_of(
     id_token: VerifiedClaims, raw_id_token: str, refresh_token: SecretStr | None
 ) -> OidcIdentity:
-    groups = _group_paths(id_token.claims)
+    groups = group_paths(id_token.claims)
     if id_token.subject is None or groups is None:
         raise RefusalError(OidcRefusal(OidcRefusalReason.INVALID_IDENTITY_CLAIM))
     return OidcIdentity(
@@ -718,32 +529,6 @@ def _identity_of(
         refresh_token=refresh_token,
         account_language=account_language_claim(id_token.claims),
     )
-
-
-def _group_paths(claims: Mapping[str, object]) -> tuple[str, ...] | None:
-    groups = string_list_claim(claims, "groups")
-    return None if groups is None else tuple(groups)
-
-
-def _verify_access_jwt(verifier: JwtVerifier, access_token: str) -> VerifiedClaims | OidcRefusal:
-    outcome = verifier.verify(access_token, expected_media_types=_ACCESS_TOKEN_MEDIA_TYPES)
-    if isinstance(outcome, Rejected):
-        return OidcRefusal(OidcRefusalReason.ACCESS_TOKEN_REJECTED, token_rejection=outcome.reason)
-    return outcome
-
-
-def _agent_facts(claims: Mapping[str, object]) -> AgentFacts | None:
-    owner, name = claims.get("agent_owner"), claims.get("agent_name")
-    if not isinstance(owner, str) or not owner:
-        return None
-    if not isinstance(name, str) or not 1 <= len(name) <= _AGENT_NAME_MAX_LENGTH:
-        return None
-    return AgentFacts(owner, name) if name.isprintable() else None
-
-
-def _holds_scope(claims: Mapping[str, object], scope: str) -> bool:
-    granted = claims.get("scope")
-    return isinstance(granted, str) and scope in granted.split(" ")
 
 
 def _optional_string_claim(claims: Mapping[str, object], name: str) -> str | None:
