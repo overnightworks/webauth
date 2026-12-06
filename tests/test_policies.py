@@ -234,33 +234,97 @@ class TestRateLimitPolicy:
         assert (budget.max_requests, budget.window_seconds) == (max_requests, window_seconds)
 
     @pytest.mark.parametrize(
-        ("default", "rules", "field", "entry"),
+        ("default", "rules", "field", "peer", "rule"),
         [
             (
                 _DEFAULT,
-                (RateLimitRule(PathRules(), _BULK), RateLimitRule(PathRules(), _BULK)),
+                (
+                    RateLimitRule(PathRules(), _UPLOAD),
+                    RateLimitRule(PathRules(), _BULK),
+                    RateLimitRule(PathRules(), _BULK),
+                ),
                 "rules",
-                "entry 2",
+                "rules",
+                "must give entry 3 a name other than that of entry 2 of",
             ),
-            (_DEFAULT, (RateLimitRule(PathRules(), _a_budget("default", 99)),), "rules", "entry 1"),
-            (_DEFAULT, (RateLimitRule(PathRules(), _DEFAULT),), "rules", "entry 1"),
-            (_a_budget("sign-in"), (), "default", None),
+            (
+                _DEFAULT,
+                (
+                    RateLimitRule(PathRules(), _UPLOAD),
+                    RateLimitRule(PathRules(), _BULK),
+                    RateLimitRule(PathRules(), _a_budget("other")),
+                    RateLimitRule(PathRules(), _BULK),
+                ),
+                "rules",
+                "rules",
+                "must give entry 4 a name other than that of entry 2 of",
+            ),
+            (
+                _a_budget("host"),
+                (RateLimitRule(PathRules(), _a_budget("host", 99)),),
+                "rules",
+                "default",
+                "must give entry 1 a name other than that of",
+            ),
+            (
+                _a_budget("host"),
+                (RateLimitRule(PathRules(), _a_budget("host")),),
+                "rules",
+                "default",
+                "must give entry 1 a name other than that of",
+            ),
+            (
+                _DEFAULT,
+                (RateLimitRule(PathRules(), _a_budget("sign-in")),),
+                "rules",
+                "sign_in",
+                "must give entry 1 a name other than that of",
+            ),
+            (
+                _a_budget("sign-in"),
+                (),
+                "default",
+                "sign_in",
+                "must not carry the name of",
+            ),
+            (
+                _a_budget("sign-in"),
+                (
+                    RateLimitRule(PathRules(), _UPLOAD),
+                    RateLimitRule(PathRules(), _UPLOAD),
+                ),
+                "default",
+                "sign_in",
+                "must not carry the name of",
+            ),
         ],
-        ids=["two-rules", "rule-and-default", "equal-limits", "default-and-sign-in"],
+        ids=[
+            "a-rule-repeating-the-rule-before-it",
+            "a-rule-repeating-an-earlier-non-adjacent-rule",
+            "rule-and-default",
+            "equal-limits",
+            "rule-and-sign-in",
+            "default-and-sign-in",
+            "default-and-sign-in-before-a-repeating-rule",
+        ],
     )
     def test_a_repeated_budget_name_is_refused_naming_the_later_budget(
         self,
         default: RateLimitBudget,
         rules: tuple[RateLimitRule, ...],
         field: str,
-        entry: str | None,
+        peer: str | None,
+        rule: str,
     ) -> None:
-        """COMPOSE-30, COMPOSE-33"""
+        """COMPOSE-25, COMPOSE-30, COMPOSE-31, COMPOSE-37"""
         error = assert_refused_naming(
-            field, lambda: RateLimitPolicy(default=default, rules=rules), value=default.name
+            field,
+            lambda: RateLimitPolicy(default=default, rules=rules),
+            peer=peer,
+            value=default.name,
         )
 
-        assert entry is None or entry in error.rule
+        assert error.rule == rule
 
 
 METHOD_RULES = [PublicRule, partial(BodySizeRule, max_bytes=1)]

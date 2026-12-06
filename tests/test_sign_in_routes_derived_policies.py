@@ -29,6 +29,7 @@ from tests.support.session_store_arrangement import SessionRecordsInMemory
 from tests.support.setting_refusal import assert_refused_naming
 from tests.support.signature_contract import assert_required_keyword
 from tests.support.webauth_arrangement import HTTPS_TEST_SERVER, a_web_auth_config
+from webauth.config import WebAuthSettingError
 from webauth.middleware import SessionGate
 from webauth.policies import (
     BodySizePolicy,
@@ -356,16 +357,18 @@ def test_a_host_budget_under_the_reserved_sign_in_name_fails_at_construction(
     field: str,
 ) -> None:
     """SIGNIN-67: the name is reserved, and the refusal names the budget that carries it."""
-    assert_refused_naming(
-        field, lambda: RateLimitPolicy(default=default, rules=rules), value=SIGN_IN_BUDGET_NAME
-    )
+    with pytest.raises(WebAuthSettingError) as refusal:
+        RateLimitPolicy(default=default, rules=rules)
+
+    assert refusal.value.field == field
+    assert SIGN_IN_BUDGET_NAME not in str(refusal.value)
 
 
 def test_a_host_rule_named_default_clashes_with_the_default_budget_the_host_left_out() -> None:
-    """STACK-05: the budget left out is named "default", so a rule may not take that name."""
+    """STACK-05, COMPOSE-37: a rule may not take the name of the default budget left out."""
     rule = RateLimitRule(PathRules(prefixes=("/api/",)), RateLimitBudget("default", 5, 60))
 
-    assert_refused_naming("rules", lambda: RateLimitPolicy(rules=(rule,)))
+    assert_refused_naming("rules", lambda: RateLimitPolicy(rules=(rule,)), peer="default")
 
 
 def test_the_back_channel_is_exempt_from_the_rate_limit_and_from_csrf() -> None:
