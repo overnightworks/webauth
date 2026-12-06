@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Final
 
 from pydantic import SecretStr
@@ -29,6 +30,7 @@ from sqlalchemy import (
     MetaData,
     Table,
     Text,
+    and_,
     delete,
     func,
     insert,
@@ -40,15 +42,17 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from webauth import WebAuthError
 from webauth._deferred_audit import DeferredAudit
+from webauth._session_admission import CLOCK_TOLERANCE, whole_second_at
 from webauth.ports import SessionSummary, SignInStores, StoreUnavailableError
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
     from datetime import datetime
 
-    from sqlalchemy import Row
+    from sqlalchemy import ColumnElement, Row
     from sqlalchemy.engine import Connection
 
+    from webauth.config import SessionLifetime
     from webauth.ports import AuditSink, SessionRecord, SubjectUserStore, UserRecord
 
 __all__ = [
@@ -56,6 +60,7 @@ __all__ = [
     "SessionStoreError",
     "database_errors_as_store_errors",
     "delete_expired",
+    "live_session_clause",
     "session_table",
     "sign_in_entry",
     "stored_key",
@@ -157,6 +162,31 @@ def session_table(metadata: MetaData, account_id: Column[str]) -> Table:
     )
 
 
+def live_session_clause(
+    sessions_table: Table, now: datetime, lifetime: SessionLifetime
+) -> ColumnElement[bool]:
+    """The condition on `sessions_table` that selects the rows the session gate admits at `now`.
+
+    It states the gate's four conditions over the stored `created_at` and `expires_at`, reading
+    `now` in whole seconds and the gate's clock tolerance as the gate does, under `lifetime`:
+    `where(live_session_clause(...))` counts or lists who holds a live session. It is not the
+    complement of `delete_expired`: a row refused now for a `created_at` ahead of the clock or an
+    expiry beyond the idle window can be admitted later, so the sweep keeps it. A naive `now`
+    raises `ValueError` before any statement.
+    """
+    _require_aware(now)
+    created_at = sessions_table.c.created_at
+    expires_at = sessions_table.c.expires_at
+    reading = whole_second_at(now.timestamp())
+    idle_window = timedelta(seconds=lifetime.idle_seconds) + CLOCK_TOLERANCE
+    return and_(
+        created_at <= reading + CLOCK_TOLERANCE,
+        expires_at >= reading,
+        expires_at <= reading + idle_window,
+        expires_at <= created_at + timedelta(seconds=lifetime.absolute_max_age_seconds),
+    )
+
+
 def delete_expired(connection: Connection, sessions_table: Table, now: datetime) -> int:
     """Delete every session whose expiry lies before `now` and return how many went.
 
@@ -171,7 +201,9 @@ def delete_expired(connection: Connection, sessions_table: Table, now: datetime)
     _require_aware(now)
     with database_errors_as_store_errors():
         return connection.execute(
-            delete(sessions_table).where(sessions_table.c.expires_at < now.replace(microsecond=0))
+            delete(sessions_table).where(
+                sessions_table.c.expires_at < whole_second_at(now.timestamp())
+            )
         ).rowcount
 
 
