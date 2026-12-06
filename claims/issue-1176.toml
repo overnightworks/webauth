@@ -1,0 +1,8 @@
+claim_id = "a01a1eac1c724f48887f3e0d27b946cc"
+agent = "antigravity-e7a98c23"
+role = "builder"
+base = "8366fe49053cee6d5dfc6cd58932968efd68a4cc"
+branch = "antigravity-e7a98c23/issue-1176-gold-standard-slice-1"
+scope = [".github/workflows/ci.yml", ".github/workflows/codeql.yml", ".github/workflows/release.yml", "quality/baseline.toml", "quality/config.toml", "tests/test_oidc_client_config.py", "tests/test_oidc_discovery.py", "tests/test_policies.py"]
+opened_commit = "95f415c7ac894dfdee0d47531fe473e0609ebd7f"
+whole_reason = "One cohesive Gold-Standard hygiene slice: pin quality v0.34.0 across all workflows, remove 5 stale gate.loosened entries, and clear all 3 test-twin baseline entries to 0."
