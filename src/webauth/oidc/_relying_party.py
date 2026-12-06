@@ -101,10 +101,8 @@ __all__ = [
 _MAX_AUTHORIZATION_CODE_CHARS = 2048
 PENDING_LOGIN_MAX_AGE_SECONDS = 600
 _LOGOUT_TOKEN_MAX_AGE_SECONDS = 120
-_AGENT_NAME_MAX_LENGTH = 64
 
 _LOGOUT_TOKEN_TYPE = "logout+jwt"  # noqa: S105 - token type not a credential
-_ACCESS_TOKEN_MEDIA_TYPES = frozenset({"at+jwt", "application/at+jwt"})
 # An identifier fixed by OpenID Connect Back-Channel Logout 1.0 section 2.4, never fetched.
 _BACKCHANNEL_LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout"  # NOSONAR(S5332)
 
