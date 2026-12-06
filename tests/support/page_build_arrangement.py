@@ -167,7 +167,8 @@ def write_in(build: Path, relative: str, content: str | bytes) -> None:
 
 
 def the_language_of_the_header(request: Request) -> str:
-    """The request's language from its header alone, for a shell without an installed WebAuth."""
+    """The request's language from its Accept-Language header alone: the shell arrangements'
+    default decider."""
     return resolve_language(
         LANGUAGES, account_tag=None, accept_language=request.headers.get("accept-language")
     )
