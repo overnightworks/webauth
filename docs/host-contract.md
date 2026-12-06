@@ -1590,3 +1590,16 @@ The fake follows one rule: it answers the members Keycloak answers, wherever web
 - FAKEISSUER-09: `refuse_authorization(authorization_url)` answers the callback query of a person who did not sign in: `error` `access_denied`, `state` and `iss`.
 - FAKEISSUER-11: `end_session(form)` answers the end-session endpoint the logout page posts to. It ends the issuer's session as `end_sso_session()` does and returns where it sends the browser: the form's `post_logout_redirect_uri`. It checks nothing in the form; webauth's own tests prove the form.
 - **Host duty:** the fake serves no socket. A browser test answers the browser's requests to the authorization and end-session endpoints itself, for example with a Playwright route that redirects to the host's callback with `authorize`'s query.
+
+### A signed-in session for a host's tests
+
+Decided by the head.
+
+`webauth_testing` opens a session in a host's own store, so a test needs neither an issuer nor a hand-built row. It signs under the config's key, imports no test framework and offers no way past the gate.
+
+- TESTSESSION-01: `signed_in_session(sign_in, config, account_id, *, max_sessions=None, refresh_token=None, id_token=None, account_language=None)` opens a session for an existing account inside one entry of the host's `SignInTransaction` and returns a `SignedInSession`.
+- TESTSESSION-02: The row matches what the callback writes at the same `config.wall_clock` second: a `new_session_id()` id, created then, expiring one idle period later within the absolute lifetime; under `max_sessions` the account keeps at most that many.
+- TESTSESSION-03: `SignedInSession` holds `session_id`, `account_id`, `cookies` (each cookie's name to its value, as `issue_session_cookies` sets them) and `cookie_header`, the `Cookie` value a browser sends back.
+- TESTSESSION-05: `session_cookies(session_id, config)` returns that mapping for a session id alone, so a test can present a signed cookie whose row does not exist and prove the gate refuses it.
+- TESTSESSION-04: The kit touches only the entry's session store and `config`: it never reads or writes accounts or the audit, never chooses a role or groups, never commits, signs only under `config`'s key, and offers no way past the gate.
+- **Host duty:** the test created the account first, and the host's transaction commits or rolls back the row as it does for a sign-in.

@@ -47,7 +47,7 @@ A public module whose non-public code other modules need becomes a package that 
 - `languages` resolves a person's language from the account's tag, the `Accept-Language` header and the app's languages with no I/O, and takes the shape of a language tag from the private leaf `_language_tag`, which imports only the standard library ([host contract](host-contract.md#a-persons-language)).
 - `page_shell` serves a SvelteKit static build and its sign-in pages in the person's language and names the sources the host's content policy and session gate take from them ([host contract](host-contract.md#the-page-shell)). It lives in webauth because it changes in the same commit as `default_content_security_policy`, `PublicRule` and `SignInPages.refused`, which its outputs feed; no other module imports it.
 - `https_client` owns outbound HTTPS, the key-set and provider-metadata fetches among it; `oidc_transport.post_token_request_over_https` implements the injected `TokenRequestPost`.
-- `webauth_testing`, the distribution `overnightworks-webauth-testing` under `packages/testing`, holds the fake issuer and the store contract kit for hosts' tests; it takes only webauth's public names and no webauth module imports it.
+- `webauth_testing`, the distribution `overnightworks-webauth-testing` under `packages/testing`, holds the fake issuer, the store contract kit and the signed-in session for hosts' tests; it takes only webauth's public names and no webauth module imports it.
 
 The host owns users; webauth owns the role names (`AppRole`), writes the group-derived role and authorizes only the admin check.
 The host owns transactions: rollback removes auth writes, per-call persistence keeps them; rate limits count attempts either way.

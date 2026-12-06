@@ -1,5 +1,6 @@
-"""A fake OpenID Connect issuer and the store contract kit for the tests of a webauth host."""
+"""A fake issuer, the store contract kit and a signed-in session for the tests of a webauth host."""
 
 from webauth_testing._issuer import ABSENT, FakeIssuer
+from webauth_testing._session import SignedInSession, session_cookies, signed_in_session
 
-__all__ = ["ABSENT", "FakeIssuer"]
+__all__ = ["ABSENT", "FakeIssuer", "SignedInSession", "session_cookies", "signed_in_session"]
