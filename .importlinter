@@ -96,9 +96,9 @@ allowed_importers =
 # webauth.admission is the leaf the sign-in steps, the bearer gate and services all
 # apply, so it imports only the standard library and the setting-error leaf: no other webauth
 # module and no third-party runtime dependency (the existing contracts hold jwt, cryptography,
-# urllib3 and redis). The refusal shape every setting shares is the one exception, and the
-# contract below keeps that leaf on the standard library. The forbidden list names the
-# runtime dependencies the contracts above do not hold, logline included.
+# urllib3, redis and sqlalchemy). The refusal shape every setting shares is the one exception,
+# and the contract below keeps that leaf on the standard library. The forbidden list names the
+# remaining runtime dependencies, logline included.
 [importlinter:contract:admission-imports-only-the-standard-library]
 name = webauth.admission imports no other webauth module but the setting-error leaf and no third-party runtime dependency
 type = forbidden
@@ -106,6 +106,7 @@ source_modules =
     webauth.admission
 forbidden_modules =
     webauth.*
+    sqlalchemy
     fastapi
     starlette
     pydantic
@@ -128,6 +129,7 @@ forbidden_modules =
     cryptography
     urllib3
     redis
+    sqlalchemy
     fastapi
     starlette
     pydantic
