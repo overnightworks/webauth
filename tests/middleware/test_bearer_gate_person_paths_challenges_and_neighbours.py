@@ -12,7 +12,6 @@ from typing import Any
 import pytest
 from fastapi import HTTPException
 from httpx import Response
-from starlette.websockets import WebSocket
 
 from tests.support.account_arrangement import MEMBER_ROLE
 from tests.support.gate_arrangement import (
@@ -33,6 +32,7 @@ from tests.support.gate_arrangement import (
     a_bearer_app,
     a_key_set_answering,
     a_token,
+    add_reaching_websocket,
     bearing,
     signing_out_of_the_browser,
 )
@@ -616,12 +616,7 @@ def test_a_websocket_scope_on_a_person_path_reaches_the_app_untouched(
     """TOKEN-39: a WebSocket scope on a person path passes the bearer gate unread."""
     app = a_person_app()
     socket_path = f"{PERSON_PREFIX}socket"
-
-    @app.auth.app.websocket(socket_path)
-    async def socket(websocket: WebSocket) -> None:
-        await websocket.accept()
-        await websocket.send_json({"reached": True})
-        await websocket.close()
+    add_reaching_websocket(app, socket_path)
 
     with app.auth.client.websocket_connect(socket_path, headers=headers) as connection:
         assert connection.receive_json() == {"reached": True}

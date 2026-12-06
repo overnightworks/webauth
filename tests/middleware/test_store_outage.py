@@ -9,7 +9,7 @@ from threading import Barrier, Thread
 from typing import TYPE_CHECKING
 
 import pytest
-from fastapi import Depends, FastAPI
+from fastapi import FastAPI
 from starlette.responses import StreamingResponse
 
 from tests.support.gate_arrangement import bearing
@@ -46,10 +46,9 @@ from tests.support.web_auth_host_arrangement import (
 )
 from tests.support.webauth_arrangement import API_PATH
 from webauth import WebAuthError
-from webauth.dependencies import current_user
 from webauth.middleware import SessionGate
 from webauth.policies import PathRules
-from webauth.ports import AuthenticatedUser, StoreUnavailableError
+from webauth.ports import StoreUnavailableError
 from webauth.web_auth import WebAuth, WebAuthStores
 
 if TYPE_CHECKING:
@@ -60,7 +59,6 @@ if TYPE_CHECKING:
     from webauth.ports import SessionRenewalStore, SessionTransaction
 
 SECRET = "hunter2-session-token"
-PERSON_ME_PATH = "/api/me"
 STREAM_PATH = "/stream-then-fail"
 OWN_STORE_PATH = "/own-store"
 
@@ -86,10 +84,6 @@ def _routes_with_a_person_path_and_host_stores(
 ) -> Callable[[FastAPI, WebAuth], None]:
     def add(app: FastAPI, auth: WebAuth) -> None:
         the_routes_of(world)(app, auth)
-
-        @app.get(PERSON_ME_PATH)
-        def person_me(user: AuthenticatedUser = Depends(current_user)) -> dict[str, str]:
-            return {"username": user.username}
 
         @app.get(OWN_STORE_PATH)
         def own_store() -> None:
@@ -194,7 +188,7 @@ def a_bearer_person_path(failure: Exception, *, raising: bool) -> tuple[HostWorl
     world.sign_in.entry_failure = failure
     token = bearing(a_member_token(world))[0]
     return world, host.client.get(
-        PERSON_ME_PATH, headers={**forwarded_by_the_proxy(), "authorization": token}
+        API_PATH, headers={**forwarded_by_the_proxy(), "authorization": token}
     )
 
 

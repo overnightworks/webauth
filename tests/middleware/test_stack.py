@@ -56,6 +56,7 @@ from tests.support.webauth_arrangement import (
     an_http_scope,
     completed,
     drive,
+    no_receive,
     starts,
 )
 from webauth.dependencies import LoginRedirect
@@ -508,15 +509,12 @@ class TestARequestCancelledDuringItsRateLimitCheck:
         sent: list[str] = []
         request_scope = anyio.CancelScope()
 
-        async def receive() -> Message:
-            return {"type": "http.request", "body": b"", "more_body": False}
-
         async def send(message: Message) -> None:
             sent.append(message["type"])
 
         async def drive_request() -> None:
             with request_scope:
-                await app(an_http_scope(app, "/cancelled"), receive, send)
+                await app(an_http_scope(app, "/cancelled"), no_receive, send)
 
         async with anyio.create_task_group() as tasks:
             tasks.start_soon(drive_request)

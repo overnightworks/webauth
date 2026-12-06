@@ -40,6 +40,7 @@ from tests.support.gate_arrangement import (
     RewritingTheRequest,
     a_bearer_app,
     a_known_person,
+    a_marked_resource,
     a_resource,
     a_resource_token,
     a_token,
@@ -48,6 +49,7 @@ from tests.support.gate_arrangement import (
     assert_no_bearer_admission,
     bearing,
     relayed,
+    the_account_of_the_token,
     the_accounts,
     the_transaction,
 )
@@ -69,9 +71,7 @@ BOTH_TRANSACTIONS = pytest.mark.parametrize("kind", list(TransactionKind), ids=l
 THE_AGENT = AgentFacts(AGENT_OWNER, AGENT_NAME)
 
 
-@pytest.fixture
-def resource() -> ProtectedResource:
-    return a_resource(marked_routes=MARKED_ROUTES)
+resource = pytest.fixture(name="resource")(a_marked_resource)
 
 
 def an_app(
@@ -103,17 +103,13 @@ def ask(
     return response.status_code, dict(response.headers), body
 
 
-def the_agent_account(app: BearerApp) -> FakeUser | None:
-    return next((user for user in the_accounts(app) if user.id == OPERATOR_SUBJECT), None)
-
-
 def the_admitted_agent(username: str = OPERATOR_SUBJECT) -> AuthenticatedUser:
     return AuthenticatedUser(OPERATOR_SUBJECT, username, MEMBER_ROLE, THE_AGENT)
 
 
 def assert_nothing_created(app: BearerApp) -> None:
     assert (the_transaction(app).entries, app.audit.account_events) == (0, [])
-    assert the_agent_account(app) is None
+    assert the_account_of_the_token(app) is None
     assert app.auth.route_runs == []
 
 
@@ -279,7 +275,7 @@ def test_the_agent_group_widens_no_other_paths_parties() -> None:
     on_machine_path = app.ask(EXPORT_PATH, authorization=bearing(token))
 
     assert (on_person_path.status_code, on_machine_path.status_code) == (401, 401)
-    assert the_agent_account(app) is None
+    assert the_account_of_the_token(app) is None
     assert app.audit.account_events == []
 
 
@@ -425,7 +421,7 @@ def test_the_first_admission_creates_an_agent_account_and_the_second_only_reads_
 
     assert first == 200
     assert the_transaction(app).entries == 1
-    created = the_agent_account(app)
+    created = the_account_of_the_token(app)
     assert created is not None
     assert (created.username, created.role, created.kind) == (
         OPERATOR_SUBJECT,
@@ -444,7 +440,7 @@ def test_the_first_admission_creates_an_agent_account_and_the_second_only_reads_
 
     assert second == 200
     assert the_transaction(app).entries == 2
-    assert (the_agent_account(app), app.audit.account_events) == (created, [created_event])
+    assert (the_account_of_the_token(app), app.audit.account_events) == (created, [created_event])
 
 
 def test_two_concurrent_first_admissions_through_a_serialized_transaction_create_one_account(
@@ -480,7 +476,7 @@ def test_a_known_person_met_with_an_agent_token_is_set_to_the_agent_kind_once(
     second, _, _ = ask(app, resource, surface, token)
 
     assert (first, second) == (200, 200)
-    account = the_agent_account(app)
+    account = the_account_of_the_token(app)
     assert account is not None
     assert (account.username, account.role, account.kind) == (
         "lena",
@@ -534,7 +530,7 @@ def test_a_stored_admin_is_admitted_as_an_agent_with_the_role_user_and_keeps_its
 
     assert status == 200
     assert app.auth.resource_persons == [the_admitted_agent("lena")]
-    stored = the_agent_account(app)
+    stored = the_account_of_the_token(app)
     assert stored is not None
     assert stored.role == ADMIN_ROLE
 
@@ -674,7 +670,7 @@ def test_a_failure_in_the_agent_admission_is_the_library_500_and_admits_nothing(
     assert len(app.audit.account_events) <= events_before + 1
     assert len(app.audit.account_events) <= 1
     if kind is TransactionKind.PER_CALL and failure in {"created-audit", "kind-audit"}:
-        survivor = the_agent_account(app)
+        survivor = the_account_of_the_token(app)
         assert survivor is not None
         assert survivor.kind is AccountKind.AGENT
         assert len(app.audit.account_events) == events_before == 0
@@ -696,7 +692,11 @@ def test_a_username_the_store_refuses_is_the_plain_403_and_a_failing_cleanup_the
 
     assert refused[0] == 403
     assert "www-authenticate" not in refused[1]
-    assert (the_agent_account(app), app.audit.account_events, app.auth.route_runs) == (None, [], [])
+    assert (the_account_of_the_token(app), app.audit.account_events, app.auth.route_runs) == (
+        None,
+        [],
+        [],
+    )
 
     the_transaction(app).cleanup_failure = StoreDown()
 
@@ -721,7 +721,7 @@ def test_a_token_without_the_agent_group_only_reads_whatever_kind_the_account_st
     assert status == 200
     [admitted] = app.auth.resource_persons
     assert (admitted.agent, admitted.kind) == (None, AccountKind.PERSON)
-    stored = the_agent_account(app)
+    stored = the_account_of_the_token(app)
     assert stored is not None
     assert stored.kind is kind
     assert app.audit.account_events == []
@@ -738,4 +738,4 @@ def test_a_token_without_the_agent_group_and_an_unknown_subject_gets_the_plain_4
 
     assert (status, body) == (403, {"detail": "Access denied"})
     assert "www-authenticate" not in headers
-    assert (the_agent_account(app), app.audit.account_events) == (None, [])
+    assert (the_account_of_the_token(app), app.audit.account_events) == (None, [])
