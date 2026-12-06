@@ -1,7 +1,0 @@
-claim_id = "453ca86c3b9749eea3d83d2fb55e6650"
-agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
-role = "builder"
-base = "2665591fe1f1f1d2bf2950d8e9aefa49ddbb9f47"
-branch = "claude/issue-1136-one-clock-owner"
-scope = ["src/webauth/single_process_stores/_stores.py", "tests/test_dependencies_admit_session.py"]
-opened_commit = "50ccf02035ce7a4ac96d797fc47f015ae5f4986c"
