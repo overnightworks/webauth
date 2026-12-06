@@ -1,8 +1,0 @@
-claim_id = "fbda0f82f39e4d0088eebc73b6f424ac"
-agent = "antigravity-e7a98c23"
-role = "builder"
-base = "13fe18d580977eb2ce8da50f1a9a7a6697af0955"
-branch = "antigravity-e7a98c23/issue-1184-gold-standard-slice-3-zero-baseline"
-scope = ["quality/baseline.toml", "tests/e2e/oidc/bearer_run.py", "tests/e2e/oidc/host_app.py", "tests/e2e/oidc/proof.py", "tests/e2e/oidc/shim.py", "tests/support/gated_stack_arrangement.py", "tests/support/oidc_arrangement.py", "tests/support/oidc_login_host.py", "tests/support/webauth_arrangement.py", "tests/test_dependencies.py", "tests/test_dependencies_websocket_auth.py", "tests/test_oidc_login_callback.py", "tests/test_sign_in_routes.py", "tests/test_sign_in_routes_log.py", "tests/test_single_process_stores.py", "tests/test_web_auth.py"]
-opened_commit = "2781286b678f9fa6654a5ce1bdb18c477a786aa3"
-whole_reason = "Final 15 copied-helper entries in quality/baseline.toml interlock across tests/support/, tests/e2e/oidc/, and top-level tests/test_*.py; clearing them together drops webauth to 0 baseline entries."
