@@ -38,7 +38,7 @@ from tests.support.web_auth_host_arrangement import (
     forwarded_by_the_proxy,
 )
 from tests.support.webauth_arrangement import HTTPS_TEST_SERVER, a_web_auth_config
-from webauth._sign_in_paths import named_sign_in_paths
+from webauth._sign_in_paths import served_sign_in_paths
 from webauth.config import WebAuthSettingError
 from webauth.middleware import SessionGate
 from webauth.policies import (
@@ -126,14 +126,14 @@ def _backchannel_post(host: GatedHost, size: int = 0) -> int:
     return host.client.post(BACKCHANNEL_LOGOUT_PATH, content=body, headers=FORM_HEADER).status_code
 
 
-def test_the_default_sign_in_paths_are_the_fleets_five_paths() -> None:
-    """PATHS-01: `SignInPaths()` names the fleet's start, callback, logout, back-channel logout
+def test_the_fixed_sign_in_paths_are_the_fleets_five_paths() -> None:
+    """PATHS-01: `SignInPaths()` serves the fleet's start, callback, logout, back-channel logout
     and session-check paths, in the order the standard lists them."""
     contract = (Path(__file__).parents[1] / "docs" / "host-contract.md").read_text()
     standard = next(line for line in contract.splitlines() if line.startswith("- PATHS-01:"))
     standard_paths = re.findall(r"`(/[^`]*)`", standard)
 
-    assert [path for _, path in named_sign_in_paths(SignInPaths())] == standard_paths
+    assert list(served_sign_in_paths(SignInPaths())) == standard_paths
 
 
 def test_the_oidc_block_of_a_composed_host_takes_the_default_sign_in_paths() -> None:
@@ -525,11 +525,11 @@ def test_without_a_session_gate_a_signed_out_request_reaches_any_route() -> None
     assert host.client.get("/albums/1").status_code == 200
 
 
-def test_sign_in_paths_with_none_for_logout_back_channel_and_session_derive_no_rule_for_them() -> (
+def test_sign_in_paths_switching_off_logout_back_channel_and_session_derive_no_rule_for_them() -> (
     None
 ):
-    """SIGNIN-68, PATHS-02: a route the paths leave out as `None` gets no rule."""
-    paths = SignInPaths(logout=None, backchannel_logout=None, session=None)
+    """SIGNIN-68, PATHS-02: a route the paths switch off gets no rule."""
+    paths = SignInPaths(logout=False, backchannel_logout=False, session=False)
     host = _a_gated_host(sign_in_paths=paths)
     host_with_public_rule = _a_gated_host(
         sign_in_paths=paths, public=(PublicRule(PathRules(prefixes=("/",))),)
@@ -563,78 +563,3 @@ def test_the_rules_the_installer_applies_are_no_attribute_of_the_sign_in_paths(
     derived_name: str,
 ) -> None:
     assert not hasattr(SIGN_IN_PATHS, derived_name)
-
-
-_VALID_PATHS = {
-    "start": "/login",
-    "callback": "/callback",
-    "logout": "/logout",
-    "backchannel_logout": "/backchannel",
-    "session": "/session",
-}
-
-
-@pytest.mark.parametrize(
-    "override",
-    [
-        pytest.param({"start": "login"}, id="a relative start"),
-        pytest.param({"callback": "callback"}, id="a relative callback"),
-        pytest.param({"logout": "logout"}, id="a relative logout"),
-        pytest.param({"backchannel_logout": "backchannel"}, id="a relative back-channel"),
-        pytest.param({"session": "session"}, id="a relative session"),
-        pytest.param({"session": "//evil.example/session"}, id="a session another host serves"),
-        pytest.param({"session": "/a/../session"}, id="a dot segment in session"),
-        pytest.param({"session": "/session?x=1"}, id="a query in session"),
-        pytest.param({"session": "/session#top"}, id="a fragment in session"),
-        pytest.param({"start": "//evil.example/login"}, id="a start another host serves"),
-        pytest.param({"start": "/a/../login"}, id="a dot segment in start"),
-        pytest.param({"callback": "/a/%2e%2e/callback"}, id="an encoded dot segment"),
-        pytest.param({"logout": "/a/../logout"}, id="a dot segment in logout"),
-        pytest.param({"backchannel_logout": "/a/../back"}, id="a dot segment in the back-channel"),
-        pytest.param({"start": "/login?x=1"}, id="a query in start"),
-        pytest.param({"callback": "/callback#top"}, id="a fragment in callback"),
-        pytest.param({"logout": "/logout?x=1"}, id="a query in logout"),
-        pytest.param({"backchannel_logout": "/back?x=1"}, id="a query in the back-channel"),
-    ],
-)
-def test_a_path_that_is_not_an_absolute_distinct_path_of_this_app_is_refused_at_construction(
-    override: dict[str, str],
-) -> None:
-    """SIGNIN-42, SESSION-01, COMPOSE-31: a path that is relative or has a dot segment, a query or
-    a fragment is refused naming the faulty path."""
-    ((field, path),) = override.items()
-
-    assert_refused_naming(
-        field,
-        lambda: SignInPaths(**{**_VALID_PATHS, **override}),
-        value=path if path.startswith("/") else None,
-    )
-
-
-@pytest.mark.parametrize(
-    ("field", "peer"),
-    [
-        pytest.param("callback", "start", id="one path for start and callback"),
-        pytest.param("logout", "start", id="one path for start and logout"),
-        pytest.param("logout", "callback", id="one path for callback and logout"),
-        pytest.param("backchannel_logout", "start", id="the back-channel equal to start"),
-        pytest.param("backchannel_logout", "logout", id="the back-channel equal to logout"),
-        pytest.param("backchannel_logout", "callback", id="the back-channel equal to callback"),
-        pytest.param("session", "start", id="the session path equal to start"),
-        pytest.param("session", "callback", id="the session path equal to callback"),
-        pytest.param("session", "logout", id="the session path equal to logout"),
-        pytest.param(
-            "session", "backchannel_logout", id="the session path equal to the back-channel"
-        ),
-    ],
-)
-def test_a_path_equal_to_an_earlier_one_is_refused_naming_it_as_the_peer(
-    field: str, peer: str
-) -> None:
-    """SIGNIN-42, SESSION-01, COMPOSE-25, COMPOSE-33: the later of two equal paths is the field and
-    the earlier one the peer."""
-    paths = {**_VALID_PATHS, field: _VALID_PATHS[peer]}
-
-    refusal = assert_refused_naming(field, lambda: SignInPaths(**paths), peer=peer)
-
-    assert (refusal.rule, str(refusal)) == ("must differ from", f"{field} must differ from {peer}")

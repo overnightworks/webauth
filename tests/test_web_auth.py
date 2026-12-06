@@ -524,9 +524,9 @@ def _oidc_with(world: HostWorld, **changes: object) -> Composition:
             "oidc.pages.logout_page_text",
             "oidc.sign_in_paths.logout",
             "must be given exactly when",
-            lambda world, value: _without_a_logout_path(world),
+            lambda world, value: _with_logout_switched_off(world),
             None,
-            id="a-logout-page-text-without-a-logout-path",
+            id="a-logout-page-text-with-logout-switched-off",
         ),
         pytest.param(
             "oidc.pages.logout_page_text",
@@ -536,7 +536,7 @@ def _oidc_with(world: HostWorld, **changes: object) -> Composition:
                 world, pages=replace(an_oidc_sign_in(world).pages, logout_page_text=value)
             ),
             None,
-            id="a-logout-path-without-a-logout-page-text",
+            id="a-logout-switched-on-without-a-logout-page-text",
         ),
     ],
 )
@@ -571,8 +571,8 @@ def test_compose_25_a_bound_issuer_other_than_the_clients_is_refused_naming_its_
     assert str(refusal) == "oidc.groups.bound_issuer must equal oidc.client.issuer"
 
 
-def _without_a_logout_path(world: HostWorld) -> Composition:
-    return _oidc_with(world, sign_in_paths=replace(SIGN_IN_PATHS, logout=None))
+def _with_logout_switched_off(world: HostWorld) -> Composition:
+    return _oidc_with(world, sign_in_paths=replace(SIGN_IN_PATHS, logout=False))
 
 
 @pytest.mark.parametrize("name", ["bearer", "people"])

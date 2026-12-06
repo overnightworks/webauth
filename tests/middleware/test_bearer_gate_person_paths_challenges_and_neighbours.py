@@ -521,7 +521,7 @@ def the_issuer_logging_the_person_out_by_back_channel(app: BearerApp) -> Respons
         now=ACCESS_TOKEN_NOW,
     )
     return app.auth.client.post(
-        SIGN_IN_PATHS.backchannel_logout, data={"logout_token": logout_token}
+        SIGN_IN_PATHS.backchannel_logout_path, data={"logout_token": logout_token}
     )
 
 

@@ -119,7 +119,7 @@ class SignInPages:
     """What the host shows around the sign-in routes.
 
     ``refused`` answers a callback that ended without a session. ``logout_page_text`` is
-    ``None`` exactly when ``oidc.sign_in_paths.logout`` is. ``ui_language`` names the
+    ``None`` exactly when ``oidc.sign_in_paths.logout`` is ``False``. ``ui_language`` names the
     language tag sent as ``ui_locales`` to the issuer, ``None`` sends none.
     """
 
@@ -142,7 +142,7 @@ class OidcSignIn:
     """What a host on an OpenID Connect provider hands ``WebAuth.build`` as ``oidc``.
 
     ``client`` is the host's ``OidcClientConfig``, discovered at startup or built by hand.
-    ``sign_in_paths`` is the fleet's ``SignInPaths()`` unless the host names another.
+    ``sign_in_paths`` is the fleet's ``SignInPaths()`` unless the host switches a route off.
     ``keeps_id_token`` has no default: ``True`` stores the ID token as the logout hint, ``False``
     none. ``groups`` is the admission, ``pages`` what the host shows around the sign-in routes.
     ``issuer_calls`` is ``None`` for the HTTPS calls.
@@ -184,8 +184,8 @@ def _require_early_oidc_values(oidc: OidcSignIn) -> None:
 @dataclass(frozen=True)
 class _BuiltOidc:
     """The host's ``OidcSignIn``, the relying party built from it and the sign-in paths as served:
-    without a session gate there is no decision for the session probe to answer, so its path is
-    dropped."""
+    without a session gate there is no decision for the session probe to answer, so its route is
+    switched off."""
 
     sign_in: OidcSignIn
     relying_party: OidcRelyingParty
@@ -426,7 +426,7 @@ def _built_oidc(oidc: OidcSignIn, config: WebAuthConfig, *, gate: SessionGate | 
         monotonic_clock=calls.monotonic_clock,
     )
     served_paths = (
-        oidc.sign_in_paths if gate is not None else replace(oidc.sign_in_paths, session=None)
+        oidc.sign_in_paths if gate is not None else replace(oidc.sign_in_paths, session=False)
     )
     return _BuiltOidc(oidc, relying_party, served_paths)
 

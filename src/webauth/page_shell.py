@@ -98,8 +98,7 @@ class SignInPageAddresses:
 
     Each is a route path of the session gate's public rule and, for the no-access page, the
     browser-absolute ``Location`` of a refusal; a ``WebAuthSettingError`` at construction names the
-    field that is not one, by the rule ``SignInPaths`` applies to its paths, and ``no_access``
-    when the two are equal. Neither names the address.
+    field that is not one, and ``no_access`` when the two are equal. Neither names the address.
     """
 
     signed_out: str

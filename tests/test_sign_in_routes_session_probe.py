@@ -1,5 +1,6 @@
-"""The session probe at `SignInPaths.session`, driven through `WebAuth.install` over a
-`FakeIssuer` world: the gate's own decision, answered without a body."""
+"""The session probe at `SignInPaths.session_path`, mounted unless `session` is `False`, driven
+through `WebAuth.install` over a `FakeIssuer` world: the gate's own decision, answered without a
+body."""
 
 from __future__ import annotations
 
@@ -215,14 +216,15 @@ def test_session_05_the_probe_renews_the_session_as_any_gated_get_does() -> None
 @pytest.mark.parametrize(
     ("sign_in_paths", "gated"),
     [
-        pytest.param(replace(SIGN_IN_PATHS, session=None), True, id="no session path"),
+        pytest.param(replace(SIGN_IN_PATHS, session=False), True, id="session switched off"),
         pytest.param(SIGN_IN_PATHS, False, id="no session gate"),
     ],
 )
-def test_session_01_a_host_without_a_session_path_or_a_gate_mounts_no_probe(
+def test_session_01_a_host_without_the_session_switch_or_a_gate_mounts_no_probe(
     sign_in_paths: SignInPaths, *, gated: bool
 ) -> None:
-    """SESSION-01: `None` mounts no probe; the prose after the list: no session gate, no probe."""
+    """SESSION-01: a switched-off `session` mounts no probe, and so does a host without a session
+    gate."""
     world = a_signed_in_world()
     composition = a_composition(world, oidc=an_oidc_sign_in(world, sign_in_paths=sign_in_paths))
     if gated:

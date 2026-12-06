@@ -110,16 +110,10 @@ LOOPBACK = "127.0.0.1"
 SIGN_IN_PATHS = SignInPaths()
 
 
-def _served(path: str | None) -> str:
-    if path is None:
-        raise AssertionError("the worked host serves every sign-in path")
-    return path
-
-
 LOGIN_PATH = SIGN_IN_PATHS.start
 CALLBACK_PATH = SIGN_IN_PATHS.callback
-LOGOUT_PATH = _served(SIGN_IN_PATHS.logout)
-BACKCHANNEL_LOGOUT_PATH = _served(SIGN_IN_PATHS.backchannel_logout)
+LOGOUT_PATH = SIGN_IN_PATHS.logout_path
+BACKCHANNEL_LOGOUT_PATH = SIGN_IN_PATHS.backchannel_logout_path
 LOGOUT_PAGE_TEXT = LogoutPageText(language="en", button_label="Log out")
 ACCESS_TOKEN_PATH = "/access-token"  # noqa: S105  # a route, not a credential
 WORKLOAD_TOKEN_PATH = "/workload-token"  # noqa: S105  # a route, not a credential

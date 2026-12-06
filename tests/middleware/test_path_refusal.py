@@ -40,15 +40,6 @@ def a_headers_policy() -> SecurityHeadersPolicy:
     return SecurityHeadersPolicy(content_security_policy=A_CONTENT_SECURITY_POLICY)
 
 
-def some_sign_in_paths() -> SignInPaths:
-    return SignInPaths(
-        start="/sign-in/start",
-        callback="/sign-in/callback",
-        logout="/sign-in/logout",
-        backchannel_logout="/sign-in/backchannel",
-    )
-
-
 @dataclass
 class Arrangement:
     app: FastAPI
@@ -76,8 +67,8 @@ def some_routes(sign_in_paths: SignInPaths) -> dict[str, str]:
     return {
         "start": sign_in_paths.start,
         "callback": sign_in_paths.callback,
-        "logout": str(sign_in_paths.logout),
-        "backchannel": str(sign_in_paths.backchannel_logout),
+        "logout": sign_in_paths.logout_path,
+        "backchannel": sign_in_paths.backchannel_logout_path,
         "host": "/api/thing",
         "websocket": "/ws",
     }
@@ -106,7 +97,7 @@ def a_stack_over_every_route() -> Arrangement:
     signed_in = {
         name.decode(): value.decode() for name, value in a_signed_in_same_origin_request(config)
     }
-    sign_in_paths = some_sign_in_paths()
+    sign_in_paths = SignInPaths()
     headers_policy = a_headers_policy()
     routes = some_routes(sign_in_paths)
     arrangement = Arrangement(
@@ -242,7 +233,7 @@ class TestARouteWithAControlCharacterInItsPath:
             app,
             config=a_web_auth_config(),
             sessions=SessionRecordsInMemory().in_transaction,
-            sign_in_paths=some_sign_in_paths(),
+            sign_in_paths=SignInPaths(),
             security_headers=headers_policy,
         )
 

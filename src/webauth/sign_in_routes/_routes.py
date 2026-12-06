@@ -141,8 +141,8 @@ def install_sign_in_routes(
     ``ui_language`` is called once per start request and
     its tag is sent as ``ui_locales``, ``None`` sends none, a non-tag raises ``ValueError``.
     ``keeps_id_token`` has no default: ``True`` stores the ID token as logout hint, ``False`` none.
-    ``paths.logout`` and ``logout_page_text`` come together: a host without a logout route passes
-    ``None`` for both.
+    ``paths.logout`` and ``logout_page_text`` come together: a host that switches the logout
+    route off passes ``None`` for the text.
     ``WebAuth.build`` has refused a value that breaks either.
     """
     routes = _SignIn(relying_party, admission, transaction, refused, keeps_id_token, ui_language)
@@ -154,8 +154,8 @@ def logout_path_comes_with_page_text(
     paths: SignInPaths,
     logout_page_text: Callable[[Request], LogoutPageText] | None,
 ) -> bool:
-    """Whether the logout path and the logout page text are both given or both ``None``."""
-    return (paths.logout is None) == (logout_page_text is None)
+    """Whether the logout route is switched on exactly when the logout page text is given."""
+    return paths.logout == (logout_page_text is not None)
 
 
 def _register_routes(
@@ -175,24 +175,24 @@ def _register_routes(
 
     app.add_api_route(paths.start, start, methods=["GET"], include_in_schema=False)
     app.add_api_route(paths.callback, callback, methods=["GET"], include_in_schema=False)
-    if paths.logout is not None and logout_page_text is not None:
+    if paths.logout and logout_page_text is not None:
         page_text = logout_page_text
 
         def logout(request: Request) -> Response:
             return routes.logout(request, page_text)
 
-        app.add_api_route(paths.logout, logout, methods=["POST"], include_in_schema=False)
-    if paths.session is not None:
+        app.add_api_route(paths.logout_path, logout, methods=["POST"], include_in_schema=False)
+    if paths.session:
         app.add_api_route(
-            paths.session, _session_admitted, methods=["GET"], include_in_schema=False
+            paths.session_path, _session_admitted, methods=["GET"], include_in_schema=False
         )
-    if paths.backchannel_logout is not None:
+    if paths.backchannel_logout:
 
         async def backchannel_logout(request: Request) -> Response:
             return await routes.backchannel_logout(request)
 
         app.add_api_route(
-            paths.backchannel_logout,
+            paths.backchannel_logout_path,
             backchannel_logout,
             methods=["POST"],
             include_in_schema=False,
