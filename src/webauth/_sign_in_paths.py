@@ -4,9 +4,8 @@ name it without importing the sign-in steps. ``webauth.sign_in_routes`` is its p
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import ClassVar
 
-from webauth._paths import route_path_problem
-from webauth._setting_error import WebAuthSettingError, require_rule_kept
 from webauth.dependencies import LoginRedirect
 
 __all__ = ["RETURN_PATH_QUERY_NAME", "SignInPaths"]
@@ -18,30 +17,23 @@ RETURN_PATH_QUERY_NAME = "next"
 class SignInPaths:
     """Where the sign-in routes live, mount-relative like every webauth policy path.
 
-    The defaults are the fleet's paths, so a host passes none of its own. Every path must be
-    absolute, name nothing a browser reads as another host, hold no dot segment, ``?`` or ``#``,
-    and differ from the others; a ``WebAuthSettingError`` at construction, before any route is
-    registered, names the first that is not, or the later of two equal paths, and never the path.
-    ``logout`` is ``None`` for a host that serves no logout route, ``backchannel_logout`` for one
-    that serves no back-channel logout route, and ``session`` for one that serves no session
-    probe. A host built without a session gate serves no probe either.
-    ``WebAuth.install`` derives the policies for exactly these paths.
+    The five paths are the fleet's and fixed: ``start``, ``callback``, ``logout_path``,
+    ``backchannel_logout_path`` and ``session_path``. ``logout`` is ``False`` for a host that
+    serves no logout route, ``backchannel_logout`` for one that serves no back-channel logout
+    route, and ``session`` for one that serves no session probe. A host built without a session
+    gate serves no probe either. ``WebAuth.install`` derives the policies for exactly the served
+    routes.
     """
 
-    start: str = "/auth/start"
-    callback: str = "/auth/callback"
-    logout: str | None = "/logout"
-    backchannel_logout: str | None = "/auth/backchannel-logout"
-    session: str | None = "/auth/session"
+    start: ClassVar[str] = "/auth/start"
+    callback: ClassVar[str] = "/auth/callback"
+    logout_path: ClassVar[str] = "/logout"
+    backchannel_logout_path: ClassVar[str] = "/auth/backchannel-logout"
+    session_path: ClassVar[str] = "/auth/session"
 
-    def __post_init__(self) -> None:
-        named = named_sign_in_paths(self)
-        for name, path in named:
-            require_rule_kept(name, route_path_problem(path))
-        for position, (name, path) in enumerate(named):
-            for earlier_name, earlier_path in named[:position]:
-                if path == earlier_path:
-                    raise WebAuthSettingError(name, "must differ from", peer=earlier_name)
+    logout: bool = True
+    backchannel_logout: bool = True
+    session: bool = True
 
     @property
     def login_redirect(self) -> LoginRedirect:
@@ -53,16 +45,16 @@ class SignInPaths:
 
 
 def named_sign_in_paths(paths: SignInPaths) -> tuple[tuple[str, str], ...]:
-    """Every configured sign-in route as its field name and path."""
+    """Every served sign-in route as its name and path."""
     optional = (
-        ("logout", paths.logout),
-        ("backchannel_logout", paths.backchannel_logout),
-        ("session", paths.session),
+        ("logout", paths.logout, paths.logout_path),
+        ("backchannel_logout", paths.backchannel_logout, paths.backchannel_logout_path),
+        ("session", paths.session, paths.session_path),
     )
     return (
         ("start", paths.start),
         ("callback", paths.callback),
-        *((name, path) for name, path in optional if path is not None),
+        *((name, path) for name, served, path in optional if served),
     )
 
 
@@ -83,18 +75,25 @@ def signed_out_get_paths(paths: SignInPaths) -> frozenset[str]:
 
 def signed_out_post_paths(paths: SignInPaths) -> frozenset[str]:
     """The routes a signed-out browser may POST: logout and back-channel logout, when served."""
-    return frozenset(path for path in (paths.logout, paths.backchannel_logout) if path)
+    return frozenset(
+        path
+        for path, served in (
+            (paths.logout_path, paths.logout),
+            (paths.backchannel_logout_path, paths.backchannel_logout),
+        )
+        if served
+    )
 
 
 def backchannel_paths(paths: SignInPaths) -> frozenset[str]:
     """The back-channel logout route when served, else none."""
-    return _served(paths.backchannel_logout)
+    return _served(paths.backchannel_logout, paths.backchannel_logout_path)
 
 
 def session_paths(paths: SignInPaths) -> frozenset[str]:
     """The session probe route when served, else none."""
-    return _served(paths.session)
+    return _served(paths.session, paths.session_path)
 
 
-def _served(path: str | None) -> frozenset[str]:
-    return frozenset() if path is None else frozenset({path})
+def _served(switch: bool, path: str) -> frozenset[str]:
+    return frozenset({path}) if switch else frozenset()

@@ -572,7 +572,7 @@ def test_compose_25_a_bound_issuer_other_than_the_clients_is_refused_naming_its_
 
 
 def _without_a_logout_path(world: HostWorld) -> Composition:
-    return _oidc_with(world, sign_in_paths=replace(SIGN_IN_PATHS, logout=None))
+    return _oidc_with(world, sign_in_paths=replace(SIGN_IN_PATHS, logout=False))
 
 
 @pytest.mark.parametrize("name", ["bearer", "people"])

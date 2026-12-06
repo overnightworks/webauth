@@ -75,9 +75,7 @@ def _the_admission_of(client: OidcClientConfig) -> AdmissionConfig:
 def _the_refusing_pages_of(sign_in_paths: SignInPaths) -> SignInPages:
     return SignInPages(
         refused=lambda _request, _refusal: Response(status_code=403),
-        logout_page_text=(
-            None if sign_in_paths.logout is None else lambda _request: GATED_APP_LOGOUT_TEXT
-        ),
+        logout_page_text=(lambda _request: GATED_APP_LOGOUT_TEXT) if sign_in_paths.logout else None,
         ui_language=lambda _request: None,
     )
 
