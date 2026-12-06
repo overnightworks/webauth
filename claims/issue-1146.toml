@@ -1,0 +1,8 @@
+claim_id = "7367616457c04638a585758290d9ef2e"
+agent = "Claude c964c8c2-1a2f-45e8-ae40-0982dd77ebff"
+role = "builder"
+base = "253a152cb64acd76eb1d2aff78c4660034b15b75"
+branch = "claude/issue-1146-two-refusals-name-their-peer"
+scope = ["docs/host-contract.md", "src/webauth/policies.py", "src/webauth/web_auth.py", "tests"]
+opened_commit = "4344c3ccd865befb8008fceee2e42cce90457537"
+whole_reason = "Two refusals and the contract lines that list their fields, with the tests that pin them, which live across several test modules."
