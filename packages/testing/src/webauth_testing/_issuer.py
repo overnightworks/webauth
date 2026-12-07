@@ -24,6 +24,8 @@ from jwt.algorithms import RSAAlgorithm
 from webauth.https_client import ExchangeFailure, KeySetFetchError, ProviderMetadataFetchError
 from webauth.oidc import TokenEndpointAnswer, TokenEndpointError, TokenRequest
 
+__all__ = ["ABSENT", "FakeIssuer"]
+
 ABSENT: Final = object()
 """As a member's value it removes that member."""
 
