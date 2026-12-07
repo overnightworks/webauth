@@ -24,7 +24,7 @@ from webauth._route_order import answer_ahead_of_the_routes_of_the_host
 from webauth._setting_error import WebAuthSettingError, require_rule_kept
 from webauth._validation import positive_whole_number_rule
 from webauth.admission import NoAdmins
-from webauth.https_client import fetch_key_set_over_https
+from webauth.https_client import fetch_key_set_over_https, fetch_provider_metadata_over_https
 from webauth.languages import AppLanguages
 from webauth.middleware import _bearer_gate, _stack
 from webauth.middleware._client_address import front_entries
@@ -44,7 +44,7 @@ if TYPE_CHECKING:
     from webauth.admission import AdmissionConfig
     from webauth.config import WebAuthConfig
     from webauth.middleware import SessionGate
-    from webauth.oidc import OidcClientConfig, TokenRequestPost
+    from webauth.oidc import OidcClientConfig, ProviderMetadataFetch, TokenRequestPost
     from webauth.policies import BodySizePolicy, CsrfPolicy, RateLimitPolicy, SecurityHeadersPolicy
     from webauth.ports import PersonHoldings, SessionTransaction, SignInTransaction
     from webauth.sign_in_routes import LogoutPageText, SignInRefusal
@@ -130,10 +130,16 @@ class SignInPages:
 
 @dataclass(frozen=True, kw_only=True)
 class IssuerCalls:
-    """The relying party's three outbound dependencies; the defaults are the HTTPS ones."""
+    """The host's outbound dependencies on the issuer; the defaults are the HTTPS ones.
+
+    ``post_token_request``, ``fetch_key_set`` and ``monotonic_clock`` are the relying party's.
+    ``fetch_provider_metadata`` is the host's startup discovery fetch: the host passes it to
+    ``discover_oidc_client_config``, and ``WebAuth.build`` never calls it.
+    """
 
     post_token_request: TokenRequestPost = post_token_request_over_https
     fetch_key_set: Callable[[str], bytes] = fetch_key_set_over_https
+    fetch_provider_metadata: ProviderMetadataFetch = fetch_provider_metadata_over_https
     monotonic_clock: Callable[[], float] = time.monotonic
 
 
