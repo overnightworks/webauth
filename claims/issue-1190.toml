@@ -1,7 +1,0 @@
-claim_id = "e025e19abb3b4ec4ac169da5c8174b4d"
-agent = "Claude c9ded13b-5df4-43d3-b823-4427534ba9a1"
-role = "builder"
-base = "b8f879ee4842e2bdfb8f83a6e877cc1afb5cff2c"
-branch = "claude/issue-1190-the-surface-guards-read-the-test-kit-s-p"
-scope = ["tests/test_webauth_public_api.py"]
-opened_commit = "df4a005fd7259c8074062a542c35db04eef6269b"
