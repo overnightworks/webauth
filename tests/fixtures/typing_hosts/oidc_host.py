@@ -302,8 +302,9 @@ def a_host_settings(config: WebAuthConfig) -> WebAuthSettings:
     )
 
 
-def a_host_signs_in_through_its_issuer(client: OidcClientConfig) -> OidcSignIn:
-    key_set_fetch, token_post = a_host_uses_the_production_transports()
+def a_host_signs_in_through_its_issuer(
+    client: OidcClientConfig, issuer_calls: IssuerCalls
+) -> OidcSignIn:
     return OidcSignIn(
         client=client,
         keeps_id_token=True,
@@ -319,22 +320,21 @@ def a_host_signs_in_through_its_issuer(client: OidcClientConfig) -> OidcSignIn:
             ),
             ui_language=request_language,
         ),
-        issuer_calls=IssuerCalls(
-            post_token_request=token_post,
-            fetch_key_set=key_set_fetch,
-            monotonic_clock=time.monotonic,
-        ),
+        issuer_calls=issuer_calls,
     )
 
 
 def a_host_composes_its_auth(
-    client: OidcClientConfig, config: WebAuthConfig, front: TrustedProxies | ServedBehind
+    client: OidcClientConfig,
+    issuer_calls: IssuerCalls,
+    config: WebAuthConfig,
+    front: TrustedProxies | ServedBehind,
 ) -> WebAuth:
     sign_in: SignInTransaction = a_host_sign_in_transaction
     sessions: SessionTransaction = a_host_renewal_transaction
     return WebAuth.build(
         a_host_settings(config),
-        oidc=a_host_signs_in_through_its_issuer(client),
+        oidc=a_host_signs_in_through_its_issuer(client, issuer_calls),
         stores=WebAuthStores(sign_in=sign_in, sessions=sessions),
         front=front,
         gate=SessionGate(
@@ -579,17 +579,24 @@ def a_second_service_reads_the_app_role_of_its_token_groups(groups: list[str]) -
     )
 
 
-def a_host_uses_the_production_transports() -> tuple[KeySetFetch, TokenRequestPost]:
+def a_host_uses_the_production_issuer_calls() -> IssuerCalls:
     key_set_fetch: KeySetFetch = fetch_key_set_over_https
     token_post: TokenRequestPost = post_token_request_over_https
-    return key_set_fetch, token_post
-
-
-def a_host_discovers_its_client_configuration(issuer: str, secret: SecretStr) -> OidcClientConfig:
     provider_metadata_fetch: ProviderMetadataFetch = fetch_provider_metadata_over_https
+    return IssuerCalls(
+        post_token_request=token_post,
+        fetch_key_set=key_set_fetch,
+        fetch_provider_metadata=provider_metadata_fetch,
+        monotonic_clock=time.monotonic,
+    )
+
+
+def a_host_discovers_its_client_configuration(
+    issuer: str, secret: SecretStr, issuer_calls: IssuerCalls
+) -> OidcClientConfig:
     return discover_oidc_client_config(
         issuer,
-        fetch_provider_metadata=provider_metadata_fetch,
+        fetch_provider_metadata=issuer_calls.fetch_provider_metadata,
         client_id="host",
         client_secret=secret,
         redirect_uri="https://host.example/auth/callback",
@@ -597,6 +604,14 @@ def a_host_discovers_its_client_configuration(issuer: str, secret: SecretStr) ->
         scopes=("openid", "profile"),
         leeway_seconds=30,
     )
+
+
+def a_host_discovers_and_composes_through_one_issuer_calls(
+    issuer: str, secret: SecretStr, config: WebAuthConfig, front: TrustedProxies | ServedBehind
+) -> WebAuth:
+    issuer_calls = a_host_uses_the_production_issuer_calls()
+    client = a_host_discovers_its_client_configuration(issuer, secret, issuer_calls)
+    return a_host_composes_its_auth(client, issuer_calls, config, front)
 
 
 def a_host_gets_a_workload_token(relying_party: OidcRelyingParty) -> SecretStr | OidcRefusal:
