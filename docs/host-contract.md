@@ -1237,7 +1237,7 @@ cookies, and `build_app` in [`tests/e2e/oidc/host_app.py`](../tests/e2e/oidc/hos
 is the worked host, type-checked and run against a real issuer.
 
 - **Host duty:** the host supplies a `SignInTransaction` (`webauth.ports`) and a `refused` hook.
-- **Host duty:** a host's own sign-in adapter hands `webauth.ports.DeferredAudit` to `SignInStores.audit`, so the entry's audit events reach its sink only after a clean exit, and reads a session's expiry through `webauth.sessions.whole_second_at`, as the session gate does.
+- A host's own sign-in adapter may take `webauth.ports.DeferredAudit` as `SignInStores.audit`, which passes the entry's events to the host's sink only after a clean exit, as `webauth.postgres` does. It may also compare expiry against `webauth.sessions.whole_second_at`, the instant the session gate reads.
 - SIGNIN-18: The callback enters the transaction once,
 - SIGNIN-19: only after the issuer's code exchange and the pure admission decision, so no issuer call runs inside it,
 - SIGNIN-20: and a refusal before admission enters none.
