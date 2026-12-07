@@ -3,6 +3,6 @@ agent = "Claude c9ded13b-5df4-43d3-b823-4427534ba9a1"
 role = "builder"
 base = "24d7214b0289a924fd9bd2544307013d0ebe1670"
 branch = "claude/issue-1180-single-process-stores-into-the-kit"
-scope = [".importlinter", "README.md", "docs/ARCHITECTURE.md", "docs/VISION.md", "docs/host-contract.md", "packages/testing", "src/webauth/_deferred_audit.py", "src/webauth/_session_admission.py", "src/webauth/ports.py", "src/webauth/postgres.py", "src/webauth/sessions", "src/webauth/single_process_stores", "tests/support/store_contract_arrangement.py", "tests/test_single_process_stores.py", "tests/test_webauth_public_api.py"]
+scope = [".importlinter", "README.md", "docs/ARCHITECTURE.md", "docs/VISION.md", "docs/host-contract.md", "packages/testing", "quality/config.toml", "src/webauth/_deferred_audit.py", "src/webauth/_session_admission.py", "src/webauth/ports.py", "src/webauth/postgres.py", "src/webauth/sessions", "src/webauth/single_process_stores", "tests/support/store_contract_arrangement.py", "tests/test_single_process_stores.py", "tests/test_webauth_public_api.py"]
 opened_commit = "dc7c37fb3bd60c979a515cef9f4e48170dfdf66d"
 whole_reason = "One module moves between packages, with the two names it needs made public and its documents rewritten; split, the kit would import a private name."
