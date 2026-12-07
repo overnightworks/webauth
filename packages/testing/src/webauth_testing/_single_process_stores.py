@@ -1,4 +1,9 @@
-"""The in-memory tables and the three adapters over them."""
+"""The accounts, sessions and sign-in transaction of a host's tests, kept in one process's memory.
+
+A restart forgets every account and session, and every entry copies both tables, so this serves
+tests, not a deployment. `SingleProcessStores` builds the three adapters over one re-entrant guard
+and one set of tables, so a session and its account are both there or both gone for every reader.
+"""
 
 from __future__ import annotations
 
@@ -7,9 +12,8 @@ from contextlib import AbstractContextManager, ExitStack
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
-from webauth._deferred_audit import DeferredAudit
-from webauth._session_admission import whole_second_at
-from webauth.ports import SessionSummary, SignInStores
+from webauth.ports import DeferredAudit, SessionSummary, SignInStores
+from webauth.sessions import whole_second_at
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -18,15 +22,6 @@ if TYPE_CHECKING:
     from pydantic import SecretStr
 
     from webauth.ports import AccountKind, AuditSink
-
-__all__ = [
-    "SingleProcessAccountStore",
-    "SingleProcessSessionStore",
-    "SingleProcessSignInTransaction",
-    "SingleProcessStores",
-    "StoredAccount",
-    "StoredSession",
-]
 
 
 @dataclass(frozen=True)

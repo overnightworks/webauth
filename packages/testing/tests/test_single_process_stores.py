@@ -15,6 +15,13 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
+from webauth_testing._single_process_stores import Tables
+from webauth_testing.single_process_stores import (
+    SingleProcessAccountStore,
+    SingleProcessSessionStore,
+    SingleProcessSignInTransaction,
+    SingleProcessStores,
+)
 
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.oidc_arrangement import (
@@ -51,13 +58,6 @@ from webauth.ports import (
     UserRecord,
 )
 from webauth.sign_in_routes import LogoutPageText
-from webauth.single_process_stores import (
-    SingleProcessAccountStore,
-    SingleProcessSessionStore,
-    SingleProcessSignInTransaction,
-    SingleProcessStores,
-)
-from webauth.single_process_stores._stores import Tables
 from webauth.web_auth import SignInPages
 
 START = datetime(2026, 1, 1, tzinfo=UTC)

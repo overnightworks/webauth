@@ -17,7 +17,8 @@ so a route that fails afterwards leaves it in place.
 
 It also holds the records the library hands out and the clock type the host
 supplies, so a module that needs only those need not import the FastAPI-bound
-`dependencies`.
+`dependencies`. It also holds `DeferredAudit`, which an adapter's sign-in entry
+hands its block so the events reach the host's sink only after a clean exit.
 """
 
 from __future__ import annotations
@@ -51,6 +52,7 @@ __all__ = [
     "AuditSink",
     "AuthenticatedUser",
     "BearerCaller",
+    "DeferredAudit",
     "ErasureIncomplete",
     "ExportValue",
     "HeldExport",
@@ -523,6 +525,22 @@ class AuditSink(Protocol):
         ``BACKCHANNEL_LOGOUT`` also has ``actor_id=None``, with no group decision.
         """
         ...
+
+
+class DeferredAudit:
+    """An `AuditSink` for a sign-in entry's `SignInStores.audit` that holds the entry's events until
+    the entry commits: the adapter calls ``flush_to`` with the host's sink once the block ended
+    without an exception, so a rolled-back entry reports none."""
+
+    def __init__(self) -> None:
+        self._events: list[AccountEvent] = []
+
+    def account_event(self, event: AccountEvent) -> None:
+        self._events.append(event)
+
+    def flush_to(self, audit: AuditSink) -> None:
+        for event in self._events:
+            audit.account_event(event)
 
 
 SESSIONS_DATA_KEY: Final = "sessions"

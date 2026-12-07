@@ -173,16 +173,6 @@ forbidden_modules =
     webauth.oidc_login
     webauth.sign_in_routes
 
-# The single-process stores are a host's choice for one worker. No webauth
-# module imports them, so the library never falls back to them.
-[importlinter:contract:no-webauth-module-imports-the-single-process-stores]
-name = webauth.single_process_stores is imported by no other webauth module
-type = protected
-protected_modules =
-    webauth.single_process_stores
-allowed_importers =
-    webauth.single_process_stores
-
 # webauth_testing ships only in overnightworks-webauth-testing, which no production install holds,
 # so a webauth module that imported it would fail there at import.
 [importlinter:contract:no-webauth-module-imports-the-test-distribution]

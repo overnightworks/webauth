@@ -1,7 +1,7 @@
 [project]
 name = "overnightworks-webauth-testing"
 dynamic = ["version"]
-description = "The fake OpenID Connect issuer, the store contract kit and the signed-in session for the tests of a webauth host"
+description = "The fake OpenID Connect issuer, the store contract kit, the in-memory stores and the signed-in session for the tests of a webauth host"
 authors = [{ name = "Flex0r (Felix Hummert)", email = "felix.hummert@gmail.com" }]
 license = "MIT"
 requires-python = ">=3.14"

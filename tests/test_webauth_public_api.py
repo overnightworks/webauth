@@ -15,6 +15,7 @@ from importlib.abc import MetaPathFinder
 from pathlib import Path
 
 import pytest
+import webauth_testing
 
 import webauth
 from webauth import WebAuthError
@@ -25,12 +26,22 @@ from webauth.ports import StoreUnavailableError, UsernameTakenError
 TESTS = Path(__file__).resolve().parent
 REPOSITORY = TESTS.parent
 SOURCE = REPOSITORY / "src"
-WEBAUTH_MODULES = [
-    "webauth",
-    *(module.name for module in pkgutil.walk_packages(webauth.__path__, "webauth.")),
-]
+
+
+def _modules_of(package: types.ModuleType) -> list[str]:
+    return [
+        package.__name__,
+        *(
+            module.name
+            for module in pkgutil.walk_packages(package.__path__, f"{package.__name__}.")
+        ),
+    ]
+
+
+WEBAUTH_MODULES = _modules_of(webauth)
 TYPING_HOSTS = sorted((TESTS / "fixtures" / "typing_hosts").glob("*.py"))
 TESTING_DISTRIBUTION = REPOSITORY / "packages" / "testing"
+TESTING_MODULE_NAMES = _modules_of(webauth_testing)
 TESTING_MODULES = sorted((TESTING_DISTRIBUTION / "src").rglob("*.py"))
 OTHER_CONSUMERS = sorted(
     path
@@ -48,8 +59,12 @@ def _is_webauth_module(name: str | None) -> bool:
 
 
 def _module_file(dotted_name: str) -> Path | None:
-    base = SOURCE.joinpath(*dotted_name.split("."))
-    candidates = (base.with_suffix(".py"), base / "__init__.py")
+    candidates = [
+        candidate
+        for source in (SOURCE, TESTING_DISTRIBUTION / "src")
+        for base in (source.joinpath(*dotted_name.split(".")),)
+        for candidate in (base.with_suffix(".py"), base / "__init__.py")
+    ]
     return next((file for file in candidates if file.is_file()), None)
 
 
@@ -290,7 +305,9 @@ def _names_bound_outside_the_statements_the_guard_reads(
     return hidden
 
 
-PUBLIC_MODULES = [name for name in WEBAUTH_MODULES if not _is_private_module(name)]
+PUBLIC_MODULES = [
+    name for name in (*WEBAUTH_MODULES, *TESTING_MODULE_NAMES) if not _is_private_module(name)
+]
 
 
 @pytest.mark.parametrize("module_name", WEBAUTH_MODULES)
