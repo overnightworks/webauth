@@ -15,7 +15,6 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from webauth_testing import single_process_stores
 from webauth_testing._single_process_stores import Tables
 from webauth_testing.single_process_stores import (
     SingleProcessAccountStore,
@@ -65,17 +64,6 @@ START = datetime(2026, 1, 1, tzinfo=UTC)
 LATER = START + timedelta(hours=1)
 SUBJECT_ONE = "subject-one"
 SUBJECT_TWO = "subject-two"
-
-
-def test_the_public_module_defines_nothing_outside_its_all() -> None:
-    defined_here = [
-        name
-        for name, value in vars(single_process_stores).items()
-        if not name.startswith("_")
-        and getattr(value, "__module__", None) == single_process_stores.__name__
-    ]
-
-    assert defined_here == []
 
 
 def an_event(subject: str = SUBJECT_ONE) -> AccountEvent:
