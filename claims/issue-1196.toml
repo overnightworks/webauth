@@ -1,0 +1,7 @@
+claim_id = "4ab5f1e987dd4afc83164105d1fa94a4"
+agent = "Claude c9ded13b-5df4-43d3-b823-4427534ba9a1"
+role = "builder"
+base = "6b3f7ef63f6319d56977fe3449c32c6f7e2d293c"
+branch = "claude/issue-1196-lookup-outside-deadline"
+scope = ["docs/host-contract.md"]
+opened_commit = "5ef6afe3677a8c7728b0381ac8c48e9fcf657f54"
