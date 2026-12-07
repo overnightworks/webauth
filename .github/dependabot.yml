@@ -29,6 +29,8 @@ updates:
     versioning-strategy: lockfile-only
     # Ceilings are watched by .github/workflows/dependency-ceilings.yml, not by this entry.
     # The e2e pins need a probe run CI does not make; docs/runbooks/refresh-the-e2e-pins.md owns their freshness.
+    # Fleet packages are git-sourced or released with this repository; the uv job cannot update them.
     ignore:
+      - dependency-name: "overnightworks-*"
       - dependency-name: playwright
       - dependency-name: uvicorn
