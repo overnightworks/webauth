@@ -23,11 +23,18 @@ updates:
   - package-ecosystem: uv
     directory: /
     schedule:
-      interval: daily
+      interval: cron
+      cronjob: "0 5 * * *"
     cooldown:
       default-days: 7
-    versioning-strategy: lockfile-only
-    # Ceilings are watched by .github/workflows/dependency-ceilings.yml, not by this entry.
+      exclude:
+        - "overnightworks-*"
+    groups:
+      overnightworks:
+        patterns:
+          - "overnightworks-*"
+    versioning-strategy: increase-if-necessary
+    # Dependabot owns the PyPI ceilings: increase-if-necessary raises one only for a release above it.
     # The e2e pins need a probe run CI does not make; docs/runbooks/refresh-the-e2e-pins.md owns their freshness.
     ignore:
       - dependency-name: playwright
