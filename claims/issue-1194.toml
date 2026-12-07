@@ -1,7 +1,0 @@
-claim_id = "7dc082b9736f45a790cf901b0fc148d8"
-agent = "Claude c9ded13b-5df4-43d3-b823-4427534ba9a1"
-role = "builder"
-base = "b8f879ee4842e2bdfb8f83a6e877cc1afb5cff2c"
-branch = "claude/issue-1194-release-0-58-0"
-scope = ["packages/testing/pyproject.toml", "src/webauth/__init__.py"]
-opened_commit = "449377c496afee129f24d9ebfcbaf75cf1ff5dfa"
