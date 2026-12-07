@@ -13,7 +13,8 @@ from __future__ import annotations
 import json
 import traceback
 from collections.abc import Callable
-from typing import Any
+from dataclasses import replace
+from typing import Any, NoReturn
 
 import pytest
 from pydantic import SecretStr
@@ -29,12 +30,23 @@ from tests.support.oidc_arrangement import (
     REDIRECT_URI,
     FakeKeySetEndpoint,
     a_realm_client_config,
+    an_issuer_called_through,
+)
+from tests.support.oidc_login_host import (
+    a_client_config,
 )
 from tests.support.provider_metadata import (
     METADATA_LIMIT_BYTES,
     a_provider_metadata,
 )
 from tests.support.setting_refusal import assert_refused_naming
+from tests.support.web_auth_host_arrangement import (
+    a_composed_host,
+    a_composition,
+    a_host_world,
+    an_oidc_sign_in,
+    forwarded_by_the_proxy,
+)
 from webauth import WebAuthError
 from webauth.https_client import (
     ExchangeFailure,
@@ -42,6 +54,7 @@ from webauth.https_client import (
     fetch_provider_metadata_over_https,
 )
 from webauth.oidc import OidcClientConfig, OidcDiscoveryError, discover_oidc_client_config
+from webauth.web_auth import IssuerCalls
 
 _WELL_KNOWN_URL = f"{REALM_ISSUER}/.well-known/openid-configuration"
 _SCOPES = ("openid", "profile")
@@ -320,8 +333,9 @@ def test_a_discovery_refusal_is_a_web_auth_error() -> None:
 def test_the_production_fetch_reads_the_servers_document_at_its_well_known_path(
     token_server: LoopbackHttpsServer,
 ) -> None:
-    """DISCOVERY-01, DISCOVERY-07: through the production fetch."""
-    config = _discover(fetch_provider_metadata_over_https, token_server.base_url)
+    """DISCOVERY-01, DISCOVERY-07, DISCOVERY-16: through the production fetch a host gets from
+    `IssuerCalls`."""
+    config = _discover(IssuerCalls().fetch_provider_metadata, token_server.base_url)
 
     assert token_server.requested_paths == ["/.well-known/openid-configuration"]
     assert config.token_endpoint == f"{token_server.base_url}/protocol/openid-connect/token"
@@ -330,7 +344,7 @@ def test_the_production_fetch_reads_the_servers_document_at_its_well_known_path(
 def test_a_provider_metadata_document_of_exactly_the_size_limit_comes_back_whole(
     token_server: LoopbackHttpsServer,
 ) -> None:
-    """DISCOVERY-16."""
+    """DISCOVERY-17."""
     document = fetch_provider_metadata_over_https(f"{token_server.base_url}/metadata-at-limit")
 
     assert len(document) == METADATA_LIMIT_BYTES
@@ -340,7 +354,7 @@ def test_a_provider_metadata_document_of_exactly_the_size_limit_comes_back_whole
 def test_a_provider_metadata_document_past_the_size_limit_is_refused_as_too_large(
     token_server: LoopbackHttpsServer, path: str
 ) -> None:
-    """DISCOVERY-16."""
+    """DISCOVERY-17."""
     with pytest.raises(ProviderMetadataFetchError) as refused:
         fetch_provider_metadata_over_https(f"{token_server.base_url}{path}")
 
@@ -351,7 +365,7 @@ def test_a_provider_metadata_document_past_the_size_limit_is_refused_as_too_larg
 def test_a_provider_metadata_origin_answering_another_status_is_refused_naming_it(
     token_server: LoopbackHttpsServer, path: str
 ) -> None:
-    """DISCOVERY-17."""
+    """DISCOVERY-18."""
     with pytest.raises(ProviderMetadataFetchError) as refused:
         fetch_provider_metadata_over_https(f"{token_server.base_url}{path}")
 
@@ -380,7 +394,7 @@ def test_a_provider_metadata_fetch_refuses_any_url_but_a_well_formed_https_one_b
 def test_a_provider_metadata_origin_the_system_does_not_trust_is_refused_without_the_url(
     token_server: LoopbackHttpsServer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """DISCOVERY-07, DISCOVERY-17."""
+    """DISCOVERY-07, DISCOVERY-18."""
     monkeypatch.delenv("SSL_CERT_FILE")
     secret = "s3cr3t-in-the-query"  # noqa: S105
 
@@ -391,3 +405,58 @@ def test_a_provider_metadata_origin_the_system_does_not_trust_is_refused_without
     assert secret not in "".join(traceback.format_exception(refused.value))
     assert refused.value.__cause__ is None
     assert refused.value.__context__ is None
+
+
+def _the_hosts_discovery_through(issuer_calls: IssuerCalls) -> OidcClientConfig:
+    """The client configuration the host of `a_host_world` discovers at startup, as its
+    callback and login configuration (`a_client_config`) name it."""
+    configured = a_client_config()
+    return _discover(
+        issuer_calls.fetch_provider_metadata,
+        configured.issuer,
+        client_id=configured.client_id,
+        client_secret=configured.client_secret,
+        redirect_uri=configured.redirect_uri,
+        post_logout_redirect_uri=configured.post_logout_redirect_uri,
+        scopes=configured.scopes,
+    )
+
+
+def test_one_issuer_calls_of_fakes_discovers_and_signs_in_with_no_https_call() -> None:
+    """DISCOVERY-16."""
+    world = a_host_world()
+    issuer_calls = replace(
+        an_issuer_called_through(world.issuer.post_token_request, world.issuer.fetch_key_set),
+        fetch_provider_metadata=world.issuer.fetch_provider_metadata,
+    )
+
+    discovered = _the_hosts_discovery_through(issuer_calls)
+    oidc = an_oidc_sign_in(world, client=discovered, issuer_calls=issuer_calls)
+    host = a_composed_host(world, a_composition(world, oidc=oidc))
+    callback = host.sign_in(forwarded_by_the_proxy())
+
+    assert world.issuer.provider_metadata_fetches == [
+        f"{discovered.issuer}/.well-known/openid-configuration"
+    ]
+    assert callback.status_code == 303
+    assert world.issuer.requests
+    assert world.issuer.key_set_fetches
+
+
+def test_build_never_calls_the_provider_metadata_fetch_of_its_issuer_calls() -> None:
+    """DISCOVERY-16."""
+
+    def fetch_that_must_not_run(_url: str) -> NoReturn:
+        raise AssertionError("build or the sign-in called the provider-metadata fetch")
+
+    world = a_host_world()
+    issuer_calls = replace(
+        an_issuer_called_through(world.issuer.post_token_request, world.issuer.fetch_key_set),
+        fetch_provider_metadata=fetch_that_must_not_run,
+    )
+    oidc = an_oidc_sign_in(world, issuer_calls=issuer_calls)
+    host = a_composed_host(world, a_composition(world, oidc=oidc))
+
+    callback = host.sign_in(forwarded_by_the_proxy())
+
+    assert (callback.status_code, world.refusals) == (303, [])

@@ -23,18 +23,25 @@ from pydantic import SecretStr
 from webauth.admission import AdmissionConfig, GroupPath
 from webauth.config import SessionLifetime, WebAuthConfig
 from webauth.dependencies import current_user
-from webauth.https_client import fetch_provider_metadata_over_https
 from webauth.oidc import discover_oidc_client_config
 from webauth.policies import CsrfPolicy, SecurityHeadersPolicy, default_content_security_policy
 from webauth.ports import AuthenticatedUser
 from webauth.proxies import TrustedProxies
 from webauth.rate_limit import SingleProcessRateLimitBackend
 from webauth.sign_in_routes import LogoutPageText
-from webauth.web_auth import OidcSignIn, SignInPages, WebAuth, WebAuthSettings, WebAuthStores
+from webauth.web_auth import (
+    IssuerCalls,
+    OidcSignIn,
+    SignInPages,
+    WebAuth,
+    WebAuthSettings,
+    WebAuthStores,
+)
 
+issuer_calls = IssuerCalls()
 client = discover_oidc_client_config(
     "https://keycloak.example/realms/notes",
-    fetch_provider_metadata=fetch_provider_metadata_over_https,
+    fetch_provider_metadata=issuer_calls.fetch_provider_metadata,
     client_id="notes",
     client_secret=SecretStr(Path("/run/secrets/client_secret").read_text().strip()),
     redirect_uri="https://app.example.com/auth/callback",
@@ -69,6 +76,7 @@ auth = WebAuth.build(
             logout_page_text=lambda _request: LogoutPageText(language="en", button_label="Log out"),
             ui_language=lambda _request: None,
         ),
+        issuer_calls=issuer_calls,
     ),
     stores=WebAuthStores(
         sign_in=the_hosts_sign_in_transaction,
@@ -88,7 +96,7 @@ def me(user: AuthenticatedUser = Depends(current_user)) -> AuthenticatedUser:
 auth.install(app, bearer=None, people=None)
 ```
 
-`WebAuth.build` runs before the host's routes, which take `auth.relying_party`, `auth.config` and `auth.admission`; its `oidc` keyword is required, an `OidcSignIn` as above or `None`; `auth.install(app, bearer=..., people=...)` runs after the last route, with the host's `BearerGate` or `None` and its `PersonHoldings` or `None`. The host passes each transaction once, in `stores`: the call binds `stores.sessions` to the session gate and `current_user`, and `stores.sign_in` to the sign-in routes, the person paths and the protected resource, so no gate carries a transaction of its own ([the composition call](docs/host-contract.md#the-composition-call)). Neither reads the environment or calls the issuer. `discover_oidc_client_config` reads the issuer's discovery document once, at startup, and the host does not start when it raises ([the client configuration](docs/host-contract.md#the-client-configuration)). `ui_language` names the person's language to the issuer as `ui_locales`: a host passes `request_language`, or `lambda request: None` to name none ([a person's language](docs/host-contract.md#a-persons-language)). `front` names the proxies whose forwarding headers are believed: `TrustedProxies` makes `install` place logline's request line and webauth's client-address writer, and a host with several apps behind one router builds each with `ServedBehind.SHARED_FRONT` and serves `web_auth_front(Router(...), trusted_proxies=...)`, so the host adds neither by hand ([trusted proxies](docs/host-contract.md#trusted-proxies)). The host's own middleware goes in the `outside` and `inside` slots of `build` ([the composition call](docs/host-contract.md#the-composition-call)).
+`WebAuth.build` runs before the host's routes, which take `auth.relying_party`, `auth.config` and `auth.admission`; its `oidc` keyword is required, an `OidcSignIn` as above or `None`; `auth.install(app, bearer=..., people=...)` runs after the last route, with the host's `BearerGate` or `None` and its `PersonHoldings` or `None`. The host passes each transaction once, in `stores`: the call binds `stores.sessions` to the session gate and `current_user`, and `stores.sign_in` to the sign-in routes, the person paths and the protected resource, so no gate carries a transaction of its own ([the composition call](docs/host-contract.md#the-composition-call)). Neither reads the environment or calls the issuer. `discover_oidc_client_config` reads the issuer's discovery document once, at startup, through the `fetch_provider_metadata` of the same `IssuerCalls` that `OidcSignIn` takes, and the host does not start when it raises ([the client configuration](docs/host-contract.md#the-client-configuration)). `ui_language` names the person's language to the issuer as `ui_locales`: a host passes `request_language`, or `lambda request: None` to name none ([a person's language](docs/host-contract.md#a-persons-language)). `front` names the proxies whose forwarding headers are believed: `TrustedProxies` makes `install` place logline's request line and webauth's client-address writer, and a host with several apps behind one router builds each with `ServedBehind.SHARED_FRONT` and serves `web_auth_front(Router(...), trusted_proxies=...)`, so the host adds neither by hand ([trusted proxies](docs/host-contract.md#trusted-proxies)). The host's own middleware goes in the `outside` and `inside` slots of `build` ([the composition call](docs/host-contract.md#the-composition-call)).
 
 A host whose copy a release covers serves its SvelteKit static build through `webauth.page_shell`: `PageShell.load` reads it at start, `load_sign_in_pages` its sign-in pages, and the host composes its content policy from the sources the shell names ([the page shell](docs/host-contract.md#the-page-shell) names the covered copies).
 

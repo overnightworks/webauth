@@ -40,7 +40,7 @@ from typing import TYPE_CHECKING, Any, Literal
 import anyio.to_thread
 import httpx
 import uvicorn
-from client_config import client_config
+from client_config import client_config, provider_metadata_fetch_through_the_shim
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
 from host_stores import HostStores, InMemoryStores, PersonNotes, PostgresStores
@@ -477,6 +477,12 @@ def _web_auth_for(settings: HostSettings, world: World, origin: str) -> WebAuth:
             origin.removeprefix("https://") for origin in settings.app_origins
         ),
     )
+    issuer_calls = IssuerCalls(
+        post_token_request=world.token_requests,
+        fetch_key_set=fetch_key_set_over_https,
+        fetch_provider_metadata=provider_metadata_fetch_through_the_shim(settings),
+        monotonic_clock=time.monotonic,
+    )
     return WebAuth.build(
         WebAuthSettings(
             config=config,
@@ -491,6 +497,7 @@ def _web_auth_for(settings: HostSettings, world: World, origin: str) -> WebAuth:
                 settings,
                 f"{origin}{CALLBACK_PATH}",
                 f"{origin}/",
+                issuer_calls=issuer_calls,
                 scopes=SCOPES,
                 leeway_seconds=LEEWAY_SECONDS,
             ),
@@ -502,11 +509,7 @@ def _web_auth_for(settings: HostSettings, world: World, origin: str) -> WebAuth:
                 logout_page_text=lambda _request: LOGOUT_PAGE_TEXT,
                 ui_language=lambda _request: None,
             ),
-            issuer_calls=IssuerCalls(
-                post_token_request=world.token_requests,
-                fetch_key_set=fetch_key_set_over_https,
-                monotonic_clock=time.monotonic,
-            ),
+            issuer_calls=issuer_calls,
         ),
         stores=WebAuthStores(
             sign_in=world.stores.sign_in, sessions=_counted_session_transaction(world)

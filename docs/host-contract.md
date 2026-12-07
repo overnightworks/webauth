@@ -1186,12 +1186,13 @@ Decided by the head.
 - DISCOVERY-13: When `authorization_response_iss_parameter_supported` is `True`, the sign-in callback refuses a response without `iss` as `ISSUER_MISMATCH` (RFC 9207 section 2.4), an error response included, and exchanges no code; an `iss` that differs from `issuer` is `ISSUER_MISMATCH` whatever the field says. The callback's other checks keep their order: state, the pending login's age, then `iss`, then the IdP's `error`.
 - DISCOVERY-14: An endpoint of the document that `OidcClientConfig` refuses, as a URL or as the plain host and optional port of the logout page, raises `OidcDiscoveryError` naming the document member (`jwks_uri` for `jwks_url`) and the rule it breaks, never the value.
 - DISCOVERY-15: `redirect_uri` and `post_logout_redirect_uri` are https URLs, or the same over http when the host is exactly `localhost`, `127.0.0.1` or `[::1]`, for local and CI stacks.
-- DISCOVERY-16: The fetch bounds the document at 64 KiB, enforced as a refusal, valid JSON included.
-- DISCOVERY-17: A failure of the fetch raises `ProviderMetadataFetchError`, a `WebAuthError` whose `failure` names why; the error and the `provider_metadata_fetch.ended` line (LOG-05) carry no part of the URL.
-- DISCOVERY-18: An exception other than an `OSError` that the host's propagator raises is no such failure: it propagates unchanged; an `OSError` fails the fetch like a transport error (LOG-05's reason by its class, `broken-off` for most).
+- DISCOVERY-16: `IssuerCalls.fetch_provider_metadata` defaults to `fetch_provider_metadata_over_https`. A host builds one `IssuerCalls` and passes its `fetch_provider_metadata` to `discover_oidc_client_config` and the same object to `OidcSignIn.issuer_calls`; `WebAuth.build` never calls the field, so it still calls no issuer (COMPOSE-06).
+- DISCOVERY-17: The fetch bounds the document at 64 KiB, enforced as a refusal, valid JSON included.
+- DISCOVERY-18: A failure of the fetch raises `ProviderMetadataFetchError`, a `WebAuthError` whose `failure` names why; the error and the `provider_metadata_fetch.ended` line (LOG-05) carry no part of the URL.
+- DISCOVERY-19: An exception other than an `OSError` that the host's propagator raises is no such failure: it propagates unchanged; an `OSError` fails the fetch like a transport error (LOG-05's reason by its class, `broken-off` for most).
 - **Host duty:** the host calls it once at startup, passes the result as `OidcSignIn.client`, and fails to start when it raises. It cannot start while its issuer is down, and a changed document takes effect at the next start; the host's supervisor restarts it. A host that must start within a bound also sets its resolver's own `timeout` and `attempts` (`resolv.conf`, or the pod's `dnsConfig` options), since the fetch's timeout and deadline start after the host name lookup.
 - **Host duty:** `issuer` is the host's own configuration, never a value from a request: the document decides where the client secret, the code and the PKCE verifier are sent, and the library trusts it as it trusts what the issuer signs.
-- **Host duty:** a host's test passes its own `fetch_provider_metadata` that answers the document, beside HOSTTEST-04.
+- **Host duty:** a host's test passes its own `fetch_provider_metadata` that answers the document as `IssuerCalls.fetch_provider_metadata`, beside HOSTTEST-04.
 
 ## The sign-in routes
 
