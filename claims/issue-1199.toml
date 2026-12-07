@@ -1,0 +1,7 @@
+claim_id = "8a4926a58c7b44daa397292ab926e662"
+agent = "Claude c9ded13b-5df4-43d3-b823-4427534ba9a1"
+role = "builder"
+base = "91b58ec1c9f13b36cacc5526edec5603e43404f7"
+branch = "claude/issue-1199-cryptography-51"
+scope = ["pyproject.toml", "uv.lock"]
+opened_commit = "4a9ca404e0bafebdce0339bedc8fdb4122b5d1d0"
