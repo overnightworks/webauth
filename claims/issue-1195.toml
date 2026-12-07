@@ -1,0 +1,8 @@
+claim_id = "b42f6f8845d54346911e6bc927e60040"
+agent = "Claude c9ded13b-5df4-43d3-b823-4427534ba9a1"
+role = "builder"
+base = "91b58ec1c9f13b36cacc5526edec5603e43404f7"
+branch = "claude/issue-1195-issuer-calls-provider-metadata"
+scope = ["README.md", "docs/host-contract.md", "src/webauth/web_auth.py", "tests/e2e/oidc/client_config.py", "tests/e2e/oidc/host_app.py", "tests/fixtures/typing_hosts/oidc_host.py", "tests/test_oidc_discovery.py"]
+opened_commit = "a3fa9ab38a37eea3a4aa448075f884c3c163c54f"
+whole_reason = "One public field with its contract rows, its docs and the arrangements that discover through it; split, the docs would name a field the code lacks."
