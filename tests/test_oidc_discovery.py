@@ -330,7 +330,7 @@ def test_the_production_fetch_reads_the_servers_document_at_its_well_known_path(
 def test_a_provider_metadata_document_of_exactly_the_size_limit_comes_back_whole(
     token_server: LoopbackHttpsServer,
 ) -> None:
-    """DISCOVERY-07."""
+    """DISCOVERY-16."""
     document = fetch_provider_metadata_over_https(f"{token_server.base_url}/metadata-at-limit")
 
     assert len(document) == METADATA_LIMIT_BYTES
@@ -340,7 +340,7 @@ def test_a_provider_metadata_document_of_exactly_the_size_limit_comes_back_whole
 def test_a_provider_metadata_document_past_the_size_limit_is_refused_as_too_large(
     token_server: LoopbackHttpsServer, path: str
 ) -> None:
-    """DISCOVERY-07."""
+    """DISCOVERY-16."""
     with pytest.raises(ProviderMetadataFetchError) as refused:
         fetch_provider_metadata_over_https(f"{token_server.base_url}{path}")
 
@@ -351,7 +351,7 @@ def test_a_provider_metadata_document_past_the_size_limit_is_refused_as_too_larg
 def test_a_provider_metadata_origin_answering_another_status_is_refused_naming_it(
     token_server: LoopbackHttpsServer, path: str
 ) -> None:
-    """DISCOVERY-07."""
+    """DISCOVERY-17."""
     with pytest.raises(ProviderMetadataFetchError) as refused:
         fetch_provider_metadata_over_https(f"{token_server.base_url}{path}")
 
@@ -380,7 +380,7 @@ def test_a_provider_metadata_fetch_refuses_any_url_but_a_well_formed_https_one_b
 def test_a_provider_metadata_origin_the_system_does_not_trust_is_refused_without_the_url(
     token_server: LoopbackHttpsServer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """DISCOVERY-07."""
+    """DISCOVERY-07, DISCOVERY-17."""
     monkeypatch.delenv("SSL_CERT_FILE")
     secret = "s3cr3t-in-the-query"  # noqa: S105
 

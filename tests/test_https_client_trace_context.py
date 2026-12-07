@@ -74,8 +74,8 @@ def test_a_propagator_that_raises_fails_the_call_without_its_message_in_any_log_
     token_server: LoopbackHttpsServer,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """LOG-05: the propagator's exception escapes the call, its line is `failed` with the class
-    as `error_type`, and no log line carries its message."""
+    """LOG-05, DISCOVERY-18: the propagator's exception escapes the call, its line is `failed`
+    with the class as `error_type`, and no log line carries its message."""
     with configured("webauth-test"), a_raising_global_propagator(), inside_a_trace():
         with pytest.raises(RuntimeError):
             call(token_server)
@@ -93,7 +93,7 @@ def test_a_propagator_that_raises_an_os_error_fails_the_call_like_a_transport_er
     token_server: LoopbackHttpsServer,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """LOG-05, DISCOVERY-07: an `OSError` the propagator raises breaks the exchange off, and its
+    """LOG-05, DISCOVERY-18: an `OSError` the propagator raises breaks the exchange off, and its
     line is `failed` with that reason."""
     with configured("webauth-test"), a_raising_global_propagator(OSError), inside_a_trace():
         with pytest.raises((KeySetFetchError, TokenEndpointError)) as refused:
