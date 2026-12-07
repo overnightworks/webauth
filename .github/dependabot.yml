@@ -33,8 +33,8 @@ updates:
       overnightworks:
         patterns:
           - "overnightworks-*"
-    versioning-strategy: widen
-    # Dependabot owns the PyPI ceilings: widen raises one only for a release above it.
+    versioning-strategy: increase-if-necessary
+    # Dependabot owns the PyPI ceilings: increase-if-necessary raises one only for a release above it.
     # The e2e pins need a probe run CI does not make; docs/runbooks/refresh-the-e2e-pins.md owns their freshness.
     ignore:
       - dependency-name: playwright
