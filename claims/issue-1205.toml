@@ -3,5 +3,6 @@ agent = "Claude c9ded13b-5df4-43d3-b823-4427534ba9a1"
 role = "builder"
 base = "5f1e967e43641dc89df3fb9423eb3c4693524d34"
 branch = "claude/issue-1205-dependabot-uv-ignores-fleet-packages"
-scope = [".github/dependabot.yml"]
+scope = [".github/dependabot.yml", ".github/workflows/ci.yml", ".github/workflows/codeql.yml", ".github/workflows/release.yml"]
 opened_commit = "c537db59dcc7ce7c698fb254ae57d5527230d0a4"
+whole_reason = "One quality pin moves in four references together, and the standard sets the Dependabot entry in the same pin item."
