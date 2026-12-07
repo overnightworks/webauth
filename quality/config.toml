@@ -9,5 +9,5 @@ allow = [
 [[gate.loosened]]
 what = 'import contract "webauth.single_process_stores is imported by no other webauth module" removed'
 item = "#1180"
-date = 2026-12-06
+date = 2026-12-07
 reason = "the module moved into webauth_testing, so nothing remains to protect, and the contract that no webauth module imports webauth_testing covers the moved code, indirect imports included"
