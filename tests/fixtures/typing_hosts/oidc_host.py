@@ -606,6 +606,14 @@ def a_host_discovers_its_client_configuration(
     )
 
 
+def a_host_discovers_and_composes_through_one_issuer_calls(
+    issuer: str, secret: SecretStr, config: WebAuthConfig, front: TrustedProxies | ServedBehind
+) -> WebAuth:
+    issuer_calls = a_host_uses_the_production_issuer_calls()
+    client = a_host_discovers_its_client_configuration(issuer, secret, issuer_calls)
+    return a_host_composes_its_auth(client, issuer_calls, config, front)
+
+
 def a_host_gets_a_workload_token(relying_party: OidcRelyingParty) -> SecretStr | OidcRefusal:
     return relying_party.workload_access_token(scopes=("agent-service-audience",))
 

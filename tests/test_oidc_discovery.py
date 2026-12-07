@@ -30,11 +30,9 @@ from tests.support.oidc_arrangement import (
     REDIRECT_URI,
     FakeKeySetEndpoint,
     a_realm_client_config,
+    an_issuer_called_through,
 )
 from tests.support.oidc_login_host import (
-    CALLBACK_PATH,
-    CLIENT_ID,
-    NOW,
     a_client_config,
 )
 from tests.support.provider_metadata import (
@@ -43,14 +41,12 @@ from tests.support.provider_metadata import (
 )
 from tests.support.setting_refusal import assert_refused_naming
 from tests.support.web_auth_host_arrangement import (
-    HostWorld,
     a_composed_host,
     a_composition,
     a_host_world,
     an_oidc_sign_in,
     forwarded_by_the_proxy,
 )
-from tests.support.webauth_arrangement import HTTPS_TEST_SERVER
 from webauth import WebAuthError
 from webauth.https_client import (
     ExchangeFailure,
@@ -411,16 +407,6 @@ def test_a_provider_metadata_origin_the_system_does_not_trust_is_refused_without
     assert refused.value.__context__ is None
 
 
-def _the_fakes_of(world: HostWorld) -> IssuerCalls:
-    """The three calls and the discovery fetch of the world's fake issuer, on its clock."""
-    return IssuerCalls(
-        post_token_request=world.issuer.post_token_request,
-        fetch_key_set=world.issuer.fetch_key_set,
-        fetch_provider_metadata=world.issuer.fetch_provider_metadata,
-        monotonic_clock=lambda: float(NOW),
-    )
-
-
 def _the_hosts_discovery_through(issuer_calls: IssuerCalls) -> OidcClientConfig:
     """The client configuration the host of `a_host_world` discovers at startup, as its
     callback and login configuration (`a_client_config`) name it."""
@@ -428,18 +414,21 @@ def _the_hosts_discovery_through(issuer_calls: IssuerCalls) -> OidcClientConfig:
     return _discover(
         issuer_calls.fetch_provider_metadata,
         configured.issuer,
-        client_id=CLIENT_ID,
+        client_id=configured.client_id,
         client_secret=configured.client_secret,
-        redirect_uri=f"{HTTPS_TEST_SERVER}{CALLBACK_PATH}",
-        post_logout_redirect_uri=f"{HTTPS_TEST_SERVER}/",
-        scopes=("openid",),
+        redirect_uri=configured.redirect_uri,
+        post_logout_redirect_uri=configured.post_logout_redirect_uri,
+        scopes=configured.scopes,
     )
 
 
 def test_one_issuer_calls_of_fakes_discovers_and_signs_in_with_no_https_call() -> None:
     """DISCOVERY-16."""
     world = a_host_world()
-    issuer_calls = _the_fakes_of(world)
+    issuer_calls = replace(
+        an_issuer_called_through(world.issuer.post_token_request, world.issuer.fetch_key_set),
+        fetch_provider_metadata=world.issuer.fetch_provider_metadata,
+    )
 
     discovered = _the_hosts_discovery_through(issuer_calls)
     oidc = an_oidc_sign_in(world, client=discovered, issuer_calls=issuer_calls)
@@ -450,7 +439,8 @@ def test_one_issuer_calls_of_fakes_discovers_and_signs_in_with_no_https_call() -
         f"{discovered.issuer}/.well-known/openid-configuration"
     ]
     assert callback.status_code == 303
-    assert (world.issuer.requests, world.issuer.key_set_fetches) != ([], [])
+    assert world.issuer.requests
+    assert world.issuer.key_set_fetches
 
 
 def test_build_never_calls_the_provider_metadata_fetch_of_its_issuer_calls() -> None:
@@ -460,7 +450,10 @@ def test_build_never_calls_the_provider_metadata_fetch_of_its_issuer_calls() -> 
         raise AssertionError("build or the sign-in called the provider-metadata fetch")
 
     world = a_host_world()
-    issuer_calls = replace(_the_fakes_of(world), fetch_provider_metadata=fetch_that_must_not_run)
+    issuer_calls = replace(
+        an_issuer_called_through(world.issuer.post_token_request, world.issuer.fetch_key_set),
+        fetch_provider_metadata=fetch_that_must_not_run,
+    )
     oidc = an_oidc_sign_in(world, issuer_calls=issuer_calls)
     host = a_composed_host(world, a_composition(world, oidc=oidc))
 
