@@ -17,7 +17,8 @@ so a route that fails afterwards leaves it in place.
 
 It also holds the records the library hands out and the clock type the host
 supplies, so a module that needs only those need not import the FastAPI-bound
-`dependencies`.
+`dependencies`, and `DeferredAudit`, which an adapter's sign-in entry hands its
+block so the events reach the host's sink only after a clean exit.
 """
 
 from __future__ import annotations
