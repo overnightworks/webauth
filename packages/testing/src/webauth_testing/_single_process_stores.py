@@ -23,6 +23,15 @@ if TYPE_CHECKING:
 
     from webauth.ports import AccountKind, AuditSink
 
+__all__ = [
+    "SingleProcessAccountStore",
+    "SingleProcessSessionStore",
+    "SingleProcessSignInTransaction",
+    "SingleProcessStores",
+    "StoredAccount",
+    "StoredSession",
+]
+
 
 @dataclass(frozen=True)
 class StoredAccount:
