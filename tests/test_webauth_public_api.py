@@ -26,19 +26,22 @@ from webauth.ports import StoreUnavailableError, UsernameTakenError
 TESTS = Path(__file__).resolve().parent
 REPOSITORY = TESTS.parent
 SOURCE = REPOSITORY / "src"
-WEBAUTH_MODULES = [
-    "webauth",
-    *(module.name for module in pkgutil.walk_packages(webauth.__path__, "webauth.")),
-]
+
+
+def _modules_of(package: types.ModuleType) -> list[str]:
+    return [
+        package.__name__,
+        *(
+            module.name
+            for module in pkgutil.walk_packages(package.__path__, f"{package.__name__}.")
+        ),
+    ]
+
+
+WEBAUTH_MODULES = _modules_of(webauth)
 TYPING_HOSTS = sorted((TESTS / "fixtures" / "typing_hosts").glob("*.py"))
 TESTING_DISTRIBUTION = REPOSITORY / "packages" / "testing"
-TESTING_MODULE_NAMES = [
-    "webauth_testing",
-    *(
-        module.name
-        for module in pkgutil.walk_packages(webauth_testing.__path__, "webauth_testing.")
-    ),
-]
+TESTING_MODULE_NAMES = _modules_of(webauth_testing)
 TESTING_MODULES = sorted((TESTING_DISTRIBUTION / "src").rglob("*.py"))
 OTHER_CONSUMERS = sorted(
     path
