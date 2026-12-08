@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from webauth_testing import ABSENT
 
 from tests.support.jwt_issuer import (
     KEY_SET_TTL_SECONDS,
@@ -23,6 +22,7 @@ from tests.support.oidc_arrangement import (
 from webauth.issuer_exchange import KeySetFetchError
 from webauth.jwt_verification import RejectionReason
 from webauth.jwt_verification._verifier import Rejected
+from webauth.testing import ABSENT
 
 
 def _serve_sole_key(issuer: IssuerScenario, name: str, **changes: Any) -> None:

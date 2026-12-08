@@ -1,7 +1,7 @@
 """A fake issuer, the store contract kit, in-memory stores and a signed-in session for tests."""
 
-from webauth_testing._issuer import ABSENT, FakeIssuer
-from webauth_testing._session import (
+from webauth.testing._issuer import ABSENT, FakeIssuer
+from webauth.testing._session import (
     BrowserCookie,
     SignedInSession,
     session_cookies,

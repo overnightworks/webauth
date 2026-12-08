@@ -8,7 +8,6 @@ from typing import Any
 
 import jwt
 from pydantic import SecretStr
-from webauth_testing import FakeIssuer
 
 from tests.support.exchange_arrangement import ACCESS_TOKEN_TYPE
 from tests.support.oidc_arrangement import (
@@ -22,6 +21,7 @@ from tests.support.oidc_arrangement import (
 )
 from webauth.cookies import PendingLogin
 from webauth.oidc import OidcIdentity, OidcRelyingParty, TokenEndpointAnswer, TokenRequest
+from webauth.testing import FakeIssuer
 
 SUBJECT = "subject-a"
 OTHER_SUBJECT = "subject-b"

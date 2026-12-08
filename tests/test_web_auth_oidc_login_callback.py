@@ -17,7 +17,6 @@ from dataclasses import dataclass, replace
 from datetime import timedelta
 
 import pytest
-from webauth_testing import ABSENT
 
 from tests.support.account_arrangement import FakeUser
 from tests.support.admission_arrangement import (
@@ -73,6 +72,7 @@ from webauth.oidc import (
     PENDING_LOGIN_MAX_AGE_SECONDS,
 )
 from webauth.ports import AccountEventKind
+from webauth.testing import ABSENT
 
 pytestmark = pytest.mark.integration
 

@@ -11,7 +11,6 @@ import anyio
 import pytest
 from httpx import Response as HttpxResponse
 from pydantic import SecretStr
-from webauth_testing import ABSENT
 
 from tests.support.account_arrangement import FakeUser
 from tests.support.admission_arrangement import (
@@ -67,6 +66,7 @@ from webauth.jwt_verification import KeySetFetch
 from webauth.ports import (
     AccountEventKind,
 )
+from webauth.testing import ABSENT
 
 pytestmark = pytest.mark.integration
 

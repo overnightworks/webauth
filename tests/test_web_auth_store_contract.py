@@ -8,8 +8,6 @@ from operator import attrgetter
 from pathlib import Path
 
 import pytest
-from webauth_testing.single_process_stores import SingleProcessAccountStore
-from webauth_testing.store_contract import STORE_CHECKS, StoreAdapter, StoreCheck
 
 from tests.support.store_contract_arrangement import (
     BROKEN_ADAPTERS,
@@ -31,6 +29,8 @@ from tests.support.store_contract_arrangement import (
     with_accounts,
 )
 from webauth.ports import SignInTransaction
+from webauth.testing.single_process_stores import SingleProcessAccountStore
+from webauth.testing.store_contract import STORE_CHECKS, StoreAdapter, StoreCheck
 
 pytestmark = pytest.mark.integration
 

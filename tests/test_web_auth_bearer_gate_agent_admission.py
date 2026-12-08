@@ -15,7 +15,6 @@ from copy import deepcopy
 import pytest
 from fastapi import FastAPI
 from starlette.middleware import Middleware
-from webauth_testing import ABSENT
 
 from tests.support.account_arrangement import MEMBER_ROLE, FakeUser
 from tests.support.agent_arrangement import (
@@ -66,6 +65,7 @@ from webauth.admission import GroupPath
 from webauth.middleware import ProtectedResource
 from webauth.policies import PathRules
 from webauth.ports import AccountEvent, AccountEventKind, AccountKind, AgentFacts, AuthenticatedUser
+from webauth.testing import ABSENT
 
 pytestmark = pytest.mark.integration
 

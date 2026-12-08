@@ -17,7 +17,6 @@ from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 import pytest
-from webauth_testing import ABSENT
 
 from tests.support.account_arrangement import FakeUser
 from tests.support.admission_arrangement import (
@@ -76,6 +75,7 @@ from webauth.ports import (
     Withheld,
     WithheldReason,
 )
+from webauth.testing import ABSENT
 
 if TYPE_CHECKING:
     from collections.abc import Callable

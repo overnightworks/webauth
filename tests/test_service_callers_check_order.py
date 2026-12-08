@@ -9,7 +9,6 @@ from dataclasses import fields
 from itertools import combinations
 
 import pytest
-from webauth_testing import ABSENT
 
 from tests.support.service_caller_arrangement import (
     SUBJECT_CANARY,
@@ -23,6 +22,7 @@ from tests.support.service_caller_arrangement import (
     tokens_with,
 )
 from webauth.service_callers import CallerRefusal, CallerRefusalReason
+from webauth.testing import ABSENT
 
 # (stage, fault, the reason it is refused with) in the order `person_caller` checks them
 CHECKS_IN_ORDER = [

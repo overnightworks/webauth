@@ -13,7 +13,6 @@ from typing import Any
 
 import pytest
 from pydantic import SecretStr
-from webauth_testing import ABSENT, FakeIssuer
 
 from tests.support.oidc_arrangement import (
     ACCESS_TOKEN_NOW,
@@ -48,6 +47,7 @@ from webauth.oidc import (
     TokenRequest,
     TokenRequestPost,
 )
+from webauth.testing import ABSENT, FakeIssuer
 
 
 def _renewed_access_token(relying_party: OidcRelyingParty) -> SecretStr | OidcRefusal:

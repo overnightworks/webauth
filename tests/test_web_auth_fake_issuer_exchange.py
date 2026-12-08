@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from webauth_testing import ABSENT, FakeIssuer
 
 from tests.support.exchange_arrangement import ACCESS_TOKEN_TYPE
 from tests.support.fake_issuer_scenario import (
@@ -16,6 +15,7 @@ from tests.support.fake_issuer_scenario import (
     members_of,
 )
 from tests.support.oidc_arrangement import APP_CLIENT_ID, REALM_ISSUER
+from webauth.testing import ABSENT, FakeIssuer
 
 pytestmark = pytest.mark.integration
 

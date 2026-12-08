@@ -11,7 +11,6 @@ import logging
 from dataclasses import replace
 
 import pytest
-from webauth_testing import ABSENT
 
 from tests.support.log_records import webauth_records
 from tests.support.oidc_arrangement import (
@@ -57,6 +56,7 @@ from webauth.service_callers import (
     Principal,
     RegisteredApp,
 )
+from webauth.testing import ABSENT
 
 
 def test_a_workload_token_may_name_other_audiences_beside_the_callee() -> None:

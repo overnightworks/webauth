@@ -15,7 +15,6 @@ from importlib.abc import MetaPathFinder
 from pathlib import Path
 
 import pytest
-import webauth_testing
 
 import webauth
 from webauth import WebAuthError
@@ -42,15 +41,8 @@ def _modules_of(package: types.ModuleType) -> list[str]:
 
 WEBAUTH_MODULES = _modules_of(webauth)
 TYPING_HOSTS = sorted((TESTS / "fixtures" / "typing_hosts").glob("*.py"))
-TESTING_DISTRIBUTION = REPOSITORY / "packages" / "testing"
-TESTING_MODULE_NAMES = _modules_of(webauth_testing)
-SURFACE_MODULES = [*WEBAUTH_MODULES, *TESTING_MODULE_NAMES]
-TESTING_MODULES = sorted((TESTING_DISTRIBUTION / "src").rglob("*.py"))
-OTHER_CONSUMERS = sorted(
-    path
-    for path in (*TESTS.rglob("*.py"), *(TESTING_DISTRIBUTION / "tests").rglob("*.py"))
-    if path not in TYPING_HOSTS
-)
+TESTING_MODULES = sorted((SOURCE / "webauth" / "testing").rglob("*.py"))
+OTHER_CONSUMERS = sorted(path for path in TESTS.rglob("*.py") if path not in TYPING_HOSTS)
 
 
 def _relative_id(path: Path) -> str:
@@ -62,13 +54,10 @@ def _is_webauth_module(name: str | None) -> bool:
 
 
 def _module_file(dotted_name: str) -> Path | None:
-    candidates = [
-        candidate
-        for source in (SOURCE, TESTING_DISTRIBUTION / "src")
-        for base in (source.joinpath(*dotted_name.split(".")),)
-        for candidate in (base.with_suffix(".py"), base / "__init__.py")
-    ]
-    return next((file for file in candidates if file.is_file()), None)
+    base = SOURCE.joinpath(*dotted_name.split("."))
+    return next(
+        (file for file in (base.with_suffix(".py"), base / "__init__.py") if file.is_file()), None
+    )
 
 
 def _bound_module(alias: ast.alias) -> tuple[str, str]:
@@ -267,10 +256,10 @@ def _is_the_one_public_forward_of_a_private_definition(
 
 @functools.cache
 def _surfaces_of_every_module() -> Mapping[str, ModuleSurface]:
-    return {module_name: _surface_of(module_name) for module_name in SURFACE_MODULES}
+    return {module_name: _surface_of(module_name) for module_name in WEBAUTH_MODULES}
 
 
-@pytest.mark.parametrize("module_name", SURFACE_MODULES)
+@pytest.mark.parametrize("module_name", WEBAUTH_MODULES)
 def test_every_name_a_module_lists_in_all_is_defined_there(module_name: str) -> None:
     file = _module_file(module_name)
     assert file is not None
@@ -308,10 +297,10 @@ def _names_bound_outside_the_statements_the_guard_reads(
     return hidden
 
 
-PUBLIC_MODULES = [name for name in SURFACE_MODULES if not _is_private_module(name)]
+PUBLIC_MODULES = [name for name in WEBAUTH_MODULES if not _is_private_module(name)]
 
 
-@pytest.mark.parametrize("module_name", SURFACE_MODULES)
+@pytest.mark.parametrize("module_name", WEBAUTH_MODULES)
 def test_every_module_declares_all_as_one_literal_assignment(module_name: str) -> None:
     file = _module_file(module_name)
     assert file is not None
@@ -327,7 +316,7 @@ def test_every_module_declares_all_as_one_literal_assignment(module_name: str) -
     assert offences == []
 
 
-@pytest.mark.parametrize("module_name", SURFACE_MODULES)
+@pytest.mark.parametrize("module_name", WEBAUTH_MODULES)
 def test_every_module_level_statement_is_one_the_surface_guards_can_read(
     module_name: str,
 ) -> None:
@@ -349,7 +338,7 @@ def _module_executed_from(source: str, directory: Path) -> types.ModuleType:
     return module
 
 
-@pytest.mark.parametrize("module_name", SURFACE_MODULES)
+@pytest.mark.parametrize("module_name", WEBAUTH_MODULES)
 def test_a_module_binds_no_name_the_surface_guards_cannot_see(module_name: str) -> None:
     hidden = _names_bound_outside_the_statements_the_guard_reads(
         importlib.import_module(module_name), _surface_of(module_name)
@@ -577,10 +566,11 @@ def _rule_broken_by(taken: NameTaken, *, only_public: bool) -> str | None:
     return "not defined there"
 
 
-def _offences_of(path: Path, *, only_public: bool) -> list[str]:
+def _offences_of(path: Path, *, only_public: bool, own_package: str = "") -> list[str]:
     return [
         f"{_relative_id(path)}:{taken.line}: {taken.module}.{taken.name}: {rule}"
         for taken in _names_taken_from_webauth(path)
+        if not (own_package and taken.module.startswith(own_package))
         if (rule := _rule_broken_by(taken, only_public=only_public))
     ]
 
@@ -599,8 +589,8 @@ def test_a_typing_host_takes_only_public_names(host: Path) -> None:
 
 
 @pytest.mark.parametrize("module", TESTING_MODULES, ids=_relative_id)
-def test_the_test_distribution_takes_only_public_names(module: Path) -> None:
-    assert _offences_of(module, only_public=True) == []
+def test_the_test_kit_takes_only_public_names_of_the_rest_of_webauth(module: Path) -> None:
+    assert _offences_of(module, only_public=True, own_package="webauth.testing") == []
 
 
 @pytest.mark.parametrize(

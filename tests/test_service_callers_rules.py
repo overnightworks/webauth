@@ -12,7 +12,6 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from webauth_testing import ABSENT
 
 from tests.support.environment_arrangement import ForbiddenEnvironment
 from tests.support.oidc_arrangement import (
@@ -52,6 +51,7 @@ from webauth.service_callers import (
     ServiceCallerCheck,
     ServiceIdentity,
 )
+from webauth.testing import ABSENT
 
 SIDES = pytest.mark.parametrize("side", ["workload", "person"])
 

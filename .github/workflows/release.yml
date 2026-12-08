@@ -54,7 +54,7 @@ jobs:
         with:
           enable-cache: false
 
-      - name: Build both distributions and refuse unless they are exactly the two wheels at the version
+      - name: Build the distribution and refuse unless it is exactly the one wheel at the version
         run: scripts/build_distributions.sh "$VERSION"
 
   tag:

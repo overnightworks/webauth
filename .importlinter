@@ -50,14 +50,16 @@ allowed_importers =
     webauth.oidc
     webauth.service_callers
 
+# The test kit's fake issuer signs the tokens the verifier checks, so it reaches the stack too.
 [importlinter:contract:only-jwt-verification-imports-the-crypto-stack]
-name = only webauth.jwt_verification imports jwt and cryptography
+name = only webauth.jwt_verification and webauth.testing import jwt and cryptography
 type = protected
 protected_modules =
     jwt
     cryptography
 allowed_importers =
     webauth.jwt_verification
+    webauth.testing
 
 [importlinter:contract:only-the-https-client-imports-urllib3]
 name = only webauth.https_client imports urllib3
@@ -175,15 +177,17 @@ forbidden_modules =
     webauth.oidc_login
     webauth.sign_in_routes
 
-# webauth_testing ships only in overnightworks-webauth-testing, which no production install holds,
-# so a webauth module that imported it would fail there at import.
-[importlinter:contract:no-webauth-module-imports-the-test-distribution]
-name = no webauth module imports webauth_testing
-type = forbidden
-source_modules =
-    webauth
-forbidden_modules =
-    webauth_testing
+# webauth.testing is the test kit a host's tests import. The distribution holds it, so a production
+# image does too: a webauth module that imported it would put a fake that signs tokens into
+# production. quality's rule that a host's production source imports no fleet package's `.testing`
+# module is the host-side half of this guard.
+[importlinter:contract:no-webauth-module-imports-the-test-kit]
+name = webauth.testing is imported by no other webauth module
+type = protected
+protected_modules =
+    webauth.testing
+allowed_importers =
+    webauth.testing
 
 # The page shell is a leaf the host imports: its outputs feed the host's content policy and
 # session gate, and no webauth module reaches back into it.
@@ -222,6 +226,7 @@ allowed_importers =
 # without a database, a redis, a socket or a transport. webauth.web_auth is the composition root
 # and is neither core nor adapter. webauth.rate_limit stays whole as an adapter because the
 # single-process backend is a production backend.
+# The test kit imports only core modules, so it is core and the core tests may import it.
 [importlinter:contract:core-imports-no-adapter]
 name = the core imports no adapter: no database, redis, HTTP client, rate-limit backend or OIDC transport
 type = forbidden
@@ -263,6 +268,7 @@ source_modules =
     webauth.session_groups
     webauth.sessions
     webauth.sign_in_routes
+    webauth.testing
     webauth.oidc._locale_claim
     webauth.middleware._body_size
     webauth.middleware._client_address

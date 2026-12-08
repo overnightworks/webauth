@@ -12,7 +12,6 @@ from pathlib import Path
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from webauth_testing import FakeIssuer
 
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.oidc_arrangement import a_fake_issuer
@@ -60,6 +59,7 @@ from webauth.ports import RateLimitBackend
 from webauth.sign_in_routes import (
     SignInPaths,
 )
+from webauth.testing import FakeIssuer
 from webauth.web_auth import IssuerCalls
 
 pytestmark = pytest.mark.integration

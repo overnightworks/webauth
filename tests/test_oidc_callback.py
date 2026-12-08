@@ -17,7 +17,6 @@ from typing import Any
 
 import pytest
 from pydantic import SecretStr
-from webauth_testing import ABSENT
 
 from tests.support.oidc_arrangement import (
     ACCESS_TOKEN_LEEWAY_SECONDS,
@@ -61,6 +60,7 @@ from webauth.oidc import (
     TokenEndpointAnswer,
     TokenEndpointError,
 )
+from webauth.testing import ABSENT
 
 _IDENTITY = OidcIdentity(
     subject=SUBJECT,

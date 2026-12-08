@@ -18,7 +18,6 @@ from typing import Any, NoReturn
 
 import pytest
 from pydantic import SecretStr
-from webauth_testing import ABSENT
 
 from tests.support.gated_stack_arrangement import an_issuer_called_through
 from tests.support.loopback_arrangement import LoopbackHttpsServer
@@ -51,6 +50,7 @@ from webauth import WebAuthError
 from webauth.https_client import fetch_provider_metadata_over_https
 from webauth.issuer_exchange import ExchangeFailure, ProviderMetadataFetchError
 from webauth.oidc import OidcClientConfig, OidcDiscoveryError, discover_oidc_client_config
+from webauth.testing import ABSENT
 from webauth.web_auth import IssuerCalls
 
 pytestmark = pytest.mark.integration

@@ -25,7 +25,6 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from jwt.algorithms import RSAAlgorithm
 from pydantic import SecretStr
-from webauth_testing import ABSENT, FakeIssuer
 
 from tests.support.provider_metadata import a_provider_metadata
 from webauth.jwt_verification import KeySetFetch, MonotonicClock
@@ -37,6 +36,7 @@ from webauth.oidc import (
     TokenRequestPost,
 )
 from webauth.ports import WallClock
+from webauth.testing import ABSENT, FakeIssuer
 
 
 @cache

@@ -17,7 +17,6 @@ _ROOT = Path(__file__).resolve().parents[2]
 _WORKFLOWS = _ROOT / ".github" / "workflows"
 _RELEASE = _WORKFLOWS / "release.yml"
 _ROOT_PYPROJECT = _ROOT / "pyproject.toml"
-_TESTING_PYPROJECT = _ROOT / "packages" / "testing" / "pyproject.toml"
 _CHECK_DISTRIBUTIONS = _ROOT / "scripts" / "check_distributions.sh"
 _WITHIN_STEP = r"(?:(?!      - ).*\n)*?"
 _COMMIT_STEP = "Refuse unless the checkout is the commit the gate judged"
@@ -40,11 +39,7 @@ def _project_name(pyproject: Path) -> str:
     return tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["name"]
 
 
-def _distribution(pyproject: Path) -> str:
-    return _project_name(pyproject).replace("-", "_")
-
-
-_REQUIRED_NAME = _project_name(_ROOT_PYPROJECT)
+_DISTRIBUTION = _project_name(_ROOT_PYPROJECT).replace("-", "_")
 
 
 def _run_script(step_name: str) -> str:
@@ -115,32 +110,19 @@ def test_the_build_must_check_out_the_commit_the_gate_judged(tmp_path, release, 
 class _Build:
     """The wheels one build left in `dist`; a field differing from the default is the defect."""
 
-    root_version: str = __version__
-    testing_version: str = __version__
-    root_entries: tuple[str, ...] = ()
-    testing_entries: tuple[str, ...] = ()
-    testing_requires: tuple[str, ...] = (f"{_REQUIRED_NAME}=={__version__}",)
-    has_root: bool = True
-    has_testing: bool = True
+    version: str = __version__
+    entries: tuple[str, ...] = ("webauth/testing/__init__.py",)
+    has_wheel: bool = True
     extra_wheels: tuple[str, ...] = ()
     has_dist: bool = True
 
 
-def _write_wheel(
-    directory: Path,
-    pyproject: Path,
-    package: str,
-    version: str,
-    entries: tuple[str, ...],
-    requires: tuple[str, ...] = (),
-) -> None:
-    distribution = _distribution(pyproject)
-    headers = "".join(f"Requires-Dist: {requirement}\n" for requirement in requires)
-    with zipfile.ZipFile(directory / f"{distribution}-{version}-py3-none-any.whl", "w") as wheel:
-        wheel.writestr(f"{package}/__init__.py", "")
+def _write_wheel(directory: Path, version: str, entries: tuple[str, ...]) -> None:
+    with zipfile.ZipFile(directory / f"{_DISTRIBUTION}-{version}-py3-none-any.whl", "w") as wheel:
+        wheel.writestr("webauth/__init__.py", "")
         wheel.writestr(
-            f"{distribution}-{version}.dist-info/METADATA",
-            f"Metadata-Version: 2.4\nName: {distribution}\nVersion: {version}\n{headers}\nbody\n",
+            f"{_DISTRIBUTION}-{version}.dist-info/METADATA",
+            f"Metadata-Version: 2.4\nName: {_DISTRIBUTION}\nVersion: {version}\n\nbody\n",
         )
         for entry in entries:
             wheel.writestr(entry, "")
@@ -150,17 +132,8 @@ def _fabricate(directory: Path, build: _Build) -> Path:
     dist = directory / "dist"
     if build.has_dist:
         dist.mkdir()
-    if build.has_root:
-        _write_wheel(dist, _ROOT_PYPROJECT, "webauth", build.root_version, build.root_entries)
-    if build.has_testing:
-        _write_wheel(
-            dist,
-            _TESTING_PYPROJECT,
-            "webauth_testing",
-            build.testing_version,
-            build.testing_entries,
-            build.testing_requires,
-        )
+    if build.has_wheel:
+        _write_wheel(dist, build.version, build.entries)
     for name in build.extra_wheels:
         (dist / name).touch()
     return dist
@@ -177,7 +150,6 @@ def _check_distributions(version: str, dist: Path) -> subprocess.CompletedProces
 
 
 _ANOTHER_VERSION = "9999.0.0"
-_ANOTHER_REQUIREMENT = f"{_REQUIRED_NAME}=={_ANOTHER_VERSION}"
 
 
 @pytest.mark.parametrize(
@@ -185,49 +157,27 @@ _ANOTHER_REQUIREMENT = f"{_REQUIRED_NAME}=={_ANOTHER_VERSION}"
     [
         (_Build(), __version__, True),
         (_Build(), _ANOTHER_VERSION, False),
-        (
-            _Build(root_version=_ANOTHER_VERSION, testing_version=_ANOTHER_VERSION),
-            __version__,
-            False,
-        ),
-        (_Build(testing_version=_ANOTHER_VERSION), __version__, False),
-        (_Build(root_entries=("webauth_testing/x.py",)), __version__, False),
-        (_Build(root_entries=("stray.py",)), __version__, False),
-        (_Build(testing_entries=("webauth/x.py",)), __version__, False),
-        (_Build(testing_requires=(_ANOTHER_REQUIREMENT,)), __version__, False),
-        (
-            _Build(testing_requires=(f"{_REQUIRED_NAME}=={__version__}",) * 2),
-            __version__,
-            False,
-        ),
-        (_Build(testing_requires=(f"{_REQUIRED_NAME}>=0",)), __version__, False),
-        (_Build(testing_requires=()), __version__, False),
-        (_Build(has_testing=False), __version__, False),
-        (_Build(has_root=False), __version__, False),
-        (_Build(has_root=False, has_testing=False), __version__, False),
-        (_Build(has_dist=False, has_root=False, has_testing=False), __version__, False),
+        (_Build(version=_ANOTHER_VERSION), __version__, False),
+        (_Build(entries=()), __version__, False),
+        (_Build(entries=("webauth/testing/__init__.py", "stray.py")), __version__, False),
+        (_Build(entries=("webauth_kit/__init__.py",)), __version__, False),
+        (_Build(has_wheel=False), __version__, False),
+        (_Build(has_dist=False, has_wheel=False), __version__, False),
         (_Build(extra_wheels=("another-1.0.0-py3-none-any.whl",)), __version__, False),
     ],
     ids=[
-        "the two wheels at the version",
+        "the one wheel at the version",
         "another dispatched version",
-        "both wheels at another version",
-        "the wheels at different versions",
-        "a testing file in the production wheel",
-        "a stray top-level file in the production wheel",
-        "a production file in the testing wheel",
-        "the testing wheel requires another version",
-        "the testing wheel requires the production wheel twice",
-        "the testing wheel requires a range",
-        "the testing wheel requires nothing",
-        "only the production wheel",
-        "only the testing wheel",
+        "the wheel at another version",
+        "a wheel without the test kit",
+        "a stray top-level file in the wheel",
+        "a second top-level package in the wheel",
         "no wheel",
         "no dist directory",
         "an extra wheel",
     ],
 )
-def test_the_build_is_two_wheels_at_the_version_with_own_packages_and_testing_pinning_production(
+def test_the_build_is_one_wheel_at_the_version_holding_only_webauth_with_its_test_kit(
     tmp_path, build, dispatched_version, passes
 ):
     result = _check_distributions(dispatched_version, _fabricate(tmp_path, build))
