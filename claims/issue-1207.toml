@@ -1,7 +1,0 @@
-claim_id = "06d115ce46cf452da4bb2d6436bab53f"
-agent = "Claude c9ded13b-5df4-43d3-b823-4427534ba9a1"
-role = "builder"
-base = "423062dd6c695a60d26f140d9674f0147e27c2be"
-branch = "claude/issue-1207-discovery-docstring-check-order"
-scope = ["src/webauth/oidc/_discovery.py"]
-opened_commit = "6e2540d7eea07524ccd0b3c212f199a5f07a05ed"
