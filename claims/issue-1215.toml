@@ -1,0 +1,8 @@
+claim_id = "950c3e1c6dcf4d2089f13678b6612302"
+agent = "Claude c9ded13b-5df4-43d3-b823-4427534ba9a1"
+role = "builder"
+base = "91dc7686bb8e5307949b3468ec467dda7f844b0c"
+branch = "claude/issue-1215-the-test-kit-ships-in-webauth-s-one-dist"
+scope = [".github/workflows", ".importlinter", "AGENTS.md", "README.md", "docs/ARCHITECTURE.md", "docs/host-contract.md", "packages/testing", "pyproject.toml", "scripts", "sonar-project.properties", "src/webauth", "tests", "uv.lock"]
+opened_commit = "f02765937e7e146f859d43e9babe0ca5059588de"
+whole_reason = "One packaging change; split, a release would ship the kit twice or not at all."
