@@ -36,14 +36,16 @@ from tests.support.asgi_arrangement import (
     an_http_scope,
     drive,
 )
-from tests.support.gated_stack_arrangement import install_the_gated_stack
+from tests.support.gated_stack_arrangement import (
+    an_issuer_called_through,
+    install_the_gated_stack,
+)
 from tests.support.oidc_arrangement import (
     ISSUED_REFRESH_TOKEN,
     FakeClock,
     LogoutPage,
     a_fake_issuer,
     a_realm_client_config,
-    an_issuer_called_through,
 )
 from tests.support.provider_metadata import a_provider_metadata
 from tests.support.session_store_arrangement import FakeSessionRecord, SessionRecordsInMemory

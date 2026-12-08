@@ -24,8 +24,6 @@ from tests.support.service_caller_arrangement import (
 )
 from webauth.service_callers import CallerRefusal, CallerRefusalReason
 
-pytestmark = pytest.mark.integration
-
 # (stage, fault, the reason it is refused with) in the order `person_caller` checks them
 CHECKS_IN_ORDER = [
     (0, on_workload(WholeToken.MISSING), CallerRefusalReason.MISSING_TOKEN),

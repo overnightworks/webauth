@@ -28,6 +28,7 @@ from tests.support.exchange_arrangement import (
 )
 from tests.support.fake_issuer_scenario import claims_of
 from tests.support.gate_arrangement import RewritingTheRequest, a_token
+from tests.support.gated_stack_arrangement import an_issuer_called_through
 from tests.support.oidc_arrangement import (
     ACCESS_TOKEN_NOW,
     APP_CLIENT_ID,
@@ -36,7 +37,6 @@ from tests.support.oidc_arrangement import (
     FakeTokenEndpoint,
     GrantHeldUntilReleased,
     a_relying_party,
-    an_issuer_called_through,
     token_endpoint_answer,
 )
 from webauth.middleware import exchanged_access_token

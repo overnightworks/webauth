@@ -26,10 +26,10 @@ from tests.support.asgi_arrangement import drive
 from tests.support.client_address_arrangement import TRUSTED_PROXIES
 from tests.support.full_stack_arrangement import HEADERS_POLICY
 from tests.support.gate_arrangement import HAL_ONLY, PERSON_PATHS, a_resource
+from tests.support.gated_stack_arrangement import an_issuer_called_through
 from tests.support.oidc_arrangement import (
     FakeClock,
     an_access_token_claims,
-    an_issuer_called_through,
 )
 from tests.support.oidc_login_host import (
     CALLBACK_PATH,

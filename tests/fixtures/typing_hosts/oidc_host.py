@@ -48,13 +48,11 @@ from webauth.dependencies import (
     request_language,
     session_id_from_request,
 )
-from webauth.https_client import (
+from webauth.https_client import fetch_key_set_over_https, fetch_provider_metadata_over_https
+from webauth.issuer_exchange import (
     ExchangeFailure,
     KeySetFetchError,
     ProviderMetadataFetchError,
-    fetch_key_set_over_https,
-    fetch_provider_metadata_over_https,
-    is_https_url,
 )
 from webauth.jwt_verification import (
     KeySetFetch,
@@ -689,7 +687,6 @@ def _surface_of_the_errors_and_the_verified_records() -> tuple[object, ...]:
         WebAuthSettingError,
         admit_session,
         bearer_caller,
-        is_https_url,
         request_language,
         session_id_from_request,
     )

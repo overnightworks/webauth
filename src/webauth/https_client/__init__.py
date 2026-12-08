@@ -31,19 +31,11 @@ under the production `TokenRequestPost`, which `webauth.oidc_transport` fits to 
 from __future__ import annotations
 
 from webauth.https_client._client import (
-    ExchangeFailure,
-    KeySetFetchError,
-    ProviderMetadataFetchError,
     fetch_key_set_over_https,
     fetch_provider_metadata_over_https,
-    is_https_url,
 )
 
 __all__ = [
-    "ExchangeFailure",
-    "KeySetFetchError",
-    "ProviderMetadataFetchError",
     "fetch_key_set_over_https",
     "fetch_provider_metadata_over_https",
-    "is_https_url",
 ]

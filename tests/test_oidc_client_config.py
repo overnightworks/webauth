@@ -25,8 +25,6 @@ from webauth.oidc import (
     OidcClientConfig,
 )
 
-pytestmark = pytest.mark.integration
-
 
 def _text_of(value: object) -> str:
     return value.get_secret_value() if isinstance(value, SecretStr) else str(value)

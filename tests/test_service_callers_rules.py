@@ -41,7 +41,7 @@ from tests.support.service_caller_arrangement import (
     tokens_with,
 )
 from webauth.admission import AdmissionConfig, EverySubject, GroupPath
-from webauth.https_client import KeySetFetchError
+from webauth.issuer_exchange import KeySetFetchError
 from webauth.jwt_verification import RejectionReason
 from webauth.service_callers import (
     CallerRefusal,
@@ -52,8 +52,6 @@ from webauth.service_callers import (
     ServiceCallerCheck,
     ServiceIdentity,
 )
-
-pytestmark = pytest.mark.integration
 
 SIDES = pytest.mark.parametrize("side", ["workload", "person"])
 

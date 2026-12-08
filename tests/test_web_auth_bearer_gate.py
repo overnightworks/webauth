@@ -58,7 +58,7 @@ from tests.support.web_auth_config_arrangement import (
 from tests.support.webauth_arrangement import (
     LOGIN_REDIRECT,
 )
-from webauth.https_client import KeySetFetchError
+from webauth.issuer_exchange import KeySetFetchError
 from webauth.middleware import BearerGate, MachinePaths, PersonPaths, ProtectedResource
 from webauth.policies import PathRules, PathShape, PublicRule
 

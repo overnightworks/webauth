@@ -20,6 +20,7 @@ import pytest
 from pydantic import SecretStr
 from webauth_testing import ABSENT
 
+from tests.support.gated_stack_arrangement import an_issuer_called_through
 from tests.support.loopback_arrangement import LoopbackHttpsServer
 from tests.support.oidc_arrangement import (
     ACCESS_TOKEN_LEEWAY_SECONDS,
@@ -30,7 +31,6 @@ from tests.support.oidc_arrangement import (
     REDIRECT_URI,
     FakeKeySetEndpoint,
     a_realm_client_config,
-    an_issuer_called_through,
 )
 from tests.support.oidc_login_host import (
     a_client_config,
@@ -48,11 +48,8 @@ from tests.support.web_auth_host_arrangement import (
     forwarded_by_the_proxy,
 )
 from webauth import WebAuthError
-from webauth.https_client import (
-    ExchangeFailure,
-    ProviderMetadataFetchError,
-    fetch_provider_metadata_over_https,
-)
+from webauth.https_client import fetch_provider_metadata_over_https
+from webauth.issuer_exchange import ExchangeFailure, ProviderMetadataFetchError
 from webauth.oidc import OidcClientConfig, OidcDiscoveryError, discover_oidc_client_config
 from webauth.web_auth import IssuerCalls
 

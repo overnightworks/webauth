@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import urllib.parse
 from collections.abc import Collection, Mapping
 from typing import TypeGuard
 
@@ -124,3 +125,33 @@ def method_tokens_rule(methods: Collection[str] | None) -> str | None:
     if methods is not None and not all(is_method_token(method) for method in methods):
         return "must hold only upper-case HTTP method tokens"
     return None
+
+
+_URL_CONTROL_OR_SPACE = re.compile(r"[\x00-\x20\x7f-\x9f]")
+
+HTTPS_URL_WORDING = (
+    "an https URL naming a host, a valid port if any,"
+    " and no control character, space or credentials"
+)
+
+
+def https_url_rule(url: object) -> str | None:
+    """The rule a URL breaks unless it is an https URL, or `None`."""
+    return None if is_https_url(url) else f"must be {HTTPS_URL_WORDING}"
+
+
+def is_https_url(url: object) -> TypeGuard[str]:
+    """A string that is an https URL naming a host, a valid port if any, and
+    no control character, space or credentials.
+
+    A control character or space is refused outright: the URL parser strips
+    some of them before judging, so the parse would pass a URL that is not
+    the one stored and later sent."""
+    if not isinstance(url, str) or _URL_CONTROL_OR_SPACE.search(url):
+        return False
+    try:
+        origin = urllib.parse.urlsplit(url)
+        _ = origin.port
+    except ValueError:
+        return False
+    return origin.scheme == "https" and bool(origin.hostname) and "@" not in origin.netloc

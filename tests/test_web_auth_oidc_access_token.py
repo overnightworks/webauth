@@ -28,7 +28,7 @@ from tests.support.oidc_arrangement import (
     served_key_set,
 )
 from tests.support.setting_refusal import assert_refused_naming
-from webauth.https_client import KeySetFetchError
+from webauth.issuer_exchange import KeySetFetchError
 from webauth.jwt_verification import RejectionReason
 from webauth.oidc import (
     OidcRefusal,

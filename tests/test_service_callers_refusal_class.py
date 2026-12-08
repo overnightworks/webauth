@@ -7,8 +7,6 @@ import pytest
 from webauth.jwt_verification import RejectionReason
 from webauth.service_callers import CallerRefusal, CallerRefusalClass, CallerRefusalReason
 
-pytestmark = pytest.mark.integration
-
 
 @pytest.mark.parametrize(
     ("reason", "refusal_class"),

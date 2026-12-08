@@ -19,7 +19,7 @@ from tests.support.oidc_arrangement import (
     served_key_set,
 )
 from webauth.admission import AdmissionConfig, GroupPath, NoAdmins
-from webauth.https_client import KeySetFetchError
+from webauth.issuer_exchange import KeySetFetchError
 from webauth.service_callers import (
     CallerRefusal,
     CallerRefusalReason,

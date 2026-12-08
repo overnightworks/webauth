@@ -1,7 +1,7 @@
 """The composition call without OpenID Connect: `oidc=None`, the host's own routes, the same stack.
 
 Each test names the COMPOSE rule of `docs/host-contract.md` it proves. The readers do not depend on
-OpenID Connect, so their full tables stay in `tests/test_dependencies_websocket_auth.py`.
+OpenID Connect, so their full tables stay in `tests/test_web_auth_dependencies_websocket_auth.py`.
 """
 
 from __future__ import annotations

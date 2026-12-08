@@ -19,7 +19,7 @@ import webauth_testing
 
 import webauth
 from webauth import WebAuthError
-from webauth.https_client import ExchangeFailure, KeySetFetchError
+from webauth.issuer_exchange import ExchangeFailure, KeySetFetchError
 from webauth.oidc import TokenEndpointError
 from webauth.ports import StoreUnavailableError, UsernameTakenError
 

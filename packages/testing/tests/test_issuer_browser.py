@@ -25,7 +25,7 @@ from tests.support.oidc_login_host import (
     an_oidc_host,
     post_logout,
 )
-from webauth.https_client import ExchangeFailure, ProviderMetadataFetchError
+from webauth.issuer_exchange import ExchangeFailure, ProviderMetadataFetchError
 from webauth.oidc import (
     IdpErrorCode,
     OidcClientConfig,

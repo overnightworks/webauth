@@ -16,12 +16,13 @@ from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey, RSAPubli
 from jwt.types import Options
 
 from webauth._validation import (
+    https_url_rule,
     is_utf8,
     is_whole_number,
     json_object,
 )
-from webauth.https_client import KeySetFetchError
-from webauth.https_client._client import MAX_KEY_SET_BYTES, https_url_rule
+from webauth.issuer_exchange import KeySetFetchError
+from webauth.issuer_exchange._exchange import MAX_KEY_SET_BYTES
 
 if TYPE_CHECKING:
     from webauth.ports import WallClock
