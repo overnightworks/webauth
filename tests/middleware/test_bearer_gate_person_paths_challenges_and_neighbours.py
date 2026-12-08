@@ -65,7 +65,13 @@ from tests.support.person_paths_arrangement import (
     the_account,
     the_challenge,
 )
-from tests.support.webauth_arrangement import ADMIN_ROLE, LOGIN_REDIRECT, SAME_ORIGIN_REQUEST
+from tests.support.web_auth_config_arrangement import (
+    SAME_ORIGIN_REQUEST,
+)
+from tests.support.webauth_arrangement import (
+    ADMIN_ROLE,
+    LOGIN_REDIRECT,
+)
 from webauth.admission import EverySubject, GroupPath
 from webauth.policies import (
     PathRules,

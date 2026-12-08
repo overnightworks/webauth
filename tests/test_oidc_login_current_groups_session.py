@@ -27,7 +27,9 @@ from tests.support.session_store_arrangement import (
     SessionsFailingToReplace,
     SessionsRecordingTheirTransaction,
 )
-from tests.support.webauth_arrangement import SESSION_IDLE_SECONDS
+from tests.support.web_auth_config_arrangement import (
+    SESSION_IDLE_SECONDS,
+)
 from webauth.oidc import TokenRequest
 from webauth.oidc_login import (
     fresh_access_token,

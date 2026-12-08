@@ -16,7 +16,9 @@ from fastapi.testclient import TestClient
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.session_store_arrangement import SessionRecordsInMemory
 from tests.support.setting_refusal import assert_refused_naming
-from tests.support.webauth_arrangement import a_web_auth_config
+from tests.support.web_auth_config_arrangement import (
+    a_web_auth_config,
+)
 from webauth.policies import (
     BodySizePolicy,
     BodySizeRule,

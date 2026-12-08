@@ -12,16 +12,20 @@ from starlette.responses import JSONResponse
 from starlette.routing import Mount, Route
 from starlette.types import Receive, Scope, Send
 
+from tests.support.asgi_arrangement import (
+    an_http_scope,
+)
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.security_headers_arrangement import A_CONTENT_SECURITY_POLICY
 from tests.support.session_store_arrangement import SessionRecordsInMemory
-from tests.support.webauth_arrangement import (
+from tests.support.web_auth_config_arrangement import (
     HTTPS_TEST_SERVER,
     SAME_ORIGIN_REQUEST,
-    AuthApp,
     a_web_auth_config,
+)
+from tests.support.webauth_arrangement import (
+    AuthApp,
     an_auth_app,
-    an_http_scope,
 )
 from webauth.middleware._route_path import route_path
 from webauth.policies import (

@@ -15,7 +15,7 @@ from pydantic import SecretStr
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.setting_refusal import assert_refused_naming
 from tests.support.signature_contract import assert_takes_only_keywords
-from tests.support.webauth_arrangement import (
+from tests.support.web_auth_config_arrangement import (
     HTTPS_TEST_SERVER,
     MIN_SESSION_SECRET_CHARS,
     SESSION_ABSOLUTE_MAX_AGE_SECONDS,

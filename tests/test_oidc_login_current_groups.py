@@ -8,6 +8,11 @@ import pytest
 from pydantic import SecretStr
 from webauth_testing import ABSENT
 
+from tests.support.admission_arrangement import (
+    ADMISSION,
+    LOGIN_GROUP,
+    NO_ADMINS,
+)
 from tests.support.current_groups_arrangement import (
     GROUPS,
     LEEWAY,
@@ -34,11 +39,12 @@ from tests.support.oidc_arrangement import (
     segment,
     token_endpoint_answer,
 )
-from tests.support.oidc_login_host import ADMISSION, LOGIN_GROUP, NO_ADMINS
 from tests.support.oidc_relying_party import a_relying_party_for
+from tests.support.web_auth_config_arrangement import (
+    SESSION_IDLE_SECONDS,
+)
 from tests.support.webauth_arrangement import (
     FIXED_INSTANT,
-    SESSION_IDLE_SECONDS,
 )
 from webauth.admission import AppRole, app_role
 from webauth.oidc import OidcRefusalReason, TokenEndpointAnswer, TokenEndpointError

@@ -32,11 +32,13 @@ from tests.support.session_store_arrangement import (
     SessionsEndedBeforeReplacingTheRefreshToken,
     SessionsRecordingTheirTransaction,
 )
-from tests.support.webauth_arrangement import (
-    FIXED_INSTANT,
+from tests.support.web_auth_config_arrangement import (
     SESSION_ABSOLUTE_MAX_AGE_SECONDS,
     SESSION_IDLE_SECONDS,
     a_web_auth_config,
+)
+from tests.support.webauth_arrangement import (
+    FIXED_INSTANT,
 )
 from webauth.config import WebAuthConfig
 from webauth.dependencies import admit_session

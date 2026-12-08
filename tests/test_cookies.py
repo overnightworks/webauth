@@ -19,7 +19,7 @@ from starlette.responses import Response
 
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.session_store_arrangement import SessionRecordsInMemory
-from tests.support.webauth_arrangement import (
+from tests.support.web_auth_config_arrangement import (
     ALLOWED_HOST,
     SEVEN_DAYS_SECONDS,
     THIRTY_DAYS_SECONDS,

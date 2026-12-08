@@ -50,7 +50,9 @@ from tests.support.oidc_arrangement import (
 )
 from tests.support.session_store_arrangement import SessionRecordsInMemory
 from tests.support.setting_refusal import assert_refused_naming
-from tests.support.webauth_arrangement import a_web_auth_config
+from tests.support.web_auth_config_arrangement import (
+    a_web_auth_config,
+)
 from webauth.middleware import (
     ProtectedResource,
 )

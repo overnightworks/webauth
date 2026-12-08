@@ -26,11 +26,13 @@ from tests.support.oidc_arrangement import (
 )
 from tests.support.oidc_relying_party import a_relying_party_for
 from tests.support.session_store_arrangement import FakeSessionRecord, SessionRecordsInMemory
+from tests.support.web_auth_config_arrangement import (
+    SESSION_IDLE_SECONDS,
+    session_cookie_header,
+)
 from tests.support.webauth_arrangement import (
     FIXED_INSTANT,
-    SESSION_IDLE_SECONDS,
-    a_web_auth_config,
-    session_cookie_header,
+    a_web_auth_config_that_counts,
 )
 from webauth.cookies import sign_session_id
 from webauth.oidc import OidcRefusalReason, OidcRelyingParty
@@ -174,7 +176,7 @@ def an_arrangement(
     clock = FakeClock(clock_now)
     issuer = a_fake_issuer(subject=SESSION_SUBJECT, clock=clock)
     issuer.subject_claims[SESSION_SUBJECT] = {"groups": list(GROUPS)}
-    config = a_web_auth_config(wall_clock=clock)
+    config = a_web_auth_config_that_counts(wall_clock=clock)
     now = datetime.fromtimestamp(clock.now, UTC)
     record = FakeSessionRecord(
         id=SESSION_ID,

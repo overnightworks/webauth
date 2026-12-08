@@ -11,14 +11,16 @@ from fastapi.testclient import TestClient
 from httpx import Response
 
 from tests.support.gated_stack_arrangement import install_the_gated_stack
-from tests.support.webauth_arrangement import (
+from tests.support.web_auth_config_arrangement import (
     ALLOWED_ORIGIN,
+    a_web_auth_config,
+    session_cookie_header,
+)
+from tests.support.webauth_arrangement import (
     API_PATH,
     AuthApp,
     a_session,
-    a_web_auth_config,
     an_auth_app,
-    session_cookie_header,
 )
 from webauth.config import WebAuthConfig
 from webauth.policies import CsrfPolicy, PathRules, PathShape, PublicRule

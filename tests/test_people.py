@@ -20,6 +20,10 @@ import pytest
 from webauth_testing import ABSENT
 
 from tests.support.account_arrangement import FakeUser
+from tests.support.admission_arrangement import (
+    ADMISSION,
+    LOGIN_GROUP,
+)
 from tests.support.gate_arrangement import (
     HAL_ONLY,
     REALM,
@@ -31,9 +35,7 @@ from tests.support.gate_arrangement import (
 )
 from tests.support.log_records import fields_of, lines_of
 from tests.support.oidc_login_host import (
-    ADMISSION,
     LEGACY_ADMIN,
-    LOGIN_GROUP,
     NOW,
 )
 from tests.support.people_arrangement import (

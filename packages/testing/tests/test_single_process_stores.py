@@ -29,10 +29,8 @@ from tests.support.oidc_arrangement import (
     an_issuer_called_through,
 )
 from tests.support.oidc_login_host import (
-    ADMISSION,
     BACKCHANNEL_LOGOUT_PATH,
     CALLBACK_PATH,
-    LOGIN_GROUP,
     NOW,
     SAME_ORIGIN_FORM,
     SIGN_IN_PATHS,
@@ -43,10 +41,16 @@ from tests.support.oidc_login_host import (
     an_issuer_for_a_host,
     failing,
 )
-from tests.support.webauth_arrangement import (
+from tests.support.admission_arrangement import (
+    ADMISSION,
+    LOGIN_GROUP,
+)
+from tests.support.web_auth_config_arrangement import (
     HTTPS_TEST_SERVER,
-    RecordingAuditSink,
     a_web_auth_config,
+)
+from tests.support.webauth_arrangement import (
+    RecordingAuditSink,
     add_username_route,
 )
 from webauth.policies import BodySizePolicy

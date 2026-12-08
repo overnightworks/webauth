@@ -14,6 +14,12 @@ from starlette.datastructures import Headers
 from starlette.responses import JSONResponse, StreamingResponse
 
 from tests.support.account_arrangement import UsersInMemory, WriteLockInMemory
+from tests.support.asgi_arrangement import (
+    an_http_scope,
+    drive,
+    no_receive,
+    starts,
+)
 from tests.support.client_address_arrangement import add_the_client_address_writer
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.oidc_arrangement import LogoutPage
@@ -25,13 +31,11 @@ from tests.support.security_headers_arrangement import (
     assert_carries_policy_headers,
 )
 from tests.support.session_store_arrangement import SessionRecordsInMemory
+from tests.support.web_auth_config_arrangement import (
+    a_web_auth_config,
+)
 from tests.support.webauth_arrangement import (
     RecordingAuditSink,
-    a_web_auth_config,
-    an_http_scope,
-    drive,
-    no_receive,
-    starts,
 )
 from webauth.middleware._security_headers import SecurityHeadersMiddleware
 from webauth.policies import (

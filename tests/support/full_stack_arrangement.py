@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextvars import ContextVar
-from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from fastapi import BackgroundTasks, FastAPI, Request
@@ -15,13 +14,19 @@ from tests.support.client_address_arrangement import TRUSTED_PROXIES
 from tests.support.gated_stack_arrangement import GATED_SIGN_IN_PATHS, install_the_gated_stack
 from tests.support.security_headers_arrangement import A_CONTENT_SECURITY_POLICY
 from tests.support.session_store_arrangement import SessionRecordsInMemory
-from tests.support.webauth_arrangement import API_PATH, a_web_auth_config
+from tests.support.web_auth_config_arrangement import (
+    a_web_auth_config,
+)
+from tests.support.webauth_arrangement import (
+    API_PATH,
+)
 from webauth.policies import (
     BodySizePolicy,
     RateLimitBudget,
     RateLimitPolicy,
     SecurityHeadersPolicy,
 )
+from webauth.rate_limit import SingleProcessRateLimitBackend
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -115,9 +120,9 @@ def install_full_stack(
     inside: Sequence[Middleware] = (),
 ) -> WebAuth:
     """Install the stack the stack tests share on `app` with the composition call."""
-    config = a_web_auth_config(cookie_secure=cookie_secure)
-    if rate_limits is not None:
-        config = replace(config, rate_limits=rate_limits)
+    config = a_web_auth_config(
+        cookie_secure=cookie_secure, rate_limits=rate_limits or SingleProcessRateLimitBackend()
+    )
     return install_the_gated_stack(
         app,
         config=config,

@@ -15,20 +15,22 @@ from tests.support.account_arrangement import MEMBER_ROLE, FakeUser
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.session_store_arrangement import SessionRecordsInMemory, SessionsAnsweringTouch
 from tests.support.setting_refusal import assert_refused_naming
+from tests.support.web_auth_config_arrangement import (
+    HTTPS_TEST_SERVER,
+    SESSION_COOKIE_NAME,
+    SESSION_ID,
+    a_web_auth_config,
+    session_cookie_header,
+    signed_without_bound,
+)
 from tests.support.webauth_arrangement import (
     ADMIN_ROLE,
     FIXED_INSTANT,
     FIXED_WALL_CLOCK,
-    HTTPS_TEST_SERVER,
-    SESSION_COOKIE_NAME,
-    SESSION_ID,
     AuthApp,
     a_seeded_auth_app,
     a_session,
-    a_web_auth_config,
     an_auth_app,
-    session_cookie_header,
-    signed_without_bound,
 )
 from webauth.cookies import (
     MAX_SESSION_COOKIE_CHARS,

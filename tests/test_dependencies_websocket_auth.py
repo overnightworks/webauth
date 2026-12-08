@@ -16,24 +16,26 @@ from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.session_store_arrangement import (
     SessionsThatMustNotBeAsked,
 )
-from tests.support.webauth_arrangement import (
+from tests.support.web_auth_config_arrangement import (
     ALLOWED_HOST,
     ALLOWED_ORIGIN,
+    SESSION_COOKIE_NAME,
+    SESSION_ID,
+    SESSION_IDLE_SECONDS,
+    a_web_auth_config,
+    session_cookie_header,
+)
+from tests.support.webauth_arrangement import (
     CLIENT_ADDRESS,
     FIXED_INSTANT,
     FIXED_WALL_CLOCK,
     POLICY_VIOLATION_CLOSE_CODE,
-    SESSION_COOKIE_NAME,
-    SESSION_ID,
-    SESSION_IDLE_SECONDS,
     WEBSOCKET_DEPENDENCY_PATH,
     WEBSOCKET_PATH,
     AuthApp,
     a_seeded_auth_app,
     a_session,
-    a_web_auth_config,
     an_auth_app,
-    session_cookie_header,
 )
 from webauth.config import (
     web_auth_config,

@@ -6,7 +6,9 @@ import pytest
 from fastapi import FastAPI
 from starlette.requests import Request
 
-from tests.support.webauth_arrangement import an_http_scope
+from tests.support.asgi_arrangement import (
+    an_http_scope,
+)
 from webauth._paths import reads_as_another_host, same_app_path
 
 _A_LONG_PATH = "/" + "a" * 511

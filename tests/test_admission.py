@@ -4,15 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from tests.support.oidc_login_host import (
+from tests.support.admission_arrangement import (
     ADMIN_GROUP,
-    ADMISSION,
+    APP_ROLE_CASES,
     BOUND_ISSUER,
-    EVERYONE,
-    EVERYONE_WITH_ADMIN_GROUP,
     LOGIN_GROUP,
-    NO_ADMINS,
-    an_oidc_host,
 )
 from tests.support.setting_refusal import assert_refused_naming
 from webauth.admission import (
@@ -232,45 +228,11 @@ def test_an_admission_config_missing_a_required_group_setting_fails_at_construct
         AdmissionConfig(bound_issuer=BOUND_ISSUER, **settings)
 
 
-@pytest.mark.parametrize(
-    ("groups", "admission", "role"),
-    [
-        pytest.param((str(ADMIN_GROUP),), ADMISSION, AppRole.ADMIN, id="the admin group"),
-        pytest.param((f"{ADMIN_GROUP}/ops",), ADMISSION, AppRole.ADMIN, id="an admin subgroup"),
-        pytest.param((str(LOGIN_GROUP),), ADMISSION, AppRole.USER, id="the login group"),
-        pytest.param((f"{LOGIN_GROUP}/staff",), ADMISSION, AppRole.USER, id="a login subgroup"),
-        pytest.param(
-            (f"{LOGIN_GROUP}2",), ADMISSION, None, id="a group named like the login group"
-        ),
-        pytest.param((), ADMISSION, None, id="no groups"),
-        pytest.param((), EVERYONE, AppRole.USER, id="no groups under every subject"),
-        pytest.param(
-            (str(ADMIN_GROUP),), EVERYONE, AppRole.ADMIN, id="the admin group under every subject"
-        ),
-        pytest.param(
-            (str(LOGIN_GROUP),),
-            EVERYONE_WITH_ADMIN_GROUP,
-            AppRole.USER,
-            id="every subject without the admin group",
-        ),
-        pytest.param(
-            (str(ADMIN_GROUP),), NO_ADMINS, AppRole.USER, id="the admin path without admins"
-        ),
-    ],
-)
+@pytest.mark.parametrize(("groups", "admission", "role"), APP_ROLE_CASES)
 def test_app_role_names_the_role_the_groups_carry(
     groups: tuple[str, ...],
     admission: AdmissionConfig,
     role: AppRole | None,
 ) -> None:
-    """APP-19, APP-44: app_role is the role sign-in admission stores, refusing where it refuses."""
-    derived = app_role(groups, admission)
-    host = an_oidc_host(groups_claim=list(groups), admission=admission)
-
-    response = host.callback(host.sign_in_at_issuer())
-
-    assert derived is role
-    assert [account.role for account in host.accounts.list()] == (
-        [] if derived is None else [derived.value]
-    )
-    assert (response.status_code == 303) is (derived is not None)
+    """APP-19, APP-44: app_role names the role the groups carry, or none where sign-in refuses."""
+    assert app_role(groups, admission) is role

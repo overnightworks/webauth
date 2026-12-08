@@ -15,14 +15,16 @@ from tests.support.session_store_arrangement import (
     SessionsAnsweringTouch,
     SessionsEndedBetweenLoadAndTouch,
 )
-from tests.support.webauth_arrangement import (
-    FIXED_INSTANT,
-    FIXED_WALL_CLOCK,
+from tests.support.web_auth_config_arrangement import (
     SESSION_ABSOLUTE_MAX_AGE_SECONDS,
     SESSION_ID,
     SESSION_IDLE_SECONDS,
-    a_session,
     a_web_auth_config,
+)
+from tests.support.webauth_arrangement import (
+    FIXED_INSTANT,
+    FIXED_WALL_CLOCK,
+    a_session,
 )
 from webauth._session_admission import CLOCK_TOLERANCE
 from webauth.config import SessionLifetime

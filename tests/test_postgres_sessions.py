@@ -45,7 +45,9 @@ from tests.support.postgres_arrangement import (
     postgres_url,
     what_a_log_shows_of,
 )
-from tests.support.webauth_arrangement import a_web_auth_config
+from tests.support.web_auth_config_arrangement import (
+    a_web_auth_config,
+)
 from webauth._session_admission import CLOCK_TOLERANCE
 from webauth.dependencies import ConnectionRefusal, admit_session
 from webauth.ports import (

@@ -40,7 +40,7 @@ from tests.support.oidc_login_host import (
     stored_refresh_tokens,
 )
 from tests.support.setting_refusal import assert_refused_naming
-from tests.support.webauth_arrangement import (
+from tests.support.web_auth_config_arrangement import (
     HTTPS_TEST_SERVER,
     SESSION_IDLE_SECONDS,
 )

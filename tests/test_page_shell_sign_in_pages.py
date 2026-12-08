@@ -39,8 +39,10 @@ from tests.support.page_build_arrangement import (
     write_in,
 )
 from tests.support.setting_refusal import assert_refused_naming
+from tests.support.web_auth_config_arrangement import (
+    SAME_ORIGIN_REQUEST,
+)
 from tests.support.web_auth_host_arrangement import a_host_world, a_signed_in_world
-from tests.support.webauth_arrangement import SAME_ORIGIN_REQUEST
 from webauth.page_shell import PageShell, SignInPageAddresses
 from webauth.policies import CacheControlRule, PathRules, SecurityHeadersPolicy
 

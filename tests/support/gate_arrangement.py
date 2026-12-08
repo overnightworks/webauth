@@ -33,14 +33,16 @@ from tests.support.oidc_login_host import (
     UsersWithSnapshots,
 )
 from tests.support.session_store_arrangement import FakeSessionRecord, SessionRecordsInMemory
+from tests.support.web_auth_config_arrangement import (
+    session_cookie_header,
+)
 from tests.support.webauth_arrangement import (
     ADMIN_ROLE,
     AuthApp,
     RecordingAuditSink,
     a_session,
-    a_web_auth_config,
+    a_web_auth_config_that_counts,
     an_auth_app,
-    session_cookie_header,
 )
 from webauth.admission import AdmissionConfig, GroupPath
 from webauth.config import web_auth_config
@@ -506,7 +508,7 @@ def _an_auth_app_behind_the_stack(
         sessions=side.sessions,
         public=public,
         stack_policies={"issuer_calls": an_issuer_nobody_calls(key_sets), **stack_policies},
-        **{"config": a_web_auth_config(wall_clock=clock), **auth_app_keywords},
+        **{"config": a_web_auth_config_that_counts(wall_clock=clock), **auth_app_keywords},
     )
 
 

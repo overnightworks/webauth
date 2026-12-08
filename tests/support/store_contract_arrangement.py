@@ -25,7 +25,9 @@ from webauth_testing.store_contract import StoreAdapter
 
 from tests.support.account_arrangement import UsersInMemory
 from tests.support.session_store_arrangement import SessionRecordsInMemory
-from tests.support.webauth_arrangement import RecordingAuditSink
+from tests.support.webauth_arrangement import (
+    RecordingAuditSink,
+)
 from webauth.ports import (
     AccountKind,
     SessionSummary,

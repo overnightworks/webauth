@@ -5,7 +5,11 @@ from __future__ import annotations
 import pytest
 from starlette.datastructures import Headers
 
-from tests.support.webauth_arrangement import ALLOWED_HOST, ALLOWED_ORIGIN, a_web_auth_config
+from tests.support.web_auth_config_arrangement import (
+    ALLOWED_HOST,
+    ALLOWED_ORIGIN,
+    a_web_auth_config,
+)
 from webauth._origins import OriginVerdict, origin_verdict
 
 ABSENT = OriginVerdict.ABSENT

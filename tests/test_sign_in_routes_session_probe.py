@@ -24,7 +24,9 @@ from tests.support.web_auth_host_arrangement import (
     an_oidc_sign_in,
     forwarded_by_the_proxy,
 )
-from tests.support.webauth_arrangement import API_PATH
+from tests.support.webauth_arrangement import (
+    API_PATH,
+)
 from webauth.middleware import BearerGate, MachinePaths, PersonPaths, SessionGate
 from webauth.policies import (
     CacheControlRule,

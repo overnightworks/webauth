@@ -18,23 +18,31 @@ from tests.support.account_arrangement import (
     WriteLockInMemory,
     require_held_lock,
 )
-from tests.support.oidc_arrangement import a_fake_id_token
-from tests.support.oidc_login_host import (
+from tests.support.admission_arrangement import (
     ADMIN_GROUP,
     ADMISSION,
+    APP_ROLE_CASES,
     BOUND_ISSUER,
     EVERYONE,
     EVERYONE_WITH_ADMIN_GROUP,
-    LEGACY_ADMIN,
     LOGIN_GROUP,
     NO_ADMINS,
-    SUBJECT,
 )
-from tests.support.webauth_arrangement import ADMIN_ROLE, RecordingAuditSink
+from tests.support.oidc_arrangement import a_fake_id_token
+from tests.support.oidc_login_host import (
+    LEGACY_ADMIN,
+    SUBJECT,
+    an_oidc_host,
+)
+from tests.support.webauth_arrangement import (
+    ADMIN_ROLE,
+    RecordingAuditSink,
+)
 from webauth._account_provisioning import admit_account
 from webauth.admission import (
     AdmissionConfig,
     AdmissionRefusal,
+    AppRole,
 )
 from webauth.oidc import (
     OidcIdentity,
@@ -495,3 +503,20 @@ def test_a_refused_identity_changes_neither_the_store_nor_the_audit_log(
     assert host.admit(identity) is refusal
     assert host.accounts.list() == stored
     assert host.audit.account_events == []
+
+
+@pytest.mark.parametrize(("groups", "admission", "role"), APP_ROLE_CASES)
+def test_a_sign_in_stores_the_role_app_role_names_and_refuses_where_it_names_none(
+    groups: tuple[str, ...],
+    admission: AdmissionConfig,
+    role: AppRole | None,
+) -> None:
+    """APP-19, APP-44: the role sign-in admission stores is the one app_role names."""
+    host = an_oidc_host(groups_claim=list(groups), admission=admission)
+
+    response = host.callback(host.sign_in_at_issuer())
+
+    assert [account.role for account in host.accounts.list()] == (
+        [] if role is None else [role.value]
+    )
+    assert (response.status_code == 303) is (role is not None)

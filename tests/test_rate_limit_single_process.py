@@ -13,12 +13,14 @@ from fastapi.testclient import TestClient
 
 import webauth.rate_limit
 from tests.support.oidc_arrangement import FakeClock
+from tests.support.web_auth_config_arrangement import (
+    HTTPS_TEST_SERVER,
+)
 from tests.support.webauth_arrangement import (
     API_PATH,
     BULK_BUDGET_NAME,
     BULK_PATH,
     DEFAULT_BUDGET_NAME,
-    HTTPS_TEST_SERVER,
     RATE_LIMITED_PATH,
     a_policy_rate_limited_client,
     a_rate_limited_client,

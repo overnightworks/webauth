@@ -18,9 +18,11 @@ import anyio.from_thread
 import anyio.lowlevel
 import pytest
 
+from tests.support.admission_arrangement import (
+    LOGIN_GROUP,
+)
 from tests.support.gate_arrangement import assert_answers_no_store
 from tests.support.log_records import fields_of, lines_of
-from tests.support.oidc_login_host import LOGIN_GROUP
 from tests.support.people_arrangement import (
     OPERATOR_SUBJECT,
     PERSON,

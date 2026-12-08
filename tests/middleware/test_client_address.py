@@ -33,8 +33,13 @@ from tests.support.unix_socket_peer_arrangement import (
     answered_through_the_front,
     recorded_by_the_writer,
 )
+from tests.support.web_auth_config_arrangement import (
+    HTTPS_TEST_SERVER,
+)
 from tests.support.web_auth_host_arrangement import an_unparseable_forward, forwarded_by_the_proxy
-from tests.support.webauth_arrangement import API_PATH, HTTPS_TEST_SERVER
+from tests.support.webauth_arrangement import (
+    API_PATH,
+)
 from webauth import proxies
 from webauth.middleware._rate_limit import IpRateLimitMiddleware
 from webauth.policies import PathRules, RateLimitBudget, RateLimitPolicy

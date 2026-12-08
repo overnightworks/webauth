@@ -13,7 +13,9 @@ from webauth_testing import SignedInSession, session_cookies, signed_in_session
 from tests.support.account_arrangement import FakeUser
 from tests.support.oidc_login_host import SUBJECT, OidcHost, an_oidc_host
 from tests.support.session_store_arrangement import FakeSessionRecord
-from tests.support.webauth_arrangement import SESSION_IDLE_SECONDS
+from tests.support.web_auth_config_arrangement import (
+    SESSION_IDLE_SECONDS,
+)
 from webauth.cookies import session_cookie
 from webauth.ports import AuditSink, SignInStores, SubjectUserStore
 

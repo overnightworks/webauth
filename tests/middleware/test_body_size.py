@@ -11,21 +11,23 @@ from fastapi import FastAPI, Request
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse, StreamingResponse
 
-from tests.support.full_stack_arrangement import echo_body_length
-from tests.support.gated_stack_arrangement import install_the_gated_stack
-from tests.support.security_headers_arrangement import assert_carries_policy_headers
-from tests.support.session_store_arrangement import SessionRecordsInMemory
-from tests.support.webauth_arrangement import (
+from tests.support.asgi_arrangement import (
     SPEC_WITH_CONCURRENT_READER,
     SPEC_WITHOUT_CONCURRENT_READER,
     StartSend,
-    a_signed_in_same_origin_request,
-    a_web_auth_config,
     an_http_scope,
     body_of,
     completed,
     drive,
     starts,
+)
+from tests.support.full_stack_arrangement import echo_body_length
+from tests.support.gated_stack_arrangement import install_the_gated_stack
+from tests.support.security_headers_arrangement import assert_carries_policy_headers
+from tests.support.session_store_arrangement import SessionRecordsInMemory
+from tests.support.web_auth_config_arrangement import (
+    a_signed_in_same_origin_request,
+    a_web_auth_config,
 )
 from webauth import WebAuthError
 from webauth.middleware import (

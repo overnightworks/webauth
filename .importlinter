@@ -215,3 +215,53 @@ protected_modules =
     webauth.oidc._access_tokens
 allowed_importers =
     webauth.oidc
+
+# The core is every module that reaches no adapter: its tests import no adapter, so they run
+# without a database, a redis, a socket or a transport. webauth.web_auth is the composition root
+# and is neither core nor adapter. webauth.rate_limit stays whole as an adapter because the
+# single-process backend is a production backend.
+[importlinter:contract:core-imports-no-adapter]
+name = the core imports no adapter: no database, redis, HTTP client, rate-limit backend or OIDC transport
+type = forbidden
+source_modules =
+    webauth._end_session_page
+    webauth._export_json
+    webauth._installed
+    webauth._language_negotiation
+    webauth._language_tag
+    webauth._media_types
+    webauth._origins
+    webauth._outage
+    webauth._own_policy
+    webauth._paths
+    webauth._route_order
+    webauth._session_admission
+    webauth._setting_error
+    webauth._validation
+    webauth._worker
+    webauth.admission
+    webauth.config
+    webauth.cookies
+    webauth.languages
+    webauth.policies
+    webauth.ports
+    webauth.proxies
+    webauth.oidc._locale_claim
+    webauth.middleware._body_size
+    webauth.middleware._client_address
+    webauth.middleware._path_refusal
+    webauth.middleware._rate_limit
+    webauth.middleware._refusal
+    webauth.middleware._route_path
+    webauth.middleware._security_headers
+    webauth.middleware._store_outage
+    webauth.middleware.body_size
+    webauth.middleware.security_headers
+forbidden_modules =
+    webauth.postgres
+    webauth.rate_limit
+    webauth.https_client
+    webauth.oidc_transport
+    sqlalchemy
+    redis
+    urllib3

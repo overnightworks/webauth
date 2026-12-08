@@ -7,7 +7,7 @@ import json
 import urllib.parse
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, cast
 
@@ -27,6 +27,15 @@ from tests.support.account_arrangement import (
     WriteLockInMemory,
     require_held_lock,
 )
+from tests.support.admission_arrangement import (
+    ADMISSION,
+    BOUND_ISSUER,
+    LOGIN_GROUP,
+)
+from tests.support.asgi_arrangement import (
+    an_http_scope,
+    drive,
+)
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.oidc_arrangement import (
     ISSUED_REFRESH_TOKEN,
@@ -38,16 +47,16 @@ from tests.support.oidc_arrangement import (
 )
 from tests.support.provider_metadata import a_provider_metadata
 from tests.support.session_store_arrangement import FakeSessionRecord, SessionRecordsInMemory
+from tests.support.web_auth_config_arrangement import (
+    HTTPS_TEST_SERVER,
+)
 from tests.support.webauth_arrangement import (
     ADMIN_ROLE,
-    HTTPS_TEST_SERVER,
     RecordingAuditSink,
-    a_web_auth_config,
+    a_web_auth_config_that_counts,
     add_username_route,
-    an_http_scope,
-    drive,
 )
-from webauth.admission import AdmissionConfig, EverySubject, GroupPath, NoAdmins
+from webauth.admission import AdmissionConfig
 from webauth.config import WebAuthConfig
 from webauth.cookies._signed import pending_login_cookie_name, pending_login_cookie_prefix
 from webauth.jwt_verification import KeySetFetch
@@ -78,17 +87,6 @@ from webauth.sign_in_routes import (
 )
 from webauth.web_auth import SignInPages
 
-BOUND_ISSUER = "https://id.example/realms/lab"
-LOGIN_GROUP = GroupPath("/apps/lab")
-ADMIN_GROUP = GroupPath(f"{LOGIN_GROUP}/admin")
-ADMISSION = AdmissionConfig(
-    bound_issuer=BOUND_ISSUER,
-    login_group=LOGIN_GROUP,
-    admin_group=ADMIN_GROUP,
-)
-EVERYONE = replace(ADMISSION, login_group=EverySubject.OF_THE_BOUND_ISSUER)
-NO_ADMINS = replace(ADMISSION, admin_group=NoAdmins.IN_THIS_APP)
-EVERYONE_WITH_ADMIN_GROUP = replace(EVERYONE, admin_group=GroupPath("/apps/other/admin"))
 SUBJECT = "5f0c2a1e-7d4b-4c55-9a51-2f8e3c6b1d90"
 LEGACY_ADMIN = FakeUser(id=SUBJECT, username="lena.legacy", role=ADMIN_ROLE)
 
@@ -662,7 +660,7 @@ def an_oidc_host(
     **config_overrides: object,
 ) -> OidcHost:
     wall_clock = FakeClock(float(NOW))
-    config = a_web_auth_config(**{"wall_clock": wall_clock, **config_overrides})
+    config = a_web_auth_config_that_counts(**{"wall_clock": wall_clock, **config_overrides})
     stores = _the_stores_of_a_host(
         users, stored_session, transaction_kind, strict_records, account_store
     )

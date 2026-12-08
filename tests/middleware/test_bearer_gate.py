@@ -19,6 +19,11 @@ import pytest
 from httpx import Response
 from webauth_testing import ABSENT
 
+from tests.support.asgi_arrangement import (
+    an_http_scope,
+    drive,
+    starts,
+)
 from tests.support.gate_arrangement import (
     A_TOKEN,
     EVERY_METHOD,
@@ -47,12 +52,11 @@ from tests.support.oidc_arrangement import (
     an_access_token,
 )
 from tests.support.setting_refusal import assert_refused_naming
-from tests.support.webauth_arrangement import (
+from tests.support.web_auth_config_arrangement import (
     HTTPS_TEST_SERVER,
+)
+from tests.support.webauth_arrangement import (
     LOGIN_REDIRECT,
-    an_http_scope,
-    drive,
-    starts,
 )
 from webauth.https_client import KeySetFetchError
 from webauth.middleware import BearerGate, MachinePaths, PersonPaths, ProtectedResource

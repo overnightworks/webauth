@@ -169,6 +169,7 @@ def _arrangement() -> Any:
         client_address_arrangement,
         postgres_arrangement,
         session_store_arrangement,
+        web_auth_config_arrangement,
         webauth_arrangement,
     )
 
@@ -178,12 +179,13 @@ def _arrangement() -> Any:
         postgres=postgres_arrangement,
         sessions=session_store_arrangement,
         webauth=webauth_arrangement,
+        web_auth_config=web_auth_config_arrangement,
     )
 
 
 def session_cookie_name() -> str:
     """The name of the session cookie the host's configuration issues."""
-    return str(_arrangement().webauth.SESSION_COOKIE_NAME)
+    return str(_arrangement().web_auth_config.SESSION_COOKIE_NAME)
 
 
 @dataclass(frozen=True)
@@ -470,7 +472,7 @@ def _counting_callbacks_and_back_channel_answers(
 
 def _web_auth_for(settings: HostSettings, world: World, origin: str) -> WebAuth:
     arrangement = _arrangement()
-    config: WebAuthConfig = arrangement.webauth.a_web_auth_config(
+    config: WebAuthConfig = arrangement.webauth.a_web_auth_config_that_counts(
         session_secret=SecretStr(settings.session_secret),
         cookie_samesite=settings.cookie_samesite,
         allowed_hosts_exact=frozenset(

@@ -45,11 +45,13 @@ from tests.support.session_gate_arrangement import (
     ask,
     signed_in,
 )
+from tests.support.web_auth_config_arrangement import (
+    ALLOWED_ORIGIN,
+    SESSION_ID,
+)
 from tests.support.web_auth_host_arrangement import an_unparseable_forward, forwarded_by_the_proxy
 from tests.support.webauth_arrangement import (
     ADMITTED_READER_PATH,
-    ALLOWED_ORIGIN,
-    SESSION_ID,
     WEBSOCKET_PATH,
     a_session,
     an_auth_app,
@@ -59,7 +61,9 @@ from webauth.policies import PathRules, RateLimitPolicy
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from tests.support.webauth_arrangement import AuthApp
+    from tests.support.webauth_arrangement import (
+        AuthApp,
+    )
     from webauth.middleware import ProtectedResource
 
 UNTRUSTED_PEER = "198.51.100.77"

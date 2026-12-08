@@ -8,7 +8,11 @@ from typing import TYPE_CHECKING, Literal
 
 from starlette.requests import HTTPConnection
 
-from tests.support.webauth_arrangement import an_http_scope, as_a_websocket_scope, drive
+from tests.support.asgi_arrangement import (
+    an_http_scope,
+    as_a_websocket_scope,
+    drive,
+)
 from webauth.middleware._client_address import ClientAddressMiddleware
 from webauth.proxies import TrustedProxies, client_address, request_is_https
 from webauth.web_auth import web_auth_front

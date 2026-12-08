@@ -59,7 +59,9 @@ from tests.support.oidc_arrangement import (
     an_access_token,
 )
 from tests.support.oidc_login_host import StoreDown, TransactionKind, failing
-from tests.support.webauth_arrangement import ADMIN_ROLE
+from tests.support.webauth_arrangement import (
+    ADMIN_ROLE,
+)
 from webauth.admission import GroupPath
 from webauth.middleware import ProtectedResource
 from webauth.policies import PathRules
