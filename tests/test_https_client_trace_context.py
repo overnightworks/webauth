@@ -17,7 +17,8 @@ from tests.support.trace_context import (
     a_raising_global_propagator,
     inside_a_trace,
 )
-from webauth.https_client import ExchangeFailure, KeySetFetchError, fetch_key_set_over_https
+from webauth.https_client import fetch_key_set_over_https
+from webauth.issuer_exchange import ExchangeFailure, KeySetFetchError
 from webauth.oidc import TokenEndpointError
 from webauth.oidc_transport import post_token_request_over_https
 

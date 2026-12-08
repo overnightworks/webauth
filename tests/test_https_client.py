@@ -42,14 +42,9 @@ from tests.support.token_request_canaries import (
     assert_no_canary_in,
     post_canary_token_form,
 )
-from webauth.https_client import (
-    ExchangeFailure,
-    KeySetFetchError,
-    ProviderMetadataFetchError,
-    fetch_key_set_over_https,
-    fetch_provider_metadata_over_https,
-)
+from webauth.https_client import fetch_key_set_over_https, fetch_provider_metadata_over_https
 from webauth.https_client._client import HttpsExchangeError
+from webauth.issuer_exchange import ExchangeFailure, KeySetFetchError, ProviderMetadataFetchError
 from webauth.oidc import TokenEndpointError
 from webauth.oidc_transport import post_token_request_over_https
 

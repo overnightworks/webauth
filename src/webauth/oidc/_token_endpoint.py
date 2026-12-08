@@ -19,7 +19,7 @@ from pydantic import SecretStr
 
 from webauth import WebAuthError
 from webauth._validation import is_whole_number, json_object
-from webauth.https_client import ExchangeFailure
+from webauth.issuer_exchange import ExchangeFailure
 from webauth.jwt_verification import RejectionReason
 
 __all__ = [

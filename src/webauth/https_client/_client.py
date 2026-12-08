@@ -4,84 +4,37 @@ from __future__ import annotations
 
 import contextlib
 import logging
-import re
 import ssl
 import time
 import urllib.parse
 from collections.abc import Buffer, Callable, Iterator, Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from enum import StrEnum
 from http import HTTPStatus
 from pathlib import Path
-from typing import TypeGuard
 
 import urllib3
 from logline import StepTimer
 from pydantic import SecretStr
 from urllib3.util import create_urllib3_context
 
-from webauth import WebAuthError
+from webauth._validation import HTTPS_URL_WORDING, is_https_url
+from webauth.issuer_exchange import ExchangeFailure, KeySetFetchError, ProviderMetadataFetchError
+from webauth.issuer_exchange._exchange import MAX_KEY_SET_BYTES, DocumentFetchError
 
 _DOCUMENT_FETCH_TIMEOUT_SECONDS = 5
 _DOCUMENT_FETCH_DEADLINE_SECONDS = 10
-MAX_KEY_SET_BYTES = 64 * 1024
 _MAX_PROVIDER_METADATA_BYTES = 64 * 1024
 
 __all__ = [
-    "ExchangeFailure",
-    "KeySetFetchError",
-    "ProviderMetadataFetchError",
     "fetch_key_set_over_https",
     "fetch_provider_metadata_over_https",
-    "https_url_rule",
-    "is_https_url",
 ]
 
 _log = logging.getLogger(__name__)
 
 _REFUSED_STATUS_REASON = "status-not-accepted"
-_URL_CONTROL_OR_SPACE = re.compile(r"[\x00-\x20\x7f-\x9f]")
 _exchanging: ContextVar[bool] = ContextVar("webauth_https_exchanging", default=False)
-
-
-class _DocumentFetchError(WebAuthError):
-    """A document could not be fetched.
-
-    `failure` names why when the exchange itself failed; it is `None` when the
-    origin answered with a status other than 200."""
-
-    def __init__(self, message: str, failure: ExchangeFailure | None = None) -> None:
-        super().__init__(message)
-        self.failure = failure
-
-
-class KeySetFetchError(_DocumentFetchError):
-    """The key set could not be fetched: refused, timed out, redirected, or broken off."""
-
-
-class ProviderMetadataFetchError(_DocumentFetchError):
-    """The provider metadata could not be fetched: refused, timed out, redirected,
-    broken off, or past its size limit."""
-
-
-_HTTPS_URL = (
-    "an https URL naming a host, a valid port if any,"
-    " and no control character, space or credentials"
-)
-
-
-class ExchangeFailure(StrEnum):
-    """Why an HTTPS exchange brought back no usable answer, in words this
-    module owns."""
-
-    NOT_AN_HTTPS_URL = f"refusing the request: not {_HTTPS_URL}"
-    UNREACHABLE = "the origin could not be reached"
-    TLS_FAILED = "the TLS handshake with the origin failed or its certificate is not trusted"
-    TIMED_OUT = "the origin did not answer within the timeout"
-    BROKEN_OFF = "the HTTP exchange with the origin broke off"
-    REDIRECTED = "the origin answered with a redirect, which is never followed"
-    TOO_LARGE = "the origin's answer exceeds its size limit"
 
 
 def log_reason(failure: ExchangeFailure) -> str:
@@ -166,7 +119,7 @@ class _FetchedDocument:
     """What differs between the documents fetched by GET."""
 
     name: str
-    error_type: type[_DocumentFetchError]
+    error_type: type[DocumentFetchError]
     max_body_bytes: int
     failure_is_handled: bool
     refuses_oversize: bool
@@ -198,7 +151,7 @@ def _fetch_document(
 ) -> _HttpsAnswer:
     if not is_https_url(url):
         raise document.error_type(
-            f"refusing to fetch the {document.name}: not {_HTTPS_URL}",
+            f"refusing to fetch the {document.name}: not {HTTPS_URL_WORDING}",
             ExchangeFailure.NOT_AN_HTTPS_URL,
         )
     try:
@@ -276,28 +229,6 @@ def post_form_over_https(
     if answer.exceeds_limit:
         raise HttpsExchangeError(ExchangeFailure.TOO_LARGE)
     return answer
-
-
-def https_url_rule(url: object) -> str | None:
-    """The rule a URL breaks unless it is an https URL, or `None`."""
-    return None if is_https_url(url) else f"must be {_HTTPS_URL}"
-
-
-def is_https_url(url: object) -> TypeGuard[str]:
-    """A string that is an https URL naming a host, a valid port if any, and
-    no control character, space or credentials.
-
-    A control character or space is refused outright: the URL parser strips
-    some of them before judging, so the parse would pass a URL that is not
-    the one stored and later sent."""
-    if not isinstance(url, str) or _URL_CONTROL_OR_SPACE.search(url):
-        return False
-    try:
-        origin = urllib.parse.urlsplit(url)
-        _ = origin.port
-    except ValueError:
-        return False
-    return origin.scheme == "https" and bool(origin.hostname) and "@" not in origin.netloc
 
 
 def _is_ok_status(status: int) -> bool:

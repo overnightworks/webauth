@@ -10,11 +10,11 @@ from pydantic import SecretStr
 
 from webauth._setting_error import WebAuthSettingError, require_rule_kept
 from webauth._validation import (
+    is_https_url,
     is_scope_token_tuple,
     non_empty_string_rule,
     non_negative_whole_number_rule,
 )
-from webauth.https_client import is_https_url
 
 __all__ = ["OPENID_SCOPE", "OidcClientConfig"]
 

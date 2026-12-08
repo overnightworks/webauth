@@ -48,11 +48,8 @@ from tests.support.web_auth_host_arrangement import (
     forwarded_by_the_proxy,
 )
 from webauth import WebAuthError
-from webauth.https_client import (
-    ExchangeFailure,
-    ProviderMetadataFetchError,
-    fetch_provider_metadata_over_https,
-)
+from webauth.https_client import fetch_provider_metadata_over_https
+from webauth.issuer_exchange import ExchangeFailure, ProviderMetadataFetchError
 from webauth.oidc import OidcClientConfig, OidcDiscoveryError, discover_oidc_client_config
 from webauth.web_auth import IssuerCalls
 

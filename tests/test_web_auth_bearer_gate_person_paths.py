@@ -73,7 +73,7 @@ from tests.support.webauth_arrangement import (
 )
 from webauth.admission import NoAdmins
 from webauth.dependencies import current_user
-from webauth.https_client import KeySetFetchError
+from webauth.issuer_exchange import KeySetFetchError
 from webauth.policies import (
     AuthorizedParties,
     PathRules,

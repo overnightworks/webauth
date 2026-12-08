@@ -30,7 +30,8 @@ from tests.support.oidc_arrangement import (
     weak_public_jwk,
 )
 from tests.support.service_caller_arrangement import a_check, a_person_token, a_workload_token
-from webauth.https_client import KeySetFetchError, fetch_key_set_over_https
+from webauth.https_client import fetch_key_set_over_https
+from webauth.issuer_exchange import KeySetFetchError
 from webauth.jwt_verification import RejectionReason
 from webauth.jwt_verification._verifier import Rejected
 from webauth.oidc import OidcRefusal, OidcRelyingParty

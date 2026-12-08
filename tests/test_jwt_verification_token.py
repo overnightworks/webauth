@@ -35,8 +35,6 @@ from tests.support.oidc_arrangement import (
 from webauth.jwt_verification import RejectionReason
 from webauth.jwt_verification._verifier import Rejected, VerifiedClaims
 
-pytestmark = pytest.mark.integration
-
 MAX_HEADER_SEGMENT_CHARACTERS = 512
 MAX_KEY_ID_CHARACTERS = 128
 

@@ -20,11 +20,9 @@ from tests.support.oidc_arrangement import (
     rs256,
     rsa_key,
 )
-from webauth.https_client import KeySetFetchError
+from webauth.issuer_exchange import KeySetFetchError
 from webauth.jwt_verification import RejectionReason
 from webauth.jwt_verification._verifier import Rejected
-
-pytestmark = pytest.mark.integration
 
 
 def _serve_sole_key(issuer: IssuerScenario, name: str, **changes: Any) -> None:

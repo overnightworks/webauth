@@ -70,8 +70,10 @@ allowed_importers =
 # webauth.oidc_transport's token request is the one caller that sends through
 # the HTTPS client; the key-set fetch is the client's own
 # fetch_key_set_over_https, injected by the host. webauth.jwt_verification
-# and webauth.oidc import only the client's vocabulary and send nothing
-# themselves: their key-set fetch and token request arrive injected.
+# and webauth.oidc send nothing themselves and import nothing from the client:
+# their key-set fetch and token request arrive injected, and the errors and
+# limits they share with it are webauth.issuer_exchange's. They stay listed
+# because quality reads a shorter list as a loosening.
 # webauth.web_auth names the HTTPS fetch and post as the defaults of IssuerCalls.
 [importlinter:contract:only-the-verifier-the-relying-party-and-the-token-transport-import-the-https-client]
 name = webauth.https_client is imported only by jwt_verification, oidc_transport, oidc and web_auth
@@ -224,6 +226,8 @@ allowed_importers =
 name = the core imports no adapter: no database, redis, HTTP client, rate-limit backend or OIDC transport
 type = forbidden
 source_modules =
+    webauth._account_provisioning
+    webauth._bearer_admission
     webauth._end_session_page
     webauth._export_json
     webauth._installed
@@ -237,15 +241,28 @@ source_modules =
     webauth._route_order
     webauth._session_admission
     webauth._setting_error
+    webauth._sign_in_paths
     webauth._validation
     webauth._worker
     webauth.admission
     webauth.config
     webauth.cookies
+    webauth.dependencies
+    webauth.issuer_exchange
+    webauth.jwt_verification
     webauth.languages
+    webauth.middleware
+    webauth.oidc
+    webauth.oidc_login
+    webauth.page_shell
+    webauth.people
     webauth.policies
     webauth.ports
     webauth.proxies
+    webauth.service_callers
+    webauth.session_groups
+    webauth.sessions
+    webauth.sign_in_routes
     webauth.oidc._locale_claim
     webauth.middleware._body_size
     webauth.middleware._client_address

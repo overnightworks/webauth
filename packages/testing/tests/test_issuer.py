@@ -33,7 +33,7 @@ from tests.support.oidc_arrangement import (
     GrantHeldUntilReleased,
     an_access_token_claims,
 )
-from webauth.https_client import ExchangeFailure, KeySetFetchError, ProviderMetadataFetchError
+from webauth.issuer_exchange import ExchangeFailure, KeySetFetchError, ProviderMetadataFetchError
 from webauth.oidc import (
     OidcRefusal,
     TokenEndpointAnswer,

@@ -21,7 +21,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from jwt.algorithms import RSAAlgorithm
 
-from webauth.https_client import ExchangeFailure, KeySetFetchError, ProviderMetadataFetchError
+from webauth.issuer_exchange import ExchangeFailure, KeySetFetchError, ProviderMetadataFetchError
 from webauth.oidc import TokenEndpointAnswer, TokenEndpointError, TokenRequest
 
 __all__ = ["ABSENT", "FakeIssuer"]
