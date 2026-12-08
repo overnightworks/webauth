@@ -57,11 +57,12 @@ def discover_oidc_client_config(
     does not. If it lists `code_challenge_methods_supported`,
     that list must hold `S256`, the one method the library sends.
 
-    Raises the `WebAuthSettingError` of `OidcClientConfig` for an issuer or any other
-    argument it refuses (before any fetch for the issuer), the fetch's own error when
-    the document cannot be fetched, and `OidcDiscoveryError` when the document is not a
-    JSON object, lacks or misstates a member, or holds an endpoint the configuration
-    refuses."""
+    Raises the `WebAuthSettingError` of `OidcClientConfig` for an issuer it refuses
+    before any fetch, the fetch's own error when the document cannot be fetched,
+    `OidcDiscoveryError` when the document is not a JSON object, lacks or misstates a
+    member, or holds an endpoint the configuration refuses, and the same
+    `WebAuthSettingError` for any other argument it refuses, only after the document
+    is read."""
     require_endpoint_url("issuer", issuer)
     metadata = json_object(fetch_provider_metadata(f"{issuer.removesuffix('/')}{_WELL_KNOWN_PATH}"))
     if metadata is None:
