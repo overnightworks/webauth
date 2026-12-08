@@ -32,6 +32,8 @@ from tests.support.store_contract_arrangement import (
 )
 from webauth.ports import SignInTransaction
 
+pytestmark = pytest.mark.integration
+
 CROSS_PROCESS_CHECK_NAME = "sign_in_entries_serialise_across_processes"
 CROSS_PROCESS_CHECKS = [check for check in STORE_CHECKS if check.name == CROSS_PROCESS_CHECK_NAME]
 IN_PROCESS_CHECKS = [check for check in STORE_CHECKS if check.name != CROSS_PROCESS_CHECK_NAME]

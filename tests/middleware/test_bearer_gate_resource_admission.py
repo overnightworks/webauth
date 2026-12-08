@@ -48,7 +48,9 @@ from tests.support.oidc_arrangement import (
 )
 from tests.support.oidc_login_host import StoreDown, failing
 from tests.support.person_paths_arrangement import DisabledUser
-from tests.support.webauth_arrangement import ADMIN_ROLE
+from tests.support.webauth_arrangement import (
+    ADMIN_ROLE,
+)
 from webauth.admission import GroupPath
 from webauth.middleware import (
     MarkedRoute,
@@ -59,6 +61,8 @@ from webauth.middleware import (
 )
 from webauth.policies import PathRules, PublicRule
 from webauth.ports import SignInStores
+
+pytestmark = pytest.mark.integration
 
 
 @pytest.fixture

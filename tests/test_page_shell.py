@@ -55,6 +55,8 @@ if TYPE_CHECKING:
 
     from fastapi.testclient import TestClient
 
+pytestmark = pytest.mark.integration
+
 IMMUTABLE_CACHE = "private, max-age=31536000, immutable"
 
 

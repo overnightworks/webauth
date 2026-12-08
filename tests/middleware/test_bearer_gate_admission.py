@@ -50,10 +50,12 @@ from tests.support.person_paths_arrangement import (
 )
 from tests.support.security_headers_arrangement import A_CONTENT_SECURITY_POLICY
 from tests.support.session_store_arrangement import SessionsThatMustNotBeAsked
+from tests.support.web_auth_config_arrangement import (
+    session_cookie_header,
+)
 from tests.support.webauth_arrangement import (
     ALL_DEPENDENCIES_PATH,
     LOGIN_REDIRECT,
-    session_cookie_header,
 )
 from webauth.dependencies import admin_user, current_user
 from webauth.middleware import SessionGate, bearer_caller
@@ -74,6 +76,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from starlette.types import ASGIApp, Receive, Scope, Send
+
+pytestmark = pytest.mark.integration
 
 EXPIRY = ACCESS_TOKEN_NOW + ACCESS_TOKEN_LIFETIME_SECONDS
 HEALTH_PATH = "/health"

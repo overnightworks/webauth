@@ -32,7 +32,12 @@ from sqlalchemy import (
 )
 
 from tests.support.account_arrangement import FakeUser
-from tests.support.webauth_arrangement import RecordingAuditSink, a_web_auth_config
+from tests.support.web_auth_config_arrangement import (
+    a_web_auth_config,
+)
+from tests.support.webauth_arrangement import (
+    RecordingAuditSink,
+)
 from webauth.ports import AccountKind, SignInStores, SignInTransaction, StoreUnavailableError
 from webauth.postgres import (
     PostgresSessionStore,

@@ -42,13 +42,17 @@ from tests.support.page_build_arrangement import (
     write_in,
 )
 from tests.support.setting_refusal import assert_refused_naming
+from tests.support.web_auth_config_arrangement import (
+    SAME_ORIGIN_REQUEST,
+)
 from tests.support.web_auth_host_arrangement import a_host_world
-from tests.support.webauth_arrangement import SAME_ORIGIN_REQUEST
 from webauth.page_shell import FramedSignInPage, PageBuildError, PageShell
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
+
+pytestmark = pytest.mark.integration
 
 DE_FRAMED_FILE = f"de/{FRAMED_STEM}.html"
 EN_FRAMED_FILE = f"en/{FRAMED_STEM}.html"

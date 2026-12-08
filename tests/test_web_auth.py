@@ -23,6 +23,13 @@ from starlette.responses import StreamingResponse
 from starlette.websockets import WebSocketDisconnect
 
 import webauth
+from tests.support.admission_arrangement import (
+    ADMIN_GROUP,
+    ADMISSION,
+    BOUND_ISSUER,
+    LOGIN_GROUP,
+    NO_ADMINS,
+)
 from tests.support.environment_arrangement import ForbiddenEnvironment
 from tests.support.full_stack_arrangement import HEADERS_POLICY, install_full_stack
 from tests.support.gate_arrangement import HAL_ONLY, a_resource, bearing
@@ -30,14 +37,9 @@ from tests.support.oidc_arrangement import (
     LogoutPage,
 )
 from tests.support.oidc_login_host import (
-    ADMIN_GROUP,
-    ADMISSION,
     BACKCHANNEL_LOGOUT_PATH,
-    BOUND_ISSUER,
     CALLBACK_PATH,
-    LOGIN_GROUP,
     LOGOUT_PATH,
-    NO_ADMINS,
     SAME_ORIGIN_FORM,
     SIGN_IN_PATHS,
     START_PATH,
@@ -50,6 +52,9 @@ from tests.support.request_line_arrangement import (
 from tests.support.security_headers_arrangement import assert_carries_policy_headers
 from tests.support.setting_refusal import assert_refused_naming
 from tests.support.signature_contract import assert_required_keyword
+from tests.support.web_auth_config_arrangement import (
+    ALLOWED_ORIGIN,
+)
 from tests.support.web_auth_host_arrangement import (
     A_MEMBER,
     ADMIN_PATH,
@@ -71,7 +76,6 @@ from tests.support.web_auth_host_arrangement import (
 )
 from tests.support.webauth_arrangement import (
     ADMIN_ROLE,
-    ALLOWED_ORIGIN,
     API_PATH,
     WEBSOCKET_PATH,
     add_username_route,
@@ -89,6 +93,8 @@ if TYPE_CHECKING:
     from starlette.types import ASGIApp, Receive, Scope, Send
 
     from tests.support.web_auth_host_arrangement import HostWorld
+
+pytestmark = pytest.mark.integration
 
 THE_MARK: ContextVar[str] = ContextVar("the_mark", default="unset")
 

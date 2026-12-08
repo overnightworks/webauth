@@ -35,11 +35,13 @@ from tests.support.session_gate_arrangement import a_gated_app, a_plain_app, ask
 from tests.support.session_store_arrangement import (
     SessionsRecordingTheirTransaction,
 )
-from tests.support.webauth_arrangement import (
+from tests.support.web_auth_config_arrangement import (
     ALLOWED_ORIGIN,
-    FIXED_INSTANT,
     HTTPS_TEST_SERVER,
     SESSION_IDLE_SECONDS,
+)
+from tests.support.webauth_arrangement import (
+    FIXED_INSTANT,
     AuthApp,
     a_session,
 )
@@ -47,6 +49,8 @@ from webauth.dependencies import request_language
 from webauth.languages import AppLanguages
 from webauth.policies import PathRules, PublicRule
 from webauth.ports import StoreUnavailableError
+
+pytestmark = pytest.mark.integration
 
 LANGUAGES = AppLanguages(offered=("en", "de", "fr"), default="en")
 GATED_PATH = "/gated-language"

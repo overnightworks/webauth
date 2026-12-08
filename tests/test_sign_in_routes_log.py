@@ -36,6 +36,8 @@ if TYPE_CHECKING:
 
     from webauth.sign_in_routes import SignInRefusal
 
+pytestmark = pytest.mark.integration
+
 _OTHER_IDP_ERROR = IdpErrorCode.OTHER.value
 
 

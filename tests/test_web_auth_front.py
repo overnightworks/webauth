@@ -22,6 +22,9 @@ from tests.support.request_line_arrangement import (
     request_lines_written,
 )
 from tests.support.security_headers_arrangement import assert_carries_policy_headers
+from tests.support.web_auth_config_arrangement import (
+    ALLOWED_ORIGIN,
+)
 from tests.support.web_auth_host_arrangement import (
     FIRST_HOST,
     ME_PATH,
@@ -37,8 +40,13 @@ from tests.support.web_auth_host_arrangement import (
     forwarded_by_the_proxy,
     two_signed_in_worlds,
 )
-from tests.support.webauth_arrangement import ALLOWED_ORIGIN, API_PATH, WEBSOCKET_PATH
+from tests.support.webauth_arrangement import (
+    API_PATH,
+    WEBSOCKET_PATH,
+)
 from webauth.web_auth import ServedBehind, web_auth_front
+
+pytestmark = pytest.mark.integration
 
 
 @pytest.mark.parametrize(

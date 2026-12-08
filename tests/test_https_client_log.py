@@ -34,7 +34,7 @@ from webauth.https_client import (
 from webauth.https_client._client import HttpsExchangeError, log_reason
 from webauth.oidc_transport import post_token_request_over_https
 
-pytestmark = pytest.mark.usefixtures("every_log_record")
+pytestmark = [pytest.mark.usefixtures("every_log_record"), pytest.mark.integration]
 
 
 def _ended_lines(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:

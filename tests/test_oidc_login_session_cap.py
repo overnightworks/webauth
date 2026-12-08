@@ -2,13 +2,24 @@
 
 from __future__ import annotations
 
+import pytest
+
+from tests.support.admission_arrangement import (
+    LOGIN_GROUP,
+)
 from tests.support.oidc_arrangement import FakeClock
-from tests.support.oidc_login_host import LOGIN_GROUP, an_oidc_host
-from tests.support.webauth_arrangement import (
-    FIXED_INSTANT,
+from tests.support.oidc_login_host import (
+    an_oidc_host,
+)
+from tests.support.web_auth_config_arrangement import (
     SESSION_ABSOLUTE_MAX_AGE_SECONDS,
     SESSION_IDLE_SECONDS,
 )
+from tests.support.webauth_arrangement import (
+    FIXED_INSTANT,
+)
+
+pytestmark = pytest.mark.integration
 
 
 def test_a_removed_persons_open_session_works_to_its_cap_and_the_next_sign_in_is_refused() -> None:

@@ -58,9 +58,13 @@ from tests.support.oidc_arrangement import (
 )
 from tests.support.oidc_login_host import failing
 from tests.support.setting_refusal import assert_refused_naming
-from tests.support.webauth_arrangement import ADMIN_ROLE
+from tests.support.webauth_arrangement import (
+    ADMIN_ROLE,
+)
 from webauth.admission import GroupPath
 from webauth.middleware import MarkedRoute, ProtectedResource
+
+pytestmark = pytest.mark.integration
 
 resource = pytest.fixture(name="resource")(a_marked_resource)
 

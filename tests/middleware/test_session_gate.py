@@ -16,6 +16,11 @@ from httpx import Response
 from starlette.websockets import WebSocketDisconnect
 
 from tests.support.account_arrangement import MEMBER_ROLE, FakeUser
+from tests.support.asgi_arrangement import (
+    an_http_scope,
+    drive,
+    starts,
+)
 from tests.support.gated_stack_arrangement import GATED_APP_HEADERS_POLICY
 from tests.support.security_headers_arrangement import assert_carries_policy_headers
 from tests.support.session_gate_arrangement import (
@@ -31,20 +36,19 @@ from tests.support.session_store_arrangement import (
     SessionsRecordingTheirTransaction,
     SessionsThatMustNotBeAsked,
 )
+from tests.support.web_auth_config_arrangement import (
+    ALLOWED_ORIGIN,
+    a_signed_in_same_origin_request,
+    session_cookie_header,
+)
 from tests.support.webauth_arrangement import (
     ADMIN_ROLE,
     ALL_DEPENDENCIES_PATH,
-    ALLOWED_ORIGIN,
     WEBSOCKET_ADMITTED_PATH,
     WEBSOCKET_PATH,
     AuthApp,
     a_session,
-    a_signed_in_same_origin_request,
     an_auth_app,
-    an_http_scope,
-    drive,
-    session_cookie_header,
-    starts,
 )
 from webauth.dependencies import ConnectionRefusal
 from webauth.policies import (
@@ -59,6 +63,8 @@ from webauth.ports import SessionTransaction
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+pytestmark = pytest.mark.integration
 
 
 HTML = "text/html"

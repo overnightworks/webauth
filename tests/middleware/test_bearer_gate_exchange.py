@@ -48,6 +48,8 @@ from webauth.oidc import (
     TokenEndpointError,
 )
 
+pytestmark = pytest.mark.integration
+
 DEADLINE_SECONDS = 10
 FAILED = OidcRefusal(OidcRefusalReason.TOKEN_ENDPOINT_FAILED)
 

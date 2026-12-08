@@ -8,10 +8,13 @@ from typing import TYPE_CHECKING, Literal
 
 from starlette.requests import HTTPConnection
 
-from tests.support.webauth_arrangement import an_http_scope, as_a_websocket_scope, drive
+from tests.support.asgi_arrangement import (
+    an_http_scope,
+    as_a_websocket_scope,
+    drive,
+)
 from webauth.middleware._client_address import ClientAddressMiddleware
 from webauth.proxies import TrustedProxies, client_address, request_is_https
-from webauth.web_auth import web_auth_front
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -60,14 +63,3 @@ def recorded_by_the_writer(trusted_proxies: TrustedProxies, scope: Scope) -> Rec
     assert raised is None
     [recorded] = seen
     return recorded
-
-
-def answered_through_the_front(trusted_proxies: TrustedProxies, scope: Scope) -> None:
-    """Serve one http `scope` through the front a host calls, which writes the request line."""
-
-    async def app(scope: Scope, receive: Receive, send: Send) -> None:
-        await send({"type": "http.response.start", "status": 204, "headers": []})
-        await send({"type": "http.response.body", "body": b""})
-
-    _, raised = asyncio.run(drive(web_auth_front(app, trusted_proxies=trusted_proxies), scope))
-    assert raised is None

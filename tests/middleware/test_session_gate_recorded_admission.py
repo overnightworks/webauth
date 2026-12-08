@@ -22,15 +22,19 @@ from tests.support.session_gate_arrangement import (
     signed_in,
 )
 from tests.support.session_store_arrangement import SessionsRecordingTheirTransaction
+from tests.support.web_auth_config_arrangement import (
+    session_cookie_header,
+)
 from tests.support.webauth_arrangement import (
     ADMITTED_READER_PATH,
     LOGIN_REDIRECT,
     AuthApp,
     a_session,
     an_auth_app,
-    session_cookie_header,
 )
 from webauth.ports import AuthenticatedUser
+
+pytestmark = pytest.mark.integration
 
 
 class TestARecordedAdmissionBelongsToItsRequest:

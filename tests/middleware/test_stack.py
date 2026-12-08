@@ -22,6 +22,15 @@ from starlette.responses import JSONResponse
 from starlette.responses import Response as StarletteResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from tests.support.asgi_arrangement import (
+    SPEC_WITH_CONCURRENT_READER,
+    SPEC_WITHOUT_CONCURRENT_READER,
+    an_http_scope,
+    completed,
+    drive,
+    no_receive,
+    starts,
+)
 from tests.support.full_stack_arrangement import (
     BACKGROUND_PATH,
     BODY_LIMIT_BYTES,
@@ -43,21 +52,16 @@ from tests.support.rate_limit_arrangement import AlwaysFailingRateLimitBackend
 from tests.support.security_headers_arrangement import assert_carries_policy_headers
 from tests.support.session_store_arrangement import SessionRecordsInMemory
 from tests.support.signature_contract import assert_required_keyword
-from tests.support.webauth_arrangement import (
+from tests.support.web_auth_config_arrangement import (
     ALLOWED_ORIGIN,
-    API_PATH,
     HTTPS_TEST_SERVER,
     SAME_ORIGIN_REQUEST,
-    SPEC_WITH_CONCURRENT_READER,
-    SPEC_WITHOUT_CONCURRENT_READER,
     a_signed_in_same_origin_request,
     a_web_auth_config,
+)
+from tests.support.webauth_arrangement import (
+    API_PATH,
     an_auth_app,
-    an_http_scope,
-    completed,
-    drive,
-    no_receive,
-    starts,
 )
 from webauth.dependencies import LoginRedirect
 from webauth.middleware import BearerGate, MachinePaths, SessionGate
@@ -81,6 +85,8 @@ from webauth.policies import (
 )
 from webauth.ports import RateLimitBackend
 from webauth.web_auth import ServedBehind, WebAuth, WebAuthSettings
+
+pytestmark = pytest.mark.integration
 
 FOREIGN_ORIGIN = "https://evil.test"
 A_SESSION_GATE = SessionGate(login_redirect=None, public=())

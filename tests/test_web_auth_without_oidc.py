@@ -18,6 +18,9 @@ from tests.support.people_arrangement import HoldingsInMemory
 from tests.support.security_headers_arrangement import assert_carries_policy_headers
 from tests.support.setting_refusal import assert_refused_naming
 from tests.support.signature_contract import assert_required_keyword
+from tests.support.web_auth_config_arrangement import (
+    ALLOWED_ORIGIN,
+)
 from tests.support.web_auth_host_arrangement import (
     A_MEMBER,
     ADMIN_PATH,
@@ -32,7 +35,6 @@ from tests.support.web_auth_host_arrangement import (
 )
 from tests.support.webauth_arrangement import (
     ADMIN_ROLE,
-    ALLOWED_ORIGIN,
     API_PATH,
     WEBSOCKET_PATH,
 )
@@ -47,6 +49,8 @@ if TYPE_CHECKING:
 
     from tests.support.web_auth_host_arrangement import ComposedHost, HostWorld
     from webauth.middleware import BearerGate
+
+pytestmark = pytest.mark.integration
 
 A_LOGIN_REDIRECT = LoginRedirect(path="/login", redirect_query_param="next")
 A_GATE = SessionGate(login_redirect=A_LOGIN_REDIRECT, public=())

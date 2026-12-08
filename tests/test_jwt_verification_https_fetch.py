@@ -21,6 +21,8 @@ from webauth.https_client import fetch_key_set_over_https
 from webauth.jwt_verification import RejectionReason
 from webauth.jwt_verification._verifier import Rejected
 
+pytestmark = pytest.mark.integration
+
 
 @pytest.fixture
 def https_key_set_server(

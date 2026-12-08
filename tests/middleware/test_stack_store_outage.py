@@ -44,7 +44,9 @@ from tests.support.web_auth_host_arrangement import (
     forwarded_by_the_proxy,
     the_routes_of,
 )
-from tests.support.webauth_arrangement import API_PATH
+from tests.support.webauth_arrangement import (
+    API_PATH,
+)
 from webauth import WebAuthError
 from webauth.middleware import SessionGate
 from webauth.policies import PathRules
@@ -57,6 +59,8 @@ if TYPE_CHECKING:
     from httpx import Response as HttpxResponse
 
     from webauth.ports import SessionRenewalStore, SessionTransaction
+
+pytestmark = pytest.mark.integration
 
 SECRET = "hunter2-session-token"
 STREAM_PATH = "/stream-then-fail"

@@ -15,14 +15,22 @@ import httpx
 from fastapi import FastAPI
 
 from tests.support.account_arrangement import FakeUser
+from tests.support.admission_arrangement import (
+    ADMIN_GROUP,
+)
 from tests.support.gate_arrangement import a_bearer_gate
-from tests.support.oidc_login_host import ADMIN_GROUP, NOW
+from tests.support.oidc_login_host import (
+    NOW,
+)
 from tests.support.postgres_arrangement import (
     HostSessionTransaction,
     PostgresHost,
     a_stored_session,
 )
 from tests.support.request_line_arrangement import TRUSTED_PEER
+from tests.support.web_auth_config_arrangement import (
+    HTTPS_TEST_SERVER,
+)
 from tests.support.web_auth_host_arrangement import (
     ComposedHost,
     Composition,
@@ -32,7 +40,6 @@ from tests.support.web_auth_host_arrangement import (
     a_host_world,
     a_member_token,
 )
-from tests.support.webauth_arrangement import HTTPS_TEST_SERVER
 from webauth.ports import ErasureIncomplete, HeldExport, KindCount, PersonCounts
 from webauth.web_auth import WebAuthStores
 

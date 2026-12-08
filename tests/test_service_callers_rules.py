@@ -53,6 +53,8 @@ from webauth.service_callers import (
     ServiceIdentity,
 )
 
+pytestmark = pytest.mark.integration
+
 SIDES = pytest.mark.parametrize("side", ["workload", "person"])
 
 

@@ -20,6 +20,11 @@ import pytest
 from webauth_testing import ABSENT
 
 from tests.support.account_arrangement import FakeUser
+from tests.support.admission_arrangement import (
+    ADMIN_GROUP,
+    BOUND_ISSUER,
+    LOGIN_GROUP,
+)
 from tests.support.oidc_arrangement import (
     ISSUED_ACCESS_TOKEN_CANARY,
     ISSUED_REFRESH_TOKEN,
@@ -29,11 +34,8 @@ from tests.support.oidc_arrangement import (
     assert_holds_only_the_refresh_token,
 )
 from tests.support.oidc_login_host import (
-    ADMIN_GROUP,
-    BOUND_ISSUER,
     CLIENT_ID,
     LEGACY_ADMIN,
-    LOGIN_GROUP,
     NOW,
     OTHER_SUBJECT,
     SAME_ORIGIN_FORM,
@@ -54,10 +56,12 @@ from tests.support.oidc_login_host import (
 )
 from tests.support.oidc_relying_party import OUTSIDE_THE_REFRESH_TOKEN_GRAMMAR
 from tests.support.person_paths_arrangement import DisabledUser
-from tests.support.webauth_arrangement import (
-    FIXED_INSTANT,
+from tests.support.web_auth_config_arrangement import (
     SESSION_IDLE_SECONDS,
     signed_without_bound,
+)
+from tests.support.webauth_arrangement import (
+    FIXED_INSTANT,
 )
 from webauth.cookies import PendingLogin
 from webauth.cookies._signed import (
@@ -69,6 +73,8 @@ from webauth.oidc import (
     PENDING_LOGIN_MAX_AGE_SECONDS,
 )
 from webauth.ports import AccountEventKind
+
+pytestmark = pytest.mark.integration
 
 MAX_PENDING_LOGIN_COOKIE_CHARS = 896
 MAX_PENDING_LOGINS = 5

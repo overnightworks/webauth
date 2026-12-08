@@ -10,7 +10,9 @@ from fastapi.testclient import TestClient
 from logline import REQUEST_EVENT
 from logline.testing import configured
 
-from tests.support.webauth_arrangement import HTTPS_TEST_SERVER
+from tests.support.web_auth_config_arrangement import (
+    HTTPS_TEST_SERVER,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterator

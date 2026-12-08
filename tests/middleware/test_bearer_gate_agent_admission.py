@@ -59,11 +59,15 @@ from tests.support.oidc_arrangement import (
     an_access_token,
 )
 from tests.support.oidc_login_host import StoreDown, TransactionKind, failing
-from tests.support.webauth_arrangement import ADMIN_ROLE
+from tests.support.webauth_arrangement import (
+    ADMIN_ROLE,
+)
 from webauth.admission import GroupPath
 from webauth.middleware import ProtectedResource
 from webauth.policies import PathRules
 from webauth.ports import AccountEvent, AccountEventKind, AccountKind, AgentFacts, AuthenticatedUser
+
+pytestmark = pytest.mark.integration
 
 BOTH_SURFACES = pytest.mark.parametrize("surface", ["entry-point", "marked-route"])
 BOTH_TRANSACTIONS = pytest.mark.parametrize("kind", list(TransactionKind), ids=lambda k: k.name)

@@ -40,7 +40,7 @@ from tests.support.oidc_login_host import (
     stored_refresh_tokens,
 )
 from tests.support.setting_refusal import assert_refused_naming
-from tests.support.webauth_arrangement import (
+from tests.support.web_auth_config_arrangement import (
     HTTPS_TEST_SERVER,
     SESSION_IDLE_SECONDS,
 )
@@ -48,6 +48,8 @@ from webauth.oidc_login import (
     fresh_access_token,
 )
 from webauth.sign_in_routes import LogoutPageText
+
+pytestmark = pytest.mark.integration
 
 BOUND_ISSUER_ORIGIN = "https://id.example"
 

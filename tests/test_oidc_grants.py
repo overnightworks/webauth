@@ -49,6 +49,8 @@ from webauth.oidc import (
     TokenRequestPost,
 )
 
+pytestmark = pytest.mark.integration
+
 
 def _renewed_access_token(relying_party: OidcRelyingParty) -> SecretStr | OidcRefusal:
     outcome = relying_party.renew_access(SecretStr(ISSUED_REFRESH_TOKEN))

@@ -14,6 +14,16 @@ from pydantic import SecretStr
 from webauth_testing import ABSENT
 
 from tests.support.account_arrangement import FakeUser
+from tests.support.admission_arrangement import (
+    BOUND_ISSUER,
+    LOGIN_GROUP,
+)
+from tests.support.asgi_arrangement import (
+    an_http_scope,
+    body_of,
+    drive,
+    starts,
+)
 from tests.support.oidc_arrangement import (
     FakeKeySetEndpoint,
     a_fake_issuer,
@@ -26,10 +36,8 @@ from tests.support.oidc_arrangement import (
 from tests.support.oidc_login_host import (
     BACKCHANNEL_LOGOUT_MAX_BODY_BYTES,
     BACKCHANNEL_LOGOUT_PATH,
-    BOUND_ISSUER,
     CLIENT_ID,
     DEFAULT_MAX_BODY_BYTES,
-    LOGIN_GROUP,
     NOW,
     OTHER_SUBJECT,
     SAME_ORIGIN_FORM,
@@ -45,14 +53,12 @@ from tests.support.oidc_login_host import (
     stored_id_tokens,
     stored_refresh_tokens,
 )
-from tests.support.webauth_arrangement import (
+from tests.support.web_auth_config_arrangement import (
     SESSION_IDLE_SECONDS,
-    an_http_scope,
-    body_of,
-    drive,
-    seeded_session,
     session_cookie_header,
-    starts,
+)
+from tests.support.webauth_arrangement import (
+    seeded_session,
 )
 from webauth.cookies import (
     sign_session_id,
@@ -61,6 +67,8 @@ from webauth.jwt_verification import KeySetFetch
 from webauth.ports import (
     AccountEventKind,
 )
+
+pytestmark = pytest.mark.integration
 
 FORM_MEDIA_TYPE = "application/x-www-form-urlencoded"
 

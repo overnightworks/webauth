@@ -23,19 +23,23 @@ from tests.support.oidc_login_host import (
     set_cookies,
 )
 from tests.support.session_store_arrangement import FakeSessionRecord
+from tests.support.web_auth_config_arrangement import (
+    SESSION_IDLE_SECONDS,
+    session_cookie_header,
+    signed_without_bound,
+)
 from tests.support.webauth_arrangement import (
     FIXED_INSTANT,
     FIXED_WALL_CLOCK,
-    SESSION_IDLE_SECONDS,
     seeded_session,
-    session_cookie_header,
-    signed_without_bound,
 )
 from webauth.cookies import (
     MAX_SESSION_COOKIE_CHARS,
     sign_session_id,
 )
 from webauth.ports import SessionRecord
+
+pytestmark = pytest.mark.integration
 
 ACCOUNT = FakeUser(id=SUBJECT, username="lena")
 BYSTANDER = FakeUser(id=OTHER_SUBJECT, username="omar")

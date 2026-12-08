@@ -44,6 +44,8 @@ from webauth.oidc import (
 )
 from webauth.policies import AuthorizedParties
 
+pytestmark = pytest.mark.integration
+
 
 def test_authorize_answers_the_callback_query_of_the_login_the_url_starts(
     scenario: Scenario,

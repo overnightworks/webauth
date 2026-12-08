@@ -19,18 +19,22 @@ from tests.support.rate_limit_arrangement import (
     AlwaysFailingRateLimitBackend,
     SwitchableRateLimitBackend,
 )
+from tests.support.web_auth_config_arrangement import (
+    HTTPS_TEST_SERVER,
+)
 from tests.support.webauth_arrangement import (
     API_PATH,
     BULK_BUDGET_NAME,
     BULK_PATH,
     DEFAULT_BUDGET_NAME,
-    HTTPS_TEST_SERVER,
     RATE_LIMITED_PATH,
     a_policy_rate_limited_client,
     a_rate_limited_client,
 )
 from webauth.policies import PathRules, RateLimitBudget, RateLimitPolicy, RateLimitRule
 from webauth.rate_limit import RedisRateLimitBackend
+
+pytestmark = pytest.mark.integration
 
 HOST_PREFIX = "host"
 WINDOW_SECONDS = 60

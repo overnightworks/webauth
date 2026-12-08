@@ -2,18 +2,14 @@
 
 from __future__ import annotations
 
-import enum
-import hashlib
-import hmac
 import uuid
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from threading import get_ident
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any
 
-import anyio
 from fastapi import Depends, FastAPI, Request, WebSocket
 from fastapi.testclient import TestClient
 from httpx import Headers as HttpxHeaders
@@ -30,8 +26,14 @@ from tests.support.session_store_arrangement import (
     SessionRecordsInMemory,
     SessionsRecordingTheirTransaction,
 )
+from tests.support.web_auth_config_arrangement import (
+    ALLOWED_ORIGIN,
+    HTTPS_TEST_SERVER,
+    SESSION_COOKIE_NAME,
+    SESSION_ID,
+    a_web_auth_config,
+)
 from webauth.config import (
-    SessionLifetime,
     WebAuthConfig,
     web_auth_config,
 )
@@ -61,66 +63,23 @@ from webauth.ports import (
 )
 from webauth.rate_limit import SingleProcessRateLimitBackend
 
-ALLOWED_HOST = "notes.example"
-ALLOWED_ORIGIN = f"https://{ALLOWED_HOST}"
-SAME_ORIGIN_REQUEST = {"origin": ALLOWED_ORIGIN, "sec-fetch-site": "same-origin"}
-# The suite reaches its applications over https, as production does, so the
-# cookie and header flags under test are the ones a deployment really sends.
-HTTPS_TEST_SERVER = "https://testserver"
-MIN_SESSION_SECRET_CHARS = 32
-SESSION_ID = "session-1"
 CLIENT_ADDRESS = "testclient"
 ADMIN_ROLE = "admin"
-SPEC_WITH_CONCURRENT_READER = "2.3"
-SPEC_WITHOUT_CONCURRENT_READER = "2.4"
-SESSION_IDLE_SECONDS = 3600
-SESSION_ABSOLUTE_MAX_AGE_SECONDS = 86400
-SEVEN_DAYS_SECONDS = 7 * 24 * 3600
-THIRTY_DAYS_SECONDS = 30 * 24 * 3600
 FIXED_INSTANT = datetime(2030, 1, 1, 12, tzinfo=UTC)
 FIXED_WALL_CLOCK = FIXED_INSTANT.timestamp
 
 
 if TYPE_CHECKING:
     from starlette.testclient import WebSocketTestSession
-    from starlette.types import ASGIApp, Message, Scope
 
     from webauth.ports import SessionTransaction
     from webauth.web_auth import WebAuth
 
-DRIVE_DEADLINE_SECONDS: Final = 5
 
-
-def web_auth_config_arguments() -> dict[str, Any]:
-    """Every argument a complete configuration is built from."""
-    return {
-        "session_secret": SecretStr("s" * MIN_SESSION_SECRET_CHARS),
-        "rate_limits": SingleProcessRateLimitBackend(),
-        "allowed_hosts_exact": frozenset({ALLOWED_HOST}),
-        "session_lifetime": SessionLifetime(
-            idle_seconds=SESSION_IDLE_SECONDS,
-            absolute_max_age_seconds=SESSION_ABSOLUTE_MAX_AGE_SECONDS,
-        ),
-    }
-
-
-def a_web_auth_config(**overrides: Any) -> WebAuthConfig:
-    """A complete configuration; a keyword replaces the field it names."""
-    return WebAuthConfig(**{**web_auth_config_arguments(), **overrides})
-
-
-SESSION_COOKIE_NAME = a_web_auth_config().session_cookie_name
-
-
-def signed_without_bound(payload: str, secret: bytes) -> str:
-    """``payload`` signed like a session cookie but never refused for its length."""
-    signature = hmac.new(secret, b"session:" + payload.encode(), hashlib.sha256).hexdigest()
-    return f"{payload}.{signature}"
-
-
-def session_cookie_header(*cookie_values: str) -> str:
-    """A Cookie header carrying the default session cookie once per value, in order."""
-    return "; ".join(f"{SESSION_COOKIE_NAME}={value}" for value in cookie_values)
+def a_web_auth_config_that_counts(**overrides: Any) -> WebAuthConfig:
+    """A complete configuration over the single-process backend, so a budget a test spends is
+    counted and refuses."""
+    return a_web_auth_config(**{"rate_limits": SingleProcessRateLimitBackend(), **overrides})
 
 
 API_PATH = "/api/thing"
@@ -415,7 +374,7 @@ def an_auth_app(
     ``public`` and ``optional``; ``stack_policies`` names the other arguments of
     ``install_the_gated_stack``.
     """
-    config = config or a_web_auth_config(**config_overrides)
+    config = config or a_web_auth_config_that_counts(**config_overrides)
     if sessions is None:
         sessions = SessionRecordsInMemory(record)
     app = FastAPI(root_path=root_path)
@@ -444,138 +403,3 @@ def an_auth_app(
 def a_seeded_auth_app() -> AuthApp:
     """An auth app seeded with one active session."""
     return an_auth_app(a_session())
-
-
-class StartSend(enum.Enum):
-    """How the server takes the response start; the suspended modes need a concurrent
-    reader of the body (ASGI spec before 2.4), because the excess arrives while the start
-    is still in its send. HELD_PAST_THE_DEADLINE holds the start in its send for longer than
-    the drive deadline and only then records it, so a send left unbounded shows as a start."""
-
-    PLAIN = enum.auto()
-    SUSPENDED_BEFORE_ACCEPTING = enum.auto()
-    SUSPENDED_AFTER_ACCEPTING = enum.auto()
-    HELD_PAST_THE_DEADLINE = enum.auto()
-
-
-async def no_receive() -> Message:
-    return {"type": "http.disconnect"}
-
-
-def an_http_scope(
-    app: FastAPI | None = None,
-    path: str = "/boom",
-    *,
-    method: str = "GET",
-    headers: Iterable[tuple[bytes, bytes]] = (),
-    spec_version: str | None = None,
-    raw_path: bytes | None = None,
-    root_path: str = "",
-    scheme: str = "https",
-    client: tuple[str, int] | None = ("203.0.113.7", 1234),
-    server: object = ("testserver", 443),
-) -> Scope:
-    """The scope a server hands the app; `client` and `server` take `None` or any form the case
-    needs (a unix socket's server is a path and `None`, and it has no client)."""
-    asgi = {"version": "3.0"}
-    if spec_version is not None:
-        asgi["spec_version"] = spec_version
-    return {
-        "type": "http",
-        "asgi": asgi,
-        "http_version": "1.1",
-        "method": method,
-        "scheme": scheme,
-        "path": path,
-        "raw_path": path.encode() if raw_path is None else raw_path,
-        "query_string": b"",
-        "headers": list(headers),
-        "client": client,
-        "server": server,
-        "root_path": root_path,
-        **({} if app is None else {"app": app}),
-    }
-
-
-def as_a_websocket_scope(scope: Scope) -> Scope:
-    """`scope`, an http one, as the websocket scope of the same connection."""
-    http_only = {"method", "http_version"}
-    return {
-        **{key: value for key, value in scope.items() if key not in http_only},
-        "type": "websocket",
-        "scheme": {"http": "ws", "https": "wss"}[scope["scheme"]],
-    }
-
-
-async def drive(
-    app: ASGIApp,
-    scope: Scope,
-    *,
-    body_chunks: Sequence[bytes] | None = None,
-    start_send: StartSend = StartSend.PLAIN,
-) -> tuple[list[Message], BaseException | None]:
-    sent: list[Message] = []
-    start_entered, excess_handed, response_complete = anyio.Event(), anyio.Event(), anyio.Event()
-    pending = list(body_chunks or ())
-
-    async def receive() -> Message:
-        if body_chunks is None:
-            return await no_receive()
-        if pending:
-            if start_send is not StartSend.PLAIN:
-                await start_entered.wait()
-            chunk = pending.pop(0)
-            if not pending:
-                excess_handed.set()
-            return {"type": "http.request", "body": chunk, "more_body": bool(pending)}
-        await response_complete.wait()
-        return await no_receive()
-
-    async def record(message: Message) -> None:
-        is_start = message["type"] == "http.response.start"
-        if is_start and start_send is not StartSend.PLAIN:
-            start_entered.set()
-            if start_send is StartSend.HELD_PAST_THE_DEADLINE:
-                await anyio.sleep(DRIVE_DEADLINE_SECONDS)
-            if start_send is StartSend.SUSPENDED_BEFORE_ACCEPTING:
-                await _until_excess_is_handled(excess_handed)
-        sent.append(message)
-        if completed([message]):
-            response_complete.set()
-        if is_start and start_send is StartSend.SUSPENDED_AFTER_ACCEPTING:
-            await _until_excess_is_handled(excess_handed)
-
-    raised: BaseException | None = None
-    with anyio.fail_after(DRIVE_DEADLINE_SECONDS):
-        try:
-            await app(scope, receive, record)
-        except Exception as error:
-            raised = error
-    return sent, raised
-
-
-async def _until_excess_is_handled(excess_handed: anyio.Event) -> None:
-    await excess_handed.wait()
-    await anyio.wait_all_tasks_blocked()
-
-
-def a_signed_in_same_origin_request(config: WebAuthConfig) -> list[tuple[bytes, bytes]]:
-    cookie = f"{config.session_cookie_name}={sign_session_id(SESSION_ID, config.signing_key)}"
-    return [(b"sec-fetch-site", b"same-origin"), (b"cookie", cookie.encode())]
-
-
-def starts(messages: list[Message]) -> list[Message]:
-    return [message for message in messages if message["type"] == "http.response.start"]
-
-
-def completed(messages: list[Message]) -> bool:
-    return any(
-        message["type"] == "http.response.body" and not message.get("more_body", False)
-        for message in messages
-    )
-
-
-def body_of(messages: list[Message]) -> bytes:
-    return b"".join(
-        message.get("body", b"") for message in messages if message["type"] == "http.response.body"
-    )

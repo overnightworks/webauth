@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -16,6 +17,12 @@ from starlette.routing import Host, Route, Router
 from webauth_testing import FakeIssuer
 
 from tests.support.account_arrangement import FakeUser, WriteLockInMemory
+from tests.support.admission_arrangement import (
+    ADMISSION,
+    BOUND_ISSUER,
+    LOGIN_GROUP,
+)
+from tests.support.asgi_arrangement import drive
 from tests.support.client_address_arrangement import TRUSTED_PROXIES
 from tests.support.full_stack_arrangement import HEADERS_POLICY
 from tests.support.gate_arrangement import HAL_ONLY, PERSON_PATHS, a_resource
@@ -25,11 +32,8 @@ from tests.support.oidc_arrangement import (
     an_issuer_called_through,
 )
 from tests.support.oidc_login_host import (
-    ADMISSION,
-    BOUND_ISSUER,
     CALLBACK_PATH,
     CLIENT_ID,
-    LOGIN_GROUP,
     LOGOUT_PAGE_TEXT,
     NOW,
     START_PATH,
@@ -45,16 +49,18 @@ from tests.support.session_store_arrangement import (
     FakeSessionRecord,
     SessionsRecordingTheirTransaction,
 )
-from tests.support.webauth_arrangement import (
+from tests.support.web_auth_config_arrangement import (
     ALLOWED_HOST,
-    API_PATH,
     HTTPS_TEST_SERVER,
     SESSION_ID,
+    session_cookie_header,
+)
+from tests.support.webauth_arrangement import (
+    API_PATH,
     WEBSOCKET_PATH,
     RecordingAuditSink,
     a_session,
-    a_web_auth_config,
-    session_cookie_header,
+    a_web_auth_config_that_counts,
 )
 from webauth.cookies import sign_session_id
 from webauth.dependencies import ConnectionRefusal, admin_user, authenticate_websocket, current_user
@@ -78,7 +84,7 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable
 
     from starlette.middleware import Middleware
-    from starlette.types import ASGIApp
+    from starlette.types import ASGIApp, Receive, Scope, Send
 
     from webauth.config import WebAuthConfig
     from webauth.ports import PersonHoldings
@@ -139,7 +145,7 @@ def a_host_world(
     return HostWorld(
         issuer=an_issuer_for_a_host(wall_clock, groups_claim),
         wall_clock=wall_clock,
-        config=a_web_auth_config(wall_clock=wall_clock),
+        config=a_web_auth_config_that_counts(wall_clock=wall_clock),
         accounts=accounts,
         sessions=sessions,
         sign_in=sign_in,
@@ -489,3 +495,14 @@ def the_app_as_it_stands(app: FastAPI) -> tuple[object, object, object]:
         for name, value in vars(app.state).items()
     }
     return list(app.router.routes), list(app.user_middleware), state
+
+
+def answered_through_the_front(trusted_proxies: TrustedProxies, scope: Scope) -> None:
+    """Serve one http `scope` through the front a host calls, which writes the request line."""
+
+    async def app(scope: Scope, receive: Receive, send: Send) -> None:
+        await send({"type": "http.response.start", "status": 204, "headers": []})
+        await send({"type": "http.response.body", "body": b""})
+
+    _, raised = asyncio.run(drive(web_auth_front(app, trusted_proxies=trusted_proxies), scope))
+    assert raised is None

@@ -35,6 +35,8 @@ from webauth.oidc import (
     discover_oidc_client_config,
 )
 
+pytestmark = pytest.mark.integration
+
 
 def _discovered(issuer: FakeIssuer) -> OidcClientConfig:
     return discover_oidc_client_config(

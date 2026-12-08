@@ -15,6 +15,14 @@ import pytest
 from tests.support.account_arrangement import FakeUser
 from tests.support.oidc_login_host import NOW, SUBJECT, StoreDown, is_cleared, set_cookies
 from tests.support.request_line_arrangement import request_lines_written
+from tests.support.web_auth_config_arrangement import (
+    SAME_ORIGIN_REQUEST,
+    SESSION_COOKIE_NAME,
+    SESSION_ID,
+    SESSION_IDLE_SECONDS,
+    session_cookie_header,
+    signed_without_bound,
+)
 from tests.support.web_auth_host_arrangement import (
     A_MEMBER,
     ME_PATH,
@@ -30,14 +38,6 @@ from tests.support.web_auth_host_arrangement import (
     a_stored_session,
     the_routes_of_a_host_that_proves_its_own,
 )
-from tests.support.webauth_arrangement import (
-    SAME_ORIGIN_REQUEST,
-    SESSION_COOKIE_NAME,
-    SESSION_ID,
-    SESSION_IDLE_SECONDS,
-    session_cookie_header,
-    signed_without_bound,
-)
 from webauth.cookies import MAX_SESSION_COOKIE_CHARS, sign_session_id
 from webauth.ports import StoreUnavailableError
 
@@ -45,6 +45,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from httpx import Response as HttpxResponse
+
+pytestmark = pytest.mark.integration
 
 A_BYSTANDER = FakeUser(id="a-subject-of-a-bystander", username="bo")
 THE_CAP = 2

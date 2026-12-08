@@ -30,6 +30,10 @@ from tests.support.rate_limit_arrangement import CheckedBudget, RecordingRateLim
 from tests.support.security_headers_arrangement import A_CONTENT_SECURITY_POLICY
 from tests.support.session_store_arrangement import SessionRecordsInMemory
 from tests.support.setting_refusal import assert_refused_naming
+from tests.support.web_auth_config_arrangement import (
+    HTTPS_TEST_SERVER,
+    a_web_auth_config,
+)
 from tests.support.web_auth_host_arrangement import (
     a_composed_host,
     a_composition,
@@ -37,7 +41,7 @@ from tests.support.web_auth_host_arrangement import (
     an_oidc_sign_in,
     forwarded_by_the_proxy,
 )
-from tests.support.webauth_arrangement import HTTPS_TEST_SERVER, a_web_auth_config
+from tests.support.webauth_arrangement import a_web_auth_config_that_counts
 from webauth._sign_in_paths import served_sign_in_paths
 from webauth.config import WebAuthSettingError
 from webauth.middleware import SessionGate
@@ -57,6 +61,8 @@ from webauth.sign_in_routes import (
     SignInPaths,
 )
 from webauth.web_auth import IssuerCalls
+
+pytestmark = pytest.mark.integration
 
 FORM_HEADER = {"content-type": SAME_ORIGIN_FORM["content-type"]}
 HEADERS_POLICY = SecurityHeadersPolicy(content_security_policy=A_CONTENT_SECURITY_POLICY)
@@ -82,7 +88,9 @@ def _a_gated_host(
 ) -> GatedHost:
     """A host the installer wires from its sign-in paths and the policies it passes."""
     config = (
-        a_web_auth_config() if rate_limits is None else a_web_auth_config(rate_limits=rate_limits)
+        a_web_auth_config_that_counts()
+        if rate_limits is None
+        else a_web_auth_config(rate_limits=rate_limits)
     )
     sessions = SessionRecordsInMemory()
     issuer = a_fake_issuer()

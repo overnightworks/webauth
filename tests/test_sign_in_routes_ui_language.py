@@ -26,6 +26,8 @@ from webauth.languages import AppLanguages
 from webauth.oidc import OidcRelyingParty
 from webauth.web_auth import SignInPages
 
+pytestmark = pytest.mark.integration
+
 LANGUAGE_PARAMETER = "ui_locales"
 MALFORMED_TAGS = [
     pytest.param("pt_BR", id="underscore"),

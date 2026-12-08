@@ -18,9 +18,11 @@ import anyio.from_thread
 import anyio.lowlevel
 import pytest
 
+from tests.support.admission_arrangement import (
+    LOGIN_GROUP,
+)
 from tests.support.gate_arrangement import assert_answers_no_store
 from tests.support.log_records import fields_of, lines_of
-from tests.support.oidc_login_host import LOGIN_GROUP
 from tests.support.people_arrangement import (
     OPERATOR_SUBJECT,
     PERSON,
@@ -56,6 +58,8 @@ if TYPE_CHECKING:
     from anyio import CancelScope
 
     from tests.support.web_auth_host_arrangement import HostWorld
+
+pytestmark = pytest.mark.integration
 
 UNKNOWN_SUBJECT = "a-subject-no-account-has"
 WAIT_SECONDS = 10

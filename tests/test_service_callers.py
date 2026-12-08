@@ -58,6 +58,8 @@ from webauth.service_callers import (
     RegisteredApp,
 )
 
+pytestmark = pytest.mark.integration
+
 
 def test_a_workload_token_may_name_other_audiences_beside_the_callee() -> None:
     workload = a_workload_token(aud=[CALLEE, "other-service"])

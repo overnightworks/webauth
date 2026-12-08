@@ -45,7 +45,9 @@ from tests.support.postgres_arrangement import (
     postgres_url,
     what_a_log_shows_of,
 )
-from tests.support.webauth_arrangement import a_web_auth_config
+from tests.support.web_auth_config_arrangement import (
+    a_web_auth_config,
+)
 from webauth._session_admission import CLOCK_TOLERANCE
 from webauth.dependencies import ConnectionRefusal, admit_session
 from webauth.ports import (
@@ -62,6 +64,8 @@ from webauth.postgres import (
     delete_expired,
     stored_key,
 )
+
+pytestmark = pytest.mark.integration
 
 # SHA-256 of "abc", the published test vector of FIPS 180-2.
 ABC_DIGEST = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"

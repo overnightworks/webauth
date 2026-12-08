@@ -5,6 +5,7 @@ from __future__ import annotations
 from contextlib import nullcontext
 
 import jwt
+import pytest
 
 from tests.support.current_groups_arrangement import GROUPS, an_arrangement
 from tests.support.fake_issuer_scenario import (
@@ -18,6 +19,8 @@ from tests.support.fake_issuer_scenario import (
     published_key_id,
 )
 from tests.support.oidc_arrangement import APP_CLIENT_ID, REALM_ISSUER
+
+pytestmark = pytest.mark.integration
 
 
 def test_the_default_refresh_id_token_holds_in_the_relying_partys_current_groups() -> None:

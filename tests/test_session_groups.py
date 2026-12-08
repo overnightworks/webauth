@@ -18,6 +18,8 @@ from tests.support.current_groups_arrangement import (
 from tests.support.oidc_arrangement import ISSUED_REFRESH_TOKEN, GrantHeldUntilReleased
 from webauth.oidc_login import AccessTokenRefusal
 
+pytestmark = pytest.mark.integration
+
 DEADLINE_SECONDS = 10
 
 

@@ -24,16 +24,20 @@ from tests.support.session_store_arrangement import (
     SessionRecordsInMemory,
     SessionsRecordingTheirTransaction,
 )
-from tests.support.webauth_arrangement import (
+from tests.support.web_auth_config_arrangement import (
     HTTPS_TEST_SERVER,
-    a_session,
     a_signed_in_same_origin_request,
     a_web_auth_config,
+)
+from tests.support.webauth_arrangement import (
+    a_session,
 )
 from webauth.dependencies import LoginRedirect
 from webauth.middleware import SessionGate
 from webauth.policies import SecurityHeadersPolicy
 from webauth.sign_in_routes import SignInPaths
+
+pytestmark = pytest.mark.integration
 
 
 def a_headers_policy() -> SecurityHeadersPolicy:

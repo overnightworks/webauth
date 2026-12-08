@@ -15,10 +15,17 @@ from webauth_testing import ABSENT
 
 from tests.support.oidc_arrangement import FakeClock
 from tests.support.oidc_login_host import OidcHost, an_oidc_host
-from tests.support.webauth_arrangement import FIXED_INSTANT, SESSION_IDLE_SECONDS
+from tests.support.web_auth_config_arrangement import (
+    SESSION_IDLE_SECONDS,
+)
+from tests.support.webauth_arrangement import (
+    FIXED_INSTANT,
+)
 from webauth.dependencies import admit_session
 from webauth.oidc_login import fresh_access_token
 from webauth.ports import SessionRecord
+
+pytestmark = pytest.mark.integration
 
 LONGEST_TAG_EVERY_IMPLEMENTATION_SUPPORTS = 35
 THE_LONGEST_TAG = "a" * LONGEST_TAG_EVERY_IMPLEMENTATION_SUPPORTS
