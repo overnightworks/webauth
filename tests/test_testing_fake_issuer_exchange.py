@@ -6,7 +6,6 @@ from typing import Any
 
 import pytest
 
-from tests.support.exchange_arrangement import ACCESS_TOKEN_TYPE
 from tests.support.fake_issuer_scenario import (
     LIFETIME_SECONDS,
     Scenario,
@@ -14,7 +13,7 @@ from tests.support.fake_issuer_scenario import (
     assert_refused,
     members_of,
 )
-from tests.support.oidc_arrangement import APP_CLIENT_ID, REALM_ISSUER
+from tests.support.oidc_arrangement import ACCESS_TOKEN_TYPE, APP_CLIENT_ID, REALM_ISSUER
 from webauth.testing import ABSENT, FakeIssuer
 
 pytestmark = pytest.mark.integration

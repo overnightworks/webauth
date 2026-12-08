@@ -16,6 +16,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
+from tests.support.account_arrangement import RecordingAuditSink
 from tests.support.admission_arrangement import (
     ADMISSION,
     LOGIN_GROUP,
@@ -45,7 +46,6 @@ from tests.support.web_auth_config_arrangement import (
     a_web_auth_config,
 )
 from tests.support.webauth_arrangement import (
-    RecordingAuditSink,
     add_username_route,
 )
 from webauth.policies import BodySizePolicy

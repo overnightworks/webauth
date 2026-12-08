@@ -14,11 +14,8 @@ from pathlib import Path
 
 from pydantic import SecretStr
 
-from tests.support.account_arrangement import UsersInMemory
+from tests.support.account_arrangement import RecordingAuditSink, UsersInMemory
 from tests.support.session_store_arrangement import SessionRecordsInMemory
-from tests.support.webauth_arrangement import (
-    RecordingAuditSink,
-)
 from webauth.ports import (
     AccountKind,
     SessionSummary,

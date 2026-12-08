@@ -22,6 +22,7 @@ from starlette.types import Message
 
 from tests.support.account_arrangement import (
     FakeUser,
+    RecordingAuditSink,
     UsersInMemory,
     WriteLockInMemory,
     require_held_lock,
@@ -53,7 +54,6 @@ from tests.support.web_auth_config_arrangement import (
 )
 from tests.support.webauth_arrangement import (
     ADMIN_ROLE,
-    RecordingAuditSink,
     a_web_auth_config_that_counts,
     add_username_route,
 )

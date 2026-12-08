@@ -57,7 +57,6 @@ from webauth.policies import (
     RateLimitPolicy,
 )
 from webauth.ports import (
-    AccountEvent,
     AuthenticatedUser,
     RateLimitBackend,
 )
@@ -126,14 +125,6 @@ def a_rate_limited_client(
         default=RateLimitBudget(DEFAULT_BUDGET_NAME, max_requests, window_seconds),
     )
     return a_policy_rate_limited_client(rate_limits, policy, **config_overrides)
-
-
-@dataclass
-class RecordingAuditSink:
-    account_events: list[AccountEvent] = field(default_factory=list)
-
-    def account_event(self, event: AccountEvent) -> None:
-        self.account_events.append(event)
 
 
 WEBSOCKET_PATH = "/ws"

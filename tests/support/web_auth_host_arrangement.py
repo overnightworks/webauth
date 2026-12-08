@@ -15,7 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import PlainTextResponse
 from starlette.routing import Host, Route, Router
 
-from tests.support.account_arrangement import FakeUser, WriteLockInMemory
+from tests.support.account_arrangement import FakeUser, RecordingAuditSink, WriteLockInMemory
 from tests.support.admission_arrangement import (
     ADMISSION,
     BOUND_ISSUER,
@@ -57,7 +57,6 @@ from tests.support.web_auth_config_arrangement import (
 from tests.support.webauth_arrangement import (
     API_PATH,
     WEBSOCKET_PATH,
-    RecordingAuditSink,
     a_session,
     a_web_auth_config_that_counts,
 )

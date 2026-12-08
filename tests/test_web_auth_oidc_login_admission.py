@@ -14,6 +14,7 @@ import pytest
 from tests.support.account_arrangement import (
     MEMBER_ROLE,
     FakeUser,
+    RecordingAuditSink,
     UsersInMemory,
     WriteLockInMemory,
     require_held_lock,
@@ -36,7 +37,6 @@ from tests.support.oidc_login_host import (
 )
 from tests.support.webauth_arrangement import (
     ADMIN_ROLE,
-    RecordingAuditSink,
 )
 from webauth._account_provisioning import admit_account
 from webauth.admission import (

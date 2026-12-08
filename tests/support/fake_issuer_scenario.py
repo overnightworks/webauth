@@ -9,9 +9,9 @@ from typing import Any
 import jwt
 from pydantic import SecretStr
 
-from tests.support.exchange_arrangement import ACCESS_TOKEN_TYPE
 from tests.support.oidc_arrangement import (
     ACCESS_TOKEN_NOW,
+    ACCESS_TOKEN_TYPE,
     APP_CLIENT_ID,
     REALM_ISSUER,
     TOKEN_ENDPOINT,

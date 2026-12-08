@@ -27,6 +27,7 @@ from tests.support.gate_arrangement import (
 )
 from tests.support.gated_stack_arrangement import an_issuer_called_through
 from tests.support.oidc_arrangement import (
+    ACCESS_TOKEN_TYPE,
     APP_CLIENT_ID,
     REALM_ISSUER,
     FakeTokenEndpoint,
@@ -51,8 +52,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from webauth.web_auth import IssuerCalls
-
-ACCESS_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:access_token"  # noqa: S105
 
 
 @dataclass(frozen=True)

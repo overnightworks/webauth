@@ -174,7 +174,7 @@ A host store, or a transaction's entry or exit, that cannot reach its backing st
 CI's `checks` job runs `scripts/run_static_checks.sh` (ruff, format, deptry, pyright, the typing hosts against the built wheel), `pytest` over the `testpaths` suites with branch coverage over `webauth`, the test kit included, and the hash-pinned build of the one wheel, refused unless it holds only `webauth` at the version;
 both jobs run against a Postgres service, so the tests of the `postgres` extra, the store contract kit among them, run on a real database; `lowest-direct` runs the tests at the lowest declared versions with the `redis` and `postgres` extras; `quality / verdict` takes the coverage artifact, SonarCloud and the import contracts.
 The browser proof (Chromium, Firefox and WebKit against a real Keycloak) and the OIDF conformance suite run by hand through `scripts/run_oidc_proof.sh` and the [runbooks](runbooks/run-the-browser-proof.md); `tests/e2e/oidc/test_browser_proofs.py` is collected and skips without `--platform`, so CI collects it and runs none of it.
-The test kit's own tests live in `tests/`, named after the composition they drive it through. Each test names the rule it proves by its ID at the start of its docstring, and quality's `spec-citation` rule holds that every rule of the host contract is cited by a test.
+The test kit's own tests live in `tests/`: those that pin the kit alone are named `test_testing_*` and import no adapter, and those that drive it through the composed host are named after that composition. Each test names the rule it proves by its ID at the start of its docstring, and quality's `spec-citation` rule holds that every rule of the host contract is cited by a test.
 
 ### Trust
 

@@ -14,7 +14,12 @@ from starlette.middleware import Middleware
 from starlette.requests import HTTPConnection
 from starlette.responses import JSONResponse
 
-from tests.support.account_arrangement import MEMBER_ROLE, FakeUser, WriteLockInMemory
+from tests.support.account_arrangement import (
+    MEMBER_ROLE,
+    FakeUser,
+    RecordingAuditSink,
+    WriteLockInMemory,
+)
 from tests.support.gated_stack_arrangement import an_issuer_nobody_calls
 from tests.support.oidc_arrangement import (
     ACCESS_TOKEN_NOW,
@@ -39,7 +44,6 @@ from tests.support.web_auth_config_arrangement import (
 from tests.support.webauth_arrangement import (
     ADMIN_ROLE,
     AuthApp,
-    RecordingAuditSink,
     a_session,
     a_web_auth_config_that_counts,
     an_auth_app,

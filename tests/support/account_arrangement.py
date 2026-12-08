@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from threading import RLock
 
-from webauth.ports import AccountKind, UsernameTakenError
+from webauth.ports import AccountEvent, AccountKind, UsernameTakenError
 
 MEMBER_ROLE = "user"
 
@@ -18,6 +18,14 @@ class FakeUser:
     username: str = "alice"
     role: str = MEMBER_ROLE
     kind: AccountKind = AccountKind.PERSON
+
+
+@dataclass
+class RecordingAuditSink:
+    account_events: list[AccountEvent] = field(default_factory=list)
+
+    def account_event(self, event: AccountEvent) -> None:
+        self.account_events.append(event)
 
 
 class UnknownAccountError(LookupError):
