@@ -140,7 +140,7 @@ The operator ruled the form of the call (build, then install), COMPOSE-05, COMPO
 - COMPOSE-37: `RateLimitPolicy` names `default`, with `sign_in` as `peer`, when it repeats the `sign_in` budget's name, else `rules`, with the earlier budget it repeats as `peer` (`sign_in`, `default` or `rules`); `rule` gives the earlier entry of `rules` by its position from 1.
 - **Host duty:** a host without OpenID Connect names its own public paths and its `LoginRedirect` in `gate`, and gives its proof routes their own `RateLimitRule`; the reserved `sign-in` budget stays unused.
 - LIFETIME-01: `SessionLifetime.opened_at(reading)` returns `(created_at, expires_at)` for a session opened at clock reading `reading`: `created_at` is the reading in whole seconds as the gate reads it, `expires_at` its first expiry within the absolute lifetime.
-- LIFETIME-02: The callback, `open_session` and `webauth_testing.signed_in_session` take a new session's instants only from `opened_at(config.wall_clock())`; the gate's renewal and `opened_at` share one expiry rule.
+- LIFETIME-02: The callback, `open_session` and `webauth.testing.signed_in_session` take a new session's instants only from `opened_at(config.wall_clock())`; the gate's renewal and `opened_at` share one expiry rule.
 
 **COMPOSE-01, in detail.** The writer is the one for `front`. A request the stack refuses (the 400 for a path, the CSRF 403, the 429) writes exactly one request line whose `ip` is the forwarded client, and carries the security headers.
 
@@ -1491,7 +1491,7 @@ webauth runs the store contract kit against the extra over a real Postgres, the 
 
 Decided by the head.
 
-`webauth_testing.store_contract` holds the duties of the account, session and sign-in transaction ports as checks, for a host that implements them over its database. It ships in `overnightworks-webauth-testing`, which the host pins in its dev group as [Install](../README.md#install) says, and needs no test framework.
+`webauth.testing.store_contract` holds the duties of the account, session and sign-in transaction ports as checks, for a host that implements them over its database. It ships in `overnightworks-webauth`, which the host pins as [Install](../README.md#install) says, and needs no test framework.
 
 - **Host duty:** a store, or a transaction's entry or exit, raises `webauth.ports.StoreUnavailableError` when it cannot reach its backing store, with a text that names no statement, parameter, id, token or subject, and every other failure stays as it is (STACK-16). No check covers it: a host proves it by stopping its database.
 - **Host duty:** the host builds one `StoreAdapter` in its own fixture, from its `accounts`, `sessions` and `transaction` over its database, and runs every check of `STORE_CHECKS` against it, for example by parametrizing its database test over the tuple. No check covers `SessionTransaction`: the host proves it itself.
@@ -1541,11 +1541,11 @@ proof](runbooks/run-the-browser-proof.md)).
 
 ### The fake issuer
 
-webauth ships a fake issuer for hosts' tests as a distribution of its own, `overnightworks-webauth-testing` (import package `webauth_testing`), built from webauth's repository at webauth's tag and version. [Install](../README.md#install) gives the pin line.
+webauth ships a fake issuer for hosts' tests as the package `webauth.testing` of `overnightworks-webauth`, at webauth's tag and version. [Install](../README.md#install) gives the pin line.
 
 The fake follows one rule: it answers the members Keycloak answers, wherever webauth reads them. A member webauth never reads is a test's to add through the answer members (FAKEISSUER-05). The refresh grant's ID token follows it: Keycloak answers one, with the subject's claims (webauth's hand-run check `CHECK refreshed-id-token-facts` proves it against Keycloak).
 
-- **Host duty:** the host pins `overnightworks-webauth-testing` only in its dev group, at the same tag as `overnightworks-webauth`, and builds its image without that group, so the image holds no code that signs tokens and a fake wired into production fails at import.
+- **Host duty:** the host's production code imports no `webauth.testing` module: the distribution carries the kit, so the image holds code that signs tokens, and a fake wired into production mints tokens there. quality's fleet rule that a host's production source imports no `.testing` module of a fleet package guards it.
 - FAKEISSUER-01: `FakeIssuer(*, issuer, client_id, client_secret=None, clock=time.time)` generates an RS256 key of its own. `IssuerCalls(post_token_request=issuer.post_token_request, fetch_key_set=issuer.fetch_key_set)` then completes a sign-in with no HTTPS call.
 - FAKEISSUER-12: `fetch_key_set` (a `KeySetFetch`) answers the key set that publishes the public half, whatever the URL. `post_token_request` (a `TokenRequestPost`) answers the token endpoint.
 - FAKEISSUER-13: Every `FakeIssuer` signs under the same key id, so a token a second `FakeIssuer` signed names a key the first one's key set publishes but does not verify.
@@ -1596,7 +1596,7 @@ The fake follows one rule: it answers the members Keycloak answers, wherever web
 
 Decided by the head.
 
-`webauth_testing` opens a session in a host's own store, so a test needs neither an issuer nor a hand-built row. It signs under the config's key, imports no test framework and offers no way past the gate.
+`webauth.testing` opens a session in a host's own store, so a test needs neither an issuer nor a hand-built row. It signs under the config's key, imports no test framework and offers no way past the gate.
 
 - TESTSESSION-01: `signed_in_session(sign_in, config, account_id, *, max_sessions=None, refresh_token=None, id_token=None, account_language=None)` opens a session for an existing account inside one entry of the host's `SignInTransaction` and returns a `SignedInSession`.
 - TESTSESSION-02: The row matches what the callback writes at the same `config.wall_clock` second: a `new_session_id()` id, created then, expiring one idle period later within the absolute lifetime; under `max_sessions` the account keeps at most that many.
@@ -1610,7 +1610,7 @@ Decided by the head.
 
 Decided by the head.
 
-`webauth_testing.single_process_stores` implements the account, session and sign-in transaction ports in the memory of one process, for a host's tests. It ships in `overnightworks-webauth-testing`, which the host pins in its dev group as [Install](../README.md#install) says.
+`webauth.testing.single_process_stores` implements the account, session and sign-in transaction ports in the memory of one process, for a host's tests. It ships in `overnightworks-webauth`, which the host pins as [Install](../README.md#install) says.
 
 - **Host duty:** a host keeps these stores out of its production code: a restart forgets every account and session and a second worker sees none of the first's. A host's production implements the ports over its database.
 - MEMSTORE-01: `SingleProcessStores(audit=...)` bundles `accounts` (a `SubjectUserStore`), `sessions` (a `SessionRecordStore`) and `transaction` (a `SignInTransaction`) over one set of tables; the host passes its own `AuditSink`, and webauth ships no logging sink.
