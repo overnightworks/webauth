@@ -60,7 +60,7 @@ e2e = [
 members = ["packages/testing"]
 
 [tool.uv.sources]
-overnightworks-logline = { git = "https://github.com/overnightworks/logline", tag = "v1.11.0", group = "dev" }
+overnightworks-logline = { git = "https://github.com/overnightworks/logline", tag = "v1.19.0", group = "dev" }
 overnightworks-webauth-testing = { workspace = true }
 
 [project.urls]
