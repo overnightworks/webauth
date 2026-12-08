@@ -160,7 +160,11 @@ _ANOTHER_VERSION = "9999.0.0"
         (_Build(version=_ANOTHER_VERSION), __version__, False),
         (_Build(entries=()), __version__, False),
         (_Build(entries=("webauth/testing/__init__.py", "stray.py")), __version__, False),
-        (_Build(entries=("webauth_kit/__init__.py",)), __version__, False),
+        (
+            _Build(entries=("webauth/testing/__init__.py", "webauth_kit/__init__.py")),
+            __version__,
+            False,
+        ),
         (_Build(has_wheel=False), __version__, False),
         (_Build(has_dist=False, has_wheel=False), __version__, False),
         (_Build(extra_wheels=("another-1.0.0-py3-none-any.whl",)), __version__, False),
