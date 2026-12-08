@@ -1,8 +1,0 @@
-claim_id = "15c93d43524e43df91faab6936a713c9"
-agent = "Claude c9ded13b-5df4-43d3-b823-4427534ba9a1"
-role = "builder"
-base = "423062dd6c695a60d26f140d9674f0147e27c2be"
-branch = "claude/issue-1193-core-tests-import-no-adapter"
-scope = [".importlinter", "packages/testing/tests", "pyproject.toml", "tests"]
-opened_commit = "8cd9996d646cca0b07512d0035c6ffb4b96d81e0"
-whole_reason = "One contract with the test moves and marks it needs; split, the contract lands red or the moves land without the gate that proves them."
