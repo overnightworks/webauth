@@ -62,6 +62,8 @@ from webauth.https_client import KeySetFetchError
 from webauth.middleware import BearerGate, MachinePaths, PersonPaths, ProtectedResource
 from webauth.policies import PathRules, PathShape, PublicRule
 
+pytestmark = pytest.mark.integration
+
 HEALTH_PATH = "/health"
 
 

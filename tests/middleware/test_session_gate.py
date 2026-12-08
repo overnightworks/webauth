@@ -64,6 +64,8 @@ from webauth.ports import SessionTransaction
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+pytestmark = pytest.mark.integration
+
 
 HTML = "text/html"
 OUTSIDE_LIFETIME = timedelta(minutes=-5)

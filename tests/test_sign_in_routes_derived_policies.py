@@ -62,6 +62,8 @@ from webauth.sign_in_routes import (
 )
 from webauth.web_auth import IssuerCalls
 
+pytestmark = pytest.mark.integration
+
 FORM_HEADER = {"content-type": SAME_ORIGIN_FORM["content-type"]}
 HEADERS_POLICY = SecurityHeadersPolicy(content_security_policy=A_CONTENT_SECURITY_POLICY)
 FOUR_KIB = 4 * 1024

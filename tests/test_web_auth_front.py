@@ -46,6 +46,8 @@ from tests.support.webauth_arrangement import (
 )
 from webauth.web_auth import ServedBehind, web_auth_front
 
+pytestmark = pytest.mark.integration
+
 
 @pytest.mark.parametrize(
     ("method", "host", "path", "status"),

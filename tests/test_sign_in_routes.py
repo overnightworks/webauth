@@ -80,6 +80,8 @@ from webauth.sign_in_routes import (
 )
 from webauth.web_auth import OidcSignIn
 
+pytestmark = pytest.mark.integration
+
 BYSTANDER = FakeUser(id=OTHER_SUBJECT, username="omar")
 BOTH_KINDS = [
     pytest.param(TransactionKind.PER_CALL, id="per-call host"),

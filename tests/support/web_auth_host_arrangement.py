@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -21,6 +22,7 @@ from tests.support.admission_arrangement import (
     BOUND_ISSUER,
     LOGIN_GROUP,
 )
+from tests.support.asgi_arrangement import drive
 from tests.support.client_address_arrangement import TRUSTED_PROXIES
 from tests.support.full_stack_arrangement import HEADERS_POLICY
 from tests.support.gate_arrangement import HAL_ONLY, PERSON_PATHS, a_resource
@@ -82,7 +84,7 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable
 
     from starlette.middleware import Middleware
-    from starlette.types import ASGIApp
+    from starlette.types import ASGIApp, Receive, Scope, Send
 
     from webauth.config import WebAuthConfig
     from webauth.ports import PersonHoldings
@@ -493,3 +495,14 @@ def the_app_as_it_stands(app: FastAPI) -> tuple[object, object, object]:
         for name, value in vars(app.state).items()
     }
     return list(app.router.routes), list(app.user_middleware), state
+
+
+def answered_through_the_front(trusted_proxies: TrustedProxies, scope: Scope) -> None:
+    """Serve one http `scope` through the front a host calls, which writes the request line."""
+
+    async def app(scope: Scope, receive: Receive, send: Send) -> None:
+        await send({"type": "http.response.start", "status": 204, "headers": []})
+        await send({"type": "http.response.body", "body": b""})
+
+    _, raised = asyncio.run(drive(web_auth_front(app, trusted_proxies=trusted_proxies), scope))
+    assert raised is None

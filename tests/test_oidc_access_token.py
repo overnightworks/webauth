@@ -37,6 +37,8 @@ from webauth.oidc import (
 )
 from webauth.policies import AuthorizedParties
 
+pytestmark = pytest.mark.integration
+
 HAL = AuthorizedParties(frozenset({"hal"}))
 EXPIRY = ACCESS_TOKEN_NOW + ACCESS_TOKEN_LIFETIME_SECONDS
 OTHER_APP = "another-app"

@@ -40,6 +40,8 @@ if TYPE_CHECKING:
 
     from webauth.ports import SessionTransaction
 
+pytestmark = pytest.mark.integration
+
 
 class TestTheRotationSurvives:
     @SHAPES

@@ -77,6 +77,8 @@ if TYPE_CHECKING:
 
     from starlette.types import ASGIApp, Receive, Scope, Send
 
+pytestmark = pytest.mark.integration
+
 EXPIRY = ACCESS_TOKEN_NOW + ACCESS_TOKEN_LIFETIME_SECONDS
 HEALTH_PATH = "/health"
 CALLER_PATH = "/api/admin/caller"

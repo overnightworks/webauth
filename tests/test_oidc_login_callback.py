@@ -74,6 +74,8 @@ from webauth.oidc import (
 )
 from webauth.ports import AccountEventKind
 
+pytestmark = pytest.mark.integration
+
 MAX_PENDING_LOGIN_COOKIE_CHARS = 896
 MAX_PENDING_LOGINS = 5
 

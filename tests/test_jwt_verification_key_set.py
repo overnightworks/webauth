@@ -35,6 +35,8 @@ from webauth.https_client import KeySetFetchError
 from webauth.jwt_verification import RejectionReason
 from webauth.jwt_verification._verifier import Rejected
 
+pytestmark = pytest.mark.integration
+
 
 def _signing_keys(count: int) -> list[dict[str, Any]]:
     current = rsa_key("current")

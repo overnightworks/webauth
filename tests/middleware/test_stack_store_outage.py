@@ -60,6 +60,8 @@ if TYPE_CHECKING:
 
     from webauth.ports import SessionRenewalStore, SessionTransaction
 
+pytestmark = pytest.mark.integration
+
 SECRET = "hunter2-session-token"
 STREAM_PATH = "/stream-then-fail"
 OWN_STORE_PATH = "/own-store"

@@ -50,6 +50,8 @@ if TYPE_CHECKING:
     from tests.support.web_auth_host_arrangement import ComposedHost, HostWorld
     from webauth.middleware import BearerGate
 
+pytestmark = pytest.mark.integration
+
 A_LOGIN_REDIRECT = LoginRedirect(path="/login", redirect_query_param="next")
 A_GATE = SessionGate(login_redirect=A_LOGIN_REDIRECT, public=())
 FOREIGN_ORIGIN = {"origin": "https://elsewhere.example", "sec-fetch-site": "cross-site"}

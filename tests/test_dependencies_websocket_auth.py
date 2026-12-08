@@ -45,6 +45,8 @@ from webauth.cookies._signed import cookie_values
 from webauth.dependencies import ConnectionRefusal, session_id_from_request
 from webauth.ports import AuthenticatedUser
 
+pytestmark = pytest.mark.integration
+
 CONFIG = a_web_auth_config()
 SIGNING_KEY = CONFIG.signing_key
 ALICE = AuthenticatedUser(id="user-1", username="alice", role=MEMBER_ROLE, agent=None)

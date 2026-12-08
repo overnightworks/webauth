@@ -46,6 +46,8 @@ if TYPE_CHECKING:
 
     from httpx import Response as HttpxResponse
 
+pytestmark = pytest.mark.integration
+
 A_BYSTANDER = FakeUser(id="a-subject-of-a-bystander", username="bo")
 THE_CAP = 2
 

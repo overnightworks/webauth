@@ -6,10 +6,11 @@ import hashlib
 import hmac
 from typing import Any
 
+from fastapi import Depends, FastAPI
 from pydantic import SecretStr
 
-from tests.support.rate_limit_arrangement import AllowingRateLimitBackend
-from webauth.config import SessionLifetime, WebAuthConfig
+from tests.support.rate_limit_arrangement import RecordingRateLimitBackend
+from webauth.config import SessionLifetime, WebAuthConfig, web_auth_config
 from webauth.cookies import sign_session_id
 
 ALLOWED_HOST = "notes.example"
@@ -30,7 +31,7 @@ def web_auth_config_arguments() -> dict[str, Any]:
     """Every argument a complete configuration is built from."""
     return {
         "session_secret": SecretStr("s" * MIN_SESSION_SECRET_CHARS),
-        "rate_limits": AllowingRateLimitBackend(),
+        "rate_limits": RecordingRateLimitBackend(),
         "allowed_hosts_exact": frozenset({ALLOWED_HOST}),
         "session_lifetime": SessionLifetime(
             idle_seconds=SESSION_IDLE_SECONDS,
@@ -61,3 +62,14 @@ def session_cookie_header(*cookie_values: str) -> str:
 def a_signed_in_same_origin_request(config: WebAuthConfig) -> list[tuple[bytes, bytes]]:
     cookie = f"{config.session_cookie_name}={sign_session_id(SESSION_ID, config.signing_key)}"
     return [(b"sec-fetch-site", b"same-origin"), (b"cookie", cookie.encode())]
+
+
+CONFIG_SECRET_LENGTH_PATH = "/config-secret-length"
+
+
+def add_the_config_secret_length_route(app: FastAPI) -> None:
+    """Add a route answering the length of the signing key the request's configuration holds."""
+
+    @app.get(CONFIG_SECRET_LENGTH_PATH)
+    def config_secret_length(installed: WebAuthConfig = Depends(web_auth_config)) -> dict:
+        return {"length": len(installed.signing_key)}

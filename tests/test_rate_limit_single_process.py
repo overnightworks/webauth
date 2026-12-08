@@ -29,6 +29,8 @@ from webauth.policies import PathRules, RateLimitBudget, RateLimitPolicy, RateLi
 from webauth.ports import RateLimitBackend
 from webauth.rate_limit import RedisRateLimitBackend, SingleProcessRateLimitBackend
 
+pytestmark = pytest.mark.integration
+
 PRUNE_INTERVAL_SECONDS = 60
 
 

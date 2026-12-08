@@ -59,6 +59,8 @@ if TYPE_CHECKING:
 
     from tests.support.web_auth_host_arrangement import HostWorld
 
+pytestmark = pytest.mark.integration
+
 UNKNOWN_SUBJECT = "a-subject-no-account-has"
 WAIT_SECONDS = 10
 SONGS = PersonCounts(

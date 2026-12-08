@@ -55,7 +55,7 @@ from webauth.oidc_transport import post_token_request_over_https
 
 _URL_SECRET = "s3cr3t-in-the-url"  # noqa: S105
 
-pytestmark = pytest.mark.usefixtures("every_log_record")
+pytestmark = [pytest.mark.usefixtures("every_log_record"), pytest.mark.integration]
 
 
 def _urllib3_records(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:

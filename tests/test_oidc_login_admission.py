@@ -54,6 +54,8 @@ from webauth.ports import (
     UserRecord,
 )
 
+pytestmark = pytest.mark.integration
+
 LENA = OidcIdentity(
     subject=SUBJECT,
     issuer=BOUND_ISSUER,

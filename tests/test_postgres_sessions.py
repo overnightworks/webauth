@@ -65,6 +65,8 @@ from webauth.postgres import (
     stored_key,
 )
 
+pytestmark = pytest.mark.integration
+
 # SHA-256 of "abc", the published test vector of FIPS 180-2.
 ABC_DIGEST = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 

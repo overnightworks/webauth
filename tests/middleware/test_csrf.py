@@ -25,6 +25,8 @@ from tests.support.webauth_arrangement import (
 from webauth.config import WebAuthConfig
 from webauth.policies import CsrfPolicy, PathRules, PathShape, PublicRule
 
+pytestmark = pytest.mark.integration
+
 FOREIGN_ORIGIN = "https://evil.test"
 OK = {"status": "ok"}
 CROSS_ORIGIN_DETAIL = {"detail": "Cross-origin request rejected"}

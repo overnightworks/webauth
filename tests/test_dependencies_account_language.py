@@ -25,6 +25,8 @@ from webauth.dependencies import admit_session
 from webauth.oidc_login import fresh_access_token
 from webauth.ports import SessionRecord
 
+pytestmark = pytest.mark.integration
+
 LONGEST_TAG_EVERY_IMPLEMENTATION_SUPPORTS = 35
 THE_LONGEST_TAG = "a" * LONGEST_TAG_EVERY_IMPLEMENTATION_SUPPORTS
 ONE_CHARACTER_TOO_MANY = "a" * (LONGEST_TAG_EVERY_IMPLEMENTATION_SUPPORTS + 1)

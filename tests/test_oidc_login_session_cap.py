@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from tests.support.admission_arrangement import (
     LOGIN_GROUP,
 )
@@ -16,6 +18,8 @@ from tests.support.web_auth_config_arrangement import (
 from tests.support.webauth_arrangement import (
     FIXED_INSTANT,
 )
+
+pytestmark = pytest.mark.integration
 
 
 def test_a_removed_persons_open_session_works_to_its_cap_and_the_next_sign_in_is_refused() -> None:

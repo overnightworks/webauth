@@ -31,6 +31,8 @@ from webauth.config import SessionLifetime
 from webauth.dependencies import ConnectionRefusal, admit_session
 from webauth.ports import AuthenticatedUser
 
+pytestmark = pytest.mark.integration
+
 THIRTY_DAYS = timedelta(days=30)
 SECOND = timedelta(seconds=1)
 IDLE = timedelta(seconds=SESSION_IDLE_SECONDS)

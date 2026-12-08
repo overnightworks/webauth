@@ -32,6 +32,8 @@ from webauth.oidc import (
     VerifiedLogout,
 )
 
+pytestmark = pytest.mark.integration
+
 
 def _logout_token(
     claims: dict[str, Any] | None = None,

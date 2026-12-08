@@ -68,6 +68,8 @@ from webauth.ports import (
     AccountEventKind,
 )
 
+pytestmark = pytest.mark.integration
+
 FORM_MEDIA_TYPE = "application/x-www-form-urlencoded"
 
 

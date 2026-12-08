@@ -42,6 +42,8 @@ from webauth.dependencies import (
 )
 from webauth.middleware import SessionGate
 
+pytestmark = pytest.mark.integration
+
 ADMIN_REQUIRED_DETAIL = "Admin access required"
 AUTHENTICATION_REQUIRED_DETAIL = "Authentication required"
 INVALID_SESSION_DETAIL = "Invalid session"

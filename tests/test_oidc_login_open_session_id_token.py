@@ -6,6 +6,7 @@ through the logout route, ``fresh_access_token`` and ``admit_session``.
 
 from __future__ import annotations
 
+import pytest
 from pydantic import SecretStr
 
 from tests.support.oidc_arrangement import (
@@ -28,6 +29,8 @@ from tests.support.webauth_arrangement import (
 from webauth.dependencies import admit_session
 from webauth.oidc_login import fresh_access_token
 from webauth.ports import AuthenticatedUser, SessionRecord
+
+pytestmark = pytest.mark.integration
 
 
 def signed_in(*, keeps_id_token: bool) -> tuple[OidcHost, SessionRecord, FakeClock]:

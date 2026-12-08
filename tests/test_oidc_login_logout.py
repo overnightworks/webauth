@@ -49,6 +49,8 @@ from webauth.oidc_login import (
 )
 from webauth.sign_in_routes import LogoutPageText
 
+pytestmark = pytest.mark.integration
+
 BOUND_ISSUER_ORIGIN = "https://id.example"
 
 

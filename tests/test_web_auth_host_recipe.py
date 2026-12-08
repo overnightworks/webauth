@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from http.cookies import SimpleCookie
 
+import pytest
 from fastapi import Request, Response
 
 from tests.support.account_arrangement import FakeUser
@@ -14,6 +15,8 @@ from tests.support.webauth_arrangement import (
 )
 from webauth.cookies import issue_session_cookies
 from webauth.middleware.session_gate import admitted_user
+
+pytestmark = pytest.mark.integration
 
 SAME_ORIGIN_FETCH = {"sec-fetch-site": "same-origin"}
 

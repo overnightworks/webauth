@@ -34,6 +34,8 @@ from tests.support.webauth_arrangement import (
 )
 from webauth.ports import AuthenticatedUser
 
+pytestmark = pytest.mark.integration
+
 
 class TestARecordedAdmissionBelongsToItsRequest:
     @dataclass

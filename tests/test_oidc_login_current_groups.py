@@ -52,6 +52,8 @@ from webauth.oidc_login import (
     AccessTokenRefusal,
 )
 
+pytestmark = pytest.mark.integration
+
 
 class TestTheGroupsReturned:
     @SHAPES

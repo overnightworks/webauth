@@ -14,6 +14,8 @@ from tests.support.postgres_arrangement import what_a_log_shows_of
 from webauth.ports import StoreUnavailableError
 from webauth.postgres import SessionStoreError, database_errors_as_store_errors
 
+pytestmark = pytest.mark.integration
+
 
 def test_a_connection_that_cannot_open_is_an_outage_that_hides_its_credentials() -> None:
     """PGSTORE-07: a closed port is `StoreUnavailableError`."""

@@ -52,6 +52,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
+pytestmark = pytest.mark.integration
+
 DE_FRAMED_FILE = f"de/{FRAMED_STEM}.html"
 EN_FRAMED_FILE = f"en/{FRAMED_STEM}.html"
 

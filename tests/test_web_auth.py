@@ -94,6 +94,8 @@ if TYPE_CHECKING:
 
     from tests.support.web_auth_host_arrangement import HostWorld
 
+pytestmark = pytest.mark.integration
+
 THE_MARK: ContextVar[str] = ContextVar("the_mark", default="unset")
 
 

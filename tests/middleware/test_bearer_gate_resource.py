@@ -58,6 +58,8 @@ from webauth.middleware import (
 )
 from webauth.policies import AuthorizedParties, PathRules
 
+pytestmark = pytest.mark.integration
+
 EVERY_METHOD = pytest.mark.parametrize(
     "method",
     ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"],

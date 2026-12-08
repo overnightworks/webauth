@@ -50,6 +50,8 @@ from webauth.languages import AppLanguages
 from webauth.policies import PathRules, PublicRule
 from webauth.ports import StoreUnavailableError
 
+pytestmark = pytest.mark.integration
+
 LANGUAGES = AppLanguages(offered=("en", "de", "fr"), default="en")
 GATED_PATH = "/gated-language"
 OPTIONAL_PATH = "/optional-language"

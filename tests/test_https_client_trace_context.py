@@ -21,6 +21,8 @@ from webauth.https_client import ExchangeFailure, KeySetFetchError, fetch_key_se
 from webauth.oidc import TokenEndpointError
 from webauth.oidc_transport import post_token_request_over_https
 
+pytestmark = pytest.mark.integration
+
 
 def _fetching_the_key_set(server: LoopbackHttpsServer) -> object:
     return fetch_key_set_over_https(f"{server.base_url}/certs")

@@ -44,6 +44,8 @@ if TYPE_CHECKING:
 
     from webauth.web_auth import WebAuth
 
+pytestmark = pytest.mark.integration
+
 JSON = {"accept": "application/json"}
 HTML = {"accept": "text/html"}
 

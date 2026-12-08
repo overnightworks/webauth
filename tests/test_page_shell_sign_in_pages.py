@@ -50,6 +50,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
+pytestmark = pytest.mark.integration
+
 STYLESHEET_FILE = "_app/immutable/assets/login.css"
 SIGN_IN_PAGE_FILES = [
     f"{tag}/{stem}.html" for tag in LANGUAGES.offered for stem in SIGN_IN_PAGE_STEMS

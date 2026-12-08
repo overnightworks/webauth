@@ -66,6 +66,8 @@ if TYPE_CHECKING:
     )
     from webauth.middleware import ProtectedResource
 
+pytestmark = pytest.mark.integration
+
 UNTRUSTED_PEER = "198.51.100.77"
 EXEMPT_PATH = "/not-limited"
 

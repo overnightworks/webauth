@@ -82,6 +82,8 @@ from webauth.policies import (
 )
 from webauth.ports import AccountEvent, AccountEventKind, AccountKind, AuthenticatedUser
 
+pytestmark = pytest.mark.integration
+
 
 @BOTH_HOSTS
 def test_a_token_on_a_person_path_is_the_account_behind_its_subject(session_gate: bool) -> None:

@@ -64,6 +64,8 @@ from tests.support.webauth_arrangement import (
 from webauth.admission import GroupPath
 from webauth.middleware import MarkedRoute, ProtectedResource
 
+pytestmark = pytest.mark.integration
+
 resource = pytest.fixture(name="resource")(a_marked_resource)
 
 

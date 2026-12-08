@@ -37,6 +37,8 @@ from webauth.middleware import SessionGate
 from webauth.policies import SecurityHeadersPolicy
 from webauth.sign_in_routes import SignInPaths
 
+pytestmark = pytest.mark.integration
+
 
 def a_headers_policy() -> SecurityHeadersPolicy:
     return SecurityHeadersPolicy(content_security_policy=A_CONTENT_SECURITY_POLICY)

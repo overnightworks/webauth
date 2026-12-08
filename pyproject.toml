@@ -95,6 +95,9 @@ extend-immutable-calls = ["fastapi.Depends"]
 testpaths = ["tests", "packages/testing/tests"]
 addopts = "--import-mode=importlib --durations=0 --durations-min=1"
 pythonpath = ["."]
+markers = [
+    "integration: the module reaches an adapter (a database, redis, an HTTP client, a rate-limit backend or the OIDC transport)",
+]
 
 [tool.coverage.run]
 branch = true

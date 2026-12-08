@@ -23,6 +23,8 @@ from webauth.https_client import ExchangeFailure, KeySetFetchError
 from webauth.oidc import TokenEndpointError
 from webauth.ports import StoreUnavailableError, UsernameTakenError
 
+pytestmark = pytest.mark.integration
+
 TESTS = Path(__file__).resolve().parent
 REPOSITORY = TESTS.parent
 SOURCE = REPOSITORY / "src"

@@ -19,6 +19,8 @@ from tests.support.web_auth_config_arrangement import (
 from webauth.cookies import session_cookie
 from webauth.ports import AuditSink, SignInStores, SubjectUserStore
 
+pytestmark = pytest.mark.integration
+
 ACCOUNT = FakeUser(id="account-1", username="lena")
 
 

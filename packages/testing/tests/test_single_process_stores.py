@@ -23,6 +23,10 @@ from webauth_testing.single_process_stores import (
     SingleProcessStores,
 )
 
+from tests.support.admission_arrangement import (
+    ADMISSION,
+    LOGIN_GROUP,
+)
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.oidc_arrangement import (
     FakeClock,
@@ -40,10 +44,6 @@ from tests.support.oidc_login_host import (
     a_client_config,
     an_issuer_for_a_host,
     failing,
-)
-from tests.support.admission_arrangement import (
-    ADMISSION,
-    LOGIN_GROUP,
 )
 from tests.support.web_auth_config_arrangement import (
     HTTPS_TEST_SERVER,
@@ -63,6 +63,8 @@ from webauth.ports import (
 )
 from webauth.sign_in_routes import LogoutPageText
 from webauth.web_auth import SignInPages
+
+pytestmark = pytest.mark.integration
 
 START = datetime(2026, 1, 1, tzinfo=UTC)
 LATER = START + timedelta(hours=1)

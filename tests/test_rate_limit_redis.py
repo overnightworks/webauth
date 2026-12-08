@@ -34,6 +34,8 @@ from tests.support.webauth_arrangement import (
 from webauth.policies import PathRules, RateLimitBudget, RateLimitPolicy, RateLimitRule
 from webauth.rate_limit import RedisRateLimitBackend
 
+pytestmark = pytest.mark.integration
+
 HOST_PREFIX = "host"
 WINDOW_SECONDS = 60
 ONE_HOUR = 3600

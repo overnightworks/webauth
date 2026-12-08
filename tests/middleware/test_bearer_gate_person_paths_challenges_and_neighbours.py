@@ -77,6 +77,8 @@ from webauth.policies import (
     PathRules,
 )
 
+pytestmark = pytest.mark.integration
+
 PERSON_READERS = [
     pytest.param(PERSON_ME_PATH, id="current_user"),
     pytest.param(PERSON_ADMIN_ME_PATH, id="admin_user"),

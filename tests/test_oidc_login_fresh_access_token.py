@@ -61,6 +61,8 @@ if TYPE_CHECKING:
 
     from webauth.ports import SessionTransaction
 
+pytestmark = pytest.mark.integration
+
 _SESSION_ID = "session-under-test"
 
 _SHAPES = pytest.mark.parametrize(

@@ -39,6 +39,8 @@ from webauth.cookies import (
 )
 from webauth.ports import SessionRecord
 
+pytestmark = pytest.mark.integration
+
 ACCOUNT = FakeUser(id=SUBJECT, username="lena")
 BYSTANDER = FakeUser(id=OTHER_SUBJECT, username="omar")
 FIRST_EXPIRY = datetime(2030, 1, 1, tzinfo=UTC)

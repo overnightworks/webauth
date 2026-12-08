@@ -56,6 +56,8 @@ from webauth.https_client import (
 from webauth.oidc import OidcClientConfig, OidcDiscoveryError, discover_oidc_client_config
 from webauth.web_auth import IssuerCalls
 
+pytestmark = pytest.mark.integration
+
 _WELL_KNOWN_URL = f"{REALM_ISSUER}/.well-known/openid-configuration"
 _SCOPES = ("openid", "profile")
 

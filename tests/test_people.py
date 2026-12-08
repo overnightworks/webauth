@@ -84,6 +84,8 @@ if TYPE_CHECKING:
 
     from tests.support.web_auth_host_arrangement import Composition, HostWorld
 
+pytestmark = pytest.mark.integration
+
 UNKNOWN_SUBJECT = "a-subject-no-account-has"
 
 

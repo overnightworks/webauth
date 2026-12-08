@@ -8,24 +8,24 @@ from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
-from fastapi import Depends, FastAPI
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.setting_refusal import assert_refused_naming
 from tests.support.signature_contract import assert_takes_only_keywords
 from tests.support.web_auth_config_arrangement import (
+    CONFIG_SECRET_LENGTH_PATH,
     HTTPS_TEST_SERVER,
     MIN_SESSION_SECRET_CHARS,
     SESSION_ABSOLUTE_MAX_AGE_SECONDS,
     a_web_auth_config,
+    add_the_config_secret_length_route,
 )
 from webauth.config import (
     SessionLifetime,
     WebAuthConfig,
     WebAuthSettingError,
-    web_auth_config,
 )
 
 
@@ -217,36 +217,19 @@ def test_a_role_option_is_refused_because_app_role_alone_names_the_roles(
         a_web_auth_config(**{removed_option: "admin"})
 
 
-def test_a_request_reads_the_configuration_installed_on_its_application() -> None:
-    config = a_web_auth_config()
-    app = FastAPI()
-    install_the_gated_stack(app, config=config)
-
-    @app.get("/config-secret-length")
-    def config_secret_length(installed: WebAuthConfig = Depends(web_auth_config)) -> dict:
-        return {"length": len(installed.signing_key)}
-
-    with TestClient(app, base_url=HTTPS_TEST_SERVER) as client:
-        assert client.get("/config-secret-length").json() == {
-            "length": MIN_SESSION_SECRET_CHARS,
-        }
-
-
 def test_an_application_without_a_configuration_refuses_the_request() -> None:
     """Reading the deployment's facts is not optional. An application that
     never installed them must say so, because the alternative is auth
     machinery quietly deciding on defaults nobody chose."""
     app = FastAPI()
 
-    @app.get("/config-secret-length")
-    def config_secret_length(installed: WebAuthConfig = Depends(web_auth_config)) -> dict:
-        return {"length": len(installed.signing_key)}
+    add_the_config_secret_length_route(app)
 
     with (
         TestClient(app, base_url=HTTPS_TEST_SERVER) as client,
         pytest.raises(RuntimeError, match="WebAuth"),
     ):
-        client.get("/config-secret-length")
+        client.get(CONFIG_SECRET_LENGTH_PATH)
 
 
 def test_an_empty_host_list_is_refused_naming_the_field_and_the_localhost_hint() -> None:

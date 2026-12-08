@@ -67,6 +67,8 @@ from webauth.middleware import ProtectedResource
 from webauth.policies import PathRules
 from webauth.ports import AccountEvent, AccountEventKind, AccountKind, AgentFacts, AuthenticatedUser
 
+pytestmark = pytest.mark.integration
+
 BOTH_SURFACES = pytest.mark.parametrize("surface", ["entry-point", "marked-route"])
 BOTH_TRANSACTIONS = pytest.mark.parametrize("kind", list(TransactionKind), ids=lambda k: k.name)
 

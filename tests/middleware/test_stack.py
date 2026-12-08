@@ -86,6 +86,8 @@ from webauth.policies import (
 from webauth.ports import RateLimitBackend
 from webauth.web_auth import ServedBehind, WebAuth, WebAuthSettings
 
+pytestmark = pytest.mark.integration
+
 FOREIGN_ORIGIN = "https://evil.test"
 A_SESSION_GATE = SessionGate(login_redirect=None, public=())
 

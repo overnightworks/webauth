@@ -62,6 +62,8 @@ from webauth.middleware import (
 from webauth.policies import PathRules, PublicRule
 from webauth.ports import SignInStores
 
+pytestmark = pytest.mark.integration
+
 
 @pytest.fixture
 def resource() -> ProtectedResource:

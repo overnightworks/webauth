@@ -62,6 +62,8 @@ from webauth.oidc import (
     TokenEndpointError,
 )
 
+pytestmark = pytest.mark.integration
+
 _IDENTITY = OidcIdentity(
     subject=SUBJECT,
     issuer=REALM_ISSUER,

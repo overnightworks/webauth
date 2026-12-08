@@ -11,13 +11,6 @@ class CheckedBudget:
     window_seconds: int
 
 
-class AllowingRateLimitBackend:
-    """A backend that allows every request, for a configuration where nothing counts."""
-
-    def is_allowed(self, key: str, *, limit: int, window_seconds: int) -> bool:
-        return True
-
-
 class AlwaysFailingRateLimitBackend:
     """A backend that can never answer, to prove the middleware fails closed."""
 
@@ -40,7 +33,7 @@ class SwitchableRateLimitBackend:
 
 class RecordingRateLimitBackend:
     """A backend that allows every request and remembers the limit and window each key was
-    checked with."""
+    checked with, for a configuration where nothing counts."""
 
     def __init__(self) -> None:
         self.checked: dict[str, set[CheckedBudget]] = {}

@@ -17,6 +17,8 @@ from tests.support.fake_issuer_scenario import (
 )
 from tests.support.oidc_arrangement import APP_CLIENT_ID, REALM_ISSUER
 
+pytestmark = pytest.mark.integration
+
 
 def test_the_exchange_answers_a_new_access_token_of_the_access_token_type_with_its_lifetime(
     scenario: Scenario,
