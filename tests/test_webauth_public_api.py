@@ -566,11 +566,12 @@ def _rule_broken_by(taken: NameTaken, *, only_public: bool) -> str | None:
     return "not defined there"
 
 
-def _offences_of(path: Path, *, only_public: bool, own_package: str = "") -> list[str]:
+def _offences_of(path: Path, *, only_public: bool, own_package: str | None = None) -> list[str]:
     return [
         f"{_relative_id(path)}:{taken.line}: {taken.module}.{taken.name}: {rule}"
         for taken in _names_taken_from_webauth(path)
-        if not (own_package and taken.module.startswith(own_package))
+        if own_package is None
+        or not (taken.module == own_package or taken.module.startswith(f"{own_package}."))
         if (rule := _rule_broken_by(taken, only_public=only_public))
     ]
 
