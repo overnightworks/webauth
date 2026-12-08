@@ -8,9 +8,9 @@ from fastapi import FastAPI, Response
 
 from tests.support.client_address_arrangement import TRUSTED_PROXIES
 from tests.support.oidc_arrangement import (
+    FakeClock,
     a_key_set_endpoint,
     a_realm_client_config,
-    an_issuer_called_through,
     post_no_token_request,
 )
 from tests.support.security_headers_arrangement import A_CONTENT_SECURITY_POLICY
@@ -36,7 +36,7 @@ if TYPE_CHECKING:
     from webauth.jwt_verification import KeySetFetch
     from webauth.languages import AppLanguages
     from webauth.middleware import BearerGate, SessionGate
-    from webauth.oidc import OidcClientConfig
+    from webauth.oidc import OidcClientConfig, TokenRequestPost
     from webauth.policies import BodySizePolicy, RateLimitPolicy
     from webauth.ports import SessionTransaction, SignInTransaction
     from webauth.proxies import TrustedProxies
@@ -50,6 +50,17 @@ GATED_APP_LOGOUT_TEXT = LogoutPageText(language="en", button_label="Sign out")
 def a_sign_in_that_never_runs() -> NoReturn:
     """The sign-in transaction of an app whose scenario never signs anyone in."""
     raise AssertionError("this app's scenario does not enter a sign-in transaction")
+
+
+def an_issuer_called_through(
+    post_token_request: TokenRequestPost, fetch_key_set: KeySetFetch
+) -> IssuerCalls:
+    """The relying party's calls through the two given fakes, on a fake monotonic clock."""
+    return IssuerCalls(
+        post_token_request=post_token_request,
+        fetch_key_set=fetch_key_set,
+        monotonic_clock=FakeClock(5_000.0),
+    )
 
 
 def an_issuer_nobody_calls(fetch_key_set: KeySetFetch | None = None) -> IssuerCalls:

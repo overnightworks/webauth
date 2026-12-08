@@ -25,12 +25,12 @@ from tests.support.gate_arrangement import (
     an_interactive_agent_token,
     relayed,
 )
+from tests.support.gated_stack_arrangement import an_issuer_called_through
 from tests.support.oidc_arrangement import (
     APP_CLIENT_ID,
     REALM_ISSUER,
     FakeTokenEndpoint,
     a_realm_client_config,
-    an_issuer_called_through,
     changed,
     token_endpoint_answer,
 )

@@ -20,6 +20,7 @@ import pytest
 from pydantic import SecretStr
 from webauth_testing import ABSENT
 
+from tests.support.gated_stack_arrangement import an_issuer_called_through
 from tests.support.loopback_arrangement import LoopbackHttpsServer
 from tests.support.oidc_arrangement import (
     ACCESS_TOKEN_LEEWAY_SECONDS,
@@ -30,7 +31,6 @@ from tests.support.oidc_arrangement import (
     REDIRECT_URI,
     FakeKeySetEndpoint,
     a_realm_client_config,
-    an_issuer_called_through,
 )
 from tests.support.oidc_login_host import (
     a_client_config,

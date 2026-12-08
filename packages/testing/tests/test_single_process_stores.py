@@ -27,10 +27,12 @@ from tests.support.admission_arrangement import (
     ADMISSION,
     LOGIN_GROUP,
 )
-from tests.support.gated_stack_arrangement import install_the_gated_stack
+from tests.support.gated_stack_arrangement import (
+    an_issuer_called_through,
+    install_the_gated_stack,
+)
 from tests.support.oidc_arrangement import (
     FakeClock,
-    an_issuer_called_through,
 )
 from tests.support.oidc_login_host import (
     BACKCHANNEL_LOGOUT_PATH,
