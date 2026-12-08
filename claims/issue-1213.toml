@@ -1,8 +1,0 @@
-claim_id = "b1776d97e4be4f15ad59b0bd17752828"
-agent = "Claude c9ded13b-5df4-43d3-b823-4427534ba9a1"
-role = "builder"
-base = "8ca18eaf058f634a233b9d03c548c290687423e3"
-branch = "claude/issue-1213-the-pure-oidc-and-jwt-logic-owns-its-sha"
-scope = [".importlinter", "docs/ARCHITECTURE.md", "packages/testing", "src/webauth", "tests"]
-opened_commit = "0f0b05fcf2b4a4a2bca08790da93a5e6fd84767b"
-whole_reason = "One boundary move with the contract entries it frees; quality's unlisted rule makes any part of it red alone."
