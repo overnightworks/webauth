@@ -48,9 +48,6 @@ dev = [
     "overnightworks-webauth-testing",
     "opentelemetry-api>=1.30,<2",
 ]
-ceilings = [
-    "packaging>=26,<27",
-]
 e2e = [
     "playwright==1.62.0",
     "uvicorn[standard]==0.41.0",
