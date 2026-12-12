@@ -1,0 +1,7 @@
+claim_id = "1e9bfdadcb36448e8b957c58c924c7c6"
+agent = "Claude e3c58d31-855c-4cd4-bf26-6653942632ee"
+role = "builder"
+base = "654c85f9a18dbb4bb82a8f24c9a33615aea5d98d"
+branch = "dependabot/uv/pytest-randomly-5.1.0"
+scope = ["pyproject.toml", "uv.lock"]
+opened_commit = "3a627909c588d7ba49f01421ce6e33bbf9447492"
