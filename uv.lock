@@ -666,8 +666,8 @@ wheels = [
 
 [[package]]
 name = "overnightworks-logline"
-version = "1.11.0"
-source = { git = "https://github.com/overnightworks/logline?tag=v1.11.0#e8274f1129256fb3b7a8789590e159d2a7e00d07" }
+version = "1.19.0"
+source = { git = "https://github.com/overnightworks/logline?tag=v1.19.0#1f30e98a4598d2154dae340b78185cf81ebd057f" }
 dependencies = [
     { name = "opentelemetry-api" },
     { name = "structlog" },
@@ -740,7 +740,7 @@ dev = [
     { name = "fakeredis", extras = ["lua"], specifier = ">=2.20,<3" },
     { name = "httpx", specifier = ">=0.27,<1" },
     { name = "opentelemetry-api", specifier = ">=1.30,<2" },
-    { name = "overnightworks-logline", git = "https://github.com/overnightworks/logline?tag=v1.11.0" },
+    { name = "overnightworks-logline", git = "https://github.com/overnightworks/logline?tag=v1.19.0" },
     { name = "overnightworks-webauth-testing", editable = "packages/testing" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2,<4" },
     { name = "pyright", specifier = ">=1.1.414,<2" },
