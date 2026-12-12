@@ -1,0 +1,8 @@
+claim_id = "c9096e44f54c41569ee74614ad3c8f7c"
+agent = "Claude e3c58d31-855c-4cd4-bf26-6653942632ee"
+role = "builder"
+base = "91dc7686bb8e5307949b3468ec467dda7f844b0c"
+branch = "claude/issue-1208-the-ceiling-watcher-goes-dependabot-owns"
+scope = [".github/dependabot.yml", ".github/workflows/dependency-ceilings.yml", "pyproject.toml", "uv.lock"]
+opened_commit = "74b9ee67fc7aafbac779dc2408e45ed5aa32e04f"
+whole_reason = "One predecessor exit: the watcher, its only dependency group and the lock regenerated from it."
