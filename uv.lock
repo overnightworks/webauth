@@ -696,9 +696,6 @@ redis = [
 ]
 
 [package.dev-dependencies]
-ceilings = [
-    { name = "packaging" },
-]
 dev = [
     { name = "alembic" },
     { name = "deptry" },
@@ -737,7 +734,6 @@ requires-dist = [
 provides-extras = ["redis", "postgres"]
 
 [package.metadata.requires-dev]
-ceilings = [{ name = "packaging", specifier = ">=26,<27" }]
 dev = [
     { name = "alembic", specifier = ">=1.13,<2" },
     { name = "deptry", specifier = "==0.25.1" },
