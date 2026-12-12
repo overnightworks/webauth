@@ -1,5 +1,5 @@
 claim_id = "950c3e1c6dcf4d2089f13678b6612302"
-agent = "Claude c9ded13b-5df4-43d3-b823-4427534ba9a1"
+agent = "Claude e3c58d31-855c-4cd4-bf26-6653942632ee"
 role = "builder"
 base = "91dc7686bb8e5307949b3468ec467dda7f844b0c"
 branch = "claude/issue-1215-the-test-kit-ships-in-webauth-s-one-dist"
