@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from pydantic import SecretStr
 from starlette.requests import HTTPConnection
-from webauth_testing import ABSENT, FakeIssuer
 
 from tests.support.account_arrangement import FakeUser
 from tests.support.oidc_arrangement import (
@@ -42,6 +41,7 @@ from webauth.oidc_login import (
     current_groups,
 )
 from webauth.session_groups import SessionGroups
+from webauth.testing import ABSENT, FakeIssuer
 
 if TYPE_CHECKING:
     from collections.abc import Callable

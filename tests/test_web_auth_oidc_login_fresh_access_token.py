@@ -15,7 +15,6 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from pydantic import SecretStr
-from webauth_testing import ABSENT, FakeIssuer
 
 from tests.support.account_arrangement import FakeUser
 from tests.support.oidc_arrangement import (
@@ -55,6 +54,7 @@ from webauth.oidc_login import (
     fresh_access_token,
 )
 from webauth.ports import AuthenticatedUser
+from webauth.testing import ABSENT, FakeIssuer
 
 if TYPE_CHECKING:
     from collections.abc import Callable

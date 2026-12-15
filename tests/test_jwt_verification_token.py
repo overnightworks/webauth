@@ -16,7 +16,6 @@ from typing import Any
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from webauth_testing import ABSENT
 
 from tests.support.jwt_issuer import (
     IssuerScenario,
@@ -34,6 +33,7 @@ from tests.support.oidc_arrangement import (
 )
 from webauth.jwt_verification import RejectionReason
 from webauth.jwt_verification._verifier import Rejected, VerifiedClaims
+from webauth.testing import ABSENT
 
 MAX_HEADER_SEGMENT_CHARACTERS = 512
 MAX_KEY_ID_CHARACTERS = 128

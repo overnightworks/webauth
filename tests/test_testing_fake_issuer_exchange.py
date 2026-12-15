@@ -5,9 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from webauth_testing import ABSENT, FakeIssuer
 
-from tests.support.exchange_arrangement import ACCESS_TOKEN_TYPE
 from tests.support.fake_issuer_scenario import (
     LIFETIME_SECONDS,
     Scenario,
@@ -15,9 +13,8 @@ from tests.support.fake_issuer_scenario import (
     assert_refused,
     members_of,
 )
-from tests.support.oidc_arrangement import APP_CLIENT_ID, REALM_ISSUER
-
-pytestmark = pytest.mark.integration
+from tests.support.oidc_arrangement import ACCESS_TOKEN_TYPE, APP_CLIENT_ID, REALM_ISSUER
+from webauth.testing import ABSENT, FakeIssuer
 
 
 def test_the_exchange_answers_a_new_access_token_of_the_access_token_type_with_its_lifetime(

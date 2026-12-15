@@ -59,7 +59,7 @@ class InMemoryStores:
         self.sessions = arrangement.sessions.SessionRecordsInMemory(
             users=self.accounts, lock=self.lock
         )
-        self.audit = arrangement.webauth.RecordingAuditSink()
+        self.audit = arrangement.accounts.RecordingAuditSink()
         self.sign_in: SignInTransaction = self._sign_in
 
     @contextmanager

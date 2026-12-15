@@ -135,18 +135,9 @@ dependencies = [
 ]
 ```
 
-A host's Dependabot entry for uv ignores `overnightworks-*`, because Dependabot looks the name up on PyPI. Real uv Dependabot runs in hosts end green with this pin, both with webauth alone and with other overnightworks libraries pinned by git beside it.
-
 Two extras are optional: `redis` shares rate-limit windows across processes, and `postgres` stores the sessions in the host's Postgres over its SQLAlchemy 2 connection ([the host contract](docs/host-contract.md#the-postgres-session-store)); the host brings its own driver. Name one the same way, with `overnightworks-webauth[postgres] @ git+https://github.com/overnightworks/webauth@vX.Y.Z`.
 
-The fake issuer, the store contract kit (`webauth_testing.store_contract`, [proving a store adapter](docs/host-contract.md#proving-a-store-adapter)), the in-memory stores (`webauth_testing.single_process_stores`, [the single-process stores](docs/host-contract.md#the-single-process-stores)) and a signed-in session ([a signed-in session for a host's tests](docs/host-contract.md#a-signed-in-session-for-a-hosts-tests)) for a host's tests are the distribution `overnightworks-webauth-testing`, from the same repository. A host pins it in its dev group only, at the same tag as `overnightworks-webauth` (pins at two tags fail the lock), and builds its image without that group ([the host contract](docs/host-contract.md#the-fake-issuer)):
-
-```toml
-[dependency-groups]
-dev = [
-    "overnightworks-webauth-testing @ git+https://github.com/overnightworks/webauth@vX.Y.Z#subdirectory=packages/testing",
-]
-```
+The fake issuer, the store contract kit (`webauth.testing.store_contract`, [proving a store adapter](docs/host-contract.md#proving-a-store-adapter)), the in-memory stores (`webauth.testing.single_process_stores`, [the single-process stores](docs/host-contract.md#the-single-process-stores)) and a signed-in session ([a signed-in session for a host's tests](docs/host-contract.md#a-signed-in-session-for-a-hosts-tests)) for a host's tests are the package `webauth.testing` of the same distribution, so the pin above installs them and needs no second line ([the host contract](docs/host-contract.md#the-fake-issuer)).
 
 Tags are never moved; a broken release gets the next patch tag.
 
@@ -170,7 +161,7 @@ release.
 [AGENTS.md](AGENTS.md) holds the repository's rules, the checks a change must
 pass and how a release is made; its Commands section names every script,
 including the one that regenerates the hash-pinned build constraints after a
-change to the setuptools floor in `pyproject.toml` or `packages/testing/pyproject.toml`.
+change to the setuptools floor in `pyproject.toml`.
 
 A release is dispatched with the version alone:
 `gh workflow run release.yml -R overnightworks/webauth -f version=X.Y.Z`. `main` must carry

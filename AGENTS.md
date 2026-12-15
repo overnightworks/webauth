@@ -5,8 +5,8 @@
 - `scripts/run_static_checks.sh`: every static check of CI's `checks` job, from any directory, stopping at the first failure.
 - `uvx --from "git+https://github.com/overnightworks/quality@<sha>" quality check`, with the sha `.github/workflows/ci.yml` pins: the gate's local check.
 - `uv run pytest <test module>`: tests that prove a change.
-- `scripts/build_distributions.sh <version>`: builds both wheels, refusing unless they are the two at that version, each with only its own package; the testing wheel pins `overnightworks-webauth` to it.
-- `scripts/regenerate_build_constraints.sh`: regenerates `.github/requirements-build.txt` after the setuptools floor changes in `pyproject.toml` or `packages/testing/pyproject.toml`.
+- `scripts/build_distributions.sh <version>`: builds the wheel, refusing unless it is the one at that version, holding only `webauth` with its `webauth.testing`.
+- `scripts/regenerate_build_constraints.sh`: regenerates `.github/requirements-build.txt` after the setuptools floor changes in `pyproject.toml`.
 - `gh workflow run release.yml -R overnightworks/webauth -f version=X.Y.Z`: the release dispatch, an agent's step once the version pull request landed green.
 - `scripts/run_oidc_proof.sh`: the real-browser proofs and conformance suite in `tests/e2e/oidc/`, run only by hand as `docs/runbooks/` says.
 
@@ -19,11 +19,11 @@
 - `sqlalchemy` is imported only by `webauth.postgres`, and no module imports that, so a host without the `postgres` extra imports the rest.
 - Tests of `webauth.postgres` need a real Postgres, named by `WEBAUTH_TEST_POSTGRES_URL`; a local run without it skips them.
 - A name is private when it, or a module on its path, starts with `_`. Tests take public names, or the functions and classes a module defines without a leading underscore, a private module's included; never a value outside its `__all__` or a name it only imports.
-- Tests arrange through the builders in `tests/support/` and `webauth_testing.FakeIssuer`, never through a second set of fakes: no class in `tests/support/` stands in for the issuer's token endpoint and key set together (`LoopbackHttpsServer`, `FakeTokenEndpoint`, `FakeKeySetEndpoint` serve canned answers).
-- `webauth_testing` takes only public names, never from a `_` module (`tests/test_webauth_public_api.py`); no `webauth` module imports it (`.importlinter`).
+- Tests arrange through the builders in `tests/support/` and `webauth.testing.FakeIssuer`, never through a second set of fakes: no class in `tests/support/` stands in for the issuer's token endpoint and key set together (`LoopbackHttpsServer`, `FakeTokenEndpoint`, `FakeKeySetEndpoint` serve canned answers).
+- `webauth.testing` takes only public webauth names, never from a `_` module (`tests/test_webauth_public_api.py`); no other `webauth` module imports it (`.importlinter`).
 - An allowance for a known secret false positive lives only in `quality/config.toml`.
 - A pull request that changes what a host sees states its **Breaking** line when a public contract changes, and the hosts' migration or "No migration".
-- `webauth.__version__` is the one version: `overnightworks-webauth-testing` reads it, and its `overnightworks-webauth==X.Y.Z` in `packages/testing/pyproject.toml` is raised with it. Both stay plain string literals, raised alone in the pull request before the release.
+- `webauth.__version__` is the one version, a plain string literal, raised alone in the pull request before the release.
 - A tag is never moved or re-created; a broken release gets the next patch tag.
 - A gate refusal leaves no tag, so dispatch the release again once its cause is gone; after a failed `tag` job, re-run the failed jobs, never all jobs.
 

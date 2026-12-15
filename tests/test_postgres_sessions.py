@@ -31,7 +31,6 @@ from sqlalchemy import (
 )
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import ProgrammingError
-from webauth_testing.store_contract import STORE_CHECKS, StoreAdapter, StoreCheck
 
 from tests.support.postgres_arrangement import (
     ExpirySweepScenario,
@@ -64,6 +63,7 @@ from webauth.postgres import (
     delete_expired,
     stored_key,
 )
+from webauth.testing.store_contract import STORE_CHECKS, StoreAdapter, StoreCheck
 
 pytestmark = pytest.mark.integration
 

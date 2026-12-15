@@ -7,7 +7,13 @@ allow = [
 ]
 
 [[gate.loosened]]
-what = 'import contract "webauth.single_process_stores is imported by no other webauth module" removed'
-item = "#1180"
-date = 2026-12-07
-reason = "the module moved into webauth_testing, so nothing remains to protect, and the contract that no webauth module imports webauth_testing covers the moved code, indirect imports included"
+what = 'import contract "no webauth module imports webauth_testing" removed'
+item = "#1215"
+date = 2026-12-12
+reason = "webauth_testing moved into the one distribution as webauth.testing, and the contract that webauth.testing is imported by no other webauth module protects the same code"
+
+[[gate.loosened]]
+what = 'import contract "only webauth.jwt_verification imports jwt and cryptography" removed'
+item = "#1215"
+date = 2026-12-12
+reason = "the fake issuer moved into webauth.testing, and the contract that only webauth.jwt_verification and webauth.testing import jwt and cryptography still keeps every other module off the crypto stack"

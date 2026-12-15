@@ -11,7 +11,6 @@ from concurrent.futures import ThreadPoolExecutor
 import jwt
 import pytest
 from pydantic import SecretStr
-from webauth_testing import ABSENT, FakeIssuer
 
 from tests.support.fake_issuer_scenario import (
     LIFETIME_SECONDS,
@@ -43,8 +42,7 @@ from webauth.oidc import (
     VerifiedLogout,
 )
 from webauth.policies import AuthorizedParties
-
-pytestmark = pytest.mark.integration
+from webauth.testing import ABSENT, FakeIssuer
 
 
 def test_authorize_answers_the_callback_query_of_the_login_the_url_starts(

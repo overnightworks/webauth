@@ -17,7 +17,6 @@ from typing import Any
 import httpx
 import pytest
 from httpx import Response
-from webauth_testing import ABSENT
 
 from tests.support.asgi_arrangement import (
     an_http_scope,
@@ -61,6 +60,7 @@ from tests.support.webauth_arrangement import (
 from webauth.issuer_exchange import KeySetFetchError
 from webauth.middleware import BearerGate, MachinePaths, PersonPaths, ProtectedResource
 from webauth.policies import PathRules, PathShape, PublicRule
+from webauth.testing import ABSENT
 
 pytestmark = pytest.mark.integration
 

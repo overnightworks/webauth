@@ -7,7 +7,6 @@ import urllib.parse
 
 import pytest
 from pydantic import SecretStr
-from webauth_testing import FakeIssuer
 
 from tests.support.fake_issuer_scenario import SUBJECT, Scenario
 from tests.support.oidc_arrangement import (
@@ -34,6 +33,7 @@ from webauth.oidc import (
     OidcRefusalReason,
     discover_oidc_client_config,
 )
+from webauth.testing import FakeIssuer
 
 pytestmark = pytest.mark.integration
 

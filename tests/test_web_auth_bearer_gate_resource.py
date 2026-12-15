@@ -16,7 +16,6 @@ from urllib.parse import urlsplit
 import pytest
 from fastapi import Depends, FastAPI, HTTPException
 from starlette.testclient import TestClient
-from webauth_testing import ABSENT
 
 from tests.support.account_arrangement import FakeUser
 from tests.support.gate_arrangement import (
@@ -57,6 +56,7 @@ from webauth.middleware import (
     ProtectedResource,
 )
 from webauth.policies import AuthorizedParties, PathRules
+from webauth.testing import ABSENT
 
 pytestmark = pytest.mark.integration
 

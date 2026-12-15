@@ -25,7 +25,6 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from jwt.algorithms import RSAAlgorithm
 from pydantic import SecretStr
-from webauth_testing import ABSENT, FakeIssuer
 
 from tests.support.provider_metadata import a_provider_metadata
 from webauth.jwt_verification import KeySetFetch, MonotonicClock
@@ -37,6 +36,7 @@ from webauth.oidc import (
     TokenRequestPost,
 )
 from webauth.ports import WallClock
+from webauth.testing import ABSENT, FakeIssuer
 
 
 @cache
@@ -209,6 +209,7 @@ REALM_ISSUER = "https://login.example.org/realms/workshop"
 REALM_DISCOVERY = json.loads(a_provider_metadata(REALM_ISSUER))
 REALM_JWKS_URL = REALM_DISCOVERY["jwks_uri"]
 APP_CLIENT_ID = "notes-app"
+ACCESS_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:access_token"  # noqa: S105
 # Canary whose recognisable text is the point
 CLIENT_SECRET = "client-s3cr3t-value"  # noqa: S105
 AUTHORIZATION_ENDPOINT = REALM_DISCOVERY["authorization_endpoint"]

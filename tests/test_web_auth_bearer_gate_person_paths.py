@@ -15,7 +15,6 @@ from typing import Any
 import pytest
 from fastapi import Depends, FastAPI
 from httpx import Response
-from webauth_testing import ABSENT
 
 from tests.support.account_arrangement import MEMBER_ROLE, FakeUser
 from tests.support.gate_arrangement import (
@@ -81,6 +80,7 @@ from webauth.policies import (
     RateLimitPolicy,
 )
 from webauth.ports import AccountEvent, AccountEventKind, AccountKind, AuthenticatedUser
+from webauth.testing import ABSENT
 
 pytestmark = pytest.mark.integration
 

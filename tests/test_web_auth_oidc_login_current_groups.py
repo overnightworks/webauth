@@ -6,7 +6,6 @@ from typing import Any
 
 import pytest
 from pydantic import SecretStr
-from webauth_testing import ABSENT
 
 from tests.support.admission_arrangement import (
     ADMISSION,
@@ -51,6 +50,7 @@ from webauth.oidc import OidcRefusalReason, TokenEndpointAnswer, TokenEndpointEr
 from webauth.oidc_login import (
     AccessTokenRefusal,
 )
+from webauth.testing import ABSENT
 
 pytestmark = pytest.mark.integration
 

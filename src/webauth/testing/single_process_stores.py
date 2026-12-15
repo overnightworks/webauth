@@ -1,6 +1,6 @@
 """The accounts, sessions and sign-in transaction of a host's tests, kept in memory."""
 
-from webauth_testing._single_process_stores import (
+from webauth.testing._single_process_stores import (
     SingleProcessAccountStore,
     SingleProcessSessionStore,
     SingleProcessSignInTransaction,

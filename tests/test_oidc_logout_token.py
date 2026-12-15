@@ -8,7 +8,6 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from webauth_testing import ABSENT
 
 from tests.support.oidc_arrangement import (
     ACCESS_TOKEN_LEEWAY_SECONDS,
@@ -31,6 +30,7 @@ from webauth.oidc import (
     OidcRelyingParty,
     VerifiedLogout,
 )
+from webauth.testing import ABSENT
 
 
 def _logout_token(

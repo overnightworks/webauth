@@ -10,7 +10,6 @@ from collections.abc import Collection
 from typing import Any
 
 import pytest
-from webauth_testing import ABSENT
 
 from tests.support.gate_arrangement import AGENT_GROUP, RESOURCE_URL
 from tests.support.oidc_arrangement import (
@@ -36,6 +35,7 @@ from webauth.oidc import (
     VerifiedAccessToken,
 )
 from webauth.policies import AuthorizedParties
+from webauth.testing import ABSENT
 
 pytestmark = pytest.mark.integration
 

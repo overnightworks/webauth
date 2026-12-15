@@ -17,10 +17,8 @@ from fastapi import FastAPI
 from pydantic import SecretStr
 from starlette.middleware import Middleware
 from starlette.requests import HTTPConnection
-from webauth_testing import ABSENT, FakeIssuer
 
 from tests.support.exchange_arrangement import (
-    ACCESS_TOKEN_TYPE,
     SCENARIO,
     ExchangeApp,
     an_exchange_answer,
@@ -31,6 +29,7 @@ from tests.support.gate_arrangement import RewritingTheRequest, a_token
 from tests.support.gated_stack_arrangement import an_issuer_called_through
 from tests.support.oidc_arrangement import (
     ACCESS_TOKEN_NOW,
+    ACCESS_TOKEN_TYPE,
     APP_CLIENT_ID,
     REALM_ISSUER,
     FakeClock,
@@ -47,6 +46,7 @@ from webauth.oidc import (
     OidcRefusalReason,
     TokenEndpointError,
 )
+from webauth.testing import ABSENT, FakeIssuer
 
 pytestmark = pytest.mark.integration
 

@@ -14,9 +14,8 @@ from httpx import Response as HttpxResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import PlainTextResponse
 from starlette.routing import Host, Route, Router
-from webauth_testing import FakeIssuer
 
-from tests.support.account_arrangement import FakeUser, WriteLockInMemory
+from tests.support.account_arrangement import FakeUser, RecordingAuditSink, WriteLockInMemory
 from tests.support.admission_arrangement import (
     ADMISSION,
     BOUND_ISSUER,
@@ -58,7 +57,6 @@ from tests.support.web_auth_config_arrangement import (
 from tests.support.webauth_arrangement import (
     API_PATH,
     WEBSOCKET_PATH,
-    RecordingAuditSink,
     a_session,
     a_web_auth_config_that_counts,
 )
@@ -70,6 +68,7 @@ from webauth.ports import AuthenticatedUser
 from webauth.proxies import TrustedProxies
 from webauth.sessions import end_session, open_session
 from webauth.sign_in_routes import SignInRefusal
+from webauth.testing import FakeIssuer
 from webauth.web_auth import (
     OidcSignIn,
     ServedBehind,

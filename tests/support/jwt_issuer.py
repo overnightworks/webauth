@@ -8,7 +8,6 @@ from typing import Any
 
 from cryptography.hazmat.primitives.asymmetric import ec
 from jwt.algorithms import ECAlgorithm
-from webauth_testing import ABSENT
 
 from tests.support.oidc_arrangement import (
     ACCESS_TOKEN_LEEWAY_SECONDS,
@@ -30,6 +29,7 @@ from webauth.jwt_verification import (
     KeySetFetch,
 )
 from webauth.jwt_verification._verifier import JwtVerifier, KeySetCache, VerifiedClaims
+from webauth.testing import ABSENT
 
 KEY_SET_TTL_SECONDS = 60 * 60
 

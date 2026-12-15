@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from webauth_testing import ABSENT, FakeIssuer
+from webauth.testing import ABSENT, FakeIssuer
 
 METADATA_LIMIT_BYTES = 64 * 1024
 

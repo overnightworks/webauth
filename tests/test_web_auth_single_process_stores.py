@@ -15,14 +15,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from webauth_testing._single_process_stores import Tables
-from webauth_testing.single_process_stores import (
-    SingleProcessAccountStore,
-    SingleProcessSessionStore,
-    SingleProcessSignInTransaction,
-    SingleProcessStores,
-)
 
+from tests.support.account_arrangement import RecordingAuditSink
 from tests.support.admission_arrangement import (
     ADMISSION,
     LOGIN_GROUP,
@@ -52,7 +46,6 @@ from tests.support.web_auth_config_arrangement import (
     a_web_auth_config,
 )
 from tests.support.webauth_arrangement import (
-    RecordingAuditSink,
     add_username_route,
 )
 from webauth.policies import BodySizePolicy
@@ -64,6 +57,13 @@ from webauth.ports import (
     UserRecord,
 )
 from webauth.sign_in_routes import LogoutPageText
+from webauth.testing._single_process_stores import Tables
+from webauth.testing.single_process_stores import (
+    SingleProcessAccountStore,
+    SingleProcessSessionStore,
+    SingleProcessSignInTransaction,
+    SingleProcessStores,
+)
 from webauth.web_auth import SignInPages
 
 pytestmark = pytest.mark.integration

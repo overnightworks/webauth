@@ -9,6 +9,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
 
+    from tests.support.fake_issuer_scenario import Scenario
     from tests.support.jwt_issuer import IssuerScenario
     from tests.support.loopback_arrangement import LoopbackHttpsServer
     from tests.support.postgres_arrangement import PostgresHost
@@ -35,6 +36,13 @@ def issuer() -> IssuerScenario:
 
     endpoint = FakeKeySetEndpoint(served_key_set())
     return IssuerScenario(endpoint, FakeClock(float(ACCESS_TOKEN_NOW)), FakeClock(5_000.0))
+
+
+@pytest.fixture
+def scenario() -> Scenario:
+    from tests.support.fake_issuer_scenario import Scenario
+
+    return Scenario()
 
 
 @pytest.fixture

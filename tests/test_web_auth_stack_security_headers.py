@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse, StreamingResponse
 
-from tests.support.account_arrangement import UsersInMemory, WriteLockInMemory
+from tests.support.account_arrangement import RecordingAuditSink, UsersInMemory, WriteLockInMemory
 from tests.support.asgi_arrangement import (
     an_http_scope,
     drive,
@@ -32,9 +32,6 @@ from tests.support.security_headers_arrangement import (
 from tests.support.session_store_arrangement import SessionRecordsInMemory
 from tests.support.web_auth_config_arrangement import (
     a_web_auth_config,
-)
-from tests.support.webauth_arrangement import (
-    RecordingAuditSink,
 )
 from webauth.middleware._security_headers import SecurityHeadersMiddleware
 from webauth.policies import (

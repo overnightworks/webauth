@@ -8,8 +8,6 @@ from operator import attrgetter
 from pathlib import Path
 
 import pytest
-from webauth_testing.single_process_stores import SingleProcessAccountStore
-from webauth_testing.store_contract import STORE_CHECKS, StoreAdapter, StoreCheck
 
 from tests.support.store_contract_arrangement import (
     BROKEN_ADAPTERS,
@@ -31,8 +29,8 @@ from tests.support.store_contract_arrangement import (
     with_accounts,
 )
 from webauth.ports import SignInTransaction
-
-pytestmark = pytest.mark.integration
+from webauth.testing.single_process_stores import SingleProcessAccountStore
+from webauth.testing.store_contract import STORE_CHECKS, StoreAdapter, StoreCheck
 
 CROSS_PROCESS_CHECK_NAME = "sign_in_entries_serialise_across_processes"
 CROSS_PROCESS_CHECKS = [check for check in STORE_CHECKS if check.name == CROSS_PROCESS_CHECK_NAME]

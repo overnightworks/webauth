@@ -15,7 +15,6 @@ from dataclasses import replace
 import pytest
 from fastapi import FastAPI
 from starlette.middleware import Middleware
-from webauth_testing import ABSENT
 
 from tests.support.account_arrangement import MEMBER_ROLE
 from tests.support.gate_arrangement import (
@@ -63,6 +62,7 @@ from tests.support.webauth_arrangement import (
 )
 from webauth.admission import GroupPath
 from webauth.middleware import MarkedRoute, ProtectedResource
+from webauth.testing import ABSENT
 
 pytestmark = pytest.mark.integration
 

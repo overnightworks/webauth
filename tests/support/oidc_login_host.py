@@ -19,10 +19,10 @@ from fastapi.testclient import TestClient
 from httpx import Response as HttpxResponse
 from pydantic import SecretStr
 from starlette.types import Message
-from webauth_testing import ABSENT, FakeIssuer
 
 from tests.support.account_arrangement import (
     FakeUser,
+    RecordingAuditSink,
     UsersInMemory,
     WriteLockInMemory,
     require_held_lock,
@@ -54,7 +54,6 @@ from tests.support.web_auth_config_arrangement import (
 )
 from tests.support.webauth_arrangement import (
     ADMIN_ROLE,
-    RecordingAuditSink,
     a_web_auth_config_that_counts,
     add_username_route,
 )
@@ -87,6 +86,7 @@ from webauth.sign_in_routes import (
     SignInPaths,
     SignInRefusal,
 )
+from webauth.testing import ABSENT, FakeIssuer
 from webauth.web_auth import SignInPages
 
 SUBJECT = "5f0c2a1e-7d4b-4c55-9a51-2f8e3c6b1d90"
