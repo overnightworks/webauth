@@ -34,7 +34,7 @@ postgres = ["sqlalchemy>=2.0.44,<3"]
 dev = [
     "pytest>=7.4,<10",
     "pytest-cov>=7,<8",
-    "pytest-randomly>=4,<5",
+    "pytest-randomly>=4,<6",
     "pytest-xdist>=3.7,<4",
     "fakeredis[lua]>=2.20,<3",
     "psycopg[binary]>=3.2,<4",
@@ -47,16 +47,13 @@ dev = [
     "overnightworks-logline",
     "opentelemetry-api>=1.30,<2",
 ]
-ceilings = [
-    "packaging>=26,<27",
-]
 e2e = [
     "playwright==1.62.0",
     "uvicorn[standard]==0.41.0",
 ]
 
 [tool.uv.sources]
-overnightworks-logline = { git = "https://github.com/overnightworks/logline", tag = "v1.11.0", group = "dev" }
+overnightworks-logline = { git = "https://github.com/overnightworks/logline", tag = "v1.19.0", group = "dev" }
 
 [project.urls]
 Repository = "https://github.com/overnightworks/webauth"
