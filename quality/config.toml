@@ -7,12 +7,6 @@ allow = [
 ]
 
 [[gate.loosened]]
-what = 'import contract "webauth.single_process_stores is imported by no other webauth module" removed'
-item = "#1180"
-date = 2026-12-07
-reason = "the module moved into webauth.testing, so nothing remains to protect, and the contract that webauth.testing is imported by no other webauth module covers the moved code, indirect imports included"
-
-[[gate.loosened]]
 what = 'import contract "no webauth module imports webauth_testing" removed'
 item = "#1215"
 date = 2026-12-12
