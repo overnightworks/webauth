@@ -1,0 +1,7 @@
+claim_id = "897b906a17f74fe5afa204bf24e64d96"
+agent = "Claude 631e2421-224a-4dbb-9bf0-d5b551ff905d"
+role = "builder"
+base = "8a20835945a6b18cf5e16e35b4a17b098c57cc95"
+branch = "claude/issue-1232-webauth-takes-logline-v1-21-0"
+scope = ["pyproject.toml", "uv.lock"]
+opened_commit = "d3b24383b8a35618db614a4310f0ca3f73ce3c2f"
