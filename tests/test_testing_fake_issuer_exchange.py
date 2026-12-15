@@ -16,8 +16,6 @@ from tests.support.fake_issuer_scenario import (
 from tests.support.oidc_arrangement import ACCESS_TOKEN_TYPE, APP_CLIENT_ID, REALM_ISSUER
 from webauth.testing import ABSENT, FakeIssuer
 
-pytestmark = pytest.mark.integration
-
 
 def test_the_exchange_answers_a_new_access_token_of_the_access_token_type_with_its_lifetime(
     scenario: Scenario,

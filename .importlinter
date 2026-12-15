@@ -179,7 +179,7 @@ forbidden_modules =
 
 # webauth.testing is the test kit a host's tests import. The distribution holds it, so a production
 # image does too: a webauth module that imported it would put a fake that signs tokens into
-# production. A host's production source importing it is covered only where the host pins a quality
+# production. No check covers a host's production source importing it until the host pins a quality
 # release with the fleet rule that production source imports no fleet package's `.testing` module.
 [importlinter:contract:no-webauth-module-imports-the-test-kit]
 name = webauth.testing is imported by no other webauth module
