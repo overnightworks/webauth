@@ -3,6 +3,6 @@ agent = "Claude 631e2421-224a-4dbb-9bf0-d5b551ff905d"
 role = "builder"
 base = "bd5f2e1ef84dfefafbd3c154c1586f89606f1131"
 branch = "claude/issue-1226-webauth-reads-its-test-log-lines-through"
-scope = ["tests/support/request_line_arrangement.py", "tests/test_https_client_trace_context.py", "tests/test_web_auth.py", "tests/test_web_auth_front.py", "tests/test_web_auth_page_shell.py", "tests/test_web_auth_sessions.py", "tests/test_web_auth_stack_client_address.py", "tests/test_web_auth_stack_request_line.py"]
+scope = ["tests/e2e/oidc/bearer_run.py", "tests/support/request_line_arrangement.py", "tests/test_https_client_trace_context.py", "tests/test_web_auth.py", "tests/test_web_auth_front.py", "tests/test_web_auth_page_shell.py", "tests/test_web_auth_sessions.py", "tests/test_web_auth_stack_client_address.py", "tests/test_web_auth_stack_request_line.py"]
 opened_commit = "fb04b2a6e0e0c05cef325107fd8c5aad9b48e38f"
 whole_reason = "One test reader is retired; its callers move together or the old reader stays."
