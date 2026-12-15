@@ -12,7 +12,8 @@ from contextlib import suppress
 from typing import TYPE_CHECKING
 
 import pytest
-from logline import WEBSOCKET_EVENT
+from logline import REQUEST_EVENT, WEBSOCKET_EVENT
+from logline.testing import captured
 from starlette.websockets import WebSocketDisconnect
 
 from tests.support.account_arrangement import FakeUser
@@ -37,7 +38,6 @@ from tests.support.request_line_arrangement import (
     FORWARDED_CLIENT,
     TRUSTED_PEER,
     a_client_behind_the_proxy,
-    request_lines_written,
 )
 from tests.support.session_gate_arrangement import (
     a_gated_app,
@@ -87,7 +87,6 @@ EXEMPT_PATH = "/not-limited"
     ],
 )
 def test_the_request_line_has_the_account_its_session_guard_admitted_as_sub(
-    capsys: pytest.CaptureFixture[str],
     guard: Callable[..., AuthApp],
     path: str,
     with_cookie: bool,
@@ -97,8 +96,9 @@ def test_the_request_line_has_the_account_its_session_guard_admitted_as_sub(
     """LOG-06: the account the session gate admitted is the line's `sub`."""
     app = guard(a_session(user=FakeUser(id="user-1", username="alice")))
 
-    with request_lines_written(capsys) as lines:
+    with captured("webauth-tests") as stream:
         response = ask(app, path, cookie=signed_in(app) if with_cookie else None)
+    lines = stream.events(REQUEST_EVENT)
 
     (line,) = lines
     assert (response.status_code, line["sub"]) == (status, sub)
@@ -113,7 +113,6 @@ def test_the_request_line_has_the_account_its_session_guard_admitted_as_sub(
     ],
 )
 def test_the_websocket_line_has_the_account_its_handshake_admitted_as_sub(
-    capsys: pytest.CaptureFixture[str],
     with_cookie: bool,
     origin: str | None,
     sub: str | None,
@@ -121,7 +120,7 @@ def test_the_websocket_line_has_the_account_its_handshake_admitted_as_sub(
     app = an_auth_app(a_session(user=FakeUser(id="user-1", username="alice")))
 
     with (
-        request_lines_written(capsys, event=WEBSOCKET_EVENT) as lines,
+        captured("webauth-tests") as stream,
         app.client,
         suppress(WebSocketDisconnect),
         app.connect(
@@ -129,30 +128,29 @@ def test_the_websocket_line_has_the_account_its_handshake_admitted_as_sub(
         ),
     ):
         pass
+    lines = stream.events(WEBSOCKET_EVENT)
 
     (line,) = lines
     assert line["sub"] == sub
 
 
-def test_a_token_on_a_person_path_is_the_sub_of_its_request_line(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_a_token_on_a_person_path_is_the_sub_of_its_request_line() -> None:
     app = a_person_app(known_accounts=(a_lena(),))
 
-    with request_lines_written(capsys) as lines:
+    with captured("webauth-tests") as stream:
         response = app.ask(PERSON_ADMITTED_ME_PATH, authorization=bearing(MEMBER_TOKEN))
+    lines = stream.events(REQUEST_EVENT)
 
     (line,) = lines
     assert (response.status_code, line["sub"]) == (200, OPERATOR_SUBJECT)
 
 
-def test_a_machine_admitted_by_the_bearer_gate_has_no_sub(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_a_machine_admitted_by_the_bearer_gate_has_no_sub() -> None:
     app = a_bearer_app()
 
-    with request_lines_written(capsys) as lines:
+    with captured("webauth-tests") as stream:
         response = app.ask(EXPORT_PATH, authorization=bearing(a_token()))
+    lines = stream.events(REQUEST_EVENT)
 
     (line,) = lines
     assert (response.status_code, line["sub"]) == (200, None)
@@ -166,15 +164,15 @@ def test_a_machine_admitted_by_the_bearer_gate_has_no_sub(
     ],
 )
 def test_an_account_admitted_at_a_protected_resource_is_the_sub_of_its_request_line(
-    capsys: pytest.CaptureFixture[str],
     token_of: Callable[[ProtectedResource], str],
     known_accounts: tuple[FakeUser, ...],
 ) -> None:
     resource = a_resource()
     app = a_bearer_app(paths=PathRules(), resource=resource, known_accounts=known_accounts)
 
-    with request_lines_written(capsys) as lines:
+    with captured("webauth-tests") as stream:
         response = app.ask(resource.entry_point, authorization=bearing(token_of(resource)))
+    lines = stream.events(REQUEST_EVENT)
 
     (line,) = lines
     assert (response.status_code, line["sub"]) == (200, OPERATOR_SUBJECT)
@@ -193,28 +191,27 @@ def test_an_account_admitted_at_a_protected_resource_is_the_sub_of_its_request_l
     ],
 )
 def test_a_token_the_bearer_gate_refuses_has_no_sub(
-    capsys: pytest.CaptureFixture[str],
     path: str,
     token: str,
     status: int,
 ) -> None:
     app = a_bearer_app(person_paths=PERSON_PATHS, resource=a_resource())
 
-    with request_lines_written(capsys) as lines:
+    with captured("webauth-tests") as stream:
         response = app.ask(path, authorization=bearing(token))
+    lines = stream.events(REQUEST_EVENT)
 
     (line,) = lines
     assert (response.status_code, line["sub"]) == (status, None)
 
 
-def test_the_callback_that_signs_a_person_in_carries_the_person_on_its_own_line(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_the_callback_that_signs_a_person_in_carries_the_person_on_its_own_line() -> None:
     host = an_oidc_host()
     query = host.sign_in_at_issuer()
 
-    with request_lines_written(capsys) as lines:
+    with captured("webauth-tests") as stream:
         response = host.callback(query)
+    lines = stream.events(REQUEST_EVENT)
 
     (line,) = lines
     assert (response.status_code, line["route"], line["sub"]) == (303, CALLBACK_PATH, SUBJECT)
@@ -228,7 +225,6 @@ def test_the_callback_that_signs_a_person_in_carries_the_person_on_its_own_line(
     ],
 )
 def test_the_client_address_webauth_resolves_is_the_ip_of_the_request_line(
-    capsys: pytest.CaptureFixture[str],
     peer: str,
     expected: str,
 ) -> None:
@@ -236,35 +232,34 @@ def test_the_client_address_webauth_resolves_is_the_ip_of_the_request_line(
     app = a_gated_app()
 
     with (
-        request_lines_written(capsys) as lines,
+        captured("webauth-tests") as stream,
         a_client_behind_the_proxy(app.app, peer=peer) as client,
     ):
         client.get("/me", headers=forwarded_by_the_proxy())
+    lines = stream.events(REQUEST_EVENT)
 
     (line,) = lines
     assert line["ip"] == expected
 
 
-def test_a_path_the_rate_limit_exempts_still_carries_the_resolved_ip(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_a_path_the_rate_limit_exempts_still_carries_the_resolved_ip() -> None:
     exempt = RateLimitPolicy(exempt=PathRules(exact=frozenset({EXEMPT_PATH})))
     app = a_gated_app(stack_policies={"rate_limit": exempt})
 
-    with request_lines_written(capsys) as lines, a_client_behind_the_proxy(app.app) as client:
+    with captured("webauth-tests") as stream, a_client_behind_the_proxy(app.app) as client:
         client.get(EXEMPT_PATH, headers=forwarded_by_the_proxy())
+    lines = stream.events(REQUEST_EVENT)
 
     (line,) = lines
     assert line["ip"] == FORWARDED_CLIENT
 
 
-def test_a_malformed_forwarding_header_leaves_the_peer_as_the_ip(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_a_malformed_forwarding_header_leaves_the_peer_as_the_ip() -> None:
     app = a_gated_app()
 
-    with request_lines_written(capsys) as lines, a_client_behind_the_proxy(app.app) as client:
+    with captured("webauth-tests") as stream, a_client_behind_the_proxy(app.app) as client:
         client.get("/me", headers=an_unparseable_forward())
+    lines = stream.events(REQUEST_EVENT)
 
     (line,) = lines
     assert line["ip"] == TRUSTED_PEER
@@ -284,16 +279,15 @@ def test_a_malformed_forwarding_header_is_logged_as_ignored_once(
     assert [record.getMessage() for record in caplog.records] == ["forwarded_for.ignored"]
 
 
-def test_a_request_line_holds_none_of_the_credentials_its_request_sent(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_a_request_line_holds_none_of_the_credentials_its_request_sent() -> None:
     session_app = a_gated_app()
     bearer_app = a_person_app(known_accounts=(a_lena(),))
     cookie = signed_in(session_app)
 
-    with request_lines_written(capsys) as lines:
+    with captured("webauth-tests") as stream:
         ask(session_app, "/me", cookie=cookie)
         bearer_app.ask(PERSON_ME_PATH, authorization=bearing(MEMBER_TOKEN))
+    lines = stream.events(REQUEST_EVENT)
 
     written = [json.dumps(line) for line in lines]
     secrets = (MEMBER_TOKEN, cookie, session_app.signed_cookie(), SESSION_ID)

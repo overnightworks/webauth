@@ -19,6 +19,7 @@ from typing import Any
 import httpx
 from harness import Host, cookie_name_and_value, reset_host
 from host_app import HostSettings, session_cookie_name
+from logline.testing import parse_lines
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
@@ -90,8 +91,7 @@ class BearerRun(ObservedHost):
         return answer
 
     def gate_lines(self) -> list[dict[str, Any]]:
-        texts = self.host.log_file.read_text().splitlines()
-        lines = (json.loads(text) for text in texts if text.startswith("{"))
+        lines = parse_lines(self.host.log_file.read_text(), strict=False)
         return [line for line in lines if line["event"] == GATE_EVENT]
 
     def last_gate_reason(self) -> str:
