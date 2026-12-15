@@ -16,7 +16,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 from fastapi import Depends, FastAPI, Request
-from logline import WEBSOCKET_EVENT
+from logline import REQUEST_EVENT, WEBSOCKET_EVENT
+from logline.testing import captured
 from starlette.middleware import Middleware
 from starlette.middleware.cors import CORSMiddleware
 from starlette.responses import StreamingResponse
@@ -47,7 +48,6 @@ from tests.support.oidc_login_host import (
 )
 from tests.support.request_line_arrangement import (
     FORWARDED_CLIENT,
-    request_lines_written,
 )
 from tests.support.security_headers_arrangement import assert_carries_policy_headers
 from tests.support.setting_refusal import assert_refused_naming
@@ -136,7 +136,7 @@ class _ReadsTheMarkAfterwards:
     ],
 )
 def test_compose_01_a_request_the_stack_refuses_writes_one_line_with_the_forwarded_client(
-    capsys: pytest.CaptureFixture[str], method: str, path: str, status: int, requests_before: int
+    method: str, path: str, status: int, requests_before: int
 ) -> None:
     """COMPOSE-01"""
     world = a_host_world()
@@ -148,17 +148,18 @@ def test_compose_01_a_request_the_stack_refuses_writes_one_line_with_the_forward
     for _ in range(requests_before):
         host.client.get(API_PATH, headers=forwarded_by_the_proxy())
 
-    with request_lines_written(capsys) as lines:
+    with captured("webauth-tests") as stream:
         response = host.client.request(method, path, headers=forwarded_by_the_proxy())
+    lines = stream.events(REQUEST_EVENT)
 
     (line,) = lines
     assert (response.status_code, line["ip"]) == (status, FORWARDED_CLIENT)
     assert_carries_policy_headers(response.headers, HEADERS_POLICY, hsts=True)
 
 
-def test_compose_02_a_layer_outside_the_stack_answers_a_preflight_before_the_stack_sees_it(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_compose_02_a_layer_outside_the_stack_answers_a_preflight_before_the_stack_sees_it() -> (
+    None
+):
     """COMPOSE-02"""
     world = a_host_world()
     cors = Middleware(CORSMiddleware, allow_origins=["https://spa.example"], allow_methods=["GET"])
@@ -169,8 +170,9 @@ def test_compose_02_a_layer_outside_the_stack_answers_a_preflight_before_the_sta
         "access-control-request-method": "GET",
     }
 
-    with request_lines_written(capsys) as lines:
+    with captured("webauth-tests") as stream:
         response = host.client.options(API_PATH, headers=preflight)
+    lines = stream.events(REQUEST_EVENT)
 
     (line,) = lines
     assert response.headers["access-control-allow-origin"] == "https://spa.example"
@@ -199,36 +201,36 @@ def test_compose_03_an_inside_layer_sees_only_the_admitted_and_its_context_shows
     assert marks_afterwards == ["unset", "set by inside"]
 
 
-def test_compose_04_a_socket_through_the_proxy_writes_one_line_with_the_client_and_the_person(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_compose_04_a_socket_through_the_proxy_writes_one_line_with_the_client_and_the_person() -> (
+    None
+):
     """COMPOSE-04"""
     world = a_signed_in_world()
     host = a_composed_host(world)
     handshake = {**forwarded_by_the_proxy(), **world.signed_cookie(), "origin": ALLOWED_ORIGIN}
 
     with (
-        request_lines_written(capsys, event=WEBSOCKET_EVENT) as lines,
+        captured("webauth-tests") as stream,
         host.client,
         host.client.websocket_connect(WEBSOCKET_PATH, headers=handshake),
     ):
         pass
+    lines = stream.events(WEBSOCKET_EVENT)
 
     (line,) = lines
     assert (line["ip"], line["sub"]) == (FORWARDED_CLIENT, SUBJECT)
 
 
-def test_compose_05_the_install_serves_the_four_sign_in_routes(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_compose_05_the_install_serves_the_four_sign_in_routes() -> None:
     """COMPOSE-05"""
     world = a_host_world()
     host = a_composed_host(world)
     token = world.issuer.logout_token(SUBJECT)
 
     started = host.client.get(START_PATH, headers=forwarded_by_the_proxy())
-    with request_lines_written(capsys) as lines:
+    with captured("webauth-tests") as stream:
         callback = host.sign_in(forwarded_by_the_proxy())
+    lines = stream.events(REQUEST_EVENT)
     logout = host.client.post(LOGOUT_PATH, headers={**SAME_ORIGIN_FORM, **forwarded_by_the_proxy()})
     back_channel = host.client.post(
         BACKCHANNEL_LOGOUT_PATH, data={"logout_token": token}, headers=forwarded_by_the_proxy()

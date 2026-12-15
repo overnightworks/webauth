@@ -11,6 +11,8 @@ import logging
 import pytest
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
+from logline import REQUEST_EVENT
+from logline.testing import captured
 from starlette.responses import JSONResponse
 from starlette.websockets import WebSocket
 
@@ -24,7 +26,6 @@ from tests.support.request_line_arrangement import (
     FORWARDED_CLIENT,
     TRUSTED_PEER,
     a_client_behind_the_proxy,
-    request_lines_written,
 )
 from tests.support.unix_socket_peer_arrangement import (
     a_connection_scope,
@@ -153,13 +154,12 @@ def test_the_rate_limiter_alone_reads_the_address_before_its_exemption_check() -
         client.get("/exempt")
 
 
-def test_the_request_line_of_a_unix_socket_request_carries_the_forwarded_address(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_the_request_line_of_a_unix_socket_request_carries_the_forwarded_address() -> None:
     """PROXY-12: the `ip` of the request line is the address the proxy forwarded."""
     scope = a_connection_scope(headers={"x-forwarded-for": FORWARDED_CLIENT})
 
-    with request_lines_written(capsys) as lines:
+    with captured("webauth-tests") as stream:
         answered_through_the_front(TrustedProxies(unix_socket_peer=True), scope)
+    lines = stream.events(REQUEST_EVENT)
 
     assert [line["ip"] for line in lines] == [FORWARDED_CLIENT]

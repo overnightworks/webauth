@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 from fastapi import Request
+from logline import REQUEST_EVENT
+from logline.testing import captured
 
 from tests.support.page_build_arrangement import (
     ANNOUNCER_STYLE,
@@ -42,7 +44,6 @@ from tests.support.page_build_arrangement import (
     write_in,
     writing,
 )
-from tests.support.request_line_arrangement import request_lines_written
 from tests.support.web_auth_host_arrangement import a_host_world, a_signed_in_world
 from webauth import WebAuthError
 from webauth.page_shell import PageBuildError
@@ -469,13 +470,14 @@ def test_shell_09_a_host_cache_rule_replaces_the_mounts_header(tmp_path: Path) -
 
 
 def test_shell_09_the_request_line_names_the_mount_as_its_route_never_the_file(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
 ) -> None:
     """SHELL-09, SHELL-23"""
     host = a_shell_host(a_host_world(), a_page_build(tmp_path))
 
-    with request_lines_written(capsys) as lines:
+    with captured("webauth-tests") as stream:
         host.client.get(STYLESHEET)
+    lines = stream.events(REQUEST_EVENT)
 
     assert [line["route"] for line in lines] == ["/_app"]
 

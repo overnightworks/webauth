@@ -11,10 +11,11 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 import pytest
+from logline import REQUEST_EVENT
+from logline.testing import captured
 
 from tests.support.account_arrangement import FakeUser
 from tests.support.oidc_login_host import NOW, SUBJECT, StoreDown, is_cleared, set_cookies
-from tests.support.request_line_arrangement import request_lines_written
 from tests.support.web_auth_config_arrangement import (
     SAME_ORIGIN_REQUEST,
     SESSION_COOKIE_NAME,
@@ -104,16 +105,15 @@ THE_FAILURES_WITHOUT_THEIR_STATUS = [
 ]
 
 
-def test_ownproof_01_a_proven_account_gets_a_fresh_session_its_cookie_names_in_one_clock_reading(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_ownproof_01_a_proven_account_gets_a_fresh_session_its_cookie_names_in_one_read() -> None:
     """OWNPROOF-01"""
     world = a_host_world(A_MEMBER)
     world.wall_clock.step = 1.0
     host = a_host_that_proves_its_own(world)
 
-    with request_lines_written(capsys) as lines:
+    with captured("webauth-tests") as stream:
         response = _sign_in(host)
+    lines = stream.events(REQUEST_EVENT)
 
     (opened_id,) = world.session_ids
     record = world.sessions.stored_record

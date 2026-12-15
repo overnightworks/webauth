@@ -9,7 +9,8 @@ import inspect
 import logging
 
 import pytest
-from logline import WEBSOCKET_EVENT
+from logline import REQUEST_EVENT, WEBSOCKET_EVENT
+from logline.testing import captured
 from starlette.middleware import Middleware
 from starlette.middleware.cors import CORSMiddleware
 
@@ -19,7 +20,6 @@ from tests.support.log_records import WEBAUTH_LOGGER
 from tests.support.oidc_login_host import SIGN_IN_PATHS
 from tests.support.request_line_arrangement import (
     FORWARDED_CLIENT,
-    request_lines_written,
 )
 from tests.support.security_headers_arrangement import assert_carries_policy_headers
 from tests.support.web_auth_config_arrangement import (
@@ -59,34 +59,37 @@ pytestmark = pytest.mark.integration
     ],
 )
 def test_proxy_20_the_router_answers_by_itself_and_names_the_forwarded_client(
-    capsys: pytest.CaptureFixture[str], method: str, host: str, path: str, status: int
+    method: str, host: str, path: str, status: int
 ) -> None:
     """PROXY-20"""
     worlds = two_signed_in_worlds()
     shared = a_shared_front_host(worlds.first, worlds.second)
 
-    with request_lines_written(capsys) as lines:
+    with captured("webauth-tests") as stream:
         response = shared.client_at(host).request(method, path, headers=forwarded_by_the_proxy())
+    lines = stream.events(REQUEST_EVENT)
 
     (line,) = lines
     assert (response.status_code, line["ip"], line["sub"]) == (status, FORWARDED_CLIENT, None)
 
 
-def test_proxy_21_a_signed_in_request_writes_one_line_with_the_account_of_the_app_it_reached(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_proxy_21_a_signed_in_request_writes_one_line_with_the_account_of_the_app_it_reached() -> (
+    None
+):
     """PROXY-21"""
     worlds = two_signed_in_worlds()
     shared = a_shared_front_host(worlds.first, worlds.second)
 
-    with request_lines_written(capsys) as first_lines:
+    with captured("webauth-tests") as first_stream:
         first = shared.client_at(FIRST_HOST).get(
             ME_PATH, headers={**forwarded_by_the_proxy(), **worlds.first.signed_cookie()}
         )
-    with request_lines_written(capsys) as second_lines:
+    first_lines = first_stream.events(REQUEST_EVENT)
+    with captured("webauth-tests") as second_stream:
         second = shared.client_at(SECOND_HOST).get(
             ME_PATH, headers={**forwarded_by_the_proxy(), **worlds.second.signed_cookie()}
         )
+    second_lines = second_stream.events(REQUEST_EVENT)
 
     ((first_line,), (second_line,)) = first_lines, second_lines
     assert (first.json(), first_line["ip"], first_line["sub"]) == (
@@ -116,9 +119,7 @@ def test_proxy_08_a_header_the_writer_ignores_is_logged_once_for_a_request_throu
     assert [record.getMessage() for record in caplog.records] == ["forwarded_for.ignored"]
 
 
-def test_proxy_20_a_preflight_a_child_answers_names_the_forwarded_client(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_proxy_20_a_preflight_a_child_answers_names_the_forwarded_client() -> None:
     """PROXY-19 and PROXY-20"""
     worlds = two_signed_in_worlds()
     cors = Middleware(CORSMiddleware, allow_origins=[ALLOWED_ORIGIN], allow_methods=["GET"])
@@ -135,17 +136,16 @@ def test_proxy_20_a_preflight_a_child_answers_names_the_forwarded_client(
         "access-control-request-method": "GET",
     }
 
-    with request_lines_written(capsys) as lines:
+    with captured("webauth-tests") as stream:
         response = shared.client_at(FIRST_HOST).options(API_PATH, headers=preflight)
+    lines = stream.events(REQUEST_EVENT)
 
     (line,) = lines
     assert response.headers["access-control-allow-origin"] == ALLOWED_ORIGIN
     assert line["ip"] == FORWARDED_CLIENT
 
 
-def test_proxy_20_a_socket_of_each_child_writes_one_line_with_the_client_and_its_account(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_proxy_20_a_socket_of_each_child_writes_one_line_with_the_client_and_its_account() -> None:
     """PROXY-18, PROXY-20 and PROXY-21"""
     worlds = two_signed_in_worlds()
     shared = a_shared_front_host(worlds.first, worlds.second)
@@ -160,13 +160,14 @@ def test_proxy_20_a_socket_of_each_child_writes_one_line_with_the_client_and_its
         ),
     ]
 
-    with request_lines_written(capsys, event=WEBSOCKET_EVENT) as lines:
+    with captured("webauth-tests") as stream:
         for host, headers in handshakes:
             with (
                 shared.client_at(host) as client,
                 client.websocket_connect(f"wss://{host}{WEBSOCKET_PATH}", headers=headers),
             ):
                 pass
+    lines = stream.events(WEBSOCKET_EVENT)
 
     assert [(line["ip"], line["sub"]) for line in lines] == [
         (FORWARDED_CLIENT, worlds.first_member.id),
@@ -239,16 +240,15 @@ def test_proxy_22_a_lifespan_passes_through_the_front_untouched() -> None:
     assert events_while_running == ["startup"]
 
 
-def test_proxy_17_an_app_built_with_trusted_proxies_writes_its_own_line_with_the_client(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_proxy_17_an_app_built_with_trusted_proxies_writes_its_own_line_with_the_client() -> None:
     """PROXY-07 and PROXY-17"""
     worlds = two_signed_in_worlds()
     world = worlds.first
     host = a_composed_host(world, a_composition(world, front=TRUSTED_PROXIES))
 
-    with request_lines_written(capsys) as lines:
+    with captured("webauth-tests") as stream:
         host.client.get(ME_PATH, headers={**forwarded_by_the_proxy(), **world.signed_cookie()})
+    lines = stream.events(REQUEST_EVENT)
 
     (line,) = lines
     assert (line["ip"], line["sub"]) == (FORWARDED_CLIENT, worlds.first_member.id)

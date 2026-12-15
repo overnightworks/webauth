@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 
 import pytest
-from logline.testing import configured
+from logline.testing import captured, configured
 
 from tests.support.loopback_arrangement import LoopbackHttpsServer
 from tests.support.token_request_canaries import a_canary_token_request
@@ -79,31 +78,27 @@ def test_a_propagator_that_raises_fails_the_call_without_its_message_in_any_log_
 ) -> None:
     """LOG-05, DISCOVERY-19: the propagator's exception escapes the call, its line is `failed`
     with the class as `error_type`, and no log line carries its message."""
-    with configured("webauth-test"), a_raising_global_propagator(), inside_a_trace():
+    with captured("webauth-test") as stream, a_raising_global_propagator(), inside_a_trace():
         with pytest.raises(RuntimeError):
             call(token_server)
 
-    written = capsys.readouterr()
-    [ended] = [json.loads(line) for line in written.out.splitlines() if ".ended" in line]
+    [ended] = [line for line in stream.all() if str(line["event"]).endswith(".ended")]
     assert (ended["outcome"], ended["error_type"]) == ("failed", "RuntimeError")
     assert "reason" not in ended
-    assert PROPAGATOR_FAILURE_MESSAGE not in written.out + written.err
+    assert PROPAGATOR_FAILURE_MESSAGE not in stream.text() + capsys.readouterr().err
 
 
 @pytest.mark.parametrize("call", _ISSUER_CALLS)
 def test_a_propagator_that_raises_an_os_error_fails_the_call_like_a_transport_error(
     call: Callable[[LoopbackHttpsServer], object],
     token_server: LoopbackHttpsServer,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """LOG-05, DISCOVERY-19: an `OSError` the propagator raises breaks the exchange off, and its
     line is `failed` with that reason."""
-    with configured("webauth-test"), a_raising_global_propagator(OSError), inside_a_trace():
+    with captured("webauth-test") as stream, a_raising_global_propagator(OSError), inside_a_trace():
         with pytest.raises((KeySetFetchError, TokenEndpointError)) as refused:
             call(token_server)
 
-    [ended] = [
-        json.loads(line) for line in capsys.readouterr().out.splitlines() if ".ended" in line
-    ]
+    [ended] = [line for line in stream.all() if str(line["event"]).endswith(".ended")]
     assert refused.value.failure is ExchangeFailure.BROKEN_OFF
     assert (ended["outcome"], ended["reason"]) == ("failed", "broken-off")
