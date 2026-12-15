@@ -105,7 +105,7 @@ THE_FAILURES_WITHOUT_THEIR_STATUS = [
 ]
 
 
-def test_ownproof_01_a_proven_account_gets_a_fresh_session_its_cookie_names_in_one_read() -> None:
+def test_ownproof_01_a_proven_account_gets_a_fresh_session_its_cookie_names_in_one_clock() -> None:
     """OWNPROOF-01"""
     world = a_host_world(A_MEMBER)
     world.wall_clock.step = 1.0
