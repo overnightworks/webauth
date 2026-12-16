@@ -53,7 +53,7 @@ e2e = [
 ]
 
 [tool.uv.sources]
-overnightworks-logline = { git = "https://github.com/overnightworks/logline", tag = "v1.21.0", group = "dev" }
+overnightworks-logline = { git = "https://github.com/overnightworks/logline", tag = "v1.22.0", group = "dev" }
 
 [project.urls]
 Repository = "https://github.com/overnightworks/webauth"
