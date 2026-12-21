@@ -1,7 +1,7 @@
 """Drives the logout page in Chromium without JavaScript, Firefox and WebKit.
 
 ``test_drive_engine_phase`` runs in ``prove.py``'s ``drive_browser`` after the default host's
-scenarios and prints ``SCENARIO <number> <width> <origin>`` for scenarios 52 to 54. Each
+scenarios and records a row per width for scenarios 52 to 54. Each
 signs in at Keycloak, presses the host's button and holds the browser to the standard
 logout: a POST to the bare end-session endpoint whose form body carries ``id_token_hint``,
 Keycloak's redirect to the app, the app saying "Signed out" and no confirmation page.
@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING
 
 from harness import Finding, Host, launch_behind_host_mapping, launch_pinned_chromium
 from host_app import LOGOUT_PATH
-from proof import Proof, Width
+from proof import Proof, Width, scenario_label
 from realm import END_SESSION_ENDPOINT
 
 if TYPE_CHECKING:
@@ -145,7 +145,7 @@ def test_drive_engine_phase(
     try:
         for width in widths:
             run.proof.held_or_failed(
-                f"SCENARIO 52 {width.label} {run.app_origin}",
+                scenario_label(52, width.label, run.app_origin),
                 lambda width=width: test_logout_through_the_page(
                     run,
                     chromium,
@@ -161,7 +161,7 @@ def test_drive_engine_phase(
     engines = ((53, playwright.firefox, desktop), (54, playwright.webkit, phone))
     for number, engine, width in engines:
         run.proof.held_or_failed(
-            f"SCENARIO {number} {width.label} {run.app_origin}",
+            scenario_label(number, width.label, run.app_origin),
             lambda number=number, engine=engine, width=width: test_other_engine(
                 run, engine, mapped_hosts, width, number
             ),

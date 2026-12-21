@@ -11,10 +11,10 @@ The host application is ``build_app`` in ``host_app.py``. The sign-in scenarios 
 ``login.py``, the logout and session scenarios in ``logout.py`` and the token and refresh
 scenarios in ``tokens.py``. The scenarios below
 are registered in ``run_default_scenarios``, ``run_id_token_and_session_scenarios``,
-``drive_backchannel_phase``, ``drive_bearer_phase`` and ``run_proof``, which print
-``SCENARIO <number> <width> <origin>`` for each, except that the back-channel scenarios
-(10 to 13, 22 and 23) print both app origins after the width and scenario 5 prints
-``SCENARIO 5 <origin> <cookie_samesite>``; there are no scenarios 3, 16 and 18 to 20.
+``drive_backchannel_phase``, ``drive_bearer_phase`` and ``run_proof``, which record a row
+for each under ``proof.scenario_label`` with its width and origin, except that the back-channel
+scenarios (10 to 13, 22 and 23) name both app origins after the width and scenario 5 names
+its origin and ``cookie_samesite``; there are no scenarios 3, 16 and 18 to 20.
 Scenarios 52 to 54 are the engine phase (``engines.py``), which runs before the back-channel
 phase. Scenarios 28 onwards are the bearer phase: ``bearer.py`` states each of them, and
 ``bearer_people.py`` the people routes' 77 to 83 over a throwaway Postgres.
@@ -245,6 +245,7 @@ from proof import (
     WIDTHS,
     App,
     Proof,
+    scenario_label,
 )
 from realm import (
     ADMIN_GROUP,
@@ -441,7 +442,7 @@ def drive_host_scenarios(
             return False
         for origin in (APP_ORIGIN, SECOND_APP_ORIGIN):
             proof.held_or_failed(
-                f"SCENARIO 5 {origin} {host.cookie_samesite}",
+                scenario_label(5, origin, host.cookie_samesite),
                 lambda origin=origin, samesite=host.cookie_samesite: session_cookie_after_redirect(
                     proof, origin, samesite
                 ),
@@ -497,12 +498,12 @@ def drive_backchannel_phase(
         for width in WIDTHS:
             for number, scenario in BACKCHANNEL_SCENARIOS:
                 proof.held_or_failed(
-                    f"SCENARIO {number} {width.label} {app_a.origin} {app_b.origin}",
+                    scenario_label(number, width.label, app_a.origin, app_b.origin),
                     lambda scenario=scenario, width=width: scenario(proof, width),
                 )
         for number, scenario in BACKCHANNEL_DESKTOP_SCENARIOS:
             proof.held_or_failed(
-                f"SCENARIO {number} {DESKTOP.label} {app_a.origin} {app_b.origin}",
+                scenario_label(number, DESKTOP.label, app_a.origin, app_b.origin),
                 lambda scenario=scenario: scenario(proof, DESKTOP),
             )
     finally:
@@ -534,25 +535,25 @@ def run_default_scenarios(proof: Proof) -> bool:
     for width in WIDTHS:
         for number, scenario in SCENARIOS_PER_WIDTH:
             proof.held_or_failed(
-                f"SCENARIO {number} {width.label} {APP_ORIGIN}",
+                scenario_label(number, width.label, APP_ORIGIN),
                 lambda scenario=scenario, width=width: scenario(proof, width),
             )
     proof.held_or_failed(
-        f"SCENARIO 8 {DESKTOP.label} {APP_ORIGIN}",
+        scenario_label(8, DESKTOP.label, APP_ORIGIN),
         lambda: subgroup_member_is_admitted(proof, DESKTOP),
     )
     proof.held_or_failed(
-        f"SCENARIO 9 {DESKTOP.label} {APP_ORIGIN}",
+        scenario_label(9, DESKTOP.label, APP_ORIGIN),
         lambda: test_logout_after_the_app_session_ended(proof, DESKTOP),
     )
     proof.held_or_failed(
-        f"SCENARIO 24 {DESKTOP.label} {APP_ORIGIN}",
+        scenario_label(24, DESKTOP.label, APP_ORIGIN),
         lambda: test_deep_link_survives_the_login(proof, DESKTOP),
     )
     run_id_token_and_session_scenarios(proof)
     for number, scenario in REFRESH_SCENARIOS:
         proof.held_or_failed(
-            f"SCENARIO {number} {DESKTOP.label} {APP_ORIGIN}",
+            scenario_label(number, DESKTOP.label, APP_ORIGIN),
             lambda scenario=scenario: scenario(proof, DESKTOP),
         )
     return True
@@ -566,7 +567,7 @@ def run_id_token_and_session_scenarios(proof: Proof) -> None:
         (21, APP_ORIGIN, logout_after_the_id_token_expired),
     ):
         proof.held_or_failed(
-            f"SCENARIO {number} {DESKTOP.label} {origin}",
+            scenario_label(number, DESKTOP.label, origin),
             lambda scenario=scenario: scenario(proof, DESKTOP),
         )
 

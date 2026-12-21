@@ -45,6 +45,21 @@ COMPACT_JWS = re.compile(r"[\w-]+\.[\w-]+\.[\w-]*", re.ASCII)
 SAMESITE_VALUES: tuple[CookieSameSite, ...] = ("strict", "lax")
 SHORT_TOKEN_LIFESPAN_SECONDS = 15
 EXPIRY_MARGIN_SECONDS = 2
+_HELD = " held: "
+
+
+def scenario_label(number: int, *where: str) -> str:
+    """What a scenario's row starts with: its number, then the width or origins it ran at."""
+    return " ".join(("SCENARIO", str(number), *where))
+
+
+def unheld_rows(result_table: list[str], number: int) -> list[str]:
+    """What kept scenario ``number`` from holding: its rows that did not, or that it has none."""
+    prefix = f"{scenario_label(number)} "
+    rows = [row for row in result_table if row.startswith(prefix)]
+    if not rows:
+        return [f"the run recorded no row for scenario {number}"]
+    return [row for row in rows if _HELD not in row]
 
 
 @dataclass(frozen=True)
@@ -166,7 +181,7 @@ class Proof(RunRecord):
             self.failures += 1
             self.record(f"{label} FAILED: {failure}")
             return False
-        self.record(f"{label} held: {observed}")
+        self.record(f"{label}{_HELD}{observed}")
         return True
 
     @contextlib.contextmanager
