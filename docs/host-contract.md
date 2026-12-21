@@ -578,7 +578,7 @@ The operator ruled PEOPLE-05, PEOPLE-07, PEOPLE-09, PEOPLE-10, PEOPLE-11, PEOPLE
 
 **PEOPLE-02, in detail.** The error is a `WebAuthSettingError` naming the setting. "Selects both routes" is decided by asking the bearer's `PathRules` about both paths (`/api/admin/people/{subject}/export` and `/api/admin/people/{subject}`) with one fixed subject: a rule that selects that subject only leaves a real request unselected, `bearer_caller` raises, and the route answers 500 and stays closed. The admin group is trusted as the contract's admin right; `AdmissionConfig` requires it to lie below the login group.
 
-**PEOPLE-05, in detail.** `exported_at` is `config.wall_clock` in whole seconds. `data` is the host's `HeldExport.data` plus `sessions` when the person has any, each with `started_at`, `expires_at` and `account_language`, oldest first. `files` is `[]`. `withheld` is the host's list plus `session_id`, `refresh_token` and `id_token`, each with reason `secret`, counting the sessions that hold one and listed only when the count is above zero. An unknown subject gets empty `data`, `files` and `withheld`. The session read takes one `stores.sign_in` entry; the host's `export` and the ZIP follow after the frame has left it, all in one worker call. A `StoreUnavailableError` from either answers the 503 of STACK-16 before any byte of the ZIP is sent, and any other failure answers the plain 500.
+**PEOPLE-05, in detail.** `exported_at` is `config.wall_clock` in whole seconds. `data` is the host's `HeldExport.data` plus `sessions` when the person has any, each with `started_at`, `expires_at`, `account_language` and `account_theme`, oldest first. `files` is `[]`. `withheld` is the host's list plus `session_id`, `refresh_token` and `id_token`, each with reason `secret`, counting the sessions that hold one and listed only when the count is above zero. An unknown subject gets empty `data`, `files` and `withheld`. The session read takes one `stores.sign_in` entry; the host's `export` and the ZIP follow after the frame has left it, all in one worker call. A `StoreUnavailableError` from either answers the 503 of STACK-16 before any byte of the ZIP is sent, and any other failure answers the plain 500.
 
 **PEOPLE-06, in detail.** A `datetime` keeps its sub-second part when it is not zero. Any `Mapping` with `str` keys is written as an object in its iteration order; only lists and tuples are sequences. `HeldExport` refuses `bytes`, `bytearray`, a set, a `UUID`, a `Decimal`, a plain `Enum`, a `date` without time, a naive `datetime`, a non-finite float and a non-`str` key. The writer is strict as well: anything that slips through answers the plain 500, and no ZIP leaves.
 
@@ -869,6 +869,35 @@ never an account's tag as received.
 
 **Host duty:** The `ui_language` callable answers `request_language`'s answer for the request, or `None` for
 a host that names no language (`lambda request: None`).
+
+## A person's theme
+
+Ruled by the operator.
+
+The operator ruled that a person's choice of light or dark lives with their account, like their
+language, and holds in every app after sign-in; no sentence of this section is ruled in its words.
+
+The choice arrives with the sign-in and is kept on the session row as `SessionRecord.account_theme`: an
+`AccountTheme` from `webauth.ports`, `LIGHT` or `DARK`, or `None` for no choice. webauth renders no page
+with it.
+
+- THEME-01: The callback reads the verified ID token's claim `theme`, by that name, into the session row it
+  creates: `light` is `AccountTheme.LIGHT` and `dark` is `AccountTheme.DARK`, each exactly as written.
+
+- THEME-02: Any other value counts as absent, `None`: a missing claim, `null`, another spelling (`DARK`,
+  ` dark`), another word, the empty string, a number or a list. A `theme` claim never refuses a sign-in.
+
+- THEME-03: The session row is the only copy an app holds; only `create` and `replace_account_theme`
+  write it. Renewal and `touch` leave it, and a refresh does not update it, so a choice made
+  elsewhere arrives at the next sign-in.
+
+- THEME-04: `SessionRenewalStore.replace_account_theme(session_id, *, account_theme)` answers `True` when
+  the stored row now holds the value and `False`, writing nothing, when the row is gone. It changes that
+  one row and only its theme, and `None` removes the choice. webauth does not call it.
+
+**Host duty:** The session table has a nullable text column, written at `create`, rewritten by
+`replace_account_theme` and returned by the record as `account_theme`; a row stored before the column
+reads `None`. The column exists before a release that writes it serves.
 
 ## The protected resource
 
@@ -1443,7 +1472,8 @@ For an app the operator ruled off the OpenID Connect provider: the host builds w
 
 Both functions are synchronous and enter `stores.sign_in` of the installed handle, so a store outage answers the library's 503 as elsewhere and a handle that was never installed raises as COMPOSE-17 says. The OpenID Connect callback and logout route run the same private bodies, with the callback's account step and tokens inside the same entry.
 
-- OWNPROOF-01: `open_session` opens a session for the account with a fresh id, which it returns. The session expires one idle period after one wall-clock reading and holds no refresh token, no ID token and no account language. The response carries the session cookie that names that id and `Cache-Control: no-store`, and the request line carries the account as `sub`.
+- OWNPROOF-01: `open_session` opens a session for the account with a fresh id, which it returns. The session expires one idle period after one wall-clock reading and holds no refresh token, no ID token, no account language and no theme.
+- OWNPROOF-09: The response of `open_session` carries the session cookie that names the new id and `Cache-Control: no-store`, and the request line carries the account as `sub`.
 - OWNPROOF-02: `open_session` ends the session the request's cookie names, whoever it belongs to; a missing, forged, oversized or duplicated cookie ends none.
 - OWNPROOF-03: Under `settings.max_sessions` the account's newest `max_sessions - 1` sessions stay and the new one counts as the last.
 - OWNPROOF-04: A failure in the sign-in entry or at its exit sets no cookie and reaches the host's route; a `StoreUnavailableError` there answers 503.
@@ -1451,7 +1481,7 @@ Both functions are synchronous and enter `stores.sign_in` of the installed handl
 - OWNPROOF-06: `end_session` returns that id whether or not a row still stood under it, and `None` when the cookie names none (missing, forged, oversized, duplicated), which enters no transaction; the cookie is cleared in both.
 - OWNPROOF-07: A failure in the sign-out's entry or at its exit clears nothing and reaches the host's route.
 - OWNPROOF-08: On a handle built with `oidc`, both functions raise `RuntimeError` naming `oidc` before any store call.
-- **Host duty:** a `cache_control_rules` entry of the host's `SecurityHeadersPolicy` that matches a proof route replaces the `Cache-Control: no-store` of OWNPROOF-01 and OWNPROOF-05; no rule is derived for those paths.
+- **Host duty:** a `cache_control_rules` entry of the host's `SecurityHeadersPolicy` that matches a proof route replaces the `Cache-Control: no-store` of OWNPROOF-09 and OWNPROOF-05; no rule is derived for those paths.
 - **Host duty:** pass the response the route actually returns: FastAPI drops the cookies set on an injected `Response` when the route returns its own.
 - **Host duty:** call both functions from a worker thread or a plain `def` route, never on the event loop (the `SignInTransaction` contract), and outside any transaction the host holds open over the same stores.
 - **Host duty:** call them from a state-changing route that the CSRF origin rule covers (a POST), never from a GET; the method is the route's decision.
@@ -1463,16 +1493,18 @@ Both functions are synchronous and enter `stores.sign_in` of the installed handl
 
 Ruled by the operator.
 
-The operator ruled the introduction, PGSTORE-01, PGSTORE-02, PGSTORE-04 and PGSTORE-09; no other sentence of this section is ruled.
+The operator ruled the introduction, PGSTORE-01, PGSTORE-02, PGSTORE-04, PGSTORE-09, PGSTORE-14 and PGSTORE-15; no other sentence of this section is ruled.
 
 `webauth.postgres`, from the `postgres` extra (`overnightworks-webauth[postgres]`, which adds SQLAlchemy 2; the host brings its driver), implements the session half of the ports over a SQLAlchemy `Connection` the host has opened inside its own transaction. The host keeps its accounts table, its `SubjectUserStore` and its `AuditSink`.
 
 - **Host duty:** the host's Alembic creates the table. `session_table(metadata, accounts.c.id)` puts `sessions` on the host's `MetaData`, referencing the host's account id column, and runs no DDL. A release that changes the table names the host's migration in its notes.
-- PGSTORE-01: `sessions` holds `id_hash` (text, primary key), `account_id` (text, not null, foreign key to the account id column, `ON DELETE CASCADE`), `created_at` and `expires_at` (timestamptz, not null), `refresh_token`, `id_token` and `account_language` (text), with indexes on `(account_id, created_at)` and on `expires_at`. An Alembic autogenerate over a table so migrated shows no difference.
+- PGSTORE-01: `sessions` holds `id_hash` (text, primary key), `account_id` (text, not null, foreign key to the account id column, `ON DELETE CASCADE`), `created_at` and `expires_at` (timestamptz, not null), `refresh_token`, `id_token`, `account_language` and `account_theme` (text).
+- PGSTORE-14: `sessions` has indexes on `(account_id, created_at)` and on `expires_at`. An Alembic autogenerate over a table so migrated shows no difference.
 - PGSTORE-02: `PostgresSessionStore(connection, accounts, sessions_table)` runs every call on the connection and never begins, commits or rolls back: the host's `SessionTransaction` and `SignInTransaction` are `with engine.begin() as connection:` around it, and what a failure keeps is the host's.
 - PGSTORE-03: `sign_in_entry(connection, advisory_lock_key=..., accounts=..., audit=..., sessions_table=...)` takes `pg_advisory_xact_lock` on the key before it yields any store, so entries over one database run one at a time across pods until the host's transaction ends. It yields the host's `accounts` and the session store over the same connection, and holds the block's audit events back until the block has ended without an exception: a block that raises reports none, and a sink that fails fails the entry, which the host rolls back.
 - **Host duty:** the host picks the lock key, one integer no other advisory lock in its database uses, and its transaction (`engine.begin()`) opens before the shell is entered.
-- PGSTORE-04: A session is stored under the SHA-256 hex digest of its id and `create` and `load` hand the raw id back; `touch`, `replace_refresh_token` and `delete` find the row by the same digest, and no row holds a raw id, so a stored value is no live cookie. Account ids are never hashed.
+- PGSTORE-04: A session is stored under the SHA-256 hex digest of its id and `create` and `load` hand the raw id back; `touch`, `replace_refresh_token`, `replace_account_theme` and `delete` find the row by the same digest.
+- PGSTORE-15: No row holds a raw session id, so a stored value is no live cookie. Account ids are never hashed.
 - PGSTORE-05: `load` reads the session row, then its account through the host's `SubjectUserStore` over the same connection, and returns `None` when the account is gone; it returns an expired row and leaves it in place, the gate refuses it, and it stays until the host's scheduled `delete_expired` (PGSTORE-09) or a delete removes it.
 - PGSTORE-06: `delete_for_user` ends every session of the account and keeps the account; deleting an account deletes its sessions.
 - PGSTORE-07: A failure of the database in a store call or in the lock raises `StoreUnavailableError` when the database cannot be reached and `SessionStoreError` otherwise, and both hide the database error they replace. The classification reads structured evidence and never the message: SQLAlchemy's pool timeout, a connection SQLAlchemy invalidated, and a driver `OperationalError` that carries no SQLSTATE (a connection the client could not open or lost; psycopg 3 sets no SQLSTATE on a failed connect, a rejected password included) or one of class `08` or `57P01` to `57P03` are unreachable, with the driver read through its `sqlstate` attribute as psycopg 3 sets it. A deadlock (`40P01`), a serialization failure (`40001`), a constraint violation and every other database error are `SessionStoreError`, since the server answered and aborted one statement. `StoreUnavailableError`'s text is fixed; `SessionStoreError`'s text names the driver error's class and SQLSTATE and carries no statement, parameter, id, token or subject. `database_errors_as_store_errors()` maps the same way around the host's `engine.begin()`, so a connection that cannot open and a commit that fails raise them too, and it passes every other exception, `UsernameTakenError` and the library's own among them, unchanged.
@@ -1501,15 +1533,16 @@ Decided by the head.
 - STORECHECK-03: `create` stores the session under exactly the given id and `load` finds it; `load` of an unknown or deleted id answers `None`.
 - STORECHECK-08: A second `create` under a stored id raises, expired row included, and leaves the stored row unchanged. Any exception counts: `ValueError` is `SingleProcessStores`' own (MEMSTORE-22).
 - STORECHECK-09: `prune_overflow` keeps the newest sessions by `created_at`, and `0` keeps none; `delete_for_user` returns how many sessions ended, and `get` still finds the account after it.
-- STORECHECK-10: `touch` and `replace_refresh_token` answer `True` for a stored session and `False` for a missing one, and write no row for a missing session.
+- STORECHECK-10: `touch`, `replace_refresh_token` and `replace_account_theme` answer `True` for a stored session and `False` for a missing one, and write no row for a missing session.
 - STORECHECK-11: `get` compares the subject exactly, with no case, accent, trailing-space or Unicode-normalization folding.
 - STORECHECK-12: `set_role` and `set_kind` on an existing account return the same account (its id) with the asked role or kind, and a following `get` sees it.
 - STORECHECK-13: `set_role`, `set_kind` and a session `create` for a missing account raise.
+- STORECHECK-14: `load` answers the `AccountTheme` or `None` that `create` was given, and `replace_account_theme` changes the theme of that one row and no other field, `None` removing it.
 - STORECHECK-04: Two `SignInTransaction` entries exclude each other across processes. The check holds one entry open in its own process, enters a second one in a child started with `spawn` that inherits no connection or lock, and fails when the child makes a store call inside its entry before the first one exits, or does not leave its entry cleanly once the first one has.
 - **Host duty:** the host sets `StoreAdapter.transaction_in_another_process`, a required field, to a picklable callable without arguments that builds its `SignInTransaction` in the child, for example a frozen dataclass that carries the database location.
 - STORECHECK-05: A correct adapter always passes the cross-process check. A broken one is caught unless the child is scheduled later than the window the first entry stays open.
 - STORECHECK-06 (retired).
-- STORECHECK-07: `summaries_for_user` answers the account's sessions oldest first, with no session id or token, aware instants, and sessions created at one instant in one order even after a `touch`; it answers `()` for an unknown account and after `delete_for_user`.
+- STORECHECK-07: `summaries_for_user` answers the account's sessions oldest first, their themes included, with no session id or token, aware instants, and sessions created at one instant in one order even after a `touch`; it answers `()` for an unknown account and after `delete_for_user`.
 
 webauth runs the kit against `SingleProcessStores` for every check but the cross-process one, against a file-lock adapter and its lockless twin for the cross-process one, and against a broken adapter for each check. The kit takes over the proof of MEMSTORE-02 (create and load), MEMSTORE-03, the raising of MEMSTORE-04, MEMSTORE-05 and MEMSTORE-08 for any adapter; `SingleProcessStores` keeps its tests for the rest of its rows.
 
@@ -1598,7 +1631,7 @@ Decided by the head.
 
 `webauth.testing` opens a session in a host's own store, so a test needs neither an issuer nor a hand-built row. It signs under the config's key, imports no test framework and offers no way past the gate.
 
-- TESTSESSION-01: `signed_in_session(sign_in, config, account_id, *, max_sessions=None, refresh_token=None, id_token=None, account_language=None)` opens a session for an existing account inside one entry of the host's `SignInTransaction` and returns a `SignedInSession`.
+- TESTSESSION-01: `signed_in_session(sign_in, config, account_id, *, max_sessions=None, refresh_token=None, id_token=None, account_language=None, account_theme=None)` opens a session for an existing account inside one entry of the host's `SignInTransaction` and returns a `SignedInSession`.
 - TESTSESSION-02: The row matches what the callback writes at the same `config.wall_clock` second: a `new_session_id()` id, created then, expiring one idle period later within the absolute lifetime; under `max_sessions` the account keeps at most that many.
 - TESTSESSION-03: `SignedInSession` holds `session_id`, `account_id`, `session_cookie` (its `SessionCookie`), `issued_at`, `cookies` (each cookie's name to its value) and `cookie_header`, the `Cookie` value a browser sends back.
 - TESTSESSION-06: `SignedInSession.browser_cookies(host)` returns the session cookie as a list of `BrowserCookie` dicts for Playwright's `add_cookies` and CDP's `Network.setCookie`: `name`, `value`, `domain` (the host), `path`, `secure`, `httpOnly`, `sameSite` (`Strict` or `Lax`) and `expires`, the issue second plus `Max-Age`.
@@ -1617,8 +1650,8 @@ Decided by the head.
 - MEMSTORE-02: `create` stores the session under the `session_id` it is given and mints none; `load` finds it under that id. STORECHECK-03's check, which runs against `SingleProcessStores`, proves it.
 - MEMSTORE-03: `get` compares the subject character for character: no case, trailing-space or Unicode-normalization folding. STORECHECK-11's check, which runs against `SingleProcessStores`, proves it.
 - MEMSTORE-04: `set_role`, `set_kind` and a session `create` for a missing account raise.
-- MEMSTORE-05: `touch` and `replace_refresh_token` on a missing session answer `False` and create no row. STORECHECK-10's check, which runs against `SingleProcessStores`, proves it.
-- MEMSTORE-06: `touch` writes the `expires_at` it is given and keeps both tokens; `replace_refresh_token` keeps the ID token.
+- MEMSTORE-05: `touch`, `replace_refresh_token` and `replace_account_theme` on a missing session answer `False` and create no row. STORECHECK-10's and STORECHECK-14's checks, which run against `SingleProcessStores`, prove it.
+- MEMSTORE-06: `touch` writes the `expires_at` it is given and keeps both tokens; `replace_refresh_token` keeps the ID token; `replace_account_theme` changes only the theme.
 - MEMSTORE-07: `delete` of an unknown id is a no-op.
 - MEMSTORE-08: `prune_overflow` keeps the newest sessions by `created_at`; `0` keeps none. STORECHECK-09's check, which runs against `SingleProcessStores`, proves it.
 - MEMSTORE-09: `delete_for_user` ends every session of the account, returns how many ended, and keeps the account, as PGSTORE-06 does: a host's export or erasure after a sign-out needs it, and the next sign-in finds it and writes no `USER_CREATED`.
@@ -1630,10 +1663,10 @@ Decided by the head.
 - MEMSTORE-15: A raise inside an entry restores both stores from a snapshot taken at entry and drops the entry's audit events; a clean entry hands them to the sink as its last step.
 - MEMSTORE-16: A sink that fails at the exit rolls the entry back and its exception reaches the route.
 - MEMSTORE-17: Entering an entry again raises; the transaction hands out a new entry per call.
-- MEMSTORE-18: `summaries_for_user(subject)` answers `SessionSummary` values oldest first, each with its start, expiry, account language and whether it holds a refresh token and an ID token, and no session id or token; an unknown subject answers `()`. STORECHECK-07's check proves it.
+- MEMSTORE-18: `summaries_for_user(subject)` answers `SessionSummary` values oldest first, each with its start, expiry, account language, theme and whether it holds a refresh token and an ID token, and no session id or token; an unknown subject answers `()`. STORECHECK-07's check proves it.
 - MEMSTORE-19: `StoredAccount` and `StoredSession` implement `UserRecord` and `SessionRecord`.
 - MEMSTORE-20: The sign-in routes and the session gate hold over the adapter: callback, gate, logout and back-channel logout.
-- MEMSTORE-21: `create` keeps the account's language it is given on the session, and `load` returns it.
+- MEMSTORE-21: `create` keeps the account's language and theme it is given on the session, and `load` returns them.
 - MEMSTORE-22: `create` with an id already stored raises `ValueError`, expired row included, and never overwrites the row.
 - MEMSTORE-23: `SingleProcessAccountStore.remove(user_id)` removes the account and every session of it, as a foreign-key cascade does, and returns how many sessions ended; an unknown id answers `0`. The next sign-in creates a fresh account and writes `USER_CREATED`.
 - **Host duty:** an entry copies both tables, so its cost grows with the stored accounts and sessions; a test that stores many sessions calls `delete_expired`.
