@@ -71,6 +71,7 @@ from webauth.oidc._authorization_url import authorization_url
 from webauth.oidc._client_config import OidcClientConfig
 from webauth.oidc._grants import ExchangedAccess, RenewedAccess, TokenGrants
 from webauth.oidc._locale_claim import account_language_claim
+from webauth.oidc._theme_claim import account_theme_claim
 from webauth.oidc._token_endpoint import (
     OidcRefusal,
     OidcRefusalReason,
@@ -83,7 +84,7 @@ from webauth.oidc._token_endpoint import (
 from webauth.policies import AuthorizedParties
 
 if TYPE_CHECKING:
-    from webauth.ports import WallClock
+    from webauth.ports import AccountTheme, WallClock
 
 __all__ = [
     "PENDING_LOGIN_MAX_AGE_SECONDS",
@@ -120,8 +121,8 @@ class OidcIdentity:
     paths, uninterpreted; `session_id` is the issuer's `sid`; `id_token` is the
     verified ID token as received, which only ever goes back to the issuer as
     the logout hint; `refresh_token` is the one the code exchange issued, or
-    `None` when the issuer gave none; `account_language` is the `locale` claim, or `None`.
-    The exchange's access token is never kept."""
+    `None` when the issuer gave none; `account_language` is the `locale` claim, or `None`, and
+    `account_theme` the `theme` claim, or `None`. The exchange's access token is never kept."""
 
     subject: str
     issuer: str
@@ -131,6 +132,7 @@ class OidcIdentity:
     id_token: str = field(repr=False)
     refresh_token: SecretStr | None
     account_language: str | None
+    account_theme: AccountTheme | None
 
 
 @dataclass(frozen=True)
@@ -527,6 +529,7 @@ def _identity_of(
         id_token=raw_id_token,
         refresh_token=refresh_token,
         account_language=account_language_claim(id_token.claims),
+        account_theme=account_theme_claim(id_token.claims),
     )
 
 

@@ -118,6 +118,7 @@ from webauth.ports import (
     AccountEvent,
     AccountEventKind,
     AccountKind,
+    AccountTheme,
     AuthenticatedUser,
     BearerCaller,
     PersonHoldings,
@@ -176,6 +177,7 @@ class HostSession:
     refresh_token: SecretStr | None
     id_token: SecretStr | None
     account_language: str | None
+    account_theme: AccountTheme | None
 
 
 class HostAccounts:
@@ -205,10 +207,18 @@ class HostSessions:
         refresh_token: SecretStr | None,
         id_token: SecretStr | None,
         account_language: str | None,
+        account_theme: AccountTheme | None,
     ) -> HostSession:
         user = HostAccount(user_id, "someone", "user", AccountKind.PERSON)
         return HostSession(
-            session_id, user, now, expires_at, refresh_token, id_token, account_language
+            session_id,
+            user,
+            now,
+            expires_at,
+            refresh_token,
+            id_token,
+            account_language,
+            account_theme,
         )
 
     def load(self, session_id: str) -> HostSession | None:
@@ -218,6 +228,9 @@ class HostSessions:
         return True
 
     def replace_refresh_token(self, session_id: str, *, refresh_token: SecretStr) -> bool:
+        return True
+
+    def replace_account_theme(self, session_id: str, *, account_theme: AccountTheme | None) -> bool:
         return True
 
     def delete(self, session_id: str) -> None:
@@ -243,6 +256,9 @@ class HostRenewals:
         return True
 
     def replace_refresh_token(self, session_id: str, *, refresh_token: SecretStr) -> bool:
+        return True
+
+    def replace_account_theme(self, session_id: str, *, account_theme: AccountTheme | None) -> bool:
         return True
 
 

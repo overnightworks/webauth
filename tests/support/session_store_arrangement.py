@@ -18,7 +18,7 @@ from tests.support.account_arrangement import (
     WriteLockInMemory,
     require_held_lock,
 )
-from webauth.ports import SessionRecordStore, SessionSummary
+from webauth.ports import AccountTheme, SessionRecordStore, SessionSummary
 
 
 @dataclass
@@ -30,6 +30,7 @@ class FakeSessionRecord:
     refresh_token: SecretStr | None = None
     id_token: SecretStr | None = None
     account_language: str | None = None
+    account_theme: AccountTheme | None = None
 
 
 class SessionRecordsInMemory:
@@ -72,6 +73,7 @@ class SessionRecordsInMemory:
         refresh_token: SecretStr | None,
         id_token: SecretStr | None,
         account_language: str | None,
+        account_theme: AccountTheme | None,
     ) -> FakeSessionRecord:
         require_held_lock(self._lock)
         user = self._users.get(user_id)
@@ -80,7 +82,14 @@ class SessionRecordsInMemory:
         if session_id in self._records:
             raise ValueError("Session id is already stored")
         record = FakeSessionRecord(
-            session_id, user, now, expires_at, refresh_token, id_token, account_language
+            session_id,
+            user,
+            now,
+            expires_at,
+            refresh_token,
+            id_token,
+            account_language,
+            account_theme,
         )
         self._records[record.id] = record
         return record
@@ -128,6 +137,13 @@ class SessionRecordsInMemory:
         record.refresh_token = refresh_token
         return True
 
+    def replace_account_theme(self, session_id: str, *, account_theme: AccountTheme | None) -> bool:
+        record = self._records.get(session_id)
+        if record is None:
+            return False
+        record.account_theme = account_theme
+        return True
+
     def delete(self, session_id: str) -> None:
         require_held_lock(self._lock)
         self._remove_record(session_id)
@@ -148,6 +164,7 @@ class SessionRecordsInMemory:
                 started_at=record.created_at,
                 expires_at=record.expires_at,
                 account_language=record.account_language,
+                account_theme=record.account_theme,
                 holds_refresh_token=record.refresh_token is not None,
                 holds_id_token=record.id_token is not None,
             )

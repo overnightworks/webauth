@@ -13,7 +13,7 @@ from collections.abc import Callable
 import pytest
 
 from tests.support.oidc_arrangement import FakeClock
-from tests.support.oidc_login_host import OidcHost, an_oidc_host
+from tests.support.oidc_login_host import SUBJECT, OidcHost, an_oidc_host
 from tests.support.web_auth_config_arrangement import (
     SESSION_IDLE_SECONDS,
 )
@@ -22,7 +22,7 @@ from tests.support.webauth_arrangement import (
 )
 from webauth.dependencies import admit_session
 from webauth.oidc_login import fresh_access_token
-from webauth.ports import SessionRecord
+from webauth.ports import AccountTheme, SessionRecord
 from webauth.testing import ABSENT
 
 pytestmark = pytest.mark.integration
@@ -47,8 +47,10 @@ def clock() -> FakeClock:
     return FakeClock(FIXED_INSTANT.timestamp())
 
 
-def a_host_signed_in_with(locale_claim: object, clock: FakeClock) -> OidcHost:
-    host = an_oidc_host(locale_claim=locale_claim, wall_clock=clock)
+def a_host_signed_in_with(
+    locale_claim: object, clock: FakeClock, *, theme_claim: object = ABSENT
+) -> OidcHost:
+    host = an_oidc_host(locale_claim=locale_claim, theme_claim=theme_claim, wall_clock=clock)
     assert host.callback(host.sign_in_at_issuer()).status_code == 303
     return host
 
@@ -115,18 +117,29 @@ def _rotated_with_the_issuer(host: OidcHost, session: SessionRecord, _clock: Fak
         pytest.param(_rotated_with_the_issuer, "refresh_token", id="refresh-token rotation"),
     ],
 )
-def test_nothing_after_the_sign_in_writes_the_language_again(
+@pytest.mark.parametrize(
+    ("kept_member", "kept_at_sign_in"),
+    [
+        pytest.param("account_language", "de-CH", id="the language"),
+        pytest.param("account_theme", AccountTheme.DARK, id="the theme"),
+    ],
+)
+def test_nothing_after_the_sign_in_writes_the_language_or_the_theme_again(
     write: Callable[[OidcHost, SessionRecord, FakeClock], None],
     changed_member: str,
+    kept_member: str,
+    kept_at_sign_in: str,
     clock: FakeClock,
 ) -> None:
-    """LANGUAGE-16: the language is written once, when the callback creates the session."""
-    host = a_host_signed_in_with("de-CH", clock)
+    """LANGUAGE-16, THEME-03: renewal and refresh-token rotation leave what the sign-in kept, even
+    when the issuer's next ID token carries another value."""
+    host = a_host_signed_in_with("de-CH", clock, theme_claim="dark")
+    host.issuer.subject_claims[SUBJECT].update(locale="fr", theme="light")
     session = host.sessions.stored_record
-    before = (session.account_language, getattr(session, changed_member))
+    before = (getattr(session, kept_member), getattr(session, changed_member))
 
     write(host, session, clock)
 
     after = host.sessions.stored_record
-    assert after.account_language == before[0] == "de-CH"
+    assert getattr(after, kept_member) == before[0] == kept_at_sign_in
     assert getattr(after, changed_member) != before[1]

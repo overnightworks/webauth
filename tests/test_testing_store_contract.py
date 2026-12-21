@@ -11,13 +11,17 @@ import pytest
 
 from tests.support.store_contract_arrangement import (
     BROKEN_ADAPTERS,
+    AnswersTrueForAMissingThemeRewrite,
     FailsOnExit,
     FailsToBuild,
     FailsToEnter,
     ForgetsAKindChange,
+    KeepsAThemeItShouldRemove,
+    RenewsTheSessionWithTheTheme,
     ReturnsAnotherAccountsKind,
     ReturnsAnotherAccountsRole,
     ReturnsTheOldRole,
+    SummarisesWithoutTheTheme,
     a_file_locked_adapter,
     a_session_adapter_that_changes_the_row_before_refusing,
     a_single_process_adapter,
@@ -27,9 +31,9 @@ from tests.support.store_contract_arrangement import (
     an_adapter_with_other_process,
     an_adapter_with_unique_usernames,
     with_accounts,
+    with_sessions,
 )
 from webauth.ports import SignInTransaction
-from webauth.testing.single_process_stores import SingleProcessAccountStore
 from webauth.testing.store_contract import STORE_CHECKS, StoreAdapter, StoreCheck
 
 CROSS_PROCESS_CHECK_NAME = "sign_in_entries_serialise_across_processes"
@@ -60,11 +64,11 @@ def test_a_correct_adapter_passes_every_in_process_check(
     check: StoreCheck, build_adapter: Callable[[], StoreAdapter]
 ) -> None:
     """STORECHECK-01, STORECHECK-02, STORECHECK-03, STORECHECK-07, STORECHECK-08, STORECHECK-09,
-    STORECHECK-10, STORECHECK-11, STORECHECK-12, STORECHECK-13, MEMSTORE-02, MEMSTORE-03,
-    MEMSTORE-05, MEMSTORE-08, MEMSTORE-18: whatever a correct adapter arranges differently, a
-    check gives each account a unique username and a role webauth writes, mints subjects of a
-    uuid's length and session ids of sign-in's, and reads the sessions of an account oldest first
-    in one order."""
+    STORECHECK-10, STORECHECK-11, STORECHECK-12, STORECHECK-13, STORECHECK-14, MEMSTORE-02,
+    MEMSTORE-03, MEMSTORE-05, MEMSTORE-06, MEMSTORE-08, MEMSTORE-18, MEMSTORE-21: whatever a
+    correct adapter arranges differently, a check gives each account a unique username and a role
+    webauth writes, mints subjects of a uuid's length and session ids of sign-in's, and reads the
+    sessions of an account oldest first in one order."""
     check.run(build_adapter())
 
 
@@ -78,7 +82,8 @@ def test_the_file_lock_adapter_passes_the_cross_process_check(tmp_path: Path) ->
 @pytest.mark.parametrize("check", STORE_CHECKS, ids=attrgetter("name"))
 def test_each_check_refuses_its_broken_adapter(check: StoreCheck) -> None:
     """STORECHECK-01, STORECHECK-03, STORECHECK-04, STORECHECK-07, STORECHECK-08, STORECHECK-09,
-    STORECHECK-10, STORECHECK-11, STORECHECK-12, STORECHECK-13: a broken adapter fails it."""
+    STORECHECK-10, STORECHECK-11, STORECHECK-12, STORECHECK-13, STORECHECK-14: a broken adapter
+    fails it."""
     broken_adapter = BROKEN_ADAPTERS[check.name]()
 
     with pytest.raises(AssertionError):
@@ -96,37 +101,57 @@ def test_a_refused_create_that_changed_any_field_of_the_row_fails_the_check() ->
 
 
 @pytest.mark.parametrize(
-    ("check_name", "accounts_class"),
+    ("check_name", "build_adapter"),
     [
         pytest.param(
             "set_role_returns_and_keeps_the_change",
-            ReturnsAnotherAccountsRole,
+            with_accounts(ReturnsAnotherAccountsRole),
             id="set_role_returns_another_accounts_record",
         ),
         pytest.param(
             "set_kind_returns_and_keeps_the_change",
-            ReturnsAnotherAccountsKind,
+            with_accounts(ReturnsAnotherAccountsKind),
             id="set_kind_returns_another_accounts_record",
         ),
         pytest.param(
             "set_role_returns_and_keeps_the_change",
-            ReturnsTheOldRole,
+            with_accounts(ReturnsTheOldRole),
             id="set_role_returns_the_old_role",
         ),
         pytest.param(
             "set_kind_returns_and_keeps_the_change",
-            ForgetsAKindChange,
+            with_accounts(ForgetsAKindChange),
             id="set_kind_returns_the_new_kind_but_stores_the_old",
+        ),
+        pytest.param(
+            "summaries_for_user_answer_oldest_first_without_id_or_token",
+            with_sessions(SummarisesWithoutTheTheme),
+            id="summaries_lose_the_theme",
+        ),
+        pytest.param(
+            "replace_account_theme_changes_only_that_rows_theme",
+            with_sessions(AnswersTrueForAMissingThemeRewrite),
+            id="replace_account_theme_answers_true_for_a_missing_session",
+        ),
+        pytest.param(
+            "replace_account_theme_changes_only_that_rows_theme",
+            with_sessions(KeepsAThemeItShouldRemove),
+            id="replace_account_theme_keeps_a_theme_it_should_remove",
+        ),
+        pytest.param(
+            "replace_account_theme_changes_only_that_rows_theme",
+            with_sessions(RenewsTheSessionWithTheTheme),
+            id="replace_account_theme_changes_another_field",
         ),
     ],
 )
-def test_a_change_that_returns_or_keeps_the_wrong_record_fails_the_check(
-    check_name: str, accounts_class: Callable[[], SingleProcessAccountStore]
+def test_a_write_that_returns_or_keeps_the_wrong_record_fails_the_check(
+    check_name: str, build_adapter: Callable[[], StoreAdapter]
 ) -> None:
-    """STORECHECK-12: a change returns the same account with the asked role or kind, and a
-    following get sees it."""
+    """STORECHECK-07, STORECHECK-12, STORECHECK-14: a change returns the same account with the
+    asked role or kind, a following get sees it, and a session write keeps what it was given."""
     (check,) = (c for c in IN_PROCESS_CHECKS if c.name == check_name)
-    adapter = with_accounts(accounts_class)()
+    adapter = build_adapter()
 
     with pytest.raises(AssertionError):
         check.run(adapter)

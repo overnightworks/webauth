@@ -53,6 +53,7 @@ from webauth.ports import (
     AccountEvent,
     AccountEventKind,
     AccountKind,
+    AccountTheme,
     SessionRecord,
     UserRecord,
 )
@@ -101,6 +102,7 @@ def open_session(
     refresh_token: str | None = "refresh",
     id_token: str | None = "identity",
     account_language: str | None = None,
+    account_theme: AccountTheme | None = None,
     session_id: str | None = None,
 ) -> str:
     return stores.sessions.create(
@@ -111,6 +113,7 @@ def open_session(
         refresh_token=None if refresh_token is None else SecretStr(refresh_token),
         id_token=None if id_token is None else SecretStr(id_token),
         account_language=account_language,
+        account_theme=account_theme,
     ).id
 
 
@@ -131,6 +134,7 @@ class TestTheBundle:
                 refresh_token=None,
                 id_token=None,
                 account_language=None,
+                account_theme=None,
             ).id
 
         loaded = stores.sessions.load(session_id)
@@ -367,17 +371,30 @@ class TestSessions:
         assert held_ids(stores, every_id) == every_id
         assert len(stores.sessions.summaries_for_user(SUBJECT_ONE)) == 800
 
-    @pytest.mark.parametrize("account_language", ["de-CH", None])
-    def test_a_session_keeps_the_account_language_it_was_created_with(
-        self, stores: SingleProcessStores, account_language: str | None
+    @pytest.mark.parametrize(
+        ("account_language", "account_theme"),
+        [
+            pytest.param("de-CH", None, id="a language"),
+            pytest.param(None, AccountTheme.LIGHT, id="a theme"),
+            pytest.param(None, None, id="neither"),
+        ],
+    )
+    def test_a_session_keeps_the_language_and_theme_it_was_created_with(
+        self,
+        stores: SingleProcessStores,
+        account_language: str | None,
+        account_theme: AccountTheme | None,
     ) -> None:
-        """MEMSTORE-21: create stores the account's language and load returns it."""
+        """MEMSTORE-21: create stores the account's language and theme and load returns them."""
         with_account(stores)
+        session_id = open_session(
+            stores, account_language=account_language, account_theme=account_theme
+        )
 
-        loaded = stores.sessions.load(open_session(stores, account_language=account_language))
+        loaded = stores.sessions.load(session_id)
 
         assert loaded is not None
-        assert loaded.account_language == account_language
+        assert (loaded.account_language, loaded.account_theme) == (account_language, account_theme)
 
 
 def enter_and_leave(stores: SingleProcessStores) -> None:
@@ -466,6 +483,7 @@ class TestSignInTransaction:
                     refresh_token=None,
                     id_token=None,
                     account_language=None,
+                    account_theme=None,
                 )
                 raise RuntimeError("boom")
 

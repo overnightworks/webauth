@@ -35,7 +35,13 @@ from tests.support.account_arrangement import FakeUser, RecordingAuditSink
 from tests.support.web_auth_config_arrangement import (
     a_web_auth_config,
 )
-from webauth.ports import AccountKind, SignInStores, SignInTransaction, StoreUnavailableError
+from webauth.ports import (
+    AccountKind,
+    AccountTheme,
+    SignInStores,
+    SignInTransaction,
+    StoreUnavailableError,
+)
 from webauth.postgres import (
     PostgresSessionStore,
     SessionStoreError,
@@ -333,9 +339,10 @@ def a_stored_session(
     refresh_token: str | None = "refresh-secret",  # noqa: S107
     id_token: str | None = "identity-secret",  # noqa: S107
     account_language: str | None = "de",
+    account_theme: AccountTheme | None = AccountTheme.DARK,
 ) -> str:
-    """Creates a session with tokens and a language, and returns its id; unless told, it starts
-    now and lives an hour."""
+    """Creates a session with tokens, a language and a theme, and returns its id; unless told,
+    it starts now and lives an hour."""
     started = datetime.now(UTC) if now is None else now
     identifier = uuid.uuid4().hex if session_id is None else session_id
     sessions.create(
@@ -346,6 +353,7 @@ def a_stored_session(
         refresh_token=None if refresh_token is None else SecretStr(refresh_token),
         id_token=None if id_token is None else SecretStr(id_token),
         account_language=account_language,
+        account_theme=account_theme,
     )
     return identifier
 

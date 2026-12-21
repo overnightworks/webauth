@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
     from pydantic import SecretStr
 
-    from webauth.ports import AccountKind, AuditSink
+    from webauth.ports import AccountKind, AccountTheme, AuditSink
 
 __all__ = [
     "SingleProcessAccountStore",
@@ -50,6 +50,7 @@ class StoredSession:
     refresh_token: SecretStr | None
     id_token: SecretStr | None = field(repr=False)
     account_language: str | None
+    account_theme: AccountTheme | None
 
 
 @dataclass(frozen=True)
@@ -61,6 +62,7 @@ class _SessionRow:
     refresh_token: SecretStr | None
     id_token: SecretStr | None = field(repr=False)
     account_language: str | None
+    account_theme: AccountTheme | None
 
 
 @dataclass(frozen=True)
@@ -120,6 +122,7 @@ def _joined(row: _SessionRow, user: StoredAccount) -> StoredSession:
         refresh_token=row.refresh_token,
         id_token=row.id_token,
         account_language=row.account_language,
+        account_theme=row.account_theme,
     )
 
 
@@ -198,6 +201,7 @@ class SingleProcessSessionStore:
         refresh_token: SecretStr | None,
         id_token: SecretStr | None,
         account_language: str | None,
+        account_theme: AccountTheme | None,
     ) -> StoredSession:
         """Store the session under `session_id`, raising when a session holds it already, and
         drop every session expired at `now`."""
@@ -209,6 +213,7 @@ class SingleProcessSessionStore:
             refresh_token=refresh_token,
             id_token=id_token,
             account_language=account_language,
+            account_theme=account_theme,
         )
         with self._tables.guard:
             user = self._tables.accounts[user_id]
@@ -241,6 +246,14 @@ class SingleProcessSessionStore:
             self._tables.rows[session_id] = replace(row, refresh_token=refresh_token)
             return True
 
+    def replace_account_theme(self, session_id: str, *, account_theme: AccountTheme | None) -> bool:
+        with self._tables.guard:
+            row = self._tables.rows.get(session_id)
+            if row is None:
+                return False
+            self._tables.rows[session_id] = replace(row, account_theme=account_theme)
+            return True
+
     def delete(self, session_id: str) -> None:
         with self._tables.guard:
             self._tables.rows.pop(session_id, None)
@@ -268,6 +281,7 @@ class SingleProcessSessionStore:
                     started_at=row.created_at,
                     expires_at=row.expires_at,
                     account_language=row.account_language,
+                    account_theme=row.account_theme,
                     holds_refresh_token=row.refresh_token is not None,
                     holds_id_token=row.id_token is not None,
                 )

@@ -73,6 +73,7 @@ from webauth.policies import (
 )
 from webauth.ports import (
     AccountKind,
+    AccountTheme,
     SessionRecord,
     SessionRecordStore,
     SessionSummary,
@@ -293,6 +294,11 @@ class _GuardedSession(SessionRecord):
         self._window.require_open("account_language")
         return self._wrapped.account_language
 
+    @property
+    def account_theme(self) -> AccountTheme | None:
+        self._window.require_open("account_theme")
+        return self._wrapped.account_theme
+
 
 class _GuardedSessions(SessionRecordStore):
     """The sessions, handing out records that fail once the window closed."""
@@ -314,6 +320,10 @@ class _GuardedSessions(SessionRecordStore):
         self._window.require_open("replace_refresh_token")
         return self._wrapped.replace_refresh_token(session_id, refresh_token=refresh_token)
 
+    def replace_account_theme(self, session_id: str, *, account_theme: AccountTheme | None) -> bool:
+        self._window.require_open("replace_account_theme")
+        return self._wrapped.replace_account_theme(session_id, account_theme=account_theme)
+
     def create(
         self,
         user_id: str,
@@ -324,6 +334,7 @@ class _GuardedSessions(SessionRecordStore):
         refresh_token: SecretStr | None,
         id_token: SecretStr | None,
         account_language: str | None,
+        account_theme: AccountTheme | None,
     ) -> SessionRecord:
         self._window.require_open("create")
         return _GuardedSession(
@@ -335,6 +346,7 @@ class _GuardedSessions(SessionRecordStore):
                 refresh_token=refresh_token,
                 id_token=id_token,
                 account_language=account_language,
+                account_theme=account_theme,
             ),
             self._window,
         )
@@ -521,15 +533,19 @@ class OidcHost:
 
 
 def an_issuer_for_a_host(
-    clock: Callable[[], float], groups_claim: object, locale_claim: object = ABSENT
+    clock: Callable[[], float],
+    groups_claim: object,
+    locale_claim: object = ABSENT,
+    theme_claim: object = ABSENT,
 ) -> FakeIssuer:
     """The fake issuer of a host bound to `BOUND_ISSUER`, where `SUBJECT` signs in holding the
-    claims of a person: a username, `groups_claim` and `locale_claim`."""
+    claims of a person: a username, `groups_claim`, `locale_claim` and `theme_claim`."""
     issuer = a_fake_issuer(subject=SUBJECT, issuer=BOUND_ISSUER, client_id=CLIENT_ID, clock=clock)
     issuer.subject_claims[SUBJECT] = {
         "preferred_username": "lena",
         "groups": groups_claim,
         "locale": locale_claim,
+        "theme": theme_claim,
     }
     return issuer
 
@@ -646,6 +662,7 @@ def an_oidc_host(
     *users: FakeUser,
     groups_claim: object = (str(LOGIN_GROUP),),
     locale_claim: object = ABSENT,
+    theme_claim: object = ABSENT,
     address_budget: int | None = None,
     max_sessions: int | None = None,
     root_path: str = "",
@@ -666,7 +683,7 @@ def an_oidc_host(
     stores = _the_stores_of_a_host(
         users, stored_session, transaction_kind, strict_records, account_store
     )
-    issuer = an_issuer_for_a_host(config.wall_clock, groups_claim, locale_claim)
+    issuer = an_issuer_for_a_host(config.wall_clock, groups_claim, locale_claim, theme_claim)
     app = _a_host_app()
     holder: list[OidcHost] = []
     auth = install_the_gated_stack(

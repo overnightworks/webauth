@@ -65,6 +65,7 @@ LENA = OidcIdentity(
     id_token=a_fake_id_token("lena"),
     refresh_token=None,
     account_language=None,
+    account_theme=None,
 )
 
 

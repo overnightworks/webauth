@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
     from webauth.config import WebAuthConfig
     from webauth.cookies import SessionCookie
-    from webauth.ports import SignInTransaction
+    from webauth.ports import AccountTheme, SignInTransaction
 
 __all__ = ["BrowserCookie", "SignedInSession", "session_cookies", "signed_in_session"]
 
@@ -94,6 +94,7 @@ def signed_in_session(
     refresh_token: SecretStr | None = None,
     id_token: SecretStr | None = None,
     account_language: str | None = None,
+    account_theme: AccountTheme | None = None,
 ) -> SignedInSession:
     """Open a session for the existing ``account_id`` inside one entry of ``sign_in``.
 
@@ -115,6 +116,7 @@ def signed_in_session(
             refresh_token=refresh_token,
             id_token=id_token,
             account_language=account_language,
+            account_theme=account_theme,
         )
     return SignedInSession(
         session_id,

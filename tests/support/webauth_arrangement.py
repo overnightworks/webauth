@@ -200,6 +200,7 @@ def seeded_session(
             refresh_token=refresh_token,
             id_token=None,
             account_language=None,
+            account_theme=None,
         )
 
 

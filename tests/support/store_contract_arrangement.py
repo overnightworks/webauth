@@ -9,7 +9,7 @@ import uuid
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from pydantic import SecretStr
@@ -18,6 +18,7 @@ from tests.support.account_arrangement import RecordingAuditSink, UsersInMemory
 from tests.support.session_store_arrangement import SessionRecordsInMemory
 from webauth.ports import (
     AccountKind,
+    AccountTheme,
     SessionSummary,
     SignInStores,
     SignInTransaction,
@@ -89,6 +90,7 @@ class MintsItsOwnSessionId(SingleProcessSessionStore):
         refresh_token: SecretStr | None,
         id_token: SecretStr | None,
         account_language: str | None,
+        account_theme: AccountTheme | None,
     ) -> StoredSession:
         return super().create(
             user_id,
@@ -98,6 +100,7 @@ class MintsItsOwnSessionId(SingleProcessSessionStore):
             refresh_token=refresh_token,
             id_token=id_token,
             account_language=account_language,
+            account_theme=account_theme,
         )
 
 
@@ -112,6 +115,7 @@ class OverwritesAStoredSession(SingleProcessSessionStore):
         refresh_token: SecretStr | None,
         id_token: SecretStr | None,
         account_language: str | None,
+        account_theme: AccountTheme | None,
     ) -> StoredSession:
         self.delete(session_id)
         return super().create(
@@ -122,6 +126,7 @@ class OverwritesAStoredSession(SingleProcessSessionStore):
             refresh_token=refresh_token,
             id_token=id_token,
             account_language=account_language,
+            account_theme=account_theme,
         )
 
 
@@ -136,6 +141,7 @@ class ChangesTheStoredRowThenRefuses(SingleProcessSessionStore):
         refresh_token: SecretStr | None,
         id_token: SecretStr | None,
         account_language: str | None,
+        account_theme: AccountTheme | None,
     ) -> StoredSession:
         stored = super().load(session_id)
         if stored is not None:
@@ -148,6 +154,7 @@ class ChangesTheStoredRowThenRefuses(SingleProcessSessionStore):
                 refresh_token=stored.refresh_token,
                 id_token=stored.id_token,
                 account_language=stored.account_language,
+                account_theme=stored.account_theme,
             )
             message = "the session id is taken"
             raise RuntimeError(message)
@@ -159,6 +166,7 @@ class ChangesTheStoredRowThenRefuses(SingleProcessSessionStore):
             refresh_token=refresh_token,
             id_token=id_token,
             account_language=account_language,
+            account_theme=account_theme,
         )
 
 
@@ -189,6 +197,7 @@ class PrunesTheNewest(SingleProcessSessionStore):
         refresh_token: SecretStr | None,
         id_token: SecretStr | None,
         account_language: str | None,
+        account_theme: AccountTheme | None,
     ) -> StoredSession:
         session = super().create(
             user_id,
@@ -198,6 +207,7 @@ class PrunesTheNewest(SingleProcessSessionStore):
             refresh_token=refresh_token,
             id_token=id_token,
             account_language=account_language,
+            account_theme=account_theme,
         )
         self._created.setdefault(user_id, []).append((now, session_id))
         return session
@@ -254,6 +264,69 @@ class AnswersTrueForAMissingSession(SingleProcessSessionStore):
     def replace_refresh_token(self, session_id: str, *, refresh_token: SecretStr) -> bool:
         super().replace_refresh_token(session_id, refresh_token=refresh_token)
         return True
+
+
+class ForgetsTheTheme(SingleProcessSessionStore):
+    def create(
+        self,
+        user_id: str,
+        *,
+        session_id: str,
+        now: datetime,
+        expires_at: datetime,
+        refresh_token: SecretStr | None,
+        id_token: SecretStr | None,
+        account_language: str | None,
+        account_theme: AccountTheme | None,
+    ) -> StoredSession:
+        return super().create(
+            user_id,
+            session_id=session_id,
+            now=now,
+            expires_at=expires_at,
+            refresh_token=refresh_token,
+            id_token=id_token,
+            account_language=account_language,
+            account_theme=None,
+        )
+
+
+class SummarisesWithoutTheTheme(SingleProcessSessionStore):
+    def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
+        return tuple(
+            replace(summary, account_theme=None) for summary in super().summaries_for_user(user_id)
+        )
+
+
+class RewritesTheThemeOfEverySession(SingleProcessSessionStore):
+    def replace_account_theme(self, session_id: str, *, account_theme: AccountTheme | None) -> bool:
+        session = self.load(session_id)
+        if session is None:
+            return False
+        for stored_id in list(self._tables.rows):
+            super().replace_account_theme(stored_id, account_theme=account_theme)
+        return True
+
+
+class AnswersTrueForAMissingThemeRewrite(SingleProcessSessionStore):
+    def replace_account_theme(self, session_id: str, *, account_theme: AccountTheme | None) -> bool:
+        super().replace_account_theme(session_id, account_theme=account_theme)
+        return True
+
+
+class KeepsAThemeItShouldRemove(SingleProcessSessionStore):
+    def replace_account_theme(self, session_id: str, *, account_theme: AccountTheme | None) -> bool:
+        if account_theme is None:
+            return self.load(session_id) is not None
+        return super().replace_account_theme(session_id, account_theme=account_theme)
+
+
+class RenewsTheSessionWithTheTheme(SingleProcessSessionStore):
+    def replace_account_theme(self, session_id: str, *, account_theme: AccountTheme | None) -> bool:
+        session = self.load(session_id)
+        if session is not None:
+            self.touch(session_id, expires_at=session.expires_at + timedelta(minutes=1))
+        return super().replace_account_theme(session_id, account_theme=account_theme)
 
 
 class FoldsSubjects(SingleProcessAccountStore):
@@ -359,6 +432,7 @@ class RefusesASessionIdThatDoesNotFitSignIns(SingleProcessSessionStore):
         refresh_token: SecretStr | None,
         id_token: SecretStr | None,
         account_language: str | None,
+        account_theme: AccountTheme | None,
     ) -> StoredSession:
         if len(session_id) > _SIGN_IN_SESSION_ID_LENGTH:
             raise ValueError(session_id)
@@ -370,6 +444,7 @@ class RefusesASessionIdThatDoesNotFitSignIns(SingleProcessSessionStore):
             refresh_token=refresh_token,
             id_token=id_token,
             account_language=account_language,
+            account_theme=account_theme,
         )
 
 
@@ -378,7 +453,7 @@ def an_adapter_with_columns_that_fit_only_webauths_ids() -> StoreAdapter:
     return _adapter_over(accounts, RefusesASessionIdThatDoesNotFitSignIns(accounts))
 
 
-def _with_sessions(
+def with_sessions(
     sessions_class: Callable[[SingleProcessAccountStore], SingleProcessSessionStore],
 ) -> Callable[[], StoreAdapter]:
     def build() -> StoreAdapter:
@@ -481,7 +556,7 @@ def an_adapter_with_a_closed_role_type() -> StoreAdapter:
 
 
 def a_session_adapter_that_changes_the_row_before_refusing() -> StoreAdapter:
-    return _with_sessions(ChangesTheStoredRowThenRefuses)()
+    return with_sessions(ChangesTheStoredRowThenRefuses)()
 
 
 @dataclass(frozen=True)
@@ -523,22 +598,26 @@ def an_adapter_with_other_process(
 
 
 BROKEN_ADAPTERS: dict[str, Callable[[], StoreAdapter]] = {
-    "create_keeps_the_given_id": _with_sessions(MintsItsOwnSessionId),
-    "a_stored_id_is_refused_and_its_row_kept": _with_sessions(OverwritesAStoredSession),
-    "load_answers_none_for_unknown_and_deleted_ids": _with_sessions(LoadsDeletedSessions),
-    "prune_overflow_keeps_the_newest": _with_sessions(PrunesTheNewest),
-    "delete_for_user_returns_how_many_ended": _with_sessions(CountsOneSessionTooMany),
-    "delete_for_user_keeps_the_account": _with_sessions(RemovesTheAccountOnDeleteForUser),
-    "summaries_for_user_answer_oldest_first_without_id_or_token": _with_sessions(
+    "create_keeps_the_given_id": with_sessions(MintsItsOwnSessionId),
+    "a_stored_id_is_refused_and_its_row_kept": with_sessions(OverwritesAStoredSession),
+    "load_answers_none_for_unknown_and_deleted_ids": with_sessions(LoadsDeletedSessions),
+    "prune_overflow_keeps_the_newest": with_sessions(PrunesTheNewest),
+    "delete_for_user_returns_how_many_ended": with_sessions(CountsOneSessionTooMany),
+    "delete_for_user_keeps_the_account": with_sessions(RemovesTheAccountOnDeleteForUser),
+    "summaries_for_user_answer_oldest_first_without_id_or_token": with_sessions(
         SummarisesNewestFirst
     ),
-    "summaries_for_user_answer_instants_with_a_time_zone": _with_sessions(
+    "summaries_for_user_answer_instants_with_a_time_zone": with_sessions(
         SummarisesWithNaiveInstants
     ),
-    "summaries_for_user_keep_equal_instants_in_one_order": _with_sessions(
+    "summaries_for_user_keep_equal_instants_in_one_order": with_sessions(
         MovesATouchedSessionAfterItsPeers
     ),
-    "touch_and_replace_refresh_token_answer_a_bool": _with_sessions(AnswersTrueForAMissingSession),
+    "touch_and_replace_refresh_token_answer_a_bool": with_sessions(AnswersTrueForAMissingSession),
+    "create_keeps_the_account_theme": with_sessions(ForgetsTheTheme),
+    "replace_account_theme_changes_only_that_rows_theme": with_sessions(
+        RewritesTheThemeOfEverySession
+    ),
     "get_compares_the_subject_exactly": with_accounts(FoldsSubjects),
     "a_write_on_a_missing_account_raises": with_accounts(CreatesAMissingAccountOnWrite),
     "set_role_returns_and_keeps_the_change": with_accounts(ForgetsARoleChange),

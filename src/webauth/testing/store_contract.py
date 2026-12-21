@@ -35,6 +35,7 @@ from pydantic import SecretStr
 
 from webauth.ports import (
     AccountKind,
+    AccountTheme,
     SessionRecordStore,
     SessionSummary,
     SignInTransaction,
@@ -127,6 +128,7 @@ def _a_session(
     refresh_token: SecretStr | None = None,
     id_token: SecretStr | None = _IDENTITY_TOKEN,
     account_language: str | None = "de",
+    account_theme: AccountTheme | None = AccountTheme.DARK,
 ) -> str:
     created_at = datetime.now(UTC) if now is None else now
     stored_id = _a_session_id() if session_id is None else session_id
@@ -138,6 +140,7 @@ def _a_session(
         refresh_token=refresh_token,
         id_token=id_token,
         account_language=account_language,
+        account_theme=account_theme,
     )
     return stored_id
 
@@ -155,6 +158,7 @@ def _stored_fields(adapter: StoreAdapter, session_id: str) -> tuple[object, ...]
             session.refresh_token,
             session.id_token,
             session.account_language,
+            session.account_theme,
         )
     )
 
@@ -175,6 +179,7 @@ def _create_keeps_the_given_id(adapter: StoreAdapter) -> None:
         refresh_token=None,
         id_token=None,
         account_language=None,
+        account_theme=None,
     )
 
     loaded = adapter.sessions.load(session_id)
@@ -281,9 +286,9 @@ def _summaries_for_user_answer_oldest_first_without_id_or_token(adapter: StoreAd
     refresh_token = SecretStr(uuid.uuid4().hex)
     id_token = SecretStr(uuid.uuid4().hex)
     by_minute = {
-        3: (refresh_token, id_token, "de"),
-        1: (None, None, None),
-        2: (refresh_token, None, "en"),
+        3: (refresh_token, id_token, "de", AccountTheme.DARK),
+        1: (None, None, None, None),
+        2: (refresh_token, None, "en", AccountTheme.LIGHT),
     }
     session_ids = [
         _a_session(
@@ -293,8 +298,9 @@ def _summaries_for_user_answer_oldest_first_without_id_or_token(adapter: StoreAd
             refresh_token=refresh,
             id_token=identity,
             account_language=language,
+            account_theme=theme,
         )
-        for minute, (refresh, identity, language) in by_minute.items()
+        for minute, (refresh, identity, language, theme) in by_minute.items()
     ]
     _a_session(adapter, other_subject)
 
@@ -307,12 +313,14 @@ def _summaries_for_user_answer_oldest_first_without_id_or_token(adapter: StoreAd
                 started_at=base + timedelta(minutes=minute),
                 expires_at=base + timedelta(minutes=minute) + _SESSION_LIFETIME,
                 account_language=language,
+                account_theme=theme,
                 holds_refresh_token=refresh is not None,
                 holds_id_token=identity is not None,
             )
-            for minute, (refresh, identity, language) in sorted(by_minute.items())
+            for minute, (refresh, identity, language, theme) in sorted(by_minute.items())
         ),
-        "summaries_for_user did not answer the sessions oldest first with their flags and language",
+        "summaries_for_user did not answer the sessions oldest first with their flags, language "
+        "and theme",
     )
     _require_no_secret_in(
         summaries, {*session_ids, refresh_token.get_secret_value(), id_token.get_secret_value()}
@@ -419,6 +427,47 @@ def _touch_and_replace_refresh_token_answer_a_bool(adapter: StoreAdapter) -> Non
     _require(adapter.sessions.load(missing) is None, "a write on a missing session created a row")
 
 
+def _create_keeps_the_account_theme(adapter: StoreAdapter) -> None:
+    subject = _an_account(adapter)
+
+    for theme in (*AccountTheme, None):
+        loaded = adapter.sessions.load(_a_session(adapter, subject, account_theme=theme))
+
+        _require(
+            loaded is not None and loaded.account_theme is theme,
+            "load did not answer the AccountTheme or None that create was given",
+        )
+
+
+def _replace_account_theme_changes_only_that_rows_theme(adapter: StoreAdapter) -> None:
+    subject = _an_account(adapter)
+    session_id = _a_session(adapter, subject, account_theme=None)
+    other = _a_session(adapter, subject, account_theme=None)
+    stored = _stored_fields(adapter, session_id)
+    other_stored = _stored_fields(adapter, other)
+
+    for theme in (AccountTheme.DARK, AccountTheme.LIGHT, None):
+        _require(
+            adapter.sessions.replace_account_theme(session_id, account_theme=theme) is True,
+            "replace_account_theme did not answer True",
+        )
+        _require(
+            stored is not None and _stored_fields(adapter, session_id) == (*stored[:-1], theme),
+            "replace_account_theme did not store the theme and keep every other field",
+        )
+        _require(
+            _stored_fields(adapter, other) == other_stored,
+            "replace_account_theme changed another session of the account",
+        )
+
+    missing = _a_session_id()
+    _require(
+        adapter.sessions.replace_account_theme(missing, account_theme=AccountTheme.DARK) is False,
+        "replace_account_theme did not answer False",
+    )
+    _require(adapter.sessions.load(missing) is None, "a write on a missing session created a row")
+
+
 def _get_compares_the_subject_exactly(adapter: StoreAdapter) -> None:
     subject = f"é{uuid.uuid4().hex}"
     adapter.accounts.create_for_subject(subject, subject, "user", AccountKind.PERSON)
@@ -484,6 +533,7 @@ def _a_write_on_a_missing_account_raises(adapter: StoreAdapter) -> None:
             refresh_token=None,
             id_token=None,
             account_language=None,
+            account_theme=None,
         ),
         "create for a missing account did not raise",
     )
@@ -576,6 +626,11 @@ STORE_CHECKS: Final = (
     StoreCheck(
         "touch_and_replace_refresh_token_answer_a_bool",
         _touch_and_replace_refresh_token_answer_a_bool,
+    ),
+    StoreCheck("create_keeps_the_account_theme", _create_keeps_the_account_theme),
+    StoreCheck(
+        "replace_account_theme_changes_only_that_rows_theme",
+        _replace_account_theme_changes_only_that_rows_theme,
     ),
     StoreCheck("get_compares_the_subject_exactly", _get_compares_the_subject_exactly),
     StoreCheck("set_role_returns_and_keeps_the_change", _set_role_returns_and_keeps_the_change),
