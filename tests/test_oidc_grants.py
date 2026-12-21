@@ -499,7 +499,10 @@ def _concurrent_workload_calls(
     """The outcomes of one call that reaches the issuer and `waiters` calls that join it
     while it is held; a raised error is an outcome."""
 
+    calling_threads: set[int] = set()
+
     def call() -> object:
+        calling_threads.add(threading.get_ident())
         try:
             return _workload_access_token(relying_party)
         except Exception as error:
@@ -510,8 +513,9 @@ def _concurrent_workload_calls(
 
     def signal_then_wait(self: Future[object], timeout: float | None = None) -> object:
         # A call that holds the grant's future and waits on it has joined the grant;
-        # the pool futures below are read only after the release.
-        waiting.release()
+        # the patch is process-wide, so another thread's wait is not one.
+        if threading.get_ident() in calling_threads:
+            waiting.release()
         return wait_for_result(self, timeout)
 
     with (
