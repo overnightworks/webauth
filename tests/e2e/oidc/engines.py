@@ -1,7 +1,7 @@
 """Drives the logout page in Chromium without JavaScript, Firefox and WebKit.
 
 ``test_drive_engine_phase`` runs in ``prove.py``'s ``drive_browser`` after the default host's
-scenarios and records a row per width for scenarios 52 to 54. Each
+scenarios and records, for scenarios 52 to 54, a row for each width a scenario runs at. Each
 signs in at Keycloak, presses the host's button and holds the browser to the standard
 logout: a POST to the bare end-session endpoint whose form body carries ``id_token_hint``,
 Keycloak's redirect to the app, the app saying "Signed out" and no confirmation page.

@@ -1,7 +1,7 @@
 """Plays a bearer app's CLI against real Keycloak: the bearer gate admits or refuses real tokens.
 
 ``drive_bearer_phase`` runs after the back-channel phase of ``prove.py`` and records a row
-for each of scenarios 28 to 51 and 55 to 76. The bearer app
+for each of scenarios 28 to 51 and 55 to 83. The bearer app
 is two public clients (``d1-bearer``, ``d1-other``) with PKCE, ``at+jwt`` access tokens and
 the optional audience scopes; ``d1-app-c`` is a client that exists only to be an audience. It
 gets its codes from a browser signed in at Keycloak (the redirect to the loopback port nobody
