@@ -127,7 +127,7 @@ def test_people_08_a_dry_run_lists_running_work_as_a_kind_and_never_answers_409(
 
 
 def test_people_08_the_session_read_and_census_run_in_one_worker_thread_after_the_entry() -> None:
-    """PEOPLE-08, PEOPLE-15: one worker call, and a host that takes its own sign-in lock in
+    """PEOPLE-08: one worker call, and a host that takes its own sign-in lock in
     `census` is not nested in the frame's entry."""
     world = a_world_with_two_sessions_of_the_person()
     holdings = HoldingsInMemory()
