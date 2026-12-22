@@ -1,0 +1,7 @@
+claim_id = "5c58895892254fb284a677bba27d2936"
+agent = "Claude e20dbbe0-52f3-484a-8a6e-d18a2763ed76"
+role = "builder"
+base = "ee4b4915d0de4e59baa7cba84dd80a88737daae6"
+branch = "claude/issue-1264-the-host-contract-links-logline-s-outgoi"
+scope = ["docs/host-contract.md"]
+opened_commit = "6803788d5f917669678552ed49969420a1b3c7d5"
