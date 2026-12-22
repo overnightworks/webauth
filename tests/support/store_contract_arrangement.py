@@ -329,6 +329,15 @@ class RenewsTheSessionWithTheTheme(SingleProcessSessionStore):
         return super().replace_account_theme(session_id, account_theme=account_theme)
 
 
+class DropsTheRefreshTokenWithTheTheme(SingleProcessSessionStore):
+    def replace_account_theme(self, session_id: str, *, account_theme: AccountTheme | None) -> bool:
+        stored = super().replace_account_theme(session_id, account_theme=account_theme)
+        if stored:
+            rows = self._tables.rows
+            rows[session_id] = replace(rows[session_id], refresh_token=None)
+        return stored
+
+
 class FoldsSubjects(SingleProcessAccountStore):
     def __init__(self) -> None:
         super().__init__()

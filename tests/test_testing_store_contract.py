@@ -12,6 +12,7 @@ import pytest
 from tests.support.store_contract_arrangement import (
     BROKEN_ADAPTERS,
     AnswersTrueForAMissingThemeRewrite,
+    DropsTheRefreshTokenWithTheTheme,
     FailsOnExit,
     FailsToBuild,
     FailsToEnter,
@@ -143,6 +144,11 @@ def test_a_refused_create_that_changed_any_field_of_the_row_fails_the_check() ->
             "replace_account_theme_changes_only_that_rows_theme",
             with_sessions(RenewsTheSessionWithTheTheme),
             id="replace_account_theme_changes_another_field",
+        ),
+        pytest.param(
+            "replace_account_theme_changes_only_that_rows_theme",
+            with_sessions(DropsTheRefreshTokenWithTheTheme),
+            id="replace_account_theme_drops_the_refresh_token",
         ),
     ],
 )

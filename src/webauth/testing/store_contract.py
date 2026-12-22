@@ -441,7 +441,9 @@ def _create_keeps_the_account_theme(adapter: StoreAdapter) -> None:
 
 def _replace_account_theme_changes_only_that_rows_theme(adapter: StoreAdapter) -> None:
     subject = _an_account(adapter)
-    session_id = _a_session(adapter, subject, account_theme=None)
+    session_id = _a_session(
+        adapter, subject, account_theme=None, refresh_token=SecretStr(uuid.uuid4().hex)
+    )
     other = _a_session(adapter, subject, account_theme=None)
     stored = _stored_fields(adapter, session_id)
     other_stored = _stored_fields(adapter, other)
