@@ -1,8 +1,0 @@
-claim_id = "3f5c796e14054aedb97dc8c407fab33a"
-agent = "Claude e20dbbe0-52f3-484a-8a6e-d18a2763ed76"
-role = "builder"
-base = "dab96374720fe67a3229aa47d7c631ca590a49a8"
-branch = "claude/issue-1248-the-host-contract-s-duties-follow-the-do"
-scope = ["docs/host-contract.md", "tests/test_web_auth_people.py", "tests/test_web_auth_people_erasure.py", "tests/test_web_auth_people_files.py"]
-opened_commit = "822e94cd3075166736cc8dae6e4f42a643ba12ca"
-whole_reason = "A handle leaves the document and the tests that cite it in one change, or a citation points at nothing."
