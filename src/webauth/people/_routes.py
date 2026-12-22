@@ -117,7 +117,7 @@ class PeopleRoutes:
         holdings, app_name = self.holdings, self.app_name
         routes_before = len(app.router.routes)
 
-        async def export(subject: str) -> Response:
+        def export(subject: str) -> Response:
             return _ExportDownload(lambda: _export_of(installed, holdings, app_name, subject))
 
         async def erase(request: Request, subject: str) -> Response:
