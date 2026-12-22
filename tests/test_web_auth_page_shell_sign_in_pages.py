@@ -27,6 +27,7 @@ from tests.support.page_build_arrangement import (
     STYLESHEET,
     VERSION_FILE,
     a_client_of_the_shell,
+    a_dark_theme,
     a_page_build,
     a_page_shell,
     a_shell_host,
@@ -85,6 +86,11 @@ SIGN_IN_REFUSALS = [
         lambda build: write_in(build, "en/login.html", "<html>"),
         "en/login.html: needs one <html>",
         id="no-lang",
+    ),
+    pytest.param(
+        lambda build: write_in(build, "en/login.html", '<html lang="en" data-theme="dark">'),
+        "en/login.html: <html> already holds data-theme",
+        id="data-theme-on-html",
     ),
     pytest.param(_page_with("<script></script>"), "de/login.html: holds a <script>", id="script"),
     pytest.param(
@@ -169,7 +175,7 @@ SIGN_IN_REFUSALS = [
 def test_shell_01_load_sign_in_pages_refuses_a_page_it_cannot_serve_or_read_the_paths_of(
     tmp_path: Path, break_the_build: Callable[[Path], None], message: str
 ) -> None:
-    """SHELL-01, SHELL-15, SHELL-16, SHELL-18, SHELL-19, SHELL-20"""
+    """SHELL-01, SHELL-15, SHELL-16, SHELL-18, SHELL-19, SHELL-20, SHELL-35"""
     assert_loading_refuses(
         a_page_build(tmp_path),
         break_the_build,
@@ -251,8 +257,8 @@ def test_shell_04_a_host_cache_rule_replaces_the_pages_cache_control(
 def test_shell_10_the_signed_out_and_no_access_pages_answer_200_in_the_deciders_language(
     tmp_path: Path, path: str, stem: str, tag: str
 ) -> None:
-    """SHELL-10"""
-    shell = a_page_shell(a_page_build(tmp_path))
+    """SHELL-10, SHELL-37: a sign-in page carries no choice, whatever ``theme_of`` answers."""
+    shell = a_page_shell(a_page_build(tmp_path), theme_of=a_dark_theme)
     client = a_client_of_the_shell(shell, shell.load_sign_in_pages(the_sign_in_addresses()))
 
     response = client.get(path, headers={"accept-language": tag})
@@ -284,9 +290,9 @@ def test_shell_11_a_refusal_of_a_non_member_is_a_see_other_to_the_no_access_addr
 def test_shell_11_any_other_refusal_answers_the_login_failed_page_under_no_store(
     tmp_path: Path, tag: str
 ) -> None:
-    """SHELL-11"""
+    """SHELL-11, SHELL-37"""
     world = a_host_world()
-    host = a_shell_host(world, a_page_build(tmp_path))
+    host = a_shell_host(world, a_page_build(tmp_path), theme_of=a_dark_theme)
     started = host.client.get(START_PATH)
     query = world.sign_in_at_issuer(started.headers["location"])
 
@@ -295,6 +301,7 @@ def test_shell_11_any_other_refusal_answers_the_login_failed_page_under_no_store
     )
 
     assert callback.status_code == 403
+    assert f'<html lang="{tag}">' in callback.text
     assert f"<p>login-failed in {tag}</p>" in callback.text
     assert callback.headers["content-language"] == tag
     assert "no-store" in callback.headers["cache-control"]

@@ -879,8 +879,9 @@ The operator ruled that a person's choice of light or dark lives with their acco
 language, and holds in every app after sign-in; no sentence of this section is ruled in its words.
 
 The choice arrives with the sign-in and is kept on the session row as `SessionRecord.account_theme`: an
-`AccountTheme` from `webauth.ports`, `LIGHT` or `DARK`, or `None` for no choice. webauth renders no page
-with it.
+`AccountTheme` from `webauth.ports`, `LIGHT` or `DARK`, or `None` for no choice. Of webauth's pages only
+the page shell's `shell.page` carries it (SHELL-36), from the `theme_of` the host passes, such as
+`request_theme`.
 
 - THEME-01: The callback reads the verified ID token's claim `theme`, by that name, into the session row it
   creates: `light` is `AccountTheme.LIGHT` and `dark` is `AccountTheme.DARK`, each exactly as written.
@@ -895,6 +896,19 @@ with it.
 - THEME-04: `SessionRenewalStore.replace_account_theme(session_id, *, account_theme)` answers `True` when
   the stored row now holds the value and `False`, writing nothing, when the row is gone. It changes that
   one row and only its theme, and `None` removes the choice. webauth does not call it.
+
+- THEME-05: `request_theme(connection)` from `webauth.dependencies` answers the `account_theme` of the
+  connection's session row, `AccountTheme.LIGHT`, `AccountTheme.DARK` or `None`. Without an installed
+  `WebAuth` it raises `RuntimeError`.
+
+- THEME-06: Behind the session gate on a gated or optional path, `request_theme` reads the theme from the
+  gate's recorded admission without opening `stores.sessions` again.
+
+- THEME-07: On a public path, an ungated app or a WebSocket, `request_theme` calls `load` alone, only for
+  a validly signed session cookie.
+
+- THEME-08: A bearer-admitted request, a missing row or one outside its lifetime, and a
+  `StoreUnavailableError`, reported as LANGUAGE-31 says, answer `None`.
 
 **Host duty:** The session table has a nullable text column, written at `create`, rewritten by
 `replace_account_theme` and returned by the record as `account_theme`; a row stored before the column
@@ -1394,19 +1408,20 @@ Ruled by the operator.
 
 The operator ruled that the page shell is a fleet standard that webauth owns, the apps it covers and its trigger; no other sentence of this section is ruled. The standard is no rule webauth promises and no host duty its code relies on; the rules and host duties of `webauth.page_shell` below are.
 
-The standard covers every fleet app that serves a SvelteKit static build from its own server. Page-shell behaviour is serving the build, the `<html lang>` write, the sign-in pages and their CSP sources. Today it covers skat, hopin, board, songmaker and presentator.
+The standard covers every fleet app that serves a SvelteKit static build from its own server. Page-shell behaviour is serving the build, the `<html lang>` write, the `<html data-theme>` write, the sign-in pages and their CSP sources. Today it covers skat, hopin, board, songmaker and presentator.
 
 The trigger has two halves. A covered app adds no page-shell behaviour to its own copy. It adopts the shell at the first webauth release whose shell covers its copy, in an item webauth's head opens on the app's board, naming that copy as predecessor and its exit.
 
-The shell covers the copies of board, hopin, songmaker and skat. It does not cover presentator's, which also writes the theme. When a release first covers an app's copy, its release page names that copy, and webauth's head opens the app's exit item on its board, naming that release: the app's head learns it from that item. Until the item exists, the app keeps its copy as it is, and the host duties of "A person's language" and "The sign-in routes" stand as written.
+The shell covers the copies of board, hopin, songmaker, skat and presentator. When a release first covers an app's copy, its release page names that copy, and webauth's head opens the app's exit item on its board, naming that release: the app's head learns it from that item. Until the item exists, the app keeps its copy as it is, and the host duties of "A person's language" and "The sign-in routes" stand as written.
 
 Only the operator rules a deviation from the standard, and a ruled one is recorded in this section. A covered app's head asks for one as "How a standard works" in [marketplace's `docs/standards.md`](https://github.com/overnightworks/marketplace/blob/main/docs/standards.md) says: a request that names enduring harm, which webauth's head reviews. None is recorded.
 
-`PageShell.load(build, languages, *, language_of)` from `webauth.page_shell` reads a SvelteKit static build once, at the host's start:
+`PageShell.load(build, languages, *, language_of, theme_of)` from `webauth.page_shell` reads a SvelteKit static build once, at the host's start:
 
 - `build` is the build's root `Path`.
 - `languages` is the app's `AppLanguages`.
 - `language_of` is a `Callable[[Request], str]` that answers the request's language.
+- `theme_of` is a `Callable[[Request], AccountTheme | None]` that answers the person's choice of light or dark for the request, or `None` for no choice. `request_theme` answers it from the session row; a host that offers no choice passes `lambda request: None`.
 
 A host whose build holds sign-in pages then calls `shell.load_sign_in_pages(SignInPageAddresses(signed_out=..., no_access=...))`, naming where it serves its signed-out and no-access pages; `sign_in_pages` below is the `BuiltSignInPages` it answers. A host without sign-in pages does not call it.
 
@@ -1417,13 +1432,16 @@ The build is `index.html` (the shell) and `_app/` (its assets). Its sign-in page
 - SHELL-01: `load`, `load_sign_in_pages` and `load_framed_sign_in_page` raise `PageBuildError`, a `WebAuthError` whose message names the file below `build` and the cause and never repeats a page, for:
   - SHELL-15: a build without `index.html` or `_app/`, or a sign-in page missing for an offered tag;
   - SHELL-16: a page that is not UTF-8 or has no single `<html>` start tag with a double-quoted `lang`;
+  - SHELL-35: a page whose `<html>` start tag already holds a `data-theme` attribute, its name in any case, with or without a value;
   - SHELL-17: no route-announcer style, or more than one, in `_app/immutable/**/*.js`;
   - SHELL-18: a sign-in page that holds a `<script>` element, a `<style>` element or a `style` attribute;
   - SHELL-19: a sign-in page that names a `_app/` file in a `srcset`, or in an `href` or `src` that is not an absolute `/_app/` path;
   - SHELL-20: a `/_app/` file that a sign-in page or its stylesheet names and the build lacks, or a stylesheet's `@import` of a `/_app/` file;
-  - SHELL-27: a framed sign-in page missing for an offered tag; SHELL-16, SHELL-19 and SHELL-20 hold for it as for a sign-in page, and SHELL-18 holds for its `<style>` elements and `style` attributes but not for its scripts.
-- SHELL-02: `load`, `load_sign_in_pages` and `load_framed_sign_in_page` read each page once and hold it in each offered language. No request reads a page from disk, so a build rewritten while the host runs changes no answer before the next start.
-- SHELL-03: A page's language is the value of its `<html>` tag's one `lang` attribute; every other byte stays as built, so a build may carry `lang="en"` or a placeholder.
+  - SHELL-27: a framed sign-in page missing for an offered tag; SHELL-16, SHELL-35, SHELL-19 and SHELL-20 hold for it as for a sign-in page, and SHELL-18 holds for its `<style>` elements and `style` attributes but not for its scripts.
+- SHELL-02: `load`, `load_sign_in_pages` and `load_framed_sign_in_page` read each page once and hold it in each offered language, the shell per theme choice. No request reads it from disk, so a rewritten build changes no answer before the next start.
+- SHELL-03: A page's language is the value of its `<html>` tag's one `lang` attribute; every other byte stays as built, apart from the attribute of SHELL-36, so a build may carry `lang="en"` or a placeholder.
+- SHELL-36: `shell.page` writes `data-theme="light"` or `data-theme="dark"` directly after the `lang` attribute when `theme_of(request)` answers that `AccountTheme`, and nothing for `None`.
+- SHELL-37: No sign-in page, framed sign-in page or logout page carries `data-theme`, so before sign-in every page follows the device.
 - SHELL-04: Every page answer but the 304 of SHELL-33 carries:
   - `Content-Type: text/html; charset=utf-8`;
   - `Content-Language` with the tag;
@@ -1431,8 +1449,8 @@ The build is `index.html` (the shell) and `_app/` (its assets). Its sign-in page
   - `Vary: Accept-Language, Cookie`;
   - `Cache-Control: no-cache`, or the host's `cache_control_rules` entry for the path.
 - SHELL-33: A page answer of status 200 to `GET` or `HEAD` whose `If-None-Match` matches its `ETag` (weak comparison, a list or `*`) is `304` with no body and the `ETag`, `Cache-Control`, `Vary` and `Content-Language` of SHELL-04.
-- SHELL-05: `shell.page(request, *, status_code=200)` answers the shell in `language_of(request)` with that status, at any address the host chooses: its root, its client-routed paths, its 404, its own refusal.
-- SHELL-06: When `language_of` answers a tag that `languages` does not offer exactly as spelled, the shell raises `ValueError` naming `language_of`, the host's error. An exception `language_of` raises passes through unchanged (STACK-16 answers a `StoreUnavailableError`).
+- SHELL-05: `shell.page(request, *, status_code=200)` answers the shell in `language_of(request)` and with the choice of `theme_of(request)` with that status, at any address the host chooses: its root, its client-routed paths, its 404, its own refusal.
+- SHELL-06: When `language_of` answers a tag that `languages` does not offer exactly as spelled, the shell raises `ValueError` naming `language_of`, the host's error. An exception `language_of` or `theme_of` raises passes through unchanged (STACK-16 answers a `StoreUnavailableError`).
 - SHELL-07: `shell.script_hashes` holds the bare hash (`sha256-<base64>`) of each inline `<script>` of `index.html`, in document order and each once, for `default_content_security_policy(script_hashes)`.
 - SHELL-08: `shell.style_sources` is `'unsafe-hashes'` and the quoted SHA-256 hash of the one `style` attribute SvelteKit writes on its route announcer, read from the build's immutable JavaScript at `load` and hashed after decoding its character references, as the browser does, for `added_sources[CspDirective.STYLE_SRC]`.
 - SHELL-09: `shell.asset_mount`, a Starlette `Mount`, serves `build/_app` at `/_app` as Starlette's `StaticFiles` does: GET and HEAD, 304 to a matching validator (SHELL-34), no listing, nothing outside `_app/`.

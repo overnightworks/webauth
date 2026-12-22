@@ -9,7 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Never
 
 import pytest
 from fastapi import Request
@@ -39,7 +39,10 @@ from tests.support.page_build_arrangement import (
     a_shell_host,
     add_a_framed_sign_in_page,
     an_announcer_chunk,
+    assert_page_headers,
+    no_theme,
     removing,
+    the_language_of_the_header,
     the_sign_in_addresses,
     write_in,
     writing,
@@ -48,7 +51,7 @@ from tests.support.web_auth_host_arrangement import a_host_world, a_signed_in_wo
 from webauth import WebAuthError
 from webauth.page_shell import PageBuildError
 from webauth.policies import CacheControlRule, PathRules, SecurityHeadersPolicy
-from webauth.ports import StoreUnavailableError
+from webauth.ports import AccountTheme, StoreUnavailableError
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -59,6 +62,15 @@ if TYPE_CHECKING:
 pytestmark = pytest.mark.integration
 
 IMMUTABLE_CACHE = "private, max-age=31536000, immutable"
+CHOICES = [
+    pytest.param("", id="no-choice"),
+    pytest.param("light", id="light"),
+    pytest.param("dark", id="dark"),
+]
+
+
+def _the_theme_of_the_query(request: Request) -> AccountTheme | None:
+    return AccountTheme(request.url.query) if request.url.query else None
 
 
 @pytest.mark.parametrize("tag", LANGUAGES.offered)
@@ -84,6 +96,61 @@ def test_shell_03_the_lang_value_is_the_tag_and_every_other_byte_stays_as_built(
 
     assert response.text == a_shell(html_tag=html_tag.format(tag))
     assert response.headers["content-language"] == tag
+
+
+@pytest.mark.parametrize(
+    ("theme", "written"),
+    [
+        pytest.param(None, "", id="no-choice"),
+        pytest.param(AccountTheme.LIGHT, ' data-theme="light"', id="light"),
+        pytest.param(AccountTheme.DARK, ' data-theme="dark"', id="dark"),
+    ],
+)
+@pytest.mark.parametrize(
+    "html_tag",
+    [
+        pytest.param('<html lang="de"{}>', id="only-lang"),
+        pytest.param('<html class="app" lang="de"{} data-lang="x">', id="lang-between"),
+        pytest.param('<HTML LANG="de"{}>', id="upper-case"),
+    ],
+)
+@pytest.mark.parametrize(("path", "status"), [("/", 200), ("/missing", 404)])
+def test_shell_36_the_shell_writes_the_choice_after_lang_and_without_one_stays_as_built(
+    tmp_path: Path,
+    path: str,
+    status: int,
+    html_tag: str,
+    theme: AccountTheme | None,
+    written: str,
+) -> None:
+    """SHELL-36, SHELL-04, SHELL-05"""
+    build = a_page_build(tmp_path)
+    write_in(build, "index.html", a_shell(html_tag=html_tag.format("")))
+    client = a_client_of_the_shell(a_page_shell(build, theme_of=lambda _request: theme))
+
+    response = client.get(path, headers={"accept-language": "de"})
+
+    assert (response.status_code, response.text) == (
+        status,
+        a_shell(html_tag=html_tag.format(written)),
+    )
+    assert_page_headers(response, "de")
+
+
+@pytest.mark.parametrize("asked", CHOICES)
+@pytest.mark.parametrize("held", CHOICES)
+def test_shell_33_a_validator_of_one_choice_revalidates_that_choice_alone(
+    tmp_path: Path, held: str, asked: str
+) -> None:
+    """SHELL-33, SHELL-36"""
+    client = a_client_of_the_shell(
+        a_page_shell(a_page_build(tmp_path), theme_of=_the_theme_of_the_query)
+    )
+    validator = client.get(f"/?{held}").headers["etag"]
+
+    response = client.get(f"/?{asked}", headers={"if-none-match": validator})
+
+    assert response.status_code == (304 if held == asked else 200)
 
 
 @pytest.mark.parametrize(
@@ -233,6 +300,16 @@ LOAD_REFUSALS = [
         "index.html: needs one <html>",
         id="two-lang-attributes",
     ),
+    pytest.param(
+        writing("index.html", '<html lang="en" data-theme="dark">'),
+        "index.html: <html> already holds data-theme",
+        id="data-theme-on-html",
+    ),
+    pytest.param(
+        writing("index.html", '<HTML DATA-THEME LANG="en">'),
+        "index.html: <html> already holds data-theme",
+        id="data-theme-without-a-value",
+    ),
     pytest.param(_remove_the_app_directory, "_app: is missing", id="no-app-directory"),
     pytest.param(_remove_the_announcer, "_app/immutable: holds 0 route-announcer", id="no-style"),
     pytest.param(
@@ -252,7 +329,7 @@ LOAD_REFUSALS = [
 def test_shell_01_load_refuses_a_build_it_cannot_serve_naming_the_file_and_the_cause(
     tmp_path: Path, break_the_build: Callable[[Path], None], message: str
 ) -> None:
-    """SHELL-01, SHELL-15, SHELL-16, SHELL-17"""
+    """SHELL-01, SHELL-15, SHELL-16, SHELL-17, SHELL-35"""
     build = a_page_build(tmp_path)
     break_the_build(build)
 
@@ -303,15 +380,24 @@ def test_shell_06_a_tag_the_languages_do_not_offer_as_spelled_is_the_hosts_error
         client.get("/")
 
 
-def test_shell_06_an_exception_of_the_decider_passes_through_to_the_stack(tmp_path: Path) -> None:
+@pytest.mark.parametrize("decider", ["language_of", "theme_of"])
+def test_shell_06_an_exception_of_a_decider_passes_through_to_the_stack(
+    tmp_path: Path, decider: str
+) -> None:
     """SHELL-06: STACK-16 answers a store that cannot be reached with 503."""
 
-    def store_down(_request: Request) -> str:
+    def store_down(_request: Request) -> Never:
         raise StoreUnavailableError("the store is down")
 
-    host = a_shell_host(a_host_world(), a_page_build(tmp_path), language_of=store_down)
+    world = a_signed_in_world()
+    host = a_shell_host(
+        world,
+        a_page_build(tmp_path),
+        language_of=store_down if decider == "language_of" else the_language_of_the_header,
+        theme_of=store_down if decider == "theme_of" else no_theme,
+    )
 
-    assert host.client.get(SIGNED_OUT_ADDRESS).status_code == 503
+    assert host.client.get("/", headers=world.signed_cookie()).status_code == 503
 
 
 @pytest.mark.parametrize(

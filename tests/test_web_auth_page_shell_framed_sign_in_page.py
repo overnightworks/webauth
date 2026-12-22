@@ -28,6 +28,7 @@ from tests.support.page_build_arrangement import (
     SIGNED_OUT_ADDRESS,
     VERSION_FILE,
     a_client_of_the_shell,
+    a_dark_theme,
     a_framed_sign_in_page,
     a_page_build,
     a_page_shell,
@@ -88,6 +89,11 @@ FRAMED_REFUSALS = [
         id="no-lang",
     ),
     pytest.param(
+        lambda build: write_in(build, DE_FRAMED_FILE, '<html lang="de" data-theme="light">'),
+        f"{DE_FRAMED_FILE}: <html> already holds data-theme",
+        id="data-theme-on-html",
+    ),
+    pytest.param(
         _framed_page_with('<p style="color: red"></p>'), "style attribute", id="style-attribute"
     ),
     pytest.param(_framed_page_with("<style></style>"), "holds a <style>", id="style-element"),
@@ -113,7 +119,7 @@ FRAMED_REFUSALS = [
 def test_shell_01_load_framed_sign_in_page_refuses_a_page_it_cannot_serve(
     tmp_path: Path, break_the_build: Callable[[Path], None], message: str
 ) -> None:
-    """SHELL-01, SHELL-27, SHELL-16, SHELL-19, SHELL-20, SHELL-18"""
+    """SHELL-01, SHELL-27, SHELL-16, SHELL-19, SHELL-20, SHELL-18, SHELL-35"""
     assert_loading_refuses(
         _a_framed_build(tmp_path),
         break_the_build,
@@ -153,8 +159,11 @@ def test_shell_02_a_framed_page_rewritten_after_load_changes_no_answer(tmp_path:
 def test_shell_28_04_the_framed_page_answers_200_in_the_deciders_language_with_the_page_headers(
     tmp_path: Path, tag: str
 ) -> None:
-    """SHELL-28, SHELL-04"""
-    host = a_shell_host(a_host_world(), a_page_build(tmp_path), framed_sign_in_page=True)
+    """SHELL-28, SHELL-04, SHELL-37: the framed page carries no choice, whatever ``theme_of``
+    answers."""
+    host = a_shell_host(
+        a_host_world(), a_page_build(tmp_path), theme_of=a_dark_theme, framed_sign_in_page=True
+    )
 
     response = host.client.get(FRAMED_ADDRESS, headers={"accept-language": tag})
 
@@ -177,7 +186,7 @@ def test_shell_06_a_tag_the_languages_do_not_offer_is_the_hosts_error_on_the_fra
     tmp_path: Path,
 ) -> None:
     """SHELL-06"""
-    shell = PageShell.load(_a_framed_build(tmp_path), LANGUAGES, language_of=lambda _request: "fr")
+    shell = a_page_shell(_a_framed_build(tmp_path), language_of=lambda _request: "fr")
     client = a_client_of_the_shell(
         shell, framed_page=shell.load_framed_sign_in_page(FRAMED_ADDRESS)
     )

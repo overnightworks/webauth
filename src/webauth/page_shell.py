@@ -1,5 +1,5 @@
-"""A SvelteKit static build served to the person in their language, and what a host's content
-policy and session gate take from it.
+"""A SvelteKit static build served to the person in their language, its shell with their choice of
+light or dark, and what a host's content policy and session gate take from it.
 
 ``PageShell.load`` reads the build once at the host's start: its shell, the one style SvelteKit's
 route announcer writes, and the inline scripts of the shell. ``PageShell.load_sign_in_pages`` reads
@@ -38,6 +38,7 @@ from webauth._paths import carries_control_character, has_dot_segment, route_pat
 from webauth._setting_error import WebAuthSettingError, require_rule_kept
 from webauth.languages import AppLanguages
 from webauth.policies import PathRules, PublicRule
+from webauth.ports import AccountTheme
 from webauth.sign_in_routes import RefusalPage, SignInRefusal
 
 if TYPE_CHECKING:
@@ -68,6 +69,7 @@ _NOT_MODIFIED_HEADERS: Final = ("ETag", "Cache-Control", "Vary", "Content-Langua
 _PUBLIC_METHODS: Final = frozenset({"GET", "HEAD"})
 _NOT_MODIFIED_METHODS: Final = frozenset({"GET", "HEAD"})
 _LANGUAGE_ATTRIBUTE: Final = re.compile(r'\slang="([^"]*)"', re.IGNORECASE)
+_THEME_ATTRIBUTE: Final = "data-theme"
 _NAMES_APP_DIRECTORY: Final = re.compile(rf"(?:^|[\s,/]){_APP_DIRECTORY}/")
 _CSS_COMMENT: Final = re.compile(r"/\*.*?\*/", re.DOTALL)
 _CSS_IMPORT: Final = re.compile(r"""@import\s*(?:url\(\s*)?['"]?([^'")\s;]*)""", re.IGNORECASE)
@@ -174,13 +176,15 @@ class _Markup(HTMLParser):
 
 @dataclass(frozen=True)
 class _Template:
-    """A page's text around its ``<html lang>`` value, so each language is written once."""
+    """A page's text up to its ``<html lang>`` value and after that attribute, so each language is
+    written once, with or without a choice of theme."""
 
     before: str
     after: str
 
-    def in_language(self, tag: str) -> bytes:
-        return f"{self.before}{tag}{self.after}".encode()
+    def in_language(self, tag: str, theme: AccountTheme | None) -> bytes:
+        chosen = "" if theme is None else f' {_THEME_ATTRIBUTE}="{theme}"'
+        return f'{self.before}{tag}"{chosen}{self.after}'.encode()
 
 
 @dataclass(frozen=True)
@@ -293,12 +297,14 @@ def _language_template(name: str, text: str, markup: _Markup) -> _Template:
     written = list(_LANGUAGE_ATTRIBUTE.finditer(tag.text))
     if len(written) != 1 or sum(attribute == "lang" for attribute, _ in tag.attributes) != 1:
         raise _refusal(name, cause)
-    value = written[0].span(1)
-    return _Template(text[: tag.offset + value[0]], text[tag.offset + value[1] :])
+    if any(attribute == _THEME_ATTRIBUTE for attribute, _ in tag.attributes):
+        raise _refusal(name, f"<html> already holds {_THEME_ATTRIBUTE}")
+    value_start, value_end = written[0].span(1)
+    return _Template(text[: tag.offset + value_start], text[tag.offset + value_end + len('"') :])
 
 
-def _variant(template: _Template, tag: str) -> _Variant:
-    content = template.in_language(tag)
+def _variant(template: _Template, tag: str, theme: AccountTheme | None = None) -> _Variant:
+    content = template.in_language(tag, theme)
     return _Variant(content, f'"{hashlib.sha256(content).hexdigest()}"')
 
 
@@ -502,7 +508,8 @@ class FramedSignInPage:
 
 
 class PageShell:
-    """A SvelteKit static build read once and served in the person's language."""
+    """A SvelteKit static build read once and served in the person's language, the shell with their
+    choice of light or dark."""
 
     def __init__(
         self,
@@ -510,14 +517,18 @@ class PageShell:
         build: Path,
         languages: AppLanguages,
         language_of: Callable[[Request], str],
-        shell: _ServedPage,
+        theme_of: Callable[[Request], AccountTheme | None],
+        shell: Mapping[AccountTheme | None, Mapping[str, _Variant]],
         script_hashes: tuple[str, ...],
         style_sources: tuple[str, ...],
     ) -> None:
         self._build = build
         self._languages = languages
         self._language_of = language_of
-        self._shell = shell
+        self._theme_of = theme_of
+        self._shell = {
+            theme: _ServedPage(variants, language_of) for theme, variants in shell.items()
+        }
         self._script_hashes = script_hashes
         self._style_sources = style_sources
         self._asset_mount = Mount(
@@ -526,21 +537,31 @@ class PageShell:
 
     @classmethod
     def load(
-        cls, build: Path, languages: AppLanguages, *, language_of: Callable[[Request], str]
+        cls,
+        build: Path,
+        languages: AppLanguages,
+        *,
+        language_of: Callable[[Request], str],
+        theme_of: Callable[[Request], AccountTheme | None],
     ) -> PageShell:
         """Read the build at ``build``, which holds ``index.html`` and ``_app/``, or raise
-        ``PageBuildError``. ``language_of`` answers one of ``languages.offered``, as spelled."""
+        ``PageBuildError``. ``language_of`` answers one of ``languages.offered``, as spelled;
+        ``theme_of`` answers the person's choice of light or dark for the shell, or ``None``."""
         text = _read_text(build, build / _SHELL_FILE)
         markup = _read_markup(text)
         template = _language_template(_SHELL_FILE, text, markup)
-        shell = {tag: _variant(template, tag) for tag in languages.offered}
+        shell = {
+            theme: {tag: _variant(template, tag, theme) for tag in languages.offered}
+            for theme in (None, *AccountTheme)
+        }
         if not (build / _APP_DIRECTORY).is_dir():
             raise _refusal(_APP_DIRECTORY, "is missing")
         return cls(
             build=build,
             languages=languages,
             language_of=language_of,
-            shell=_ServedPage(shell, language_of),
+            theme_of=theme_of,
+            shell=shell,
             script_hashes=_script_hashes(markup.inline_scripts),
             style_sources=_announcer_style_sources(build),
         )
@@ -561,8 +582,9 @@ class PageShell:
         return self._asset_mount
 
     def page(self, request: Request, *, status_code: int = HTTPStatus.OK) -> Response:
-        """The shell in the request's language, at whichever address the host chooses."""
-        return self._shell.answer(request, status_code)
+        """The shell in the request's language and with its choice of light or dark, at whichever
+        address the host chooses."""
+        return self._shell[self._theme_of(request)].answer(request, status_code)
 
     def _read_in_each_language(self, stem: str, *, admit_scripts: bool = False) -> _ReadSignInPages:
         variants: dict[str, _Variant] = {}

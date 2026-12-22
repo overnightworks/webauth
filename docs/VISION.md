@@ -5,7 +5,7 @@
 webauth takes sign-in and its security off every app. It signs people in through their OpenID Connect provider, keeps
 them signed in, and signs them out at the app and at the provider. It lets other programs call an app with credentials of
 their own. It answers the platform's two requests about a person, the export of what the app holds and its erasure, on routes it gates itself; the app supplies what it holds beyond the sessions. Around that it guards every app the same way: it turns away requests that another site forged, has the browser
-apply its protections, limits how often one address may try, and records what happened for a later security review. It serves an app's static build and its sign-in pages in the person's language, and names the sources the browser's content policy needs for them; page choice and presentation stay the app's. An
+apply its protections, limits how often one address may try, and records what happened for a later security review. It serves an app's static build and its sign-in pages in the person's language, and its signed-in pages in the light or dark look their account holds, and names the sources the browser's content policy needs for them; page choice and presentation stay the app's. An
 app tells it where to keep what must last, or takes the optional Postgres adapter for the session half, and has nothing else of its own to build.
 
 A host builds its whole auth from one typed settings object and installs it on its app in one call; it varies only its
