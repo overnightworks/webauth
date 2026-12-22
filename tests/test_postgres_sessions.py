@@ -509,7 +509,7 @@ def test_a_failed_call_raises_the_store_error_with_nothing_of_its_parameters(
     refusal: type[psycopg.Error],
     host: PostgresHost,
 ) -> None:
-    """PGSTORE-07, PGSTORE-16."""
+    """PGSTORE-07, PGSTORE-19."""
     subject = an_account(host)
     a_stored_session(host.sessions, subject, session_id="abc")
 
@@ -753,8 +753,8 @@ def test_a_connection_ended_by_the_server_mid_transaction_is_an_outage(
 def test_a_stored_theme_the_release_does_not_know_is_no_choice_and_keeps_its_text(
     host: PostgresHost,
 ) -> None:
-    """PGSTORE-18: the session is admitted, its record and summary carry no choice, and the
-    column keeps its text."""
+    """PGSTORE-18, PGSTORE-21: the session is admitted, its record and summary carry no choice,
+    and the column keeps its text."""
     subject = an_account(host)
     session_id = a_stored_session(host.sessions, subject)
     with host.engine.begin() as connection:
@@ -840,7 +840,7 @@ def reads(host: PostgresHost) -> StoredKeyReads:
 def test_the_stored_key_view_loads_a_session_under_its_key_and_finds_nothing_for_the_raw_id(
     reads: StoredKeyReads,
 ) -> None:
-    """PGSTORE-16."""
+    """PGSTORE-16, PGSTORE-19."""
     with reads.transaction() as view:
         loaded = view.load(reads.key)
         loaded_by_raw_id = view.load(SESSION_ID)
@@ -855,7 +855,7 @@ def test_the_stored_key_view_loads_a_session_under_its_key_and_finds_nothing_for
 
 
 def test_the_public_calls_of_the_stored_key_view_are_those_of_a_grant_store() -> None:
-    """PGSTORE-16: the view creates, renews and ends no session."""
+    """PGSTORE-19: the view creates, renews and ends no session."""
 
     def public_names(of: type) -> set[str]:
         return {name for name in dir(of) if not name.startswith("_")}
@@ -879,7 +879,7 @@ def test_a_read_by_stored_key_answers_as_a_read_by_the_id_does(
 def test_a_rotated_token_is_stored_in_the_same_row_and_presented_by_the_next_read(
     reads: StoredKeyReads, read: Callable[..., object]
 ) -> None:
-    """PGSTORE-17: the row keeps its expiry, and no row is added."""
+    """PGSTORE-20: the row keeps its expiry, and no row is added."""
     before = reads.record()
 
     read(reads.groups, reads.transaction, reads.key)
@@ -910,7 +910,7 @@ def test_a_session_ended_before_a_read_by_stored_key_is_session_ended_without_a_
     read: Callable[..., object],
     end: Callable[[StoredKeyReads], None],
 ) -> None:
-    """PGSTORE-17."""
+    """PGSTORE-20."""
     end(reads)
 
     assert read(reads.groups, reads.transaction, reads.key) == SESSION_ENDED
@@ -921,7 +921,7 @@ def test_a_session_ended_before_a_read_by_stored_key_is_session_ended_without_a_
 def test_a_session_deleted_during_the_grant_is_session_ended_and_never_recreated(
     reads: StoredKeyReads, read: Callable[..., object]
 ) -> None:
-    """PGSTORE-17."""
+    """PGSTORE-20."""
     reads.groups.issuer.before_exchange = lambda _request: sign_out(reads)
 
     assert read(reads.groups, reads.transaction, reads.key) == SESSION_ENDED

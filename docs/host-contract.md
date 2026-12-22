@@ -752,7 +752,7 @@ budget, is judged against groups that are fresh and verified, not those of the l
 - **The async reader.** `SessionGroups(relying_party, session_transaction, config)` from
   `webauth.session_groups` takes the host's `SessionTransaction`, not the narrower
   `SessionGrantTransaction`, because `of_connection` hands over a cookie's id, by which the
-  stored-key view (PGSTORE-16) finds nothing:
+  stored-key view (PGSTORE-19) finds nothing:
   - GROUPS-28: `await of_session(session_id)` and `await of_connection(connection)` answer the
     groups of a session, or of the session the connection's cookie names, as a `frozenset` or the
     refusal `current_groups` answers, by one `current_groups` call on a worker thread. The `frozenset`
@@ -1544,9 +1544,12 @@ The operator ruled the introduction, PGSTORE-01, PGSTORE-02, PGSTORE-04, PGSTORE
 - PGSTORE-10: `stored_key(session_id)` is the SHA-256 hex digest of the id (PGSTORE-04), the key the row carries and never the id.
 - PGSTORE-12: `summaries_for_user(subject)` answers as MEMSTORE-18 says, timezone-aware instants included, and equal `created_at` instants in one stable order. A database failure raises as PGSTORE-07 says.
 - PGSTORE-13: `live_session_clause(sessions_table, now, lifetime)` returns the clause selecting the rows the session gate admits at `now`, in whole seconds, under `lifetime`; it is not the complement of `delete_expired`, and a naive `now` raises `ValueError`.
-- PGSTORE-16: `PostgresStoredKeySessions(connection, accounts, sessions_table)` finds the rows of `PostgresSessionStore` by their stored key (PGSTORE-10): `load` answers the session's record with the key as its `id`, and `replace_refresh_token` replaces the token in that row. A raw session id finds nothing in it. It has these two calls only, so it creates, renews and ends no session. The transaction and a database failure are as PGSTORE-02 and PGSTORE-07 say.
-- PGSTORE-17: Over a `SessionGrantTransaction` that yields this view, `current_groups` and `fresh_access_token` take the stored key and answer as they do for the raw id over the store. A rotated refresh token is stored in the same row, and a session that ends before or during the grant answers `SESSION_ENDED` and is not recreated.
-- PGSTORE-18: `AccountTheme.read(value)` answers the choice whose text is exactly `value`, else `None`. The Postgres store reads its column through it, in the record and in the summaries, so a theme the release does not know is no choice and fails no request. The column keeps its text.
+- PGSTORE-16: `PostgresStoredKeySessions(connection, accounts, sessions_table)` finds the rows of `PostgresSessionStore` by their stored key (PGSTORE-10): `load` answers the session's record with the key as its `id`, and `replace_refresh_token` replaces the token in that row.
+- PGSTORE-19: A raw session id finds nothing in it. It has these two calls only, so it creates, renews and ends no session. The transaction and a database failure are as PGSTORE-02 and PGSTORE-07 say.
+- PGSTORE-17: Over a `SessionGrantTransaction` that yields this view, `current_groups` and `fresh_access_token` take the stored key and answer as they do for the raw id over the store.
+- PGSTORE-20: A rotated refresh token is stored in the same row, and a session that ends before or during the grant answers `SESSION_ENDED` and is not recreated.
+- PGSTORE-18: `AccountTheme.read(value)` answers the choice whose text is exactly `value`, else `None`.
+- PGSTORE-21: The Postgres store reads its column through it, in the record and in the summaries, so a theme the release does not know is no choice and fails no request. The column keeps its text.
 - **Host duty:** a host column that keeps a session for later work holds the stored key and references `sessions.id_hash` with `ON DELETE SET NULL`, in the host's own migration. The host locks the session's row before it writes the key, or writes it inside `database_errors_as_store_errors()`, because the database's text for a refused reference can print the value.
 
 webauth runs the store contract kit against the extra over a real Postgres, the cross-process check included; a block that raises, an audit sink that fails and a commit that fails each leave no session row.
