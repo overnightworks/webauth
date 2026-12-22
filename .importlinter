@@ -69,23 +69,15 @@ protected_modules =
 allowed_importers =
     webauth.https_client
 
-# webauth.oidc_transport's token request is the one caller that sends through
-# the HTTPS client; the key-set fetch is the client's own
-# fetch_key_set_over_https, injected by the host. webauth.jwt_verification
-# and webauth.oidc send nothing themselves and import nothing from the client:
-# their key-set fetch and token request arrive injected, and the errors and
-# limits they share with it are webauth.issuer_exchange's. They stay listed
-# because quality reads a shorter list as a loosening.
-# webauth.web_auth names the HTTPS fetch and post as the defaults of IssuerCalls.
+# webauth.oidc_transport sends the token request through the HTTPS client, and
+# webauth.web_auth names the client's HTTPS fetches as the defaults of IssuerCalls.
 [importlinter:contract:only-the-verifier-the-relying-party-and-the-token-transport-import-the-https-client]
 name = webauth.https_client is imported only by jwt_verification, oidc_transport, oidc and web_auth
 type = protected
 protected_modules =
     webauth.https_client
 allowed_importers =
-    webauth.jwt_verification
     webauth.oidc_transport
-    webauth.oidc
     webauth.web_auth
 
 # redis is the optional `[redis]` extra; only the Redis backend's module may reach it.
@@ -269,17 +261,6 @@ source_modules =
     webauth.sessions
     webauth.sign_in_routes
     webauth.testing
-    webauth.oidc._locale_claim
-    webauth.middleware._body_size
-    webauth.middleware._client_address
-    webauth.middleware._path_refusal
-    webauth.middleware._rate_limit
-    webauth.middleware._refusal
-    webauth.middleware._route_path
-    webauth.middleware._security_headers
-    webauth.middleware._store_outage
-    webauth.middleware.body_size
-    webauth.middleware.security_headers
 forbidden_modules =
     webauth.postgres
     webauth.rate_limit
