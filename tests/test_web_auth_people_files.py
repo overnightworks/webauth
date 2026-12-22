@@ -27,6 +27,7 @@ from tests.support.asgi_arrangement import (
 )
 from tests.support.log_records import fields_of, lines_of
 from tests.support.people_arrangement import (
+    OPERATOR_SUBJECT,
     PERSON,
     FileOnTheHost,
     HoldingsInMemory,
@@ -70,13 +71,15 @@ def _an_export_scope(host: PeopleHost, *, spec_version: str) -> Scope:
     )
 
 
-def _the_export_line(caplog: pytest.LogCaptureFixture) -> dict[str, object]:
+def _the_export_line(
+    caplog: pytest.LogCaptureFixture, files: list[FileOnTheHost], *, subject: str = PERSON.id
+) -> dict[str, object]:
+    """The export's one line, which names neither a file, the exported `subject` nor the caller."""
     (line,) = lines_of(caplog, "people_export.ended")
     written = fields_of(line)
+    unnamed = [subject, PERSON.username, OPERATOR_SUBJECT, *(file.path for file in files)]
     assert not [
-        value
-        for value in map(str, written.values())
-        if PERSON.id in value or PERSON.username in value or "3f2a" in value
+        value for value in map(str, written.values()) if any(name in value for name in unnamed)
     ]
     return written
 
@@ -97,9 +100,9 @@ def _sharing_a_journal(*files: FileOnTheHost) -> list[FileOnTheHost]:
         pytest.param([FileOnTheHost(b"a picture")], id="one-file"),
         pytest.param(
             [
-                FileOnTheHost(b"second by name", path="b"),
+                FileOnTheHost(b"second by name", path="b-clip"),
                 FileOnTheHost(b"in a folder", path="a/c.d_e-f"),
-                FileOnTheHost(b"first by name", path="0"),
+                FileOnTheHost(b"first by name", path="0-clip"),
             ],
             id="three-files-in-the-hosts-order",
         ),
@@ -130,7 +133,7 @@ def test_people_05_the_hosts_files_ride_under_files_and_export_json_is_the_last_
         for name, file in zip(names, files, strict=True)
     ]
     assert _events(files) == [(event, file.path) for file in files for event in ("open", "close")]
-    line = _the_export_line(caplog)
+    line = _the_export_line(caplog, files, subject=SUBJECT_HOLDING_FILES_ONLY)
     assert (line["outcome"], line["archive_bytes"]) == ("ok", len(response.content))
 
 
@@ -235,7 +238,7 @@ def test_people_05_a_file_that_fails_breaks_the_download_off(
     closed = [path for event, path, _thread in files[0].journal if event == "close"]
     assert closed == [file.path for file in files if file.path in opened and not file.open_failure]
     assert "third" not in opened
-    line = _the_export_line(caplog)
+    line = _the_export_line(caplog, files)
     assert (line["outcome"], line["error_type"]) == ("failed", failure.__name__)
     assert "archive_bytes" not in line
 
@@ -290,7 +293,7 @@ def test_people_13_a_caller_who_leaves_mid_file_is_cancelled_and_the_reader_clos
 
     assert type(error) is raised
     assert _events([first]) == [("open", "first"), ("close", "first")]
-    line = _the_export_line(caplog)
+    line = _the_export_line(caplog, [first, second])
     assert line["outcome"] == "cancelled"
     assert "archive_bytes" not in line
     assert unpacked(host.exporting(PERSON.id)).members[-1] == "export.json"
