@@ -2,3 +2,8 @@
 path = "src/webauth/ports.py"
 item = "overnightworks/design#264"
 reason = "SessionRenewalStore.replace_account_theme and its Postgres and single-process stores have no caller until slice S3a, the theme's write step."
+
+[[code]]
+path = "src/webauth/dependencies/_session_readers.py"
+item = "overnightworks/design#264"
+reason = "request_theme has no host caller until hopin hands it to PageShell.load in slice S4a."

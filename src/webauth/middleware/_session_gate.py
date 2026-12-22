@@ -13,8 +13,10 @@ from webauth._worker import on_worker
 from webauth.config import WebAuthConfig, web_auth_config
 from webauth.dependencies import ConnectionRefusal, LoginRedirect
 from webauth.dependencies._session_readers import (
+    NO_CHOICES,
     GateAdmission,
-    admit_session_with_language,
+    RowChoices,
+    admit_session_with_choices,
     read_session_cookie,
     record_gate_admission,
     refusal_response,
@@ -67,14 +69,16 @@ class SessionGateMiddleware(RefusalMiddleware[SessionGate]):
             record_gate_admission(request, GateAdmission(config, reading, None))
             return None
         if isinstance(reading, ConnectionRefusal):
-            return self._refused_or_passed(request, config, reading, reading, None, routed_path)
+            return self._refused_or_passed(
+                request, config, reading, reading, NO_CHOICES, routed_path
+            )
         admitted = await on_worker(partial(self._admit, reading, config))
         if isinstance(admitted, ConnectionRefusal):
-            return self._refused_or_passed(request, config, reading, admitted, None, routed_path)
-        user, account_language = admitted
-        return self._refused_or_passed(
-            request, config, reading, user, account_language, routed_path
-        )
+            return self._refused_or_passed(
+                request, config, reading, admitted, NO_CHOICES, routed_path
+            )
+        user, choices = admitted
+        return self._refused_or_passed(request, config, reading, user, choices, routed_path)
 
     def _refused_or_passed(
         self,
@@ -82,12 +86,12 @@ class SessionGateMiddleware(RefusalMiddleware[SessionGate]):
         config: WebAuthConfig,
         reading: str | ConnectionRefusal,
         admission: AuthenticatedUser | ConnectionRefusal,
-        account_language: str | None,
+        choices: RowChoices,
         routed_path: str,
     ) -> Response | None:
         if isinstance(admission, ConnectionRefusal) and not self._is_optional(routed_path):
             return refusal_response(request, admission, self._login_redirect_at(routed_path))
-        record_gate_admission(request, GateAdmission(config, reading, admission, account_language))
+        record_gate_admission(request, GateAdmission(config, reading, admission, choices))
         if isinstance(admission, AuthenticatedUser):
             set_sub(request.scope, admission.id)
         return None
@@ -96,9 +100,9 @@ class SessionGateMiddleware(RefusalMiddleware[SessionGate]):
         self,
         session_id: str,
         config: WebAuthConfig,
-    ) -> tuple[AuthenticatedUser, str | None] | ConnectionRefusal:
+    ) -> tuple[AuthenticatedUser, RowChoices] | ConnectionRefusal:
         with self._session_transaction() as sessions:
-            return admit_session_with_language(session_id, sessions=sessions, config=config)
+            return admit_session_with_choices(session_id, sessions=sessions, config=config)
 
     def _is_public(self, routed_path: str, method: str) -> bool:
         return (

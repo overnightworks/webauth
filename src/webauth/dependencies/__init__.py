@@ -24,6 +24,7 @@ from webauth.dependencies._session_readers import (
     authenticate_websocket,
     current_user,
     request_language,
+    request_theme,
     session_id_from_request,
 )
 
@@ -35,5 +36,6 @@ __all__ = [
     "authenticate_websocket",
     "current_user",
     "request_language",
+    "request_theme",
     "session_id_from_request",
 ]

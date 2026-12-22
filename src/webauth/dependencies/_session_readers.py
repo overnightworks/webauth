@@ -35,7 +35,7 @@ from webauth.config import (
 )
 from webauth.cookies import MAX_SESSION_COOKIE_CHARS
 from webauth.cookies._signed import cookie_values, verify_session_cookie
-from webauth.ports import SessionRenewalStore, StoreUnavailableError
+from webauth.ports import AccountTheme, SessionRenewalStore, StoreUnavailableError
 
 __all__ = [
     "LoginRedirect",
@@ -45,6 +45,7 @@ __all__ = [
     "authenticate_websocket",
     "current_user",
     "request_language",
+    "request_theme",
     "session_id_from_request",
 ]
 
@@ -334,13 +335,29 @@ def is_admitted(
     )
 
 
-def admit_session_with_language(
+@dataclass(frozen=True)
+class RowChoices:
+    """What a session row says about how the account wants a page: its ``account_language`` tag
+    and its ``account_theme``, each ``None`` where the row or the request has none."""
+
+    language: str | None = None
+    theme: AccountTheme | None = None
+
+
+NO_CHOICES: Final = RowChoices()
+
+
+def _row_choices(record: ports.SessionRecord) -> RowChoices:
+    return RowChoices(record.account_language, record.account_theme)
+
+
+def admit_session_with_choices(
     session_id: str,
     *,
     sessions: SessionRenewalStore,
     config: WebAuthConfig,
-) -> tuple[ports.AuthenticatedUser, str | None] | ConnectionRefusal:
-    """Admit ``session_id`` and return the account with the session row's ``account_language``."""
+) -> tuple[ports.AuthenticatedUser, RowChoices] | ConnectionRefusal:
+    """Admit ``session_id`` and return the account with its session row's choices."""
     record = sessions.load(session_id)
     now = whole_second_now(config)
     if record is None or not is_admitted(config.session_lifetime, record, now):
@@ -364,7 +381,7 @@ def admit_session_with_language(
             role=record.user.role,
             agent=None,
         ),
-        record.account_language,
+        _row_choices(record),
     )
 
 
@@ -395,7 +412,7 @@ def admit_session(
     cap. An admitted session is renewed to ``min(now + idle, created_at + cap)``,
     so it never outlives its cap.
     """
-    admitted = admit_session_with_language(session_id, sessions=sessions, config=config)
+    admitted = admit_session_with_choices(session_id, sessions=sessions, config=config)
     return admitted if isinstance(admitted, ConnectionRefusal) else admitted[0]
 
 
@@ -425,33 +442,47 @@ def request_language(connection: HTTPConnection) -> str:
     accept_language = ",".join(connection.headers.getlist("accept-language")) or None
     return resolve_language(
         installed.languages,
-        account_tag=_request_account_language(connection, installed),
+        account_tag=_request_row_choices(connection, installed).language,
         accept_language=accept_language,
     )
 
 
-def _request_account_language(
+def request_theme(connection: HTTPConnection) -> AccountTheme | None:
+    """The account's choice of light or dark for this connection, from its session row.
+
+    The row is read as ``request_language`` reads it: behind the session gate on a gated or
+    optional path from the gate's recorded admission, elsewhere with one ``load`` for a validly
+    signed session cookie. ``None`` when the row holds no choice, on a bearer-admitted request,
+    without a live session and where the store is unavailable outside the gate. ``RuntimeError``
+    is raised when no ``WebAuth`` is installed.
+
+    Usable directly as ``Depends(request_theme)`` and as ``PageShell.load(..., theme_of=...)``.
+    """
+    return _request_row_choices(connection, installed_web_auth(connection.app)).theme
+
+
+def _request_row_choices(
     connection: HTTPConnection,
     installed: InstalledWebAuth,
-) -> str | None:
+) -> RowChoices:
     if is_bearer_admitted(connection):
-        return None
+        return NO_CHOICES
     decided = gate_admission(connection)
     if decided is not None and decided.admission is not None:
-        return decided.account_language
+        return decided.choices
     reading = read_session_cookie(connection, installed.config)
     if isinstance(reading, ConnectionRefusal):
-        return None
+        return NO_CHOICES
     try:
         with installed.sessions() as sessions:
             record = sessions.load(reading)
+            if record is None or not is_admitted(
+                installed.config.session_lifetime, record, whole_second_now(installed.config)
+            ):
+                return NO_CHOICES
+            return _row_choices(record)
     except StoreUnavailableError:
-        return None
-    if record is None or not is_admitted(
-        installed.config.session_lifetime, record, whole_second_now(installed.config)
-    ):
-        return None
-    return record.account_language
+        return NO_CHOICES
 
 
 def _resolve_session(
@@ -480,14 +511,14 @@ class GateAdmission:
 
     ``admission`` is the account on a gated or optional path with a live
     session, the refusal on an optional path without one, and ``None`` on a
-    public path, where the gate asked no store. ``account_language`` is the
-    admitted session row's ``account_language`` tag, or ``None``.
+    public path, where the gate asked no store. ``choices`` are the admitted
+    session row's, and ``NO_CHOICES`` without an admitted row.
     """
 
     config: WebAuthConfig
     cookie_reading: str | ConnectionRefusal
     admission: ports.AuthenticatedUser | ConnectionRefusal | None
-    account_language: str | None = None
+    choices: RowChoices = NO_CHOICES
 
 
 def record_gate_admission(connection: HTTPConnection, record: GateAdmission) -> None:
