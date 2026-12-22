@@ -12,6 +12,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Mount, Route
 from starlette.types import Receive, Scope, Send
 
+from tests.support.full_stack_arrangement import RouteFailure
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.security_headers_arrangement import A_CONTENT_SECURITY_POLICY
 from tests.support.session_store_arrangement import SessionRecordsInMemory
@@ -42,10 +43,6 @@ pytestmark = pytest.mark.integration
 
 NO_STORE = "no-store"
 FOREIGN = {"origin": "https://evil.test"}
-
-
-class RouteFailure(RuntimeError):
-    pass
 
 
 @dataclass(frozen=True)

@@ -20,6 +20,7 @@ from tests.support.asgi_arrangement import (
     no_receive,
     starts,
 )
+from tests.support.full_stack_arrangement import RouteFailure
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.oidc_arrangement import LogoutPage
 from tests.support.oidc_login_host import LOGOUT_PATH
@@ -59,10 +60,6 @@ SERVER_ERROR_BODY = "Internal Server Error"
 
 
 HSTS_SETTINGS = [pytest.param(True, id="hsts-on"), pytest.param(False, id="hsts-off")]
-
-
-class RouteFailure(RuntimeError):
-    pass
 
 
 def an_app(

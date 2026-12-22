@@ -58,6 +58,7 @@ from tests.support.oidc_login_host import (
     is_cleared,
     raise_store_down_in_refusal_hook,
     set_cookies,
+    with_an_unissued_code,
 )
 from tests.support.session_store_arrangement import SessionRecordsInMemory
 from tests.support.signature_contract import assert_required_keyword
@@ -244,10 +245,6 @@ def test_a_refusal_shows_no_access_for_a_person_outside_the_app_and_login_failed
     assert SignInRefusal(cause).page is expected
 
 
-def _with_another_code(query: str) -> str:
-    return query.replace("code=", "code=not-issued-")
-
-
 def _without_a_state(query: str) -> str:
     return query.replace("state=", "other=")
 
@@ -271,7 +268,7 @@ def _without_a_state(query: str) -> str:
         ),
         pytest.param(
             an_oidc_host,
-            _with_another_code,
+            with_an_unissued_code,
             OidcRefusal(
                 OidcRefusalReason.TOKEN_REQUEST_REFUSED, idp_error=IdpErrorCode.INVALID_GRANT
             ),
@@ -622,7 +619,7 @@ def _sign_in_routes_of(app: FastAPI) -> list[str]:
     [
         pytest.param((), ADMISSION, str, id="not a member"),
         pytest.param(
-            (str(LOGIN_GROUP),), ADMISSION, _with_another_code, id="a code the issuer refuses"
+            (str(LOGIN_GROUP),), ADMISSION, with_an_unissued_code, id="a code the issuer refuses"
         ),
         pytest.param(
             (str(LOGIN_GROUP),), ADMISSION, _without_a_state, id="a callback without a state"

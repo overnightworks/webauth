@@ -296,7 +296,10 @@ def _with_an_undecodable_parameter(_host: OidcHost, query: str) -> str:
 
 _REFUSED_CALLBACKS = [
     pytest.param(
-        RefusedCallback("token-request-refused", returned_query=with_an_unissued_code),
+        RefusedCallback(
+            "token-request-refused",
+            returned_query=lambda _host, query: with_an_unissued_code(query),
+        ),
         id="an issuer that refuses the code during the sign-in",
     ),
     pytest.param(

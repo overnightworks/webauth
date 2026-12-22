@@ -81,7 +81,7 @@ _REFUSALS = [
     ),
     pytest.param(
         an_oidc_host,
-        with_an_unissued_code,
+        lambda _host, query: with_an_unissued_code(query),
         {
             "reason": OidcRefusalReason.TOKEN_REQUEST_REFUSED.value,
             "idp_error": IdpErrorCode.INVALID_GRANT.value,
