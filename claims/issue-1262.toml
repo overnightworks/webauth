@@ -1,0 +1,7 @@
+claim_id = "8ec45b86f35e4ebe82f67191222fbac3"
+agent = "Claude e20dbbe0-52f3-484a-8a6e-d18a2763ed76"
+role = "builder"
+base = "47103cf60b41bdad07e1a9cbd52aaf2e8acad2c5"
+branch = "claude/issue-1262-release-webauth-0-62-0"
+scope = ["src/webauth/__init__.py"]
+opened_commit = "30580e5e548ba96fef630313fab12329b0c8f5cd"
