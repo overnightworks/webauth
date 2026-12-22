@@ -71,8 +71,8 @@ allowed_importers =
 
 # webauth.oidc_transport sends the token request through the HTTPS client, and
 # webauth.web_auth names the client's HTTPS fetches as the defaults of IssuerCalls.
-[importlinter:contract:only-the-token-transport-and-web-auth-import-the-https-client]
-name = webauth.https_client is imported only by oidc_transport and web_auth
+[importlinter:contract:only-the-verifier-the-relying-party-and-the-token-transport-import-the-https-client]
+name = webauth.https_client is imported only by jwt_verification, oidc_transport, oidc and web_auth
 type = protected
 protected_modules =
     webauth.https_client

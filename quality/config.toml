@@ -18,12 +18,6 @@ item = "#1215"
 date = 2026-12-12
 reason = "the fake issuer moved into webauth.testing, and the contract that only webauth.jwt_verification and webauth.testing import jwt and cryptography still keeps every other module off the crypto stack"
 
-[[gate.loosened]]
-what = 'import contract "webauth.https_client is imported only by jwt_verification, oidc_transport, oidc and web_auth" removed'
-item = "#1214"
-date = 2026-12-22
-reason = "the contract is renamed to webauth.https_client is imported only by oidc_transport and web_auth, which allows fewer modules to import the client"
-
 [[dead.library]]
 module = "webauth"
 item = "overnightworks/quality#1264"
