@@ -1,0 +1,8 @@
+claim_id = "7b2b54b5e05f4fc4a69cec9b4687e095"
+agent = "Claude 415c3b4b-03a6-4dc2-a4f5-b39f2aa7fed0"
+role = "builder"
+base = "27c25b1aca9f4bce1bcbac68eea72011739f30fe"
+branch = "claude/issue-1214-webauth-pins-quality-v0-37-0-and-the-htt"
+scope = [".github/workflows/ci.yml", ".github/workflows/codeql.yml", ".github/workflows/release.yml", ".importlinter", "quality/config.toml"]
+opened_commit = "ba1c44403a79d46b62ed1b1741218a25adab6db2"
+whole_reason = "The pin, the entry its new rule needs and the lists its new reading lets shrink are one move: the pin alone is red, and the shrink is red under the old pin."
