@@ -1,0 +1,8 @@
+claim_id = "59623ec502a740729056e807ba640fc2"
+agent = "Claude e20dbbe0-52f3-484a-8a6e-d18a2763ed76"
+role = "builder"
+base = "97beeaf1b4f93a2cff37bff4ab427864ead3b90c"
+branch = "claude/issue-1258-stored-key-session-read"
+scope = [".aco/ahead-of-caller.toml", "docs/ARCHITECTURE.md", "docs/host-contract.md", "src/webauth/oidc/_theme_claim.py", "src/webauth/oidc_login/_steps.py", "src/webauth/ports.py", "src/webauth/postgres.py", "tests"]
+opened_commit = "8a2872a9d3d581321e4b1f10fb0ae6db7a278d1a"
+whole_reason = "The narrow port, the view that needs it, its contract and its proof are one change; the theme reader is read by the same row mapping."
