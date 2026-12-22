@@ -9,10 +9,8 @@ supplies the rest. Platform's ``docs/people.md`` owns every shape on the wire.
 
 from __future__ import annotations
 
-import io
 import json
 import logging
-import zipfile
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -21,8 +19,9 @@ from typing import TYPE_CHECKING, Final
 
 import anyio
 from fastapi import Depends, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from logline import StepTimer
+from starlette.requests import ClientDisconnect
 
 from webauth._export_json import export_json_of
 from webauth._route_order import answer_ahead_of_the_routes_of_the_host
@@ -31,6 +30,7 @@ from webauth._worker import on_worker
 from webauth.admission import GroupPath
 from webauth.middleware.bearer_gate import bearer_caller
 from webauth.people import PEOPLE_PATH_PREFIX
+from webauth.people._archive import archive_chunks, member_path
 from webauth.ports import (
     SESSION_KIND,
     SESSIONS_DATA_KEY,
@@ -41,15 +41,17 @@ from webauth.ports import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import AsyncIterator, Callable, Generator, Sequence
 
     from fastapi import FastAPI
+    from starlette.types import Receive, Scope, Send
 
     from webauth._installed import InstalledWebAuth
     from webauth.admission import EverySubject
     from webauth.policies import PathRules
     from webauth.ports import (
         HeldExport,
+        HeldFile,
         KindCount,
         PersonCounts,
         PersonHoldings,
@@ -70,13 +72,16 @@ _DRY_RUN_PARAMETER: Final = "dry_run"
 _DRY_RUN_VALUES: Final = {"true": True, "false": False}
 _BUSY_RETRY_AFTER_SECONDS: Final = 60
 _DRY_RUN_REFUSAL: Final = {"detail": "dry_run must be given once, as exactly true or false"}
-_EXPORT_MEMBER: Final = "export.json"
-_ARCHIVE_MEMBER_MODE: Final = 0o600
 
 
 @dataclass(frozen=True)
 class _ExportedPerson:
-    archive: bytes
+    """What one export holds before its first byte leaves: the finished ``export.json``, the
+    host's files still unopened, and the counts of its log line."""
+
+    export_json: bytes
+    files: tuple[HeldFile, ...]
+    exported_at: datetime
     sessions: int
     withheld: int
 
@@ -113,7 +118,7 @@ class PeopleRoutes:
         routes_before = len(app.router.routes)
 
         async def export(subject: str) -> Response:
-            return await _answer_export(installed, holdings, app_name, subject)
+            return _ExportDownload(lambda: _export_of(installed, holdings, app_name, subject))
 
         async def erase(request: Request, subject: str) -> Response:
             return await _answer_erasure(installed, holdings, app_name, subject, request)
@@ -156,17 +161,67 @@ def _require_machine_paths_that_select_both_routes(machine_paths: PathRules | No
         )
 
 
-async def _answer_export(
-    installed: InstalledWebAuth, holdings: PersonHoldings, app_name: str, subject: str
-) -> Response:
-    async with StepTimer("people_export.ended", _log) as step:
-        exported = await on_worker(lambda: _export_of(installed, holdings, app_name, subject))
-        step.add(
-            sessions=exported.sessions,
-            withheld=exported.withheld,
-            archive_bytes=len(exported.archive),
-        )
-    return Response(exported.archive, media_type="application/zip")
+class _ExportDownload(StreamingResponse):
+    """The export's answer, which streams the ZIP once ``prepare`` has answered, and writes the
+    download's one line when it ends, however it ends.
+
+    What fails in ``prepare`` leaves before the response has started, so it still decides the
+    status. Each chunk of the ZIP is made in a worker call of its own, so no thread waits for a
+    slow caller.
+    """
+
+    def __init__(self, prepare: Callable[[], _ExportedPerson]) -> None:
+        super().__init__(self._chunks_from_workers(), media_type="application/zip")
+        self._prepare = prepare
+        self._chunks: Generator[bytes]
+        self._archive_bytes = 0
+        self._failure_of_a_chunk: Exception | None = None
+        self._sent_whole = False
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        async with StepTimer("people_export.ended", _log) as step:
+            exported = await on_worker(self._prepare)
+            step.add(sessions=exported.sessions, withheld=exported.withheld)
+            self._chunks = archive_chunks(
+                exported.export_json, exported.files, exported.exported_at
+            )
+            try:
+                await self._stream_and_close(scope, receive, send)
+            except ClientDisconnect:
+                # Starlette makes this of every `OSError`, a failed read of a file among them.
+                if self._failure_of_a_chunk is not None:
+                    raise self._failure_of_a_chunk from None
+                step.end_cancelled()
+                raise
+            # A caller who leaves can also end the stream without a raise.
+            if self._sent_whole:
+                step.add(archive_bytes=self._archive_bytes)
+            else:
+                step.end_cancelled()
+
+    async def stream_response(self, send: Send) -> None:
+        await super().stream_response(send)
+        self._sent_whole = True
+
+    async def _stream_and_close(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            # The response closes no iterator, and a suspended one holds the host's file open.
+            with anyio.fail_after(None, shield=True):
+                await on_worker(self._chunks.close)
+
+    async def _chunks_from_workers(self) -> AsyncIterator[bytes]:
+        while True:
+            try:
+                chunk = await on_worker(lambda: next(self._chunks, None))
+            except Exception as failure:
+                self._failure_of_a_chunk = failure
+                raise
+            if chunk is None:
+                return
+            self._archive_bytes += len(chunk)
+            yield chunk
 
 
 def _export_of(
@@ -177,6 +232,9 @@ def _export_of(
         sessions = stores.sessions.summaries_for_user(subject)
     held = holdings.export(subject)
     exported_at = datetime.fromtimestamp(int(installed.config.wall_clock()), UTC)
+    files = [
+        {"path": member_path(file), "kind": file.kind, "bytes": file.bytes} for file in held.files
+    ]
     withheld = [*_withheld_entries(held), *_session_secrets_withheld(sessions)]
     document = {
         "people_export": _EXPORT_VERSION,
@@ -184,10 +242,11 @@ def _export_of(
         "subject": subject,
         "exported_at": export_json_of("exported_at", exported_at),
         "data": export_json_of("the export data", _data_with(held, sessions)),
-        "files": [],
+        "files": files,
         "withheld": withheld,
     }
-    return _ExportedPerson(_archive_of(document, exported_at), len(sessions), len(withheld))
+    export_json = json.dumps(document, allow_nan=False, ensure_ascii=False).encode()
+    return _ExportedPerson(export_json, held.files, exported_at, len(sessions), len(withheld))
 
 
 def _data_with(held: HeldExport, sessions: Sequence[SessionSummary]) -> Mapping[str, object]:
@@ -226,19 +285,6 @@ def _session_secrets_withheld(sessions: Sequence[SessionSummary]) -> list[dict[s
         for kind, count in counts.items()
         if count > 0
     ]
-
-
-def _archive_of(document: Mapping[str, object], exported_at: datetime) -> bytes:
-    member = zipfile.ZipInfo(_EXPORT_MEMBER, date_time=exported_at.timetuple()[:6])
-    member.external_attr = _ARCHIVE_MEMBER_MODE << 16
-    archive = io.BytesIO()
-    with zipfile.ZipFile(archive, "w") as zip_file:
-        zip_file.writestr(
-            member,
-            json.dumps(document, allow_nan=False, ensure_ascii=False).encode(),
-            compress_type=zipfile.ZIP_DEFLATED,
-        )
-    return archive.getvalue()
 
 
 def _dry_run_in(request: Request) -> bool | None:

@@ -6,8 +6,9 @@ import io
 import json
 import zipfile
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from pathlib import PurePosixPath
 from threading import Lock, get_ident
 from typing import TYPE_CHECKING, Any
 
@@ -40,7 +41,14 @@ from tests.support.web_auth_host_arrangement import (
     a_host_world,
     a_member_token,
 )
-from webauth.ports import AccountTheme, ErasureIncomplete, HeldExport, KindCount, PersonCounts
+from webauth.ports import (
+    AccountTheme,
+    ErasureIncomplete,
+    HeldExport,
+    HeldFile,
+    KindCount,
+    PersonCounts,
+)
 from webauth.web_auth import WebAuthStores
 
 if TYPE_CHECKING:
@@ -79,7 +87,7 @@ class HoldingsInMemory:
     def __init__(
         self, held: HeldExport | None = None, *, counts: PersonCounts | None = None
     ) -> None:
-        self.held = held or HeldExport(data={}, withheld=())
+        self.held = held or HeldExport(data={}, files=(), withheld=())
         self.counts = counts or PersonCounts(kinds=(), affects_others=())
         self.busy: tuple[KindCount, ...] = ()
         self.outcome: PersonCounts | ErasureIncomplete | None = None
@@ -159,6 +167,58 @@ class HoldingsOneErasureAtATime(HoldingsInMemory):
                 yield busy
         finally:
             self._erasing.release()
+
+
+@dataclass
+class FileOnTheHost:
+    """One file a host keeps, behind the `open` of its `HeldFile`, and what is done with it.
+
+    `journal` takes one entry per open, read and close, with the thread it ran on; files that share
+    a journal show their order. A `read_failure` is raised where `content` ends."""
+
+    content: bytes = b""
+    path: str = "3f2a"
+    declared: int | None = None
+    open_failure: Exception | None = None
+    read_failure: Exception | None = None
+    journal: list[tuple[str, str, int]] = field(default_factory=list)
+
+    @contextmanager
+    def open(self) -> Iterator[io.Reader[bytes]]:
+        self._note("open")
+        if self.open_failure is not None:
+            raise self.open_failure
+        try:
+            yield _Reading(self, io.BytesIO(self.content))
+        finally:
+            self._note("close")
+
+    def held(self, kind: str = "video") -> HeldFile:
+        size = len(self.content) if self.declared is None else self.declared
+        return HeldFile(PurePosixPath(self.path), kind, size, self.open)
+
+    def _note(self, event: str) -> None:
+        self.journal.append((event, self.path, get_ident()))
+
+
+@dataclass
+class _Reading:
+    file: FileOnTheHost
+    content: io.BytesIO
+
+    def read(self, size: int = -1, /) -> bytes:
+        self.file._note("read")
+        block = self.content.read(size)
+        if not block and self.file.read_failure is not None:
+            raise self.file.read_failure
+        return block
+
+
+def holdings_of(*files: FileOnTheHost) -> HoldingsInMemory:
+    """Holdings whose export hands over `files`, in that order."""
+    return HoldingsInMemory(
+        HeldExport(data={}, files=tuple(file.held() for file in files), withheld=())
+    )
 
 
 @dataclass
@@ -324,10 +384,12 @@ class Exported:
 
     members: list[str]
     document: dict[str, Any]
+    files: dict[str, bytes]
 
 
 def unpacked(response: Response) -> Exported:
     with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
         members = archive.namelist()
         document = json.loads(archive.read("export.json"))
-    return Exported(members, document)
+        files = {name: archive.read(name) for name in members if name != "export.json"}
+    return Exported(members, document, files)

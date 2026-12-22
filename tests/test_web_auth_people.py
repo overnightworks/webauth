@@ -101,9 +101,7 @@ def an_exported_session(
     }
 
 
-def test_people_05_the_export_is_a_zip_of_one_export_json_that_names_the_app_and_the_person() -> (
-    None
-):
+def test_people_05_without_files_the_zip_holds_export_json_alone_naming_app_and_person() -> None:
     """PEOPLE-04, PEOPLE-05: the app is the login group's name, the sessions come oldest first,
     each with its own language and theme."""
     world = a_world_with_two_sessions_of_the_person()
@@ -113,6 +111,7 @@ def test_people_05_the_export_is_a_zip_of_one_export_json_that_names_the_app_and
         HoldingsInMemory(
             HeldExport(
                 data={"account": {"name": "Paula"}},
+                files=(),
                 withheld=(Withheld("resume_token", 2, WithheldReason.SECRET),),
             )
         ),
@@ -184,7 +183,7 @@ def test_people_05_each_withheld_secret_counts_the_sessions_that_hold_one(
 def test_people_05_a_person_without_sessions_has_no_sessions_key_and_no_session_secrets() -> None:
     """PEOPLE-05."""
     held = HeldExport(
-        data={"note": "kept"}, withheld=(Withheld("audit", 1, WithheldReason.OTHERS),)
+        data={"note": "kept"}, files=(), withheld=(Withheld("audit", 1, WithheldReason.OTHERS),)
     )
     host = a_people_host(holdings=HoldingsInMemory(held))
 
@@ -268,6 +267,7 @@ def test_people_06_values_inside_data_are_written_as_the_contract_says() -> None
             "mood": Mood.CALM,
             "alpha": "ä",
         },
+        files=(),
         withheld=(),
     )
     host = a_people_host(holdings=HoldingsInMemory(held))
@@ -311,7 +311,7 @@ class _Plain(Enum):
 def test_people_06_a_held_export_refuses_a_value_the_export_cannot_carry(value: object) -> None:
     """PEOPLE-06: refused at construction, so a host's own tests fail before an export runs."""
     with pytest.raises(ValueError, match=r"HeldExport\.data"):
-        HeldExport(data={"field": value}, withheld=())
+        HeldExport(data={"field": value}, files=(), withheld=())
 
 
 @pytest.mark.parametrize(
@@ -342,7 +342,7 @@ def test_people_12_a_withheld_count_is_a_whole_number_from_zero_up(count: int) -
 def test_people_12_a_held_export_may_not_hold_the_sessions_key() -> None:
     """PEOPLE-12: webauth writes the `sessions` key itself."""
     with pytest.raises(ValueError, match=r"HeldExport\.data"):
-        HeldExport(data={"sessions": []}, withheld=())
+        HeldExport(data={"sessions": []}, files=(), withheld=())
 
 
 def _a_header_for(**claims: Any) -> Callable[[HostWorld], dict[str, str]]:
@@ -513,7 +513,7 @@ def test_people_06_a_value_that_slips_past_the_held_export_answers_the_plain_500
 ) -> None:
     """PEOPLE-06: the writer is strict as well."""
     data: dict[str, Any] = {}
-    host = a_people_host(holdings=HoldingsInMemory(HeldExport(data=data, withheld=())))
+    host = a_people_host(holdings=HoldingsInMemory(HeldExport(data=data, files=(), withheld=())))
     data["slipped"] = value
     caplog.set_level(logging.INFO)
 
