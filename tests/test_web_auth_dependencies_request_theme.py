@@ -62,7 +62,7 @@ def _a_host_signed_in_with(theme_claim: str | None, build: Path) -> ComposedHost
 def test_the_shell_of_a_signed_in_person_carries_the_choice_of_the_sign_in(
     tmp_path: Path, claim: str | None, html_tag: str, path: str, status: int
 ) -> None:
-    """THEME-05, SHELL-36"""
+    """THEME-05, SHELL-05, SHELL-36"""
     host = _a_host_signed_in_with(claim, tmp_path)
 
     response = host.client.get(path)
