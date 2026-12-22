@@ -107,7 +107,8 @@ def an_account(host: PostgresHost) -> str:
 
 @pytest.mark.parametrize("check", STORE_CHECKS, ids=attrgetter("name"))
 def test_the_extra_passes_every_store_check(check: StoreCheck, host: PostgresHost) -> None:
-    """PGSTORE-02, PGSTORE-04, PGSTORE-06, PGSTORE-12: the extra keeps every duty of the ports."""
+    """PGSTORE-02, PGSTORE-04, PGSTORE-06, PGSTORE-12, THEME-04: the extra keeps every duty of the
+    ports, and its theme rewrite answers and changes only what THEME-04 states."""
     check.run(
         StoreAdapter(
             accounts=host.accounts,

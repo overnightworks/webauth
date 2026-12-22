@@ -65,7 +65,8 @@ def test_a_correct_adapter_passes_every_in_process_check(
 ) -> None:
     """STORECHECK-01, STORECHECK-02, STORECHECK-03, STORECHECK-07, STORECHECK-08, STORECHECK-09,
     STORECHECK-10, STORECHECK-11, STORECHECK-12, STORECHECK-13, STORECHECK-14, MEMSTORE-02,
-    MEMSTORE-03, MEMSTORE-05, MEMSTORE-06, MEMSTORE-08, MEMSTORE-18, MEMSTORE-21: whatever a
+    MEMSTORE-03, MEMSTORE-05, MEMSTORE-06, MEMSTORE-08, MEMSTORE-18, MEMSTORE-21, THEME-04:
+    whatever a
     correct adapter arranges differently, a check gives each account a unique username and a role
     webauth writes, mints subjects of a uuid's length and session ids of sign-in's, and reads the
     sessions of an account oldest first in one order."""
