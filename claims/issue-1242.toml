@@ -1,8 +1,0 @@
-claim_id = "18c5e1756b41430abfa50d2175f92de4"
-agent = "Claude 415c3b4b-03a6-4dc2-a4f5-b39f2aa7fed0"
-role = "builder"
-base = "8d9af6ce14adbc49f9200642866a65e13ac7cf2c"
-branch = "claude/issue-1242-session-row-keeps-theme"
-scope = [".aco/ahead-of-caller.toml", "docs/host-contract.md", "src/webauth/oidc/_relying_party.py", "src/webauth/oidc/_theme_claim.py", "src/webauth/oidc_login/_steps.py", "src/webauth/people/_routes.py", "src/webauth/ports.py", "src/webauth/postgres.py", "src/webauth/sessions/_opener.py", "src/webauth/testing/_session.py", "src/webauth/testing/_single_process_stores.py", "src/webauth/testing/store_contract.py", "tests/fixtures/typing_hosts/oidc_host.py", "tests/support/oidc_login_host.py", "tests/support/people_arrangement.py", "tests/support/postgres_arrangement.py", "tests/support/session_store_arrangement.py", "tests/support/store_contract_arrangement.py", "tests/support/webauth_arrangement.py", "tests/test_oidc_callback.py", "tests/test_postgres_sessions.py", "tests/test_testing_store_contract.py", "tests/test_web_auth_account_theme.py", "tests/test_web_auth_dependencies_account_language.py", "tests/test_web_auth_oidc_login_admission.py", "tests/test_web_auth_people.py", "tests/test_web_auth_session_gate_recorded_admission.py", "tests/test_web_auth_sessions.py", "tests/test_web_auth_signed_in_session.py", "tests/test_web_auth_single_process_stores.py"]
-opened_commit = "d118ec7a998170e2492fcdaefb8cbd63e6c1e16a"
-whole_reason = "The column is one fact that the port, both stores, the contract kit, the callback and the export name together: a port without its stores fails the type check and the kit."
