@@ -1,8 +1,0 @@
-claim_id = "803a3a2fc035414698c1aedb4a2ddc21"
-agent = "Claude 415c3b4b-03a6-4dc2-a4f5-b39f2aa7fed0"
-role = "builder"
-base = "96886928ae6b6b5282ed71e65ddd2a9cb0a16a6a"
-branch = "claude/issue-1243-the-page-shell-writes-the-theme"
-scope = [".aco/ahead-of-caller.toml", "README.md", "docs/ARCHITECTURE.md", "docs/VISION.md", "docs/host-contract.md", "src/webauth/dependencies/__init__.py", "src/webauth/dependencies/_session_readers.py", "src/webauth/middleware/_session_gate.py", "src/webauth/page_shell.py", "tests/fixtures/typing_hosts/oidc_host.py", "tests/support/page_build_arrangement.py", "tests/test_web_auth_dependencies_request_language.py", "tests/test_web_auth_dependencies_request_theme.py", "tests/test_web_auth_page_shell.py", "tests/test_web_auth_page_shell_framed_sign_in_page.py", "tests/test_web_auth_page_shell_sign_in_pages.py"]
-opened_commit = "251f9f929dc8ed9e8d9c2beb857909c8b63d3903"
-whole_reason = "The shell's required theme_of and the one reader a host hands it are one public contract, and the end-to-end proof needs both."
