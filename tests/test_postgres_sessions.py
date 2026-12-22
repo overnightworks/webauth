@@ -878,7 +878,7 @@ def test_a_read_by_stored_key_answers_as_a_read_by_the_id_does(
 def test_a_rotated_token_is_stored_in_the_same_row_and_presented_by_the_next_read(
     reads: StoredKeyReads, read: Callable[..., object]
 ) -> None:
-    """PGSTORE-20: the row keeps its expiry, and no row is added."""
+    """PGSTORE-16, PGSTORE-20: the row keeps its expiry, and no row is added."""
     before = reads.record()
 
     read(reads.groups, reads.transaction, reads.key)
