@@ -1,5 +1,5 @@
 claim_id = "4d3b8dc05ade4cacb6141f8f321c867f"
-agent = "Claude 415c3b4b-03a6-4dc2-a4f5-b39f2aa7fed0"
+agent = "Claude e20dbbe0-52f3-484a-8a6e-d18a2763ed76"
 role = "builder"
 base = "96886928ae6b6b5282ed71e65ddd2a9cb0a16a6a"
 branch = "claude/issue-1234-a-host-s-files-ride-the-people-export"
