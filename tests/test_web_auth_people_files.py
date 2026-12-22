@@ -119,8 +119,8 @@ def _sharing_a_journal(*files: FileOnTheHost) -> list[FileOnTheHost]:
 def test_people_05_the_hosts_files_ride_under_files_and_export_json_is_the_last_member(
     files: list[FileOnTheHost], caplog: pytest.LogCaptureFixture
 ) -> None:
-    """PEOPLE-05, PEOPLE-13: byte for byte, listed in the host's order, one reader at a time, for
-    a subject webauth holds nothing of."""
+    """PEOPLE-05, PEOPLE-13, PEOPLE-15: byte for byte, listed in the host's order, one reader at a
+    time, for a subject webauth holds nothing of."""
     files = _sharing_a_journal(*files)
     host = a_people_host(holdings=holdings_of(*files))
     caplog.set_level(logging.INFO)
@@ -163,8 +163,8 @@ def test_people_05_a_large_file_leaves_in_blocks_smaller_than_the_file() -> None
         assert archive.testzip() is None
 
 
-def test_people_h9_a_file_is_opened_read_and_closed_off_the_event_loop() -> None:
-    """PEOPLE-H9."""
+def test_people_15_a_file_is_opened_read_and_closed_off_the_event_loop() -> None:
+    """PEOPLE-15."""
     file = FileOnTheHost(_a_large_content())
     host = a_people_host(holdings=holdings_of(file))
     event_loop_threads = host.noting_the_event_loop_threads()

@@ -1,4 +1,4 @@
-"""The people routes: the erasure of one person (PEOPLE-07 to PEOPLE-11, PEOPLE-H4 to PEOPLE-H6).
+"""The people routes: the erasure of one person (PEOPLE-07 to PEOPLE-11).
 
 Each test names the PEOPLE rule of `docs/host-contract.md` it proves. The wire shapes are
 platform's `docs/people.md`.
@@ -127,7 +127,7 @@ def test_people_08_a_dry_run_lists_running_work_as_a_kind_and_never_answers_409(
 
 
 def test_people_08_the_session_read_and_census_run_in_one_worker_thread_after_the_entry() -> None:
-    """PEOPLE-08, PEOPLE-H9: one worker call, and a host that takes its own sign-in lock in
+    """PEOPLE-08, PEOPLE-15: one worker call, and a host that takes its own sign-in lock in
     `census` is not nested in the frame's entry."""
     world = a_world_with_two_sessions_of_the_person()
     holdings = HoldingsInMemory()
@@ -166,7 +166,7 @@ def test_people_09_a_real_erasure_ends_the_sessions_before_the_host_erases(query
 
 
 def test_people_10_an_unknown_subject_is_erased_to_zeros_and_no_account_is_created() -> None:
-    """PEOPLE-03, PEOPLE-10, PEOPLE-H1: no session is counted and the lookup creates nothing."""
+    """PEOPLE-03, PEOPLE-10: no session is counted and the lookup creates nothing."""
     world = a_host_world(PERSON)
     host = a_people_host(world)
 
@@ -188,7 +188,7 @@ def test_people_10_an_unknown_subject_is_erased_to_zeros_and_no_account_is_creat
 
 
 def test_people_10_a_dry_run_after_a_complete_erasure_reads_zero() -> None:
-    """PEOPLE-10, PEOPLE-H2: the repeat finds nothing that still names the person."""
+    """PEOPLE-10: the repeat finds nothing that still names the person."""
     host = _a_host_holding_songs()
     host.erasing(PERSON.id)
 
@@ -399,7 +399,7 @@ def test_people_11_a_failing_erase_answers_the_plain_500_ends_the_sessions_and_a
 def test_people_11_a_stop_work_that_fails_on_entry_ends_and_erases_nothing(
     failure: Exception, status: int
 ) -> None:
-    """PEOPLE-11, PEOPLE-H4: the 503 is answered only while no work was blocked."""
+    """PEOPLE-11: the 503 is answered only while no work was blocked."""
     host = _a_host_holding_songs()
     host.holdings.failures["stop_work"] = failure
 
@@ -513,7 +513,7 @@ def test_people_13_each_erasure_writes_one_line_that_names_neither_subject_nor_c
 
 
 def test_people_09_the_block_the_session_end_and_the_erase_share_one_thread() -> None:
-    """PEOPLE-09, PEOPLE-H4: a thread-bound lock taken in `stop_work` is re-entered in `erase` and
+    """PEOPLE-09: a thread-bound lock taken in `stop_work` is re-entered in `erase` and
     released at the exit, which would raise or block on another thread; the call runs off the
     event loop."""
     world = a_world_with_two_sessions_of_the_person()
@@ -560,7 +560,7 @@ async def _erase_cancelled_when(
 
 @pytest.mark.anyio
 async def test_people_09_a_request_cancelled_while_stop_work_waits_still_erases_and_lifts() -> None:
-    """PEOPLE-09, PEOPLE-H4: the call runs to its end, `erase` and the exit included."""
+    """PEOPLE-09: the call runs to its end, `erase` and the exit included."""
     host = _a_host_holding_songs()
     waiting = threading.Event()
     go_on = threading.Event()
@@ -605,7 +605,7 @@ async def test_people_09_an_erase_that_awaits_through_the_event_loop_is_not_canc
 
 
 def test_people_09_two_erasures_at_once_answer_200_and_409_and_a_dry_run_reads_zero() -> None:
-    """PEOPLE-09, PEOPLE-H4: the second erasure meanwhile is busy, never a frame 500."""
+    """PEOPLE-09: the second erasure meanwhile is busy, never a frame 500."""
     holdings = HoldingsOneErasureAtATime()
     holdings.counts = SONGS
     first_is_erasing = threading.Event()
@@ -658,10 +658,10 @@ def test_people_12_a_record_that_breaks_a_host_rule_is_refused_at_construction(
         record()
 
 
-def test_people_h5_a_session_arising_after_the_session_step_does_not_outlive_the_account_in_pg(
+def test_a_session_arising_after_the_session_step_does_not_outlive_the_account_in_pg(
     host: PostgresHost,
 ) -> None:
-    """PEOPLE-H5, PGSTORE-01: the host's account delete cascades to the late session."""
+    """PGSTORE-01: the host's account delete cascades to the late session."""
     host.accounts.create_for_subject(PERSON.id, PERSON.username, "user", AccountKind.PERSON)
     holdings = HoldingsInMemory()
 
