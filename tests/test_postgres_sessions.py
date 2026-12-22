@@ -479,6 +479,25 @@ def test_a_theme_rewrite_the_hosts_transaction_rolls_back_leaves_the_old_theme(
     assert loaded.account_theme is AccountTheme.DARK
 
 
+def test_a_rotation_by_stored_key_the_hosts_transaction_rolls_back_leaves_the_old_token(
+    reads: StoredKeyReads,
+) -> None:
+    """PGSTORE-16, PGSTORE-19: the replacement is part of the host's transaction."""
+    host = reads.host
+
+    with host.engine.connect() as connection:
+        with connection.begin() as transaction:
+            view = PostgresStoredKeySessions(connection, host.accounts, host.tables.sessions)
+            replaced = view.replace_refresh_token(reads.key, refresh_token=SecretStr("replacement"))
+            loaded = view.load(reads.key)
+            transaction.rollback()
+
+    assert replaced is True
+    assert loaded is not None
+    assert loaded.refresh_token == SecretStr("replacement")
+    assert reads.record().refresh_token == SecretStr(ISSUED_REFRESH_TOKEN)
+
+
 def create_under_a_held_id(host: PostgresHost, subject: str) -> None:
     a_stored_session(host.sessions, subject, session_id="abc")
 
