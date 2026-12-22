@@ -227,8 +227,8 @@ def test_session_05_the_probe_renews_the_session_as_any_gated_get_does() -> None
 def test_session_01_a_host_without_the_session_switch_or_a_gate_mounts_no_probe(
     sign_in_paths: SignInPaths, *, gated: bool
 ) -> None:
-    """SESSION-01: a switched-off `session` mounts no probe, and so does a host without a session
-    gate."""
+    """COMPOSE-05, SESSION-01: a switched-off `session` mounts no probe, and so does a host
+    without a session gate."""
     world = a_signed_in_world()
     composition = a_composition(world, oidc=an_oidc_sign_in(world, sign_in_paths=sign_in_paths))
     if gated:

@@ -145,8 +145,9 @@ def test_the_fixed_sign_in_paths_are_the_fleets_five_paths() -> None:
 
 
 def test_the_oidc_block_of_a_composed_host_takes_the_default_sign_in_paths() -> None:
-    """SIGNIN-64, PATHS-02: `OidcSignIn.sign_in_paths` defaults to `SignInPaths()`, so a covered
-    host passes no path literal and serves its session probe at the default."""
+    """COMPOSE-05, SIGNIN-64, PATHS-02: `OidcSignIn.sign_in_paths` defaults to
+    `SignInPaths()`, so a covered host passes no path literal and serves its session probe at the
+    default."""
     world = a_signed_in_world()
     host = a_composed_host(
         world, a_composition(world, gate=SessionGate(login_redirect=None, public=()))

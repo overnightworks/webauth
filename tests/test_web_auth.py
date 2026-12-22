@@ -221,7 +221,7 @@ def test_compose_04_a_socket_through_the_proxy_writes_one_line_with_the_client_a
     assert (line["ip"], line["sub"]) == (FORWARDED_CLIENT, SUBJECT)
 
 
-def test_compose_05_the_install_serves_the_four_sign_in_routes() -> None:
+def test_compose_05_the_install_without_a_session_gate_serves_the_four_sign_in_routes() -> None:
     """COMPOSE-05"""
     world = a_host_world()
     host = a_composed_host(world)
