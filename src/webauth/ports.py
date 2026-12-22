@@ -48,6 +48,7 @@ __all__ = [
     "AccountEvent",
     "AccountEventKind",
     "AccountKind",
+    "AccountTheme",
     "AgentFacts",
     "AuditSink",
     "AuthenticatedUser",
@@ -95,6 +96,14 @@ class AccountKind(StrEnum):
 
     PERSON = "person"
     AGENT = "agent"
+
+
+class AccountTheme(StrEnum):
+    """A person's choice of light or dark, which lives with their account at the issuer. No
+    choice is ``None``."""
+
+    LIGHT = "light"
+    DARK = "dark"
 
 
 @dataclass(frozen=True)
@@ -198,6 +207,14 @@ class SessionRecord(Protocol):
         session is one ``open_session`` opened, which holds none."""
         ...
 
+    @property
+    def account_theme(self) -> AccountTheme | None:
+        """The account's choice of light or dark as the issuer gave it at this session's
+        sign-in, or as ``replace_account_theme`` rewrote it since. No secret. ``None`` when the
+        account has no choice, the row was stored before the host held it, or the session is one
+        ``open_session`` opened, which holds none."""
+        ...
+
 
 class SubjectUserStore(Protocol):
     """Accounts an identity provider vouches for, keyed by its subject.
@@ -298,7 +315,7 @@ class SessionRenewalStore(Protocol):
 
         The store writes the ``expires_at`` it is given and computes none of
         its own: the library alone applies ``WebAuthConfig.session_lifetime``.
-        It leaves the refresh token, the ID token and the account's language untouched.
+        It leaves the refresh token, the ID token and the account's language and theme untouched.
         """
         ...
 
@@ -318,16 +335,32 @@ class SessionRenewalStore(Protocol):
         """
         ...
 
+    def replace_account_theme(
+        self,
+        session_id: str,
+        *,
+        account_theme: AccountTheme | None,
+    ) -> bool:
+        """Replace the session's theme, and say whether the stored row now holds the value.
+
+        ``True``: the stored row holds the given value, ``None`` for no choice. ``False``: the
+        row is gone and nothing was written. It changes that one row and only its theme: the
+        account's other sessions keep theirs. Like ``touch``, it only updates an existing row
+        and never creates one, so answer ``rowcount == 1``, not ``rowcount``.
+        """
+        ...
+
 
 @dataclass(frozen=True)
 class SessionSummary:
     """What one stored session says about itself, with no session id and no token: the two
-    instants, the account language it was created with, and whether the row holds a refresh
-    token and an ID token. Both instants carry a time zone."""
+    instants, the account language it was created with, the theme the row holds, and whether it
+    holds a refresh token and an ID token. Both instants carry a time zone."""
 
     started_at: datetime
     expires_at: datetime
     account_language: str | None
+    account_theme: AccountTheme | None
     holds_refresh_token: bool
     holds_id_token: bool
 
@@ -352,6 +385,7 @@ class SessionRecordStore(SessionRenewalStore, Protocol):
         refresh_token: SecretStr | None,
         id_token: SecretStr | None,
         account_language: str | None,
+        account_theme: AccountTheme | None,
     ) -> SessionRecord:
         """Create the session under ``session_id`` and return it.
 
@@ -362,6 +396,8 @@ class SessionRecordStore(SessionRenewalStore, Protocol):
         part of the row the same way, as ``SessionRecord.id_token`` says, and
         ``None`` when the host keeps none. ``account_language`` is part of the row as
         ``SessionRecord.account_language`` says, written here and by no other call.
+        ``account_theme`` is part of the row as ``SessionRecord.account_theme`` says, written
+        here and by ``replace_account_theme``.
 
         ``session_id`` is an opaque, cookie-safe string the library mints and the
         store keeps as given. The cookie signs the id alone, so a store that

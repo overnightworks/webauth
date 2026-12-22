@@ -53,6 +53,7 @@ from webauth.ports import (
     AccountEvent,
     AccountEventKind,
     AccountKind,
+    AccountTheme,
     StoreUnavailableError,
     UsernameTakenError,
 )
@@ -106,7 +107,8 @@ def an_account(host: PostgresHost) -> str:
 
 @pytest.mark.parametrize("check", STORE_CHECKS, ids=attrgetter("name"))
 def test_the_extra_passes_every_store_check(check: StoreCheck, host: PostgresHost) -> None:
-    """PGSTORE-02, PGSTORE-04, PGSTORE-06, PGSTORE-12: the extra keeps every duty of the ports."""
+    """PGSTORE-02, PGSTORE-04, PGSTORE-06, PGSTORE-12, THEME-04: the extra keeps every duty of the
+    ports, and its theme rewrite answers and changes only what THEME-04 states."""
     check.run(
         StoreAdapter(
             accounts=host.accounts,
@@ -374,7 +376,7 @@ def test_an_entry_of_another_host_holds_nothing_on_this_hosts_lock_key(
 def test_a_session_is_stored_under_the_hash_of_its_id_and_handed_back_under_its_id(
     host: PostgresHost,
 ) -> None:
-    """PGSTORE-04."""
+    """PGSTORE-04, PGSTORE-15."""
     subject = an_account(host)
     now = datetime.now(UTC)
 
@@ -386,6 +388,7 @@ def test_a_session_is_stored_under_the_hash_of_its_id_and_handed_back_under_its_
         refresh_token=SecretStr("refresh-secret"),
         id_token=None,
         account_language=None,
+        account_theme=None,
     )
 
     with host.engine.connect() as connection:
@@ -417,11 +420,48 @@ def test_touch_and_a_replaced_refresh_token_persist_and_keep_the_other_fields(
     assert touched.expires_at == later
     assert touched.refresh_token == before.refresh_token
     assert replaced.refresh_token == SecretStr("replacement")
-    assert (replaced.expires_at, replaced.id_token, replaced.account_language) == (
-        later,
-        before.id_token,
+    assert (replaced.expires_at, replaced.id_token) == (later, before.id_token)
+    assert (replaced.account_language, replaced.account_theme) == (
         before.account_language,
+        before.account_theme,
     )
+
+
+def test_a_theme_rewrite_that_meets_a_delete_waits_for_it_and_leaves_the_row_deleted(
+    host: PostgresHost,
+) -> None:
+    """THEME-04: the rewrite only updates a row that still exists."""
+    session_id = a_stored_session(host.sessions, an_account(host))
+
+    with host.engine.connect() as first, ThreadPoolExecutor(max_workers=1) as other_pod:
+        with first.begin():
+            PostgresSessionStore(first, host.accounts, host.tables.sessions).delete(session_id)
+            rewrite = other_pod.submit(
+                host.sessions.replace_account_theme, session_id, account_theme=AccountTheme.LIGHT
+            )
+            host.wait_until_blocked_by(first)
+        rewritten = rewrite.result()
+
+    assert rewritten is False
+    assert host.count_rows(host.tables.sessions) == 0
+
+
+def test_a_theme_rewrite_the_hosts_transaction_rolls_back_leaves_the_old_theme(
+    host: PostgresHost,
+) -> None:
+    """PGSTORE-02: the rewrite is part of the host's transaction."""
+    session_id = a_stored_session(host.sessions, an_account(host), account_theme=AccountTheme.DARK)
+
+    with host.engine.connect() as connection:
+        with connection.begin() as transaction:
+            store = PostgresSessionStore(connection, host.accounts, host.tables.sessions)
+            rewritten = store.replace_account_theme(session_id, account_theme=AccountTheme.LIGHT)
+            transaction.rollback()
+
+    loaded = host.sessions.load(session_id)
+    assert rewritten is True
+    assert loaded is not None
+    assert loaded.account_theme is AccountTheme.DARK
 
 
 def test_a_failed_call_raises_the_store_error_with_nothing_of_its_parameters(
@@ -471,6 +511,7 @@ def test_create_refuses_a_naive_instant_and_stores_no_row(
             refresh_token=None,
             id_token=None,
             account_language=None,
+            account_theme=None,
             **instants,
         )
 
@@ -697,6 +738,7 @@ def apply_the_session_migration(connection: Connection) -> None:
             Column("refresh_token", Text()),
             Column("id_token", Text()),
             Column("account_language", Text()),
+            Column("account_theme", Text()),
         )
         migration.create_index(
             "sessions_account_created_at", "sessions", ["account_id", "created_at"]
@@ -705,7 +747,7 @@ def apply_the_session_migration(connection: Connection) -> None:
 
 
 def test_an_alembic_autogenerate_against_the_migrated_session_table_shows_no_difference() -> None:
-    """PGSTORE-01."""
+    """PGSTORE-01, PGSTORE-14."""
     with a_schema_of_its_own(postgres_url()) as location:
         engine = location.engine()
         try:

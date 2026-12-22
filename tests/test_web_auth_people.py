@@ -89,11 +89,25 @@ pytestmark = pytest.mark.integration
 UNKNOWN_SUBJECT = "a-subject-no-account-has"
 
 
+def an_exported_session(
+    started: str, expires: str, *, language: str | None, theme: str | None
+) -> dict[str, str | None]:
+    """One entry of the export's `sessions`, whose two instants are times of the export's day."""
+    return {
+        "started_at": f"2027-01-15T{started}:00Z",
+        "expires_at": f"2027-01-15T{expires}:00Z",
+        "account_language": language,
+        "account_theme": theme,
+    }
+
+
 def test_people_05_the_export_is_a_zip_of_one_export_json_that_names_the_app_and_the_person() -> (
     None
 ):
-    """PEOPLE-04, PEOPLE-05: the app is the login group's name, the sessions come oldest first."""
+    """PEOPLE-04, PEOPLE-05: the app is the login group's name, the sessions come oldest first,
+    each with its own language and theme."""
     world = a_world_with_two_sessions_of_the_person()
+    a_stored_session_of(world, PERSON, started_minutes_ago=10)
     host = a_people_host(
         world,
         HoldingsInMemory(
@@ -118,22 +132,15 @@ def test_people_05_the_export_is_a_zip_of_one_export_json_that_names_the_app_and
         "data": {
             "account": {"name": "Paula"},
             "sessions": [
-                {
-                    "started_at": "2027-01-15T06:00:00Z",
-                    "expires_at": "2027-01-15T14:00:00Z",
-                    "account_language": "de",
-                },
-                {
-                    "started_at": "2027-01-15T07:30:00Z",
-                    "expires_at": "2027-01-15T15:30:00Z",
-                    "account_language": "en",
-                },
+                an_exported_session("06:00", "14:00", language="de", theme="light"),
+                an_exported_session("07:30", "15:30", language="en", theme="dark"),
+                an_exported_session("07:50", "15:50", language=None, theme=None),
             ],
         },
         "files": [],
         "withheld": [
             {"kind": "resume_token", "count": 2, "reason": "secret"},
-            {"kind": "session_id", "count": 2, "reason": "secret"},
+            {"kind": "session_id", "count": 3, "reason": "secret"},
             {"kind": "refresh_token", "count": 2, "reason": "secret"},
             {"kind": "id_token", "count": 1, "reason": "secret"},
         ],

@@ -108,8 +108,8 @@ def name_the_session_of(
     admitted: AdmittedLogin, *, keeps_id_token: bool
 ) -> Callable[[SignInStores], NewSession]:
     """The step the callback runs first inside its sign-in entry: admit the account, then name it
-    with the login's refresh token, its account language and, when ``keeps_id_token`` is true, its
-    ID token. Raises ``UsernameTakenSignal`` before any session is touched."""
+    with the login's refresh token, its account language and theme and, when ``keeps_id_token`` is
+    true, its ID token. Raises ``UsernameTakenSignal`` before any session is touched."""
 
     def name_the_session(stores: SignInStores) -> NewSession:
         account = admit_account(
@@ -124,6 +124,7 @@ def name_the_session_of(
             refresh_token=identity.refresh_token,
             id_token=SecretStr(identity.id_token) if keeps_id_token is True else None,
             account_language=identity.account_language,
+            account_theme=identity.account_theme,
         )
 
     return name_the_session

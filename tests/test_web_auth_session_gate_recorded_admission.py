@@ -62,6 +62,7 @@ class TestARecordedAdmissionBelongsToItsRequest:
             refresh_token=None,
             id_token=None,
             account_language=None,
+            account_theme=None,
         )
         first = a_gated_app(
             record,

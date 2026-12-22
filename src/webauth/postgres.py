@@ -42,7 +42,13 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from webauth import WebAuthError
 from webauth._session_admission import CLOCK_TOLERANCE
-from webauth.ports import DeferredAudit, SessionSummary, SignInStores, StoreUnavailableError
+from webauth.ports import (
+    AccountTheme,
+    DeferredAudit,
+    SessionSummary,
+    SignInStores,
+    StoreUnavailableError,
+)
 from webauth.sessions import whole_second_at
 
 if TYPE_CHECKING:
@@ -157,6 +163,7 @@ def session_table(metadata: MetaData, account_id: Column[str]) -> Table:
         Column("refresh_token", Text),
         Column("id_token", Text),
         Column("account_language", Text),
+        Column("account_theme", Text),
         Index("sessions_account_created_at", "account_id", "created_at"),
         Index("sessions_expires_at", "expires_at"),
     )
@@ -255,6 +262,10 @@ def _secret(token: str | None) -> SecretStr | None:
     return None if token is None else SecretStr(token)
 
 
+def _theme(value: str | None) -> AccountTheme | None:
+    return None if value is None else AccountTheme(value)
+
+
 @dataclass(frozen=True)
 class _StoredSession:
     id: str = field(repr=False)
@@ -264,6 +275,7 @@ class _StoredSession:
     refresh_token: SecretStr | None = field(repr=False)
     id_token: SecretStr | None = field(repr=False)
     account_language: str | None
+    account_theme: AccountTheme | None
 
 
 def _stored_session(session_id: str, row: Row[Any], user: UserRecord) -> _StoredSession:
@@ -275,6 +287,7 @@ def _stored_session(session_id: str, row: Row[Any], user: UserRecord) -> _Stored
         refresh_token=_secret(row.refresh_token),
         id_token=_secret(row.id_token),
         account_language=row.account_language,
+        account_theme=_theme(row.account_theme),
     )
 
 
@@ -310,6 +323,9 @@ class PostgresSessionStore:
     def replace_refresh_token(self, session_id: str, *, refresh_token: SecretStr) -> bool:
         return self._updated(session_id, refresh_token=refresh_token.get_secret_value())
 
+    def replace_account_theme(self, session_id: str, *, account_theme: AccountTheme | None) -> bool:
+        return self._updated(session_id, account_theme=account_theme)
+
     def _updated(self, session_id: str, **values: object) -> bool:
         with database_errors_as_store_errors():
             result = self._connection.execute(
@@ -329,6 +345,7 @@ class PostgresSessionStore:
         refresh_token: SecretStr | None,
         id_token: SecretStr | None,
         account_language: str | None,
+        account_theme: AccountTheme | None,
     ) -> SessionRecord:
         """Store the session under the hash of `session_id`; a held hash, an expired row's
         included, is refused by the primary key and leaves the row unchanged. A naive `now` or
@@ -350,6 +367,7 @@ class PostgresSessionStore:
                     else refresh_token.get_secret_value(),
                     id_token=None if id_token is None else id_token.get_secret_value(),
                     account_language=account_language,
+                    account_theme=account_theme,
                 )
                 .returning(self._table)
             ).one()
@@ -388,6 +406,7 @@ class PostgresSessionStore:
                     columns.created_at,
                     columns.expires_at,
                     columns.account_language,
+                    columns.account_theme,
                     columns.refresh_token.is_not(None).label("holds_refresh_token"),
                     columns.id_token.is_not(None).label("holds_id_token"),
                 )
@@ -399,6 +418,7 @@ class PostgresSessionStore:
                 started_at=row.created_at,
                 expires_at=row.expires_at,
                 account_language=row.account_language,
+                account_theme=_theme(row.account_theme),
                 holds_refresh_token=row.holds_refresh_token,
                 holds_id_token=row.holds_id_token,
             )

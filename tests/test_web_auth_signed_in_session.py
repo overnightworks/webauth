@@ -16,7 +16,7 @@ from tests.support.web_auth_config_arrangement import (
     SESSION_IDLE_SECONDS,
 )
 from webauth.cookies import session_cookie
-from webauth.ports import AuditSink, SignInStores, SubjectUserStore
+from webauth.ports import AccountTheme, AuditSink, SignInStores, SubjectUserStore
 from webauth.testing import SignedInSession, session_cookies, signed_in_session
 
 pytestmark = pytest.mark.integration
@@ -128,7 +128,7 @@ def test_the_account_keeps_at_most_max_sessions() -> None:
 
 
 def test_the_row_keeps_what_the_caller_names() -> None:
-    """TESTSESSION-01: the tokens and the language go to the row."""
+    """TESTSESSION-01: the tokens, the language and the theme go to the row."""
     host = an_oidc_host(ACCOUNT)
 
     kit = signed_in_session(
@@ -138,14 +138,12 @@ def test_the_row_keeps_what_the_caller_names() -> None:
         refresh_token=SecretStr("refresh"),
         id_token=SecretStr("identity"),
         account_language="de",
+        account_theme=AccountTheme.LIGHT,
     )
 
     row = _row(host, kit)
-    assert (row.refresh_token, row.id_token, row.account_language) == (
-        SecretStr("refresh"),
-        SecretStr("identity"),
-        "de",
-    )
+    assert (row.refresh_token, row.id_token) == (SecretStr("refresh"), SecretStr("identity"))
+    assert (row.account_language, row.account_theme) == ("de", AccountTheme.LIGHT)
 
 
 def test_a_transaction_whose_accounts_fail_on_any_call_still_works() -> None:

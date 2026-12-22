@@ -23,7 +23,12 @@ if TYPE_CHECKING:
 
     from webauth._installed import InstalledWebAuth
     from webauth.config import WebAuthConfig
-    from webauth.ports import SessionRecordStore, SignInStores, SignInTransaction
+    from webauth.ports import (
+        AccountTheme,
+        SessionRecordStore,
+        SignInStores,
+        SignInTransaction,
+    )
 
 __all__ = ["end_session", "new_session_id", "open_session"]
 
@@ -43,6 +48,7 @@ class NewSession:
     refresh_token: SecretStr | None = None
     id_token: SecretStr | None = None
     account_language: str | None = None
+    account_theme: AccountTheme | None = None
 
 
 @dataclass(frozen=True)
@@ -59,10 +65,10 @@ def open_session(request: Request, response: Response, account_id: str) -> str:
     The session the request's cookie names is ended, whoever it belongs to. Under a
     ``max_sessions`` cap the account's newest ``max_sessions - 1`` sessions stay. The new session
     has a fresh id, expires one idle period after one wall-clock reading and holds no refresh
-    token, no ID token and no account language. After the sign-in entry's exit returned, the
-    session cookie and ``Cache-Control: no-store`` are set on ``response``, and the request line
-    carries ``account_id`` as ``sub``. A failure in the entry or at its exit sets no cookie and
-    reaches the caller.
+    token, no ID token, no account language and no theme. After the sign-in entry's exit returned,
+    the session cookie and ``Cache-Control: no-store`` are set on ``response``, and the request
+    line carries ``account_id`` as ``sub``. A failure in the entry or at its exit sets no cookie
+    and reaches the caller.
 
     Pass the response the route returns: FastAPI drops the cookies of an injected ``Response`` when
     the route returns its own. The account must exist in the host's store: nothing is provisioned
@@ -144,6 +150,7 @@ def open_session_with(
             refresh_token=named.refresh_token,
             id_token=named.id_token,
             account_language=named.account_language,
+            account_theme=named.account_theme,
         )
         signed_in = SignedIn(session_id=session.id, person_id=named.account_id)
     issue_session_cookies(response, signed_in.session_id, config)

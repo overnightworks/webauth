@@ -40,7 +40,7 @@ from tests.support.web_auth_host_arrangement import (
     a_host_world,
     a_member_token,
 )
-from webauth.ports import ErasureIncomplete, HeldExport, KindCount, PersonCounts
+from webauth.ports import AccountTheme, ErasureIncomplete, HeldExport, KindCount, PersonCounts
 from webauth.web_auth import WebAuthStores
 
 if TYPE_CHECKING:
@@ -272,9 +272,22 @@ def a_world_with_two_sessions_of_the_person() -> HostWorld:
     """`PERSON` with a session of 30 minutes ago that holds a refresh token and one of two hours
     ago that holds both tokens."""
     world = a_host_world(PERSON)
-    a_stored_session_of(world, PERSON, started_minutes_ago=30, refresh_token=True, language="en")
     a_stored_session_of(
-        world, PERSON, started_minutes_ago=120, refresh_token=True, id_token=True, language="de"
+        world,
+        PERSON,
+        started_minutes_ago=30,
+        refresh_token=True,
+        language="en",
+        theme=AccountTheme.DARK,
+    )
+    a_stored_session_of(
+        world,
+        PERSON,
+        started_minutes_ago=120,
+        refresh_token=True,
+        id_token=True,
+        language="de",
+        theme=AccountTheme.LIGHT,
     )
     return world
 
@@ -287,6 +300,7 @@ def a_stored_session_of(
     refresh_token: bool = False,
     id_token: bool = False,
     language: str | None = None,
+    theme: AccountTheme | None = None,
 ) -> None:
     """Store a session of `user` the way a sign-in does, within the host's sign-in entry."""
     started = datetime.fromtimestamp(NOW, UTC) - timedelta(minutes=started_minutes_ago)
@@ -300,6 +314,7 @@ def a_stored_session_of(
             refresh_token="refresh-secret" if refresh_token else None,  # noqa: S106
             id_token="identity-secret" if id_token else None,  # noqa: S106
             account_language=language,
+            account_theme=theme,
         )
 
 

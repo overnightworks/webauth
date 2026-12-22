@@ -200,6 +200,7 @@ def _data_with(held: HeldExport, sessions: Sequence[SessionSummary]) -> Mapping[
                 "started_at": session.started_at,
                 "expires_at": session.expires_at,
                 "account_language": session.account_language,
+                "account_theme": session.account_theme,
             }
             for session in sessions
         ],

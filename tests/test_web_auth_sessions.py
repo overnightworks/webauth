@@ -106,7 +106,7 @@ THE_FAILURES_WITHOUT_THEIR_STATUS = [
 
 
 def test_ownproof_01_a_proven_account_gets_a_fresh_session_its_cookie_names_in_one_clock() -> None:
-    """OWNPROOF-01"""
+    """OWNPROOF-01, OWNPROOF-09"""
     world = a_host_world(A_MEMBER)
     world.wall_clock.step = 1.0
     host = a_host_that_proves_its_own(world)
@@ -124,7 +124,8 @@ def test_ownproof_01_a_proven_account_gets_a_fresh_session_its_cookie_names_in_o
         opened_at,
         SESSION_IDLE_SECONDS,
     )
-    assert (record.refresh_token, record.id_token, record.account_language) == (None, None, None)
+    assert (record.refresh_token, record.id_token) == (None, None)
+    assert (record.account_language, record.account_theme) == (None, None)
     assert world.wall_clock.now == NOW + 1
     assert "no-store" in response.headers["cache-control"]
     assert host.client.get(ME_PATH).json() == {"username": A_MEMBER.username}
