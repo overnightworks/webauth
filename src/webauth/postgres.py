@@ -10,7 +10,8 @@ runs DDL. `delete_expired` is the sweep the host schedules.
 
 A session id is stored as the SHA-256 hex digest of the id, so a stored row is no live cookie. The
 store hands the raw id back from `create` and `load`; account ids are never hashed. That digest is
-the session's stored key, which `stored_key` computes.
+the session's stored key, which `stored_key` computes. `PostgresStoredKeySessions` finds a row by
+that key, for work that holds no id.
 """
 
 from __future__ import annotations
@@ -63,6 +64,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "PostgresSessionStore",
+    "PostgresStoredKeySessions",
     "SessionStoreError",
     "database_errors_as_store_errors",
     "delete_expired",
@@ -262,10 +264,6 @@ def _secret(token: str | None) -> SecretStr | None:
     return None if token is None else SecretStr(token)
 
 
-def _theme(value: str | None) -> AccountTheme | None:
-    return None if value is None else AccountTheme(value)
-
-
 @dataclass(frozen=True)
 class _StoredSession:
     id: str = field(repr=False)
@@ -287,11 +285,38 @@ def _stored_session(session_id: str, row: Row[Any], user: UserRecord) -> _Stored
         refresh_token=_secret(row.refresh_token),
         id_token=_secret(row.id_token),
         account_language=row.account_language,
-        account_theme=_theme(row.account_theme),
+        account_theme=AccountTheme.read(row.account_theme),
     )
 
 
-class PostgresSessionStore:
+class _SessionRows:
+    """The rows of the session table over the host's `connection`, each found by the key it
+    carries."""
+
+    def __init__(
+        self, connection: Connection, accounts: SubjectUserStore, sessions_table: Table
+    ) -> None:
+        self._connection = connection
+        self._accounts = accounts
+        self._table = sessions_table
+
+    def _record_under(self, key: str, *, record_id: str) -> SessionRecord | None:
+        with database_errors_as_store_errors():
+            row = self._connection.execute(
+                select(self._table).where(self._table.c.id_hash == key)
+            ).one_or_none()
+            user = None if row is None else self._accounts.get(row.account_id)
+        return None if row is None or user is None else _stored_session(record_id, row, user)
+
+    def _updated(self, key: str, **values: object) -> bool:
+        with database_errors_as_store_errors():
+            result = self._connection.execute(
+                update(self._table).where(self._table.c.id_hash == key).values(**values)
+            )
+        return result.rowcount == 1
+
+
+class PostgresSessionStore(_SessionRows):
     """The sessions in the host's table, every call run on the host's `connection`.
 
     Each call is part of whatever transaction the host has open on `connection`; the store commits
@@ -301,39 +326,18 @@ class PostgresSessionStore:
     and an expired row as the port says: the gate refuses it.
     """
 
-    def __init__(
-        self, connection: Connection, accounts: SubjectUserStore, sessions_table: Table
-    ) -> None:
-        self._connection = connection
-        self._accounts = accounts
-        self._table = sessions_table
-
     def load(self, session_id: str) -> SessionRecord | None:
-        with database_errors_as_store_errors():
-            row = self._connection.execute(
-                select(self._table).where(self._table.c.id_hash == stored_key(session_id))
-            ).one_or_none()
-            user = None if row is None else self._accounts.get(row.account_id)
-        return None if row is None or user is None else _stored_session(session_id, row, user)
+        return self._record_under(stored_key(session_id), record_id=session_id)
 
     def touch(self, session_id: str, *, expires_at: datetime) -> bool:
         _require_aware(expires_at)
-        return self._updated(session_id, expires_at=expires_at)
+        return self._updated(stored_key(session_id), expires_at=expires_at)
 
     def replace_refresh_token(self, session_id: str, *, refresh_token: SecretStr) -> bool:
-        return self._updated(session_id, refresh_token=refresh_token.get_secret_value())
+        return self._updated(stored_key(session_id), refresh_token=refresh_token.get_secret_value())
 
     def replace_account_theme(self, session_id: str, *, account_theme: AccountTheme | None) -> bool:
-        return self._updated(session_id, account_theme=account_theme)
-
-    def _updated(self, session_id: str, **values: object) -> bool:
-        with database_errors_as_store_errors():
-            result = self._connection.execute(
-                update(self._table)
-                .where(self._table.c.id_hash == stored_key(session_id))
-                .values(**values)
-            )
-        return result.rowcount == 1
+        return self._updated(stored_key(session_id), account_theme=account_theme)
 
     def create(
         self,
@@ -418,9 +422,25 @@ class PostgresSessionStore:
                 started_at=row.created_at,
                 expires_at=row.expires_at,
                 account_language=row.account_language,
-                account_theme=_theme(row.account_theme),
+                account_theme=AccountTheme.read(row.account_theme),
                 holds_refresh_token=row.holds_refresh_token,
                 holds_id_token=row.holds_id_token,
             )
             for row in rows
         )
+
+
+class PostgresStoredKeySessions(_SessionRows):
+    """The rows of `PostgresSessionStore` found by their stored key, for work that kept
+    `stored_key(session_id)` and no id, such as a job that reads groups after its request ended.
+
+    Its `session_id` is that key, which a loaded record also carries as its `id`. The host hands it
+    to `current_groups` or `fresh_access_token` through a `SessionGrantTransaction`; transaction and
+    database failures are as for `PostgresSessionStore`.
+    """
+
+    def load(self, session_id: str) -> SessionRecord | None:
+        return self._record_under(session_id, record_id=session_id)
+
+    def replace_refresh_token(self, session_id: str, *, refresh_token: SecretStr) -> bool:
+        return self._updated(session_id, refresh_token=refresh_token.get_secret_value())

@@ -40,7 +40,7 @@ def a_host_signed_in_with(theme_claim: object) -> OidcHost:
 def test_the_sign_in_keeps_a_theme_claim_of_light_or_dark_and_else_none_without_refusing(
     claim: object, stored: AccountTheme | None
 ) -> None:
-    """THEME-01, THEME-02."""
+    """THEME-01, THEME-02, PGSTORE-18."""
     session = a_host_signed_in_with(claim).sessions.stored_record
 
     assert session.account_theme is stored

@@ -7,3 +7,8 @@ reason = "SessionRenewalStore.replace_account_theme and its Postgres and single-
 path = "src/webauth/dependencies/_session_readers.py"
 item = "overnightworks/design#264"
 reason = "request_theme has no host caller until hopin hands it to PageShell.load in slice S4a."
+
+[[code]]
+path = "src/webauth/postgres.py"
+item = "overnightworks/songmaker#3868"
+reason = "PostgresStoredKeySessions has no host caller until songmaker's store move reads a queued cover job's session by its stored key."

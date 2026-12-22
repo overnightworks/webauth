@@ -49,6 +49,7 @@ from webauth.ports import (
     KindCount,
     PersonCounts,
 )
+from webauth.postgres import PostgresSessionStore
 from webauth.web_auth import WebAuthStores
 
 if TYPE_CHECKING:
@@ -308,7 +309,7 @@ def a_people_host_over(
     world = a_host_world()
     stores = WebAuthStores(
         sign_in=sign_in or postgres.transaction,
-        sessions=HostSessionTransaction(postgres.engine, postgres.tables),
+        sessions=HostSessionTransaction(postgres.engine, postgres.tables, PostgresSessionStore),
     )
     return a_people_host(world, holdings, a_composition(world, stores=stores))
 

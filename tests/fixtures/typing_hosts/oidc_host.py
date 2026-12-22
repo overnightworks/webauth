@@ -124,6 +124,8 @@ from webauth.ports import (
     BearerCaller,
     PersonHoldings,
     RateLimitBackend,
+    SessionGrantStore,
+    SessionGrantTransaction,
     SessionRecord,
     SessionRecordStore,
     SessionRenewalStore,
@@ -260,6 +262,16 @@ class HostRenewals:
         return True
 
     def replace_account_theme(self, session_id: str, *, account_theme: AccountTheme | None) -> bool:
+        return True
+
+
+class HostGrants:
+    """The sessions as later work reads them: the two calls of a refresh grant and no other."""
+
+    def load(self, session_id: str) -> HostSession | None:
+        return None
+
+    def replace_refresh_token(self, session_id: str, *, refresh_token: SecretStr) -> bool:
         return True
 
 
@@ -463,6 +475,27 @@ def a_host_gets_current_groups(
     if isinstance(outcome, AccessTokenRefusal):
         return a_host_maps_an_access_token_refusal(outcome)
     return outcome
+
+
+def a_host_grant_transaction() -> AbstractContextManager[HostGrants]:
+    return nullcontext(HostGrants())
+
+
+def a_host_reads_for_later_work(
+    relying_party: OidcRelyingParty,
+    stored_session_key: str,
+    config: WebAuthConfig,
+) -> tuple[object, object]:
+    two_calls: SessionGrantTransaction = a_host_grant_transaction
+    renewing: SessionTransaction = a_host_renewal_transaction
+    return (
+        current_groups(
+            relying_party, stored_session_key, session_transaction=two_calls, config=config
+        ),
+        fresh_access_token(
+            relying_party, stored_session_key, session_transaction=renewing, config=config
+        ),
+    )
 
 
 async def a_host_reads_the_app_role_of_a_sessions_current_groups(
@@ -738,6 +771,8 @@ def _surface_of_the_login_and_session_flow() -> tuple[object, ...]:
         RedisRateLimitBackend,
         SessionLifetime,
         SessionGate,
+        SessionGrantStore,
+        SessionGrantTransaction,
         SessionRecordStore,
         SessionRenewalStore,
         SessionTransaction,

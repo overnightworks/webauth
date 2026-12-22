@@ -15,5 +15,4 @@ __all__ = ["account_theme_claim"]
 def account_theme_claim(claims: Mapping[str, object]) -> AccountTheme | None:
     """The ``theme`` claim when it is exactly ``light`` or ``dark``, else ``None``. Never
     refuses: any other claim reads as no choice."""
-    theme = claims.get("theme")
-    return next((choice for choice in AccountTheme if choice.value == theme), None)
+    return AccountTheme.read(claims.get("theme"))
