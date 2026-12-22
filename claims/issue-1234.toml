@@ -1,8 +1,0 @@
-claim_id = "4d3b8dc05ade4cacb6141f8f321c867f"
-agent = "Claude e20dbbe0-52f3-484a-8a6e-d18a2763ed76"
-role = "builder"
-base = "96886928ae6b6b5282ed71e65ddd2a9cb0a16a6a"
-branch = "claude/issue-1234-a-host-s-files-ride-the-people-export"
-scope = ["docs/ARCHITECTURE.md", "docs/host-contract.md", "src/webauth/people/_archive.py", "src/webauth/people/_routes.py", "src/webauth/ports.py", "tests/e2e/oidc/host_stores.py", "tests/support/people_arrangement.py", "tests/test_web_auth_people.py", "tests/test_web_auth_people_files.py"]
-opened_commit = "decc2ab762da6918b7ec6ab2a6783c90d26b7210"
-whole_reason = "The files in HeldExport, the ZIP that streams them and the contract that lets such a host mount the routes are one promise: any part alone would drop a person's files silently or hold them in memory."
