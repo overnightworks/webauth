@@ -1,8 +1,0 @@
-claim_id = "61d5499d8f474a0183d1594c1f7be5e1"
-agent = "Claude 415c3b4b-03a6-4dc2-a4f5-b39f2aa7fed0"
-role = "builder"
-base = "8d9af6ce14adbc49f9200642866a65e13ac7cf2c"
-branch = "claude/issue-1241-the-open-review-follow-ups-on-tests-host"
-scope = ["docs/host-contract.md", "src/webauth/oidc/_relying_party.py", "tests/e2e/oidc/bearer.py", "tests/e2e/oidc/engines.py", "tests/e2e/oidc/logout.py", "tests/e2e/oidc/proof.py", "tests/e2e/oidc/prove.py", "tests/e2e/oidc/test_browser_proofs.py", "tests/test_oidc_grants.py", "tests/test_web_auth_stack_request_line.py"]
-opened_commit = "6b723654291f3777aff60cbf93d63db39a2c5d07"
-whole_reason = "Each change is a few lines of tests or prose, and one review reads them in one sitting."
