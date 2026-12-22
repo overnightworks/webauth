@@ -1,9 +1,9 @@
 """The export's ZIP, made chunk by chunk: the host's files under ``files/``, then ``export.json``.
 
 ``export.json`` is the last member and the ZIP's directory follows it, so a ZIP broken off on the
-way holds no directory, and one broken off on a failure here no ``export.json`` either. Nothing
-goes to a temporary file: a person's files may be larger than the disk, and the first byte would
-wait for the last.
+way holds no complete directory, and one broken off on a failure here no ``export.json`` either.
+Nothing goes to a temporary file: a person's files may be larger than the disk, and the first byte
+would wait for the last.
 """
 
 from __future__ import annotations
