@@ -555,7 +555,7 @@ def _add_the_signed_in_routes(app: FastAPI) -> None:
     add_username_route(app, "/me")
 
 
-def with_an_unissued_code(_host: OidcHost, query: str) -> str:
+def with_an_unissued_code(query: str) -> str:
     """A callback query carrying a code the issuer never issued."""
     return query.replace("code=", "code=not-issued-")
 
