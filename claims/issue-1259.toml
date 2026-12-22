@@ -1,8 +1,0 @@
-claim_id = "b6444031f9464274b6297157a07863d4"
-agent = "Claude e20dbbe0-52f3-484a-8a6e-d18a2763ed76"
-role = "builder"
-base = "97beeaf1b4f93a2cff37bff4ab427864ead3b90c"
-branch = "claude/issue-1259-audit-tests-ownership"
-scope = ["tests/support/oidc_login_host.py", "tests/test_web_auth.py", "tests/test_web_auth_oidc_login_callback.py", "tests/test_web_auth_sign_in_routes.py", "tests/test_web_auth_sign_in_routes_derived_policies.py", "tests/test_web_auth_sign_in_routes_log.py", "tests/test_web_auth_sign_in_routes_session_probe.py", "tests/test_web_auth_stack_route_path.py", "tests/test_web_auth_stack_security_headers.py"]
-opened_commit = "8dfa5bb6ed7d9eb5093065c62dc8c6f79320f0f0"
-whole_reason = "Two small test findings of one audit; a lane each would cost more than the change."
