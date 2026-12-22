@@ -134,6 +134,25 @@ def test_the_websocket_line_has_the_account_its_handshake_admitted_as_sub(
     assert line["sub"] == sub
 
 
+def test_a_refused_re_check_leaves_the_admitted_account_as_the_sub_of_the_websocket_line() -> None:
+    app = an_auth_app(a_session(user=FakeUser(id="user-1", username="alice")))
+
+    with (
+        captured("webauth-tests") as stream,
+        app.client,
+        app.connect(WEBSOCKET_PATH, cookie=app.signed_cookie()) as socket,
+    ):
+        socket.receive_json()
+        app.sessions.delete(SESSION_ID)
+        socket.send_text("go on")
+        with pytest.raises(WebSocketDisconnect):
+            socket.receive_json()
+    lines = stream.events(WEBSOCKET_EVENT)
+
+    (line,) = lines
+    assert line["sub"] == "user-1"
+
+
 def test_a_token_on_a_person_path_is_the_sub_of_its_request_line() -> None:
     app = a_person_app(known_accounts=(a_lena(),))
 
