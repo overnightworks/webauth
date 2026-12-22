@@ -55,29 +55,13 @@ def unheld(request: pytest.FixtureRequest) -> Callable[[int], list[str]]:
     [
         pytest.param(2, id="APP-28-the-button-ends-the-keycloak-session"),
         pytest.param(9, id="APP-37-without-a-hint-keycloak-asks-once"),
-    ],
-)
-def test_keycloak_ends_its_session_on_the_logout_a_browser_posts(
-    unheld: Callable[[int], list[str]], scenario: int
-) -> None:
-    """APP-28, APP-37: posting the logout page ends the Keycloak session, and without a hint
-    Keycloak asks once to confirm."""
-    rows = unheld(scenario)
-    assert not rows, "\n".join(rows)
-
-
-@pytest.mark.parametrize(
-    "scenario",
-    [
         pytest.param(52, id="APP-32-CSRF-16-CSRF-17-chromium-without-javascript"),
         pytest.param(53, id="APP-32-CSRF-16-CSRF-17-firefox"),
         pytest.param(54, id="APP-32-CSRF-16-CSRF-17-webkit"),
     ],
 )
-def test_each_browser_engine_posts_the_logout_past_the_origin_check(
-    unheld: Callable[[int], list[str]], scenario: int
-) -> None:
-    """APP-32, CSRF-16, CSRF-17: Chromium, Firefox and WebKit submit the logout page, or press
-    its one button where scripts cannot run, and the origin check admits their own `Origin`."""
+def test_a_real_browser_posts_the_logout(unheld: Callable[[int], list[str]], scenario: int) -> None:
+    """APP-28, APP-32, APP-37, CSRF-16, CSRF-17: in every scenario a real browser posts the logout
+    page against the real stack; each case proves only the sentences its id names."""
     rows = unheld(scenario)
     assert not rows, "\n".join(rows)
