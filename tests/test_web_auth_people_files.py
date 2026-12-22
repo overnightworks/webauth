@@ -57,6 +57,12 @@ def _a_large_content() -> bytes:
     return bytes(range(256)) * (3 * 4096) + b"tail"
 
 
+def _an_error_with_a_cause() -> OSError:
+    error = OSError("lost")
+    error.__cause__ = KeyError("root")
+    return error
+
+
 def _an_export_scope(host: PeopleHost, *, spec_version: str) -> Scope:
     headers = [
         (b"host", httpx.URL(HTTPS_TEST_SERVER).host.encode()),
@@ -170,16 +176,18 @@ def test_people_h9_a_file_is_opened_read_and_closed_off_the_event_loop() -> None
 
 
 @pytest.mark.parametrize(
-    ("files", "failure"),
+    ("files", "failure", "cause"),
     [
         pytest.param(
             [FileOnTheHost(b"never read", open_failure=OSError("gone"))],
             OSError,
+            type(None),
             id="fails-on-open",
         ),
         pytest.param(
-            [FileOnTheHost(_a_large_content(), read_failure=OSError("lost"))],
+            [FileOnTheHost(_a_large_content(), read_failure=_an_error_with_a_cause())],
             OSError,
+            KeyError,
             id="fails-mid-file",
         ),
         pytest.param(
@@ -189,19 +197,25 @@ def test_people_h9_a_file_is_opened_read_and_closed_off_the_event_loop() -> None
                 FileOnTheHost(b"never opened", path="third"),
             ],
             RuntimeError,
+            type(None),
             id="fails-in-the-second-file",
         ),
         pytest.param(
-            [FileOnTheHost(b"short", declared=6)], ValueError, id="gives-fewer-bytes-than-declared"
+            [FileOnTheHost(b"short", declared=6)],
+            ValueError,
+            type(None),
+            id="gives-fewer-bytes-than-declared",
         ),
         pytest.param(
             [FileOnTheHost(_a_large_content(), declared=MEBIBYTE)],
             ValueError,
+            type(None),
             id="gives-more-bytes-than-declared",
         ),
         pytest.param(
             [FileOnTheHost(b"half", read_failure=StoreUnavailableError("down"))],
             StoreUnavailableError,
+            type(None),
             id="loses-its-store-mid-stream",
         ),
     ],
@@ -212,11 +226,13 @@ def test_people_h9_a_file_is_opened_read_and_closed_off_the_event_loop() -> None
 def test_people_05_a_file_that_fails_breaks_the_download_off(
     files: list[FileOnTheHost],
     failure: type[Exception],
+    cause: type,
     spec_version: str,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """PEOPLE-05, PEOPLE-13: no proper end, no `export.json`, no directory, the reader closed and
-    the line `failed`, whichever way the server reports a caller who left."""
+    """PEOPLE-05, PEOPLE-13: no proper end, no `export.json`, no directory, the reader closed, the
+    line `failed` and the error raised with its cause, whichever way the server reports a caller who
+    left."""
     files = _sharing_a_journal(*files)
     host = a_people_host(holdings=holdings_of(*files))
     caplog.set_level(logging.INFO)
@@ -229,7 +245,8 @@ def test_people_05_a_file_that_fails_breaks_the_download_off(
         )
     )
 
-    assert type(raised) is failure
+    assert raised is not None
+    assert (type(raised), type(raised.__cause__)) == (failure, cause)
     assert not completed(sent)
     assert b"export.json" not in body_of(sent)
     with pytest.raises(zipfile.BadZipFile):
