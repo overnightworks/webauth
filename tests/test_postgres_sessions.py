@@ -45,7 +45,6 @@ from tests.support.postgres_arrangement import (
     ExpirySweepScenario,
     HostSessionTransaction,
     HostSignInTransaction,
-    HostStoredKeyTransaction,
     PostgresAccountStore,
     PostgresHost,
     StoredKeyReads,
@@ -492,7 +491,7 @@ def replace_a_refused_token_through_the_stored_key_view(host: PostgresHost, subj
                 " CHECK (refresh_token <> 'rotated-secret')"
             )
         )
-    with HostStoredKeyTransaction(host.engine, host.tables)() as view:
+    with HostSessionTransaction(host.engine, host.tables, PostgresStoredKeySessions)() as view:
         view.replace_refresh_token(ABC_DIGEST, refresh_token=SecretStr("rotated-secret"))
 
 
@@ -934,7 +933,8 @@ def test_a_signed_cookie_that_names_a_stored_key_is_refused_and_the_sessions_own
 ) -> None:
     """PGSTORE-15: a stored value is no live cookie."""
     session_id = a_stored_session(host.sessions, an_account(host))
-    app = an_auth_app(None, session_transaction=HostSessionTransaction(host.engine, host.tables))
+    transaction = HostSessionTransaction(host.engine, host.tables, PostgresSessionStore)
+    app = an_auth_app(None, session_transaction=transaction)
 
     of_the_key = app.get("/me", cookie=app.signed_cookie(stored_key(session_id)))
     of_the_session = app.get("/me", cookie=app.signed_cookie(session_id))

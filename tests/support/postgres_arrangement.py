@@ -9,7 +9,7 @@ import os
 import time
 import traceback
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -63,7 +63,13 @@ if TYPE_CHECKING:
     from sqlalchemy.engine import Connection, Engine
 
     from webauth.config import SessionLifetime, WebAuthConfig
-    from webauth.ports import AuditSink, SessionGrantStore, SessionRecord, SessionRecordStore
+    from webauth.ports import (
+        AuditSink,
+        SessionGrantStore,
+        SessionRecord,
+        SessionRecordStore,
+        SubjectUserStore,
+    )
 
 POSTGRES_URL_VARIABLE: Final = "WEBAUTH_TEST_POSTGRES_URL"
 BLOCKED_BACKEND_DEADLINE_SECONDS: Final = 30
@@ -205,39 +211,22 @@ class HostSignInTransaction:
 
 
 @dataclass(frozen=True)
-class HostSessionTransaction:
-    """The host's `SessionTransaction` over the extra's session store, one transaction per call."""
+class HostSessionTransaction[S: SessionGrantStore]:
+    """The host's transaction over the store of the extra that `store_of` builds, one transaction
+    per call: a `SessionTransaction` over `PostgresSessionStore`, a `SessionGrantTransaction` over
+    the stored-key view."""
 
     engine: Engine
     tables: HostTables
+    store_of: Callable[[Connection, SubjectUserStore, Table], S]
 
-    def __call__(self) -> AbstractContextManager[SessionRecordStore]:
+    def __call__(self) -> AbstractContextManager[S]:
         return self._entry()
 
     @contextmanager
-    def _entry(self) -> Iterator[SessionRecordStore]:
+    def _entry(self) -> Iterator[S]:
         with database_errors_as_store_errors(), self.engine.begin() as connection:
-            yield PostgresSessionStore(
-                connection,
-                PostgresAccountStore(connection, self.tables.accounts),
-                self.tables.sessions,
-            )
-
-
-@dataclass(frozen=True)
-class HostStoredKeyTransaction:
-    """The host's `SessionGrantTransaction` over the stored-key view, one transaction per call."""
-
-    engine: Engine
-    tables: HostTables
-
-    def __call__(self) -> AbstractContextManager[SessionGrantStore]:
-        return self._entry()
-
-    @contextmanager
-    def _entry(self) -> Iterator[SessionGrantStore]:
-        with database_errors_as_store_errors(), self.engine.begin() as connection:
-            yield PostgresStoredKeySessions(
+            yield self.store_of(
                 connection,
                 PostgresAccountStore(connection, self.tables.accounts),
                 self.tables.sessions,
@@ -416,7 +405,7 @@ class StoredKeyReads:
 
     host: PostgresHost
     groups: Arrangement
-    transaction: HostStoredKeyTransaction
+    transaction: HostSessionTransaction[PostgresStoredKeySessions]
     key: str
 
     def record(self) -> SessionRecord:
@@ -440,7 +429,7 @@ def stored_key_reads_of(host: PostgresHost) -> StoredKeyReads:
         session_id=SESSION_ID,
         refresh_token=ISSUED_REFRESH_TOKEN,
     )
-    transaction = HostStoredKeyTransaction(host.engine, host.tables)
+    transaction = HostSessionTransaction(host.engine, host.tables, PostgresStoredKeySessions)
     return StoredKeyReads(host, groups, transaction, stored_key(SESSION_ID))
 
 
