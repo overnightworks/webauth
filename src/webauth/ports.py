@@ -23,6 +23,7 @@ hands its block so the events reach the host's sink only after a clean exit.
 
 from __future__ import annotations
 
+import io
 import re
 from collections.abc import Callable, Container, Mapping
 from contextlib import AbstractContextManager
@@ -56,7 +57,9 @@ __all__ = [
     "DeferredAudit",
     "ErasureIncomplete",
     "ExportValue",
+    "FileReader",
     "HeldExport",
+    "HeldFile",
     "KindCount",
     "Leftover",
     "OthersAction",
@@ -604,6 +607,7 @@ type ExportValue = (
 keys, and only a list or a tuple counts as a sequence. A float is finite."""
 
 _KIND_WORD: Final = re.compile(r"[a-z][a-z0-9_-]*")
+_PATH_PART: Final = re.compile(r"[a-z0-9][a-z0-9._-]*")
 
 
 def _require_count(field: str, value: object, *, unit: str) -> None:
@@ -642,23 +646,67 @@ class Withheld:
         _require_count("Withheld.count", self.count, unit="items")
 
 
+type FileReader = AbstractContextManager[io.Reader[bytes]]
+"""An open file of the host, read in blocks and closed at the exit."""
+
+
+@dataclass(frozen=True)
+class HeldFile:
+    """One file the host holds about a person, which an export carries under ``files/``.
+
+    ``path`` lies below ``files/`` and every part of it matches ``[a-z0-9][a-z0-9._-]*``; a
+    file's own title belongs in ``HeldExport.data``. ``kind`` is the app's own lowercase word
+    (``[a-z][a-z0-9_-]*``) and ``bytes`` the size the host's row or listing states, a whole
+    number from 0 up. ``ValueError`` at construction names the field, never its value.
+
+    ``open`` is called after ``PersonHoldings.export`` has returned, at most once, on a worker
+    thread, as are the reads and the close, not always the same one. It may be read for as long
+    as the caller takes to download, so it holds no transaction, no lock and no database
+    connection. A file that is gone by then raises. What ``open``, the read or the close raises
+    names no path, key or subject, its cause included, because the server logs it with its
+    traceback: a plain ``FileNotFoundError`` carries the path, so the host raises an error of its
+    own ``from None``.
+    """
+
+    path: PurePosixPath
+    kind: str
+    bytes: int
+    open: Callable[[], FileReader]
+
+    def __post_init__(self) -> None:
+        parts = self.path.parts
+        if not parts or not all(_PATH_PART.fullmatch(part) for part in parts):
+            raise ValueError(
+                "HeldFile.path must be relative, each part [a-z0-9][a-z0-9._-]*, and not empty"
+            )
+        _require_kind_word("HeldFile.kind", self.kind)
+        _require_count("HeldFile.bytes", self.bytes, unit="bytes")
+
+
 @dataclass(frozen=True)
 class HeldExport:
     """What the host holds about one person, as an export carries it.
 
     ``data`` is the app's own structure: ``ExportValue``s under ``str`` keys, none of them
-    ``SESSIONS_DATA_KEY``. A value outside ``ExportValue`` is refused by value. ``withheld``
-    lists what the host leaves out. ``ValueError`` at construction names the field and the type
-    of a refused value, never the value.
+    ``SESSIONS_DATA_KEY``. A value outside ``ExportValue`` is refused by value. ``files`` are the
+    person's files, ``()`` for a host without files: no two have one path, and no path is a folder
+    of another's. ``withheld`` lists what the host leaves out. ``ValueError`` at construction
+    names the field and the type of a refused value, never the value.
     """
 
     data: Mapping[str, object]
+    files: tuple[HeldFile, ...]
     withheld: tuple[Withheld, ...]
 
     def __post_init__(self) -> None:
         if SESSIONS_DATA_KEY in self.data:
             raise ValueError(f"HeldExport.data must not hold the key {SESSIONS_DATA_KEY!r}")
         export_json_of("HeldExport.data", self.data)
+        paths = {file.path for file in self.files}
+        if len(paths) != len(self.files):
+            raise ValueError("HeldExport.files must not hold a path twice")
+        if any(folder in paths for path in paths for folder in path.parents):
+            raise ValueError("HeldExport.files must not hold a file that is a folder of another")
 
 
 @dataclass(frozen=True)
@@ -755,9 +803,11 @@ class PersonHoldings(Protocol):
     def export(self, subject: str) -> HeldExport:
         """Everything the host holds about ``subject``, the sessions webauth stores aside.
 
-        ``subject`` is the person's ``sub``, compared exactly. An unknown subject gives an empty
-        ``data`` and no ``withheld``, and creates no account. A host that holds files does not
-        mount the people routes yet.
+        ``subject`` is the person's ``sub``, compared exactly. A host that keeps files of the
+        person hands each one as a ``HeldFile``, and lists one it leaves out in ``withheld``. A
+        subject the host holds nothing of gives empty ``data``, no ``files`` and no ``withheld``,
+        and creates no account. A subject whose account is gone but whose files remain is one the
+        host still holds something of.
         """
         ...
 
@@ -765,8 +815,8 @@ class PersonHoldings(Protocol):
         """What ``erase`` would remove or change for ``subject``, running work included as a kind.
 
         It never waits and changes nothing. It counts only what still names the person, so a
-        second call after a complete erasure reads zero, and an unknown subject reads zero and
-        creates no account.
+        second call after a complete erasure reads zero, and a subject the host holds nothing of
+        reads zero and creates no account.
         """
         ...
 
@@ -790,8 +840,8 @@ class PersonHoldings(Protocol):
         directory, so a repeat finds everything. The order of everything else, the account
         included, is the host's. A session that arose after the frame ended the person's must not
         outlive the account: the account's delete cascades to it (PGSTORE-01), or fails on the
-        foreign key of the late session, so that a repeat ends it. An unknown subject answers zeros
-        and creates no account. A raise leaves what the host's own transactions committed, and a
-        repeat finishes the erasure.
+        foreign key of the late session, so that a repeat ends it. A subject the host holds nothing
+        of answers zeros and creates no account. A raise leaves what the host's own transactions
+        committed, and a repeat finishes the erasure.
         """
         ...

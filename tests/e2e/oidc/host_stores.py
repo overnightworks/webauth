@@ -120,7 +120,7 @@ class PersonNotes:
             texts = connection.execute(
                 select(self.table.c.text).where(self.table.c.subject == subject).order_by("id")
             ).scalars()
-            return HeldExport(data={NOTES_KIND: list(texts)}, withheld=())
+            return HeldExport(data={NOTES_KIND: list(texts)}, files=(), withheld=())
 
     def census(self, subject: str) -> PersonCounts:
         notes = select(func.count()).select_from(self.table).where(self.table.c.subject == subject)
