@@ -190,7 +190,7 @@ class _ExportDownload(StreamingResponse):
             except ClientDisconnect:
                 # Starlette makes this of every `OSError`, a failed read of a file among them.
                 if self._failure_of_a_chunk is not None:
-                    raise self._failure_of_a_chunk from None
+                    raise self._failure_of_a_chunk from self._failure_of_a_chunk.__cause__
                 step.end_cancelled()
                 raise
             # A caller who leaves can also end the stream without a raise.
