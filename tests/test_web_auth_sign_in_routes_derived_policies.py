@@ -145,8 +145,9 @@ def test_the_fixed_sign_in_paths_are_the_fleets_five_paths() -> None:
 
 
 def test_the_oidc_block_of_a_composed_host_takes_the_default_sign_in_paths() -> None:
-    """SIGNIN-64, PATHS-02: `OidcSignIn.sign_in_paths` defaults to `SignInPaths()`, so a covered
-    host passes no path literal and serves its session probe at the default."""
+    """COMPOSE-05, SIGNIN-64, PATHS-02: `OidcSignIn.sign_in_paths` defaults to
+    `SignInPaths()`, so a covered host passes no path literal and serves its session probe at the
+    default."""
     world = a_signed_in_world()
     host = a_composed_host(
         world, a_composition(world, gate=SessionGate(login_redirect=None, public=()))
@@ -194,7 +195,8 @@ def test_a_signed_out_logout_passes_the_gate_and_enters_no_transaction() -> None
 def test_the_sign_in_paths_answer_no_store_ahead_of_the_hosts_cache_rules(
     host_cache_rules: tuple[CacheControlRule, ...],
 ) -> None:
-    """SIGNIN-08: the installer marks the answers of all four routes `no-store`, first."""
+    """COMPOSE-05, SIGNIN-08: the installer marks the answers of all four routes
+    `no-store`, first."""
     host = _a_gated_host(
         security_headers=SecurityHeadersPolicy(
             content_security_policy=A_CONTENT_SECURITY_POLICY,
@@ -238,7 +240,7 @@ def test_the_forty_first_sign_in_request_in_ten_minutes_is_refused_without_a_hos
 
 
 def test_start_callback_and_logout_spend_one_sign_in_budget() -> None:
-    """SIGNIN-04: start, callback and logout spend one sign-in budget."""
+    """COMPOSE-05, SIGNIN-04: start, callback and logout spend one sign-in budget."""
     host = _a_gated_host(
         rate_limit=RateLimitPolicy(sign_in=RateLimitBudget(SIGN_IN_BUDGET_NAME, 3, 60)),
     )
@@ -414,7 +416,8 @@ def test_a_host_rule_named_default_clashes_with_the_default_budget_the_host_left
 
 
 def test_the_back_channel_is_exempt_from_the_rate_limit_and_from_csrf() -> None:
-    """SIGNIN-05, SIGNIN-06: the back-channel post spends no budget and needs no Origin."""
+    """COMPOSE-05, SIGNIN-05, SIGNIN-06: the back-channel post spends no budget and needs no
+    Origin."""
     host = _a_gated_host(
         rate_limit=RateLimitPolicy(
             default=RateLimitBudget("host", 1, 60),
@@ -460,7 +463,7 @@ def test_logout_is_never_exempt_from_csrf_or_the_rate_limit() -> None:
 def test_the_back_channel_takes_a_32_kib_post_whatever_the_host_body_policy_says(
     body_size: BodySizePolicy | None,
 ) -> None:
-    """SIGNIN-07: the back-channel rule of 32 KiB comes ahead of the host's rules."""
+    """COMPOSE-05, SIGNIN-07: the back-channel rule of 32 KiB comes ahead of the host's rules."""
     host = _a_gated_host(body_size=body_size)
 
     assert _backchannel_post(host, BACKCHANNEL_LOGOUT_MAX_BODY_BYTES) == 400
@@ -518,8 +521,8 @@ def test_a_signed_out_browser_reaches_exactly_four_methods_of_the_sign_in_paths(
     *,
     reaches_the_route: bool,
 ) -> None:
-    """SIGNIN-03: the installer opens `GET` of start and callback and `POST` of logout and
-    back-channel to the session gate, and no other method."""
+    """COMPOSE-05, SIGNIN-03: the installer opens `GET` of start and callback and `POST`
+    of logout and back-channel to the session gate, and no other method."""
     host = _a_gated_host()
 
     response = host.client.request(method, path, headers=SAME_ORIGIN_FORM)

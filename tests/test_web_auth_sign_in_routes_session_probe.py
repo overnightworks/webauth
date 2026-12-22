@@ -158,7 +158,7 @@ def test_session_04_no_host_rule_opens_the_probe_to_a_signed_out_request(
 def test_session_04_the_probe_answers_no_store_ahead_of_the_hosts_cache_rules(
     world: Callable[[], HostWorld],
 ) -> None:
-    """SESSION-04: the session path carries `no-store`, ahead of a host's cache rule."""
+    """COMPOSE-05, SESSION-04: the session path carries `no-store`, ahead of a host's cache rule."""
     host_world = world()
     host = _a_host(
         host_world,
@@ -227,8 +227,8 @@ def test_session_05_the_probe_renews_the_session_as_any_gated_get_does() -> None
 def test_session_01_a_host_without_the_session_switch_or_a_gate_mounts_no_probe(
     sign_in_paths: SignInPaths, *, gated: bool
 ) -> None:
-    """SESSION-01: a switched-off `session` mounts no probe, and so does a host without a session
-    gate."""
+    """COMPOSE-05, SESSION-01: a switched-off `session` mounts no probe, and so does a host
+    without a session gate."""
     world = a_signed_in_world()
     composition = a_composition(world, oidc=an_oidc_sign_in(world, sign_in_paths=sign_in_paths))
     if gated:
