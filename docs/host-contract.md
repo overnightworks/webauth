@@ -1540,6 +1540,7 @@ The operator ruled the introduction, PGSTORE-01, PGSTORE-02, PGSTORE-04, PGSTORE
 - PGSTORE-10: `stored_key(session_id)` is the SHA-256 hex digest of the id (PGSTORE-04), the key the row carries and never the id.
 - PGSTORE-12: `summaries_for_user(subject)` answers as MEMSTORE-18 says, timezone-aware instants included, and equal `created_at` instants in one stable order. A database failure raises as PGSTORE-07 says.
 - PGSTORE-13: `live_session_clause(sessions_table, now, lifetime)` returns the clause selecting the rows the session gate admits at `now`, in whole seconds, under `lifetime`; it is not the complement of `delete_expired`, and a naive `now` raises `ValueError`.
+- PGSTORE-18: `AccountTheme.read(value)` answers the choice whose text is exactly `value`, else `None`. The Postgres store reads its column through it, in the record and in the summaries, so a theme the release does not know is no choice and fails no request. The column keeps its text.
 
 webauth runs the store contract kit against the extra over a real Postgres, the cross-process check included; a block that raises, an audit sink that fails and a commit that fails each leave no session row.
 

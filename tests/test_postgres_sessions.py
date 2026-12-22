@@ -28,6 +28,7 @@ from sqlalchemy import (
     create_engine,
     select,
     text,
+    update,
 )
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import ProgrammingError
@@ -705,6 +706,28 @@ def test_a_connection_ended_by_the_server_mid_transaction_is_an_outage(
 
         with pytest.raises(StoreUnavailableError):
             read(store)
+
+
+def test_a_stored_theme_the_release_does_not_know_is_no_choice_and_keeps_its_text(
+    host: PostgresHost,
+) -> None:
+    """PGSTORE-18: the session is admitted, its record and summary carry no choice, and the
+    column keeps its text."""
+    subject = an_account(host)
+    session_id = a_stored_session(host.sessions, subject)
+    with host.engine.begin() as connection:
+        connection.execute(update(host.tables.sessions).values(account_theme="sepia"))
+
+    admitted = admit_session(session_id, sessions=host.sessions, config=a_web_auth_config())
+    record = host.sessions.load(session_id)
+    (summary,) = host.sessions.summaries_for_user(subject)
+
+    assert not isinstance(admitted, ConnectionRefusal)
+    assert record is not None
+    assert (record.account_theme, summary.account_theme) == (None, None)
+    with host.engine.connect() as connection:
+        stored_text = connection.execute(select(host.tables.sessions.c.account_theme)).scalar_one()
+    assert stored_text == "sepia"
 
 
 @pytest.mark.parametrize("error", [UsernameTakenError("taken"), BlockFailed()])

@@ -108,6 +108,11 @@ class AccountTheme(StrEnum):
     LIGHT = "light"
     DARK = "dark"
 
+    @classmethod
+    def read(cls, value: object) -> AccountTheme | None:
+        """The choice whose text is exactly ``value``, else ``None``."""
+        return next((choice for choice in cls if choice.value == value), None)
+
 
 @dataclass(frozen=True)
 class AgentFacts:

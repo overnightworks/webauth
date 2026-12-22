@@ -262,10 +262,6 @@ def _secret(token: str | None) -> SecretStr | None:
     return None if token is None else SecretStr(token)
 
 
-def _theme(value: str | None) -> AccountTheme | None:
-    return None if value is None else AccountTheme(value)
-
-
 @dataclass(frozen=True)
 class _StoredSession:
     id: str = field(repr=False)
@@ -287,7 +283,7 @@ def _stored_session(session_id: str, row: Row[Any], user: UserRecord) -> _Stored
         refresh_token=_secret(row.refresh_token),
         id_token=_secret(row.id_token),
         account_language=row.account_language,
-        account_theme=_theme(row.account_theme),
+        account_theme=AccountTheme.read(row.account_theme),
     )
 
 
@@ -418,7 +414,7 @@ class PostgresSessionStore:
                 started_at=row.created_at,
                 expires_at=row.expires_at,
                 account_language=row.account_language,
-                account_theme=_theme(row.account_theme),
+                account_theme=AccountTheme.read(row.account_theme),
                 holds_refresh_token=row.holds_refresh_token,
                 holds_id_token=row.holds_id_token,
             )
