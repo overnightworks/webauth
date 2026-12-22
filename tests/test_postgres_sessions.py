@@ -752,8 +752,8 @@ def test_a_connection_ended_by_the_server_mid_transaction_is_an_outage(
 def test_a_stored_theme_the_release_does_not_know_is_no_choice_and_keeps_its_text(
     host: PostgresHost,
 ) -> None:
-    """PGSTORE-18, PGSTORE-21: the session is admitted, its record and summary carry no choice,
-    and the column keeps its text."""
+    """PGSTORE-21: the session is admitted, its record and summary carry no choice, and the column
+    keeps its text."""
     subject = an_account(host)
     session_id = a_stored_session(host.sessions, subject)
     with host.engine.begin() as connection:
