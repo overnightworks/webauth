@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
@@ -9,6 +10,7 @@ import pytest
 from pydantic import SecretStr
 
 from tests.support.current_groups_arrangement import (
+    BOTH_READS,
     GROUPS,
     ROTATIONS,
     SESSION_ENDED,
@@ -17,11 +19,13 @@ from tests.support.current_groups_arrangement import (
     STORED_ID_TOKEN,
     Arrangement,
     an_arrangement,
+    the_answer_of,
 )
 from tests.support.oidc_arrangement import (
     ISSUED_REFRESH_TOKEN,
 )
 from tests.support.session_store_arrangement import (
+    SessionGrantsInMemory,
     SessionsAnsweringReplace,
     SessionsEndedBeforeReplacingTheRefreshToken,
     SessionsFailingToReplace,
@@ -41,6 +45,23 @@ if TYPE_CHECKING:
     from webauth.ports import SessionTransaction
 
 pytestmark = pytest.mark.integration
+
+
+class TestAStoreWithTheTwoCallsOfAGrant:
+    @BOTH_READS
+    def test_a_read_answers_and_stores_the_rotation_over_a_store_with_no_other_call(
+        self, read: Callable[..., object]
+    ) -> None:
+        """GROUPS-31: `load` and `replace_refresh_token` are all a read asks of the store."""
+
+        arrangement = an_arrangement()
+        arrangement.answer_with_access_token()
+        grants = SessionGrantsInMemory(arrangement.sessions)
+
+        outcome = read(arrangement, lambda: nullcontext(grants))
+
+        assert outcome == the_answer_of(read, arrangement)
+        assert arrangement.stored_refresh_token != ISSUED_REFRESH_TOKEN
 
 
 class TestTheRotationSurvives:

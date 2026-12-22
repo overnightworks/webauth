@@ -8,6 +8,7 @@ import sys
 from contextlib import nullcontext
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from operator import attrgetter
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -39,6 +40,7 @@ from webauth.oidc_login import (
     AccessTokenRefusal,
     AccessTokenRefusalReason,
     current_groups,
+    fresh_access_token,
 )
 from webauth.session_groups import SessionGroups
 from webauth.testing import ABSENT, FakeIssuer
@@ -47,7 +49,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from webauth.config import WebAuthConfig
-    from webauth.ports import SessionTransaction
+    from webauth.ports import SessionGrantTransaction
 
 SESSION_ID = "session-under-test"
 SESSION_SUBJECT = FakeUser().id
@@ -133,11 +135,24 @@ class Arrangement:
 
     def current_groups(
         self,
-        provider: SessionTransaction,
+        provider: SessionGrantTransaction,
+        session_id: str = SESSION_ID,
     ) -> tuple[str, ...] | AccessTokenRefusal:
         return current_groups(
             self.relying_party,
-            SESSION_ID,
+            session_id,
+            session_transaction=provider,
+            config=self.config,
+        )
+
+    def fresh_access_token(
+        self,
+        provider: SessionGrantTransaction,
+        session_id: str = SESSION_ID,
+    ) -> SecretStr | AccessTokenRefusal:
+        return fresh_access_token(
+            self.relying_party,
+            session_id,
             session_transaction=provider,
             config=self.config,
         )
@@ -193,6 +208,21 @@ def an_arrangement(
         fetch_key_set=issuer.fetch_key_set,
     )
     return Arrangement(issuer, sessions_of(record), clock, config, relying_party)
+
+
+BOTH_READS = pytest.mark.parametrize(
+    "read",
+    [Arrangement.current_groups, Arrangement.fresh_access_token],
+    ids=attrgetter("__name__"),
+)
+
+
+def the_answer_of(read: Callable[..., object], arrangement: Arrangement) -> object:
+    """What `read` answers for the standing session of `arrangement`, once
+    `answer_with_access_token` has named the token of its grant."""
+    if read is Arrangement.current_groups:
+        return tuple(GROUPS)
+    return SecretStr(arrangement.answered_tokens[-1])
 
 
 def an_issuer_reason(outcome: object) -> OidcRefusalReason | None:

@@ -39,8 +39,8 @@ if TYPE_CHECKING:
     from webauth.config import WebAuthConfig
     from webauth.oidc import OidcIdentity, OidcRelyingParty
     from webauth.ports import (
+        SessionGrantTransaction,
         SessionRecordStore,
-        SessionTransaction,
         SignInStores,
         SignInTransaction,
     )
@@ -197,7 +197,7 @@ def fresh_access_token(
     relying_party: OidcRelyingParty,
     session_id: str,
     *,
-    session_transaction: SessionTransaction,
+    session_transaction: SessionGrantTransaction,
     config: WebAuthConfig,
 ) -> SecretStr | AccessTokenRefusal:
     """A new access token for the person ``session_id`` signs in, in memory only.
@@ -228,7 +228,8 @@ def fresh_access_token(
     ``invalid_grant`` and answers a false ``SIGN_IN_AGAIN``.
 
     Call it from a worker thread, outside any open session transaction and
-    outside any open session or sign-in transaction. ``session_id`` is the cookie's id,
+    outside any open session or sign-in transaction. ``session_id`` is the id by which
+    the transaction's store finds the session: for a request the cookie's id,
     which ``session_id_from_request`` bounds. It raises when the store fails or
     when the transaction's exit fails; no token is handed out then. A
     ``replace_refresh_token`` answer other than ``True`` ends as ``SESSION_ENDED``.
@@ -252,7 +253,7 @@ def fresh_access_token(
 
 def _kept_after_grant(
     session_id: str,
-    session_transaction: SessionTransaction,
+    session_transaction: SessionGrantTransaction,
     config: WebAuthConfig,
     *,
     sent: SecretStr,
@@ -282,14 +283,14 @@ def current_groups(
     relying_party: OidcRelyingParty,
     session_id: str,
     *,
-    session_transaction: SessionTransaction,
+    session_transaction: SessionGrantTransaction,
     config: WebAuthConfig,
 ) -> tuple[str, ...] | AccessTokenRefusal:
     """The group paths the issuer holds for the person ``session_id`` signs in, from the
     verified ID token of a refresh grant made in this call; ``()`` is no membership.
 
     It shares ``fresh_access_token``'s grant, second transaction, rotation and overlap
-    behaviour, its refusals, and what ``session_id`` is: the cookie's id. The stored ID token
+    behaviour, its refusals, and what ``session_id`` is. The stored ID token
     plays no part. A replacement refresh token is stored even when the new ID token is refused
     (``ISSUER_UNAVAILABLE`` with ``issuer_refusal`` naming why), and a session gone by then
     is ``SESSION_ENDED``."""
@@ -314,7 +315,7 @@ def current_groups(
 
 def _evidence_of_standing_session(
     session_id: str,
-    session_transaction: SessionTransaction,
+    session_transaction: SessionGrantTransaction,
     config: WebAuthConfig,
 ) -> _StandingEvidence | AccessTokenRefusal:
     with session_transaction() as sessions:

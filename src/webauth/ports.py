@@ -4,11 +4,14 @@ Each port is a Protocol the application implements over the persistence it
 already owns, so the library needs no schema and no ORM of its own. The
 library commits nothing: a store either applies each of its calls at once or
 writes into a transaction the host opens and commits, and `SessionTransaction`
-is that transaction when the host hands it to the library, and `SignInTransaction`
-is the serialized one the library's sign-in routes, the bearer gate's person paths and
-the resource's entry point enter. A store, or a transaction's entry or exit, raises
-`StoreUnavailableError` when it cannot reach its backing store; its text names no statement,
-parameter, id, token or subject; every other failure stays as it is. Whether a request that fails
+is that transaction when the host hands it to the library.
+`SessionGrantTransaction` is the narrower one `current_groups` and
+`fresh_access_token` ask for, which every `SessionTransaction` is.
+`SignInTransaction` is the serialized one the library's sign-in routes, the
+bearer gate's person paths and the resource's entry point enter. A store, or a
+transaction's entry or exit, raises `StoreUnavailableError` when it cannot reach its backing
+store; its text names no statement, parameter, id, token or subject; every other failure stays
+as it is. Whether a request that fails
 leaves the auth machinery's writes behind is the host's: a transaction that rolls back on an
 exception leaves none, a store that applies each call keeps them, and the rate-limit budget counts
 attempts either way.
@@ -67,6 +70,8 @@ __all__ = [
     "PersonCounts",
     "PersonHoldings",
     "RateLimitBackend",
+    "SessionGrantStore",
+    "SessionGrantTransaction",
     "SessionRecord",
     "SessionRecordStore",
     "SessionRenewalStore",
@@ -282,7 +287,39 @@ class StoreUnavailableError(WebAuthError):
     """
 
 
-class SessionRenewalStore(Protocol):
+class SessionGrantStore(Protocol):
+    """The host's sessions as a refresh grant reads them and stores its rotated token."""
+
+    def load(self, session_id: str) -> SessionRecord | None:
+        """The stored session, or ``None`` when the store holds none under this id.
+
+        The id is the one the store finds a session by. For a request it is the cookie's: the
+        library hands it the id as the cookie reader bounded it. A host that passes
+        ``admit_session`` an id from elsewhere bounds the length first.
+
+        The library asks no lock of ``load``: every later write updates only a row that still
+        exists.
+        """
+        ...
+
+    def replace_refresh_token(
+        self,
+        session_id: str,
+        *,
+        refresh_token: SecretStr,
+    ) -> bool:
+        """Replace the session's refresh token, and say whether the stored row now holds it.
+
+        ``True``: the stored row holds the given token. ``False``: the row is
+        gone and nothing was written. It only updates an existing row and never
+        creates one, so a session deleted meanwhile stays deleted.
+        Only ``True`` stores: any other answer is read as ``False``, so answer
+        ``rowcount == 1``, not ``rowcount``. The ID token stays untouched: it is the login's own.
+        """
+        ...
+
+
+class SessionRenewalStore(SessionGrantStore, Protocol):
     """The host's sessions as a request reads and renews them.
 
     The library caches no sessions: every admission costs one ``load`` and one
@@ -290,22 +327,6 @@ class SessionRenewalStore(Protocol):
     request is admitted once, or twice when the session gate admitted it and a
     mounted application under another ``WebAuthConfig`` admits it again.
     """
-
-    def load(self, session_id: str) -> SessionRecord | None:
-        """The stored session, or ``None`` when the store holds none under this id.
-
-        The library hands it the id as the cookie reader bounded it. A host
-        that passes ``admit_session`` an id from elsewhere bounds the length
-        first.
-
-        The library asks no lock of ``load``: a renewal goes through ``touch``,
-        which updates only a row that still exists. A ``delete`` that lands
-        before ``touch`` updates the row refuses the request, and a renewal
-        never brings a deleted session back. A ``delete`` that lands after
-        ``touch`` ends the session for every later request, not for the one
-        already admitted.
-        """
-        ...
 
     def touch(
         self,
@@ -324,22 +345,11 @@ class SessionRenewalStore(Protocol):
         The store writes the ``expires_at`` it is given and computes none of
         its own: the library alone applies ``WebAuthConfig.session_lifetime``.
         It leaves the refresh token, the ID token and the account's language and theme untouched.
-        """
-        ...
 
-    def replace_refresh_token(
-        self,
-        session_id: str,
-        *,
-        refresh_token: SecretStr,
-    ) -> bool:
-        """Replace the session's refresh token, and say whether the stored row now holds it.
-
-        ``True``: the stored row holds the given token. ``False``: the row is
-        gone and nothing was written. Like ``touch``, it only updates an existing
-        row and never creates one, so a session deleted meanwhile stays deleted.
-        Only ``True`` stores: any other answer is read as ``False``, so answer
-        ``rowcount == 1``, not ``rowcount``. The ID token stays untouched: it is the login's own.
+        A ``delete`` that lands before ``touch`` updates the row refuses the
+        request, and a renewal never brings a deleted session back. A ``delete``
+        that lands after ``touch`` ends the session for every later request, not
+        for the one already admitted.
         """
         ...
 
@@ -466,6 +476,15 @@ class SessionTransaction(Protocol):
     """
 
     def __call__(self) -> AbstractContextManager[SessionRenewalStore]: ...
+
+
+class SessionGrantTransaction(Protocol):
+    """``SessionTransaction``'s duties for a block that yields a ``SessionGrantStore``.
+
+    Every ``SessionTransaction`` is one.
+    """
+
+    def __call__(self) -> AbstractContextManager[SessionGrantStore]: ...
 
 
 @dataclass(frozen=True)

@@ -32,6 +32,8 @@ from sqlalchemy import (
 )
 
 from tests.support.account_arrangement import FakeUser, RecordingAuditSink
+from tests.support.current_groups_arrangement import SESSION_ID, Arrangement, an_arrangement
+from tests.support.oidc_arrangement import ISSUED_REFRESH_TOKEN
 from tests.support.web_auth_config_arrangement import (
     a_web_auth_config,
 )
@@ -44,12 +46,14 @@ from webauth.ports import (
 )
 from webauth.postgres import (
     PostgresSessionStore,
+    PostgresStoredKeySessions,
     SessionStoreError,
     database_errors_as_store_errors,
     delete_expired,
     live_session_clause,
     session_table,
     sign_in_entry,
+    stored_key,
 )
 
 if TYPE_CHECKING:
@@ -59,7 +63,7 @@ if TYPE_CHECKING:
     from sqlalchemy.engine import Connection, Engine
 
     from webauth.config import SessionLifetime, WebAuthConfig
-    from webauth.ports import AuditSink, SessionRecordStore
+    from webauth.ports import AuditSink, SessionGrantStore, SessionRecord, SessionRecordStore
 
 POSTGRES_URL_VARIABLE: Final = "WEBAUTH_TEST_POSTGRES_URL"
 BLOCKED_BACKEND_DEADLINE_SECONDS: Final = 30
@@ -214,6 +218,26 @@ class HostSessionTransaction:
     def _entry(self) -> Iterator[SessionRecordStore]:
         with database_errors_as_store_errors(), self.engine.begin() as connection:
             yield PostgresSessionStore(
+                connection,
+                PostgresAccountStore(connection, self.tables.accounts),
+                self.tables.sessions,
+            )
+
+
+@dataclass(frozen=True)
+class HostStoredKeyTransaction:
+    """The host's `SessionGrantTransaction` over the stored-key view, one transaction per call."""
+
+    engine: Engine
+    tables: HostTables
+
+    def __call__(self) -> AbstractContextManager[SessionGrantStore]:
+        return self._entry()
+
+    @contextmanager
+    def _entry(self) -> Iterator[SessionGrantStore]:
+        with database_errors_as_store_errors(), self.engine.begin() as connection:
+            yield PostgresStoredKeySessions(
                 connection,
                 PostgresAccountStore(connection, self.tables.accounts),
                 self.tables.sessions,
@@ -383,6 +407,41 @@ class ExpirySweepScenario:
 
     def gate_config(self, *, after: timedelta = timedelta(0)) -> WebAuthConfig:
         return a_web_auth_config(wall_clock=lambda: (self.instant + after).timestamp())
+
+
+@dataclass(frozen=True)
+class StoredKeyReads:
+    """The session `an_arrangement` describes, stored in the host's table under its account, and
+    the host's transaction that finds it by its stored key."""
+
+    host: PostgresHost
+    groups: Arrangement
+    transaction: HostStoredKeyTransaction
+    key: str
+
+    def record(self) -> SessionRecord:
+        """The session's row, read by its raw id."""
+        record = self.host.sessions.load(SESSION_ID)
+        assert record is not None
+        return record
+
+
+def stored_key_reads_of(host: PostgresHost) -> StoredKeyReads:
+    groups = an_arrangement()
+    record = groups.sessions.stored_record
+    host.accounts.create_for_subject(
+        record.user.id, record.user.username, record.user.role, record.user.kind
+    )
+    a_stored_session(
+        host.sessions,
+        record.user.id,
+        now=record.created_at,
+        expires_at=record.expires_at,
+        session_id=SESSION_ID,
+        refresh_token=ISSUED_REFRESH_TOKEN,
+    )
+    transaction = HostStoredKeyTransaction(host.engine, host.tables)
+    return StoredKeyReads(host, groups, transaction, stored_key(SESSION_ID))
 
 
 def what_a_log_shows_of(error: SessionStoreError | StoreUnavailableError) -> str:

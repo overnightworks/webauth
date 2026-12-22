@@ -33,21 +33,34 @@ from sqlalchemy import (
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import ProgrammingError
 
+from tests.support.account_arrangement import FakeUser
+from tests.support.current_groups_arrangement import (
+    BOTH_READS,
+    SESSION_ENDED,
+    SESSION_ID,
+    the_answer_of,
+)
+from tests.support.oidc_arrangement import ISSUED_REFRESH_TOKEN
 from tests.support.postgres_arrangement import (
     ExpirySweepScenario,
+    HostSessionTransaction,
     HostSignInTransaction,
+    HostStoredKeyTransaction,
     PostgresAccountStore,
     PostgresHost,
+    StoredKeyReads,
     TransactionInAnotherProcess,
     a_hosts_tables,
     a_schema_of_its_own,
     a_stored_session,
     postgres_url,
+    stored_key_reads_of,
     what_a_log_shows_of,
 )
 from tests.support.web_auth_config_arrangement import (
     a_web_auth_config,
 )
+from tests.support.webauth_arrangement import an_auth_app
 from webauth._session_admission import CLOCK_TOLERANCE
 from webauth.dependencies import ConnectionRefusal, admit_session
 from webauth.ports import (
@@ -55,11 +68,13 @@ from webauth.ports import (
     AccountEventKind,
     AccountKind,
     AccountTheme,
+    SessionGrantStore,
     StoreUnavailableError,
     UsernameTakenError,
 )
 from webauth.postgres import (
     PostgresSessionStore,
+    PostgresStoredKeySessions,
     SessionStoreError,
     database_errors_as_store_errors,
     delete_expired,
@@ -465,21 +480,48 @@ def test_a_theme_rewrite_the_hosts_transaction_rolls_back_leaves_the_old_theme(
     assert loaded.account_theme is AccountTheme.DARK
 
 
+def create_under_a_held_id(host: PostgresHost, subject: str) -> None:
+    a_stored_session(host.sessions, subject, session_id="abc")
+
+
+def replace_a_refused_token_through_the_stored_key_view(host: PostgresHost, subject: str) -> None:
+    with host.engine.begin() as connection:
+        connection.execute(
+            text(
+                "ALTER TABLE sessions ADD CONSTRAINT refuses_the_rotation"
+                " CHECK (refresh_token <> 'rotated-secret')"
+            )
+        )
+    with HostStoredKeyTransaction(host.engine, host.tables)() as view:
+        view.replace_refresh_token(ABC_DIGEST, refresh_token=SecretStr("rotated-secret"))
+
+
+@pytest.mark.parametrize(
+    ("call", "refusal"),
+    [
+        (create_under_a_held_id, psycopg.errors.UniqueViolation),
+        (replace_a_refused_token_through_the_stored_key_view, psycopg.errors.CheckViolation),
+    ],
+    ids=["create", "stored-key view"],
+)
 def test_a_failed_call_raises_the_store_error_with_nothing_of_its_parameters(
+    call: Callable[[PostgresHost, str], None],
+    refusal: type[psycopg.Error],
     host: PostgresHost,
 ) -> None:
-    """PGSTORE-07."""
+    """PGSTORE-07, PGSTORE-16."""
     subject = an_account(host)
     a_stored_session(host.sessions, subject, session_id="abc")
 
     with pytest.raises(SessionStoreError) as raised:
-        a_stored_session(host.sessions, subject, session_id="abc")
+        call(host, subject)
 
     shown = what_a_log_shows_of(raised.value)
-    for private in ("abc", ABC_DIGEST, subject, "refresh-secret", "identity-secret"):
+    private_values = ("abc", ABC_DIGEST, subject, "refresh-secret", "identity-secret")
+    for private in (*private_values, "rotated-secret"):
         assert private not in shown
-    assert psycopg.errors.UniqueViolation.__name__ in shown
-    assert (psycopg.errors.UniqueViolation.sqlstate or "") in shown
+    assert refusal.__name__ in shown
+    assert (refusal.sqlstate or "") in shown
 
 
 AWARENESS = pytest.mark.parametrize(
@@ -788,3 +830,113 @@ def test_an_alembic_autogenerate_against_the_migrated_session_table_shows_no_dif
 def test_the_stored_key_is_the_sha256_hex_digest_of_the_session_id() -> None:
     """PGSTORE-10."""
     assert stored_key("abc") == ABC_DIGEST
+
+
+@pytest.fixture
+def reads(host: PostgresHost) -> StoredKeyReads:
+    return stored_key_reads_of(host)
+
+
+def test_the_stored_key_view_loads_a_session_under_its_key_and_finds_nothing_for_the_raw_id(
+    reads: StoredKeyReads,
+) -> None:
+    """PGSTORE-16."""
+    with reads.transaction() as view:
+        loaded = view.load(reads.key)
+        loaded_by_raw_id = view.load(SESSION_ID)
+        replaced_by_raw_id = view.replace_refresh_token(
+            SESSION_ID, refresh_token=SecretStr("replacement")
+        )
+
+    assert loaded is not None
+    assert (loaded.id, loaded.user.id) == (reads.key, FakeUser().id)
+    assert (loaded_by_raw_id, replaced_by_raw_id) == (None, False)
+    assert reads.record().refresh_token == SecretStr(ISSUED_REFRESH_TOKEN)
+
+
+def test_the_public_calls_of_the_stored_key_view_are_those_of_a_grant_store() -> None:
+    """PGSTORE-16: the view creates, renews and ends no session."""
+
+    def public_names(of: type) -> set[str]:
+        return {name for name in dir(of) if not name.startswith("_")}
+
+    assert public_names(PostgresStoredKeySessions) == public_names(SessionGrantStore)
+
+
+@BOTH_READS
+def test_a_read_by_stored_key_answers_as_a_read_by_the_id_does(
+    reads: StoredKeyReads, read: Callable[..., object]
+) -> None:
+    """PGSTORE-17."""
+    reads.groups.answer_with_access_token()
+
+    outcome = read(reads.groups, reads.transaction, reads.key)
+
+    assert outcome == the_answer_of(read, reads.groups)
+
+
+@BOTH_READS
+def test_a_rotated_token_is_stored_in_the_same_row_and_presented_by_the_next_read(
+    reads: StoredKeyReads, read: Callable[..., object]
+) -> None:
+    """PGSTORE-17: the row keeps its expiry, and no row is added."""
+    before = reads.record()
+
+    read(reads.groups, reads.transaction, reads.key)
+    rotated = reads.record()
+    read(reads.groups, reads.transaction, reads.key)
+
+    assert rotated.refresh_token is not None
+    assert rotated.refresh_token != before.refresh_token
+    assert reads.groups.issuer.requests[-1].form["refresh_token"] == (
+        rotated.refresh_token.get_secret_value()
+    )
+    assert rotated.expires_at == before.expires_at
+    assert reads.host.count_rows(reads.host.tables.sessions) == 1
+
+
+def sign_out(reads: StoredKeyReads) -> None:
+    reads.host.sessions.delete(SESSION_ID)
+
+
+def delete_the_account(reads: StoredKeyReads) -> None:
+    reads.host.delete_account(FakeUser().id)
+
+
+@BOTH_READS
+@pytest.mark.parametrize("end", [sign_out, delete_the_account], ids=attrgetter("__name__"))
+def test_a_session_ended_before_a_read_by_stored_key_is_session_ended_without_a_grant(
+    reads: StoredKeyReads,
+    read: Callable[..., object],
+    end: Callable[[StoredKeyReads], None],
+) -> None:
+    """PGSTORE-17."""
+    end(reads)
+
+    assert read(reads.groups, reads.transaction, reads.key) == SESSION_ENDED
+    assert reads.groups.requests_made == 0
+
+
+@BOTH_READS
+def test_a_session_deleted_during_the_grant_is_session_ended_and_never_recreated(
+    reads: StoredKeyReads, read: Callable[..., object]
+) -> None:
+    """PGSTORE-17."""
+    reads.groups.issuer.before_exchange = lambda _request: sign_out(reads)
+
+    assert read(reads.groups, reads.transaction, reads.key) == SESSION_ENDED
+    assert reads.groups.requests_made == 1
+    assert reads.host.count_rows(reads.host.tables.sessions) == 0
+
+
+def test_a_signed_cookie_that_names_a_stored_key_is_refused_and_the_sessions_own_is_admitted(
+    host: PostgresHost,
+) -> None:
+    """PGSTORE-15: a stored value is no live cookie."""
+    session_id = a_stored_session(host.sessions, an_account(host))
+    app = an_auth_app(None, session_transaction=HostSessionTransaction(host.engine, host.tables))
+
+    of_the_key = app.get("/me", cookie=app.signed_cookie(stored_key(session_id)))
+    of_the_session = app.get("/me", cookie=app.signed_cookie(session_id))
+
+    assert (of_the_key.status_code, of_the_session.status_code) == (401, 200)

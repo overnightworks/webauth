@@ -191,6 +191,19 @@ class SessionRecordsInMemory:
             self._remove_record(record.id)
 
 
+@dataclass(frozen=True)
+class SessionGrantsInMemory:
+    """A `SessionGrantStore` over the stored records that has its two calls and no other."""
+
+    sessions: SessionRecordsInMemory
+
+    def load(self, session_id: str) -> FakeSessionRecord | None:
+        return self.sessions.load(session_id)
+
+    def replace_refresh_token(self, session_id: str, *, refresh_token: SecretStr) -> bool:
+        return self.sessions.replace_refresh_token(session_id, refresh_token=refresh_token)
+
+
 class SessionsRecordingTheirTransaction(SessionRecordsInMemory):
     """A store that records, with the thread each ran on, the factory call (``open``),
     ``load``, ``touch``, ``replace``, ``summaries``, ``delete_for_user``, a clean exit (``commit``)
