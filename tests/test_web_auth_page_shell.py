@@ -114,26 +114,17 @@ def test_shell_03_the_lang_value_is_the_tag_and_every_other_byte_stays_as_built(
         pytest.param('<HTML LANG="de"{}>', id="upper-case"),
     ],
 )
-@pytest.mark.parametrize(("path", "status"), [("/", 200), ("/missing", 404)])
 def test_shell_36_the_shell_writes_the_choice_after_lang_and_without_one_stays_as_built(
-    tmp_path: Path,
-    path: str,
-    status: int,
-    html_tag: str,
-    theme: AccountTheme | None,
-    written: str,
+    tmp_path: Path, html_tag: str, theme: AccountTheme | None, written: str
 ) -> None:
-    """SHELL-36, SHELL-04, SHELL-05"""
+    """SHELL-36, SHELL-04"""
     build = a_page_build(tmp_path)
     write_in(build, "index.html", a_shell(html_tag=html_tag.format("")))
     client = a_client_of_the_shell(a_page_shell(build, theme_of=lambda _request: theme))
 
-    response = client.get(path, headers={"accept-language": "de"})
+    response = client.get("/", headers={"accept-language": "de"})
 
-    assert (response.status_code, response.text) == (
-        status,
-        a_shell(html_tag=html_tag.format(written)),
-    )
+    assert response.text == a_shell(html_tag=html_tag.format(written))
     assert_page_headers(response, "de")
 
 

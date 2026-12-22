@@ -14,7 +14,7 @@ import logging
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -158,9 +158,8 @@ def _a_gated_app(
     store_type: Callable[[FakeSessionRecord], SessionsRecordingTheirTransaction] = (
         SessionsRecordingTheirTransaction
     ),
-    now: datetime = FIXED_INSTANT,
 ) -> tuple[AuthApp, SessionsRecordingTheirTransaction]:
-    record = a_session(now=now, remaining=remaining, account_language=account_language)
+    record = a_session(now=FIXED_INSTANT, remaining=remaining, account_language=account_language)
     record.account_theme = account_theme
     store = store_type(record)
     stack_policies: dict[str, Any] = {} if languages is None else {"languages": languages}
