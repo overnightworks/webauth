@@ -1,6 +1,6 @@
 """The people routes: the erasure of one person (PEOPLE-07 to PEOPLE-11).
 
-Each test names the PEOPLE rule of `docs/host-contract.md` it proves. The wire shapes are
+Each test names the rule of `docs/host-contract.md` it proves. The wire shapes are
 platform's `docs/people.md`.
 """
 
