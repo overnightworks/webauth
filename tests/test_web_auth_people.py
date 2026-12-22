@@ -240,7 +240,7 @@ def test_people_05_the_export_time_is_the_wall_clock_in_whole_seconds_utc() -> N
 
 
 def test_people_05_the_host_is_asked_after_the_frame_left_its_sign_in_entry() -> None:
-    """PEOPLE-05, PEOPLE-H9: a host that takes its own sign-in lock in `export` is not nested in
+    """PEOPLE-05: a host that takes its own sign-in lock in `export` is not nested in
     the frame's entry."""
     world = a_host_world(PERSON)
     holdings = HoldingsInMemory()

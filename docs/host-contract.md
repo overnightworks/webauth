@@ -5,7 +5,7 @@ For a host developer: what a host sees from webauth and what it must provide.
 A rule webauth promises is a list item that opens with its ID and a colon, such as
 `- CSRF-01:`, and a test that proves it names the ID at the start of its
 docstring. A test under `tests/e2e/` runs by hand against a real Keycloak, not
-in CI. A paragraph or bullet that opens with **Host duty:** says what the host
+in CI. A list item that opens with **Host duty:** says what the host
 must do and prove itself. A sentence with neither an ID nor a label explains.
 
 ## Trusted proxies
@@ -491,11 +491,11 @@ The operator ruled MACHINE-01 to MACHINE-06, MACHINE-24 and MACHINE-25; no other
 hal is the operator's CLI for calling an app's machine routes with a bearer
 token. It calls them with the access token Keycloak issued it in `Authorization: Bearer`.
 
-**Host duty:** A host declares its machine (admin) paths once. `BearerGate` is passed to
-`auth.install(app, bearer=..., people=...)`; it holds `MachinePaths(paths, authorized_parties)`: the paths
-(`PathRules`) and `AuthorizedParties`, the `azp` values (hal's client ids) the host admits on
-them, read from configuration. The install verifies tokens with the handle's relying party and
-decides the admin role by the handle's `oidc.groups` (COMPOSE-19).
+- **Host duty:** A host declares its machine (admin) paths once. `BearerGate` is passed to
+  `auth.install(app, bearer=..., people=...)`; it holds `MachinePaths(paths, authorized_parties)`: the paths
+  (`PathRules`) and `AuthorizedParties`, the `azp` values (hal's client ids) the host admits on
+  them, read from configuration. The install verifies tokens with the handle's relying party and
+  decides the admin role by the handle's `oidc.groups` (COMPOSE-19).
 
 - MACHINE-01: A route reads the admitted caller with `Depends(bearer_caller)`;
   `BearerCaller.subject` is the token's `sub`.
@@ -545,13 +545,13 @@ decides the admin role by the handle's `oidc.groups` (COMPOSE-19).
 
 Ruled by the operator.
 
-The operator ruled PEOPLE-05, PEOPLE-07, PEOPLE-09, PEOPLE-10, PEOPLE-11, PEOPLE-12, PEOPLE-13, PEOPLE-H3, PEOPLE-H4, PEOPLE-H5 and PEOPLE-H7, with the "in detail" paragraphs of those IDs; no other sentence of this section is ruled.
+The operator ruled PEOPLE-05, PEOPLE-07, PEOPLE-09, PEOPLE-10, PEOPLE-11, PEOPLE-12 and PEOPLE-13, with the "in detail" paragraphs of those IDs, and the host duties that say how `erase` keeps files findable, what `stop_work` does, that a late session must not outlive the account, and that no record of the host names the caller or the subject; no other sentence of this section is ruled.
 
 `auth.install(app, bearer=..., people=...)` answers platform's `GET /api/admin/people/{subject}/export` and `DELETE /api/admin/people/{subject}` for an app that keeps data about people. [Platform's `docs/people.md`](https://github.com/overnightworks/platform/blob/main/docs/people.md) owns every shape the routes answer; this section restates none. webauth writes the routes, their caller check, the ZIP with its `export.json`, both erasure bodies and the person's sessions. The host supplies everything else it holds about the person through `webauth.ports.PersonHoldings`. The install registers both routes together.
 
-**Host duty:** pass the host's `PersonHoldings` as `people` to `auth.install(app, bearer=..., people=...)`, with a `BearerGate` whose `MachinePaths` select `PEOPLE_PATH_PREFIX` and whose authorized parties name the client platform's people command uses. A host without platform's people client passes `people=None`, and the routes do not exist.
+- **Host duty:** pass the host's `PersonHoldings` as `people` to `auth.install(app, bearer=..., people=...)`, with a `BearerGate` whose `MachinePaths` select `PEOPLE_PATH_PREFIX` and whose authorized parties name the client platform's people command uses. A host without platform's people client passes `people=None`, and the routes do not exist.
 
-**Host duty:** a host that keeps files of a person hands each one to the export as a `HeldFile`, and lists one it leaves out in `withheld`.
+- **Host duty:** a host that keeps files of a person hands each one to the export as a `HeldFile`, and lists one it leaves out in `withheld`.
 
 - PEOPLE-01: Routes admit only the caller the bearer gate admitted on a machine path (`bearer_caller`), and answer ahead of the host's earlier routes. The export answers `GET` only (`HEAD` gets 405, no body, no host call), the erasure `DELETE` only.
 - PEOPLE-02: `install` refuses before the app changes: `people` for a handle built with `oidc=None`; `bearer.machine_paths` when the bearer is `None` or its machine paths do not select both routes; `oidc.groups.login_group` for a login group that is not `/apps/<name>`.
@@ -567,20 +567,23 @@ The operator ruled PEOPLE-05, PEOPLE-07, PEOPLE-09, PEOPLE-10, PEOPLE-11, PEOPLE
 - PEOPLE-12: A host's words are lowercase (`[a-z][a-z0-9_-]*`) and none that webauth writes itself, and the records raise `ValueError` at construction for a break, so a host's own tests fail before an irreversible erasure runs.
 - PEOPLE-13: Each call writes one `people_export.ended` or `people_erasure.ended` line that carries neither the subject nor the caller, and the routes take no host audit of the call.
 - PEOPLE-14: `webauth.people.PEOPLE_PATH_PREFIX` owns `/api/admin/people/`, the prefix the routes mount below; a host builds `bearer.machine_paths` from it. Every answer is `no-store`, ahead of the host's `cache_control_rules`, which need no `no-store` rule for these paths.
-- **Host duty:** PEOPLE-H1: for a subject the host holds nothing of, `export` answers empty data, no files and no withheld kinds, `census` and `erase` answer zero counts, and none creates an account. A subject whose account is gone but whose files remain is one the host still holds something of.
-- **Host duty:** PEOPLE-H2: `census` and `erase` count only what still names the person, so a second dry run after a complete erasure reads zero.
-- **Host duty:** PEOPLE-H3: `erase` deletes the files before the rows that locate them, or keeps them findable through a per-person directory. The order of everything else, the account included, is the host's.
-- **Host duty:** PEOPLE-H4: `stop_work` blocks new work for the person, cancels queued and retrying work, waits at most 60 seconds, and yields the busy kinds or `()`. It lifts the block at its exit, also when the block raised, and holds no sign-in entry and not the lock `SignInTransaction` takes, because the frame enters one inside the block. Its cancellation may commit on its own, so its enter raises `StoreUnavailableError` only before it has blocked or cancelled anything, and any other error after that.
-- **Host duty:** PEOPLE-H5: `erase` runs after the frame's session entry has exited, so it may take the host's own sign-in lock. A session that arose after the session step must not outlive the account: the account's delete cascades to it (PGSTORE-01), or the delete fails on the foreign key of the late session, so that a repeat ends it.
-- **Host duty:** PEOPLE-H6: `census` never waits, changes nothing and lists running work as a kind.
-- **Host duty:** PEOPLE-H7: no record of the host names the caller or the subject.
-- **Host duty:** PEOPLE-H8: the host's own document names its kinds, its withheld kinds and the copies it cannot trace.
-- **Host duty:** PEOPLE-H9: `export` and `census` run on one of webauth's worker threads after the frame has left its session entry, so each may take the host's own sign-in lock. A host whose state is bound to the event loop reaches it with `anyio.from_thread.run`; `stop_work` that waits holds one pool thread for up to 60 seconds. A file is opened, read and closed on worker threads too, not always the same one.
-- **Host duty:** PEOPLE-H10: `HeldFile.open` is called after `export` has returned, at most once, and may be read for as long as the caller takes to download. It holds no transaction, no lock and no database connection. A file that is gone by then raises. What `open`, the read or the close raises names no path, key or subject, its cause included, because the server logs it with its traceback: a plain `FileNotFoundError` carries the path, so the host raises an error of its own `from None`.
+- PEOPLE-15: `HeldFile.open` is called after `export` has returned, at most once, and a file is opened, read and closed on worker threads, not always the same one.
+- **Host duty:** for a subject the host holds nothing of, `export` answers empty data, no files and no withheld kinds, `census` and `erase` answer zero counts, and none creates an account. A subject whose account is gone but whose files remain is one the host still holds something of.
+- **Host duty:** `census` and `erase` count only what still names the person, so a second dry run after a complete erasure reads zero.
+- **Host duty:** `erase` deletes the files before the rows that locate them, or keeps them findable through a per-person directory. The order of everything else, the account included, is the host's.
+- **Host duty:** `stop_work` blocks new work for the person, cancels queued and retrying work, waits at most 60 seconds, and yields the busy kinds or `()`. It lifts the block at its exit, also when the block raised, and holds no sign-in entry and not the lock `SignInTransaction` takes, because the frame enters one inside the block. Its cancellation may commit on its own, so its enter raises `StoreUnavailableError` only before it has blocked or cancelled anything, and any other error after that.
+- **Host duty:** `erase` runs after the frame's session entry has exited, so it may take the host's own sign-in lock. A session that arose after the session step must not outlive the account: the account's delete cascades to it (PGSTORE-01), or the delete fails on the foreign key of the late session, so that a repeat ends it.
+- **Host duty:** `census` never waits, changes nothing and lists running work as a kind.
+- **Host duty:** no record of the host names the caller or the subject.
+- **Host duty:** the host's own document names its kinds, its withheld kinds and the copies it cannot trace.
+- **Host duty:** `export` and `census` run on one of webauth's worker threads after the frame has left its session entry, so each may take the host's own sign-in lock. A host whose state is bound to the event loop reaches it with `anyio.from_thread.run`; `stop_work` that waits holds one pool thread for up to 60 seconds.
+- **Host duty:** what `HeldFile.open` opens may be read for as long as the caller takes to download. It holds no transaction, no lock and no database connection. A file that is gone by then raises. What `open`, the read or the close raises names no path, key or subject, its cause included, because the server logs it with its traceback: a plain `FileNotFoundError` carries the path, so the host raises an error of its own `from None`.
 
 **PEOPLE-02, in detail.** The error is a `WebAuthSettingError` naming the setting. "Selects both routes" is decided by asking the bearer's `PathRules` about both paths (`/api/admin/people/{subject}/export` and `/api/admin/people/{subject}`) with one fixed subject: a rule that selects that subject only leaves a real request unselected, `bearer_caller` raises, and the route answers 500 and stays closed. The admin group is trusted as the contract's admin right; `AdmissionConfig` requires it to lie below the login group.
 
 **PEOPLE-05, in detail.** `exported_at` is `config.wall_clock` in whole seconds. `data` is the host's `HeldExport.data` plus `sessions` when the person has any, each with `started_at`, `expires_at`, `account_language` and `account_theme`, oldest first. `files` lists each `HeldFile` in the host's order as `path` (`files/` and the host's path), `kind` and `bytes`; it is `[]` for a host without files. `withheld` is the host's list plus `session_id`, `refresh_token` and `id_token`, each with reason `secret`, counting the sessions that hold one and listed only when the count is above zero. A subject of whom webauth and the host hold nothing gets empty `data`, `files` and `withheld`. The session read takes one `stores.sign_in` entry; the host's `export` follows after the frame has left it, and one worker call does both and writes `export.json`. A `StoreUnavailableError` from either answers the 503 of STACK-16 before any byte of the ZIP is sent, and any other failure answers the plain 500. Then the ZIP streams, one file open at a time, and no file is held whole in memory. A file whose reader raises, ends before its declared `bytes` or gives more ends the stream: the connection closes without a proper end, the ZIP has neither `export.json` nor a directory, and the caller repeats the export. webauth sets no limit on size or duration. A download that breaks off ends without HTTP's proper end and without the ZIP's own complete directory. A complete `export.json` is written only after every file was written whole. The caller judges by the proper end of the answer first: a host's file may itself be a ZIP, which a reader that ignores the cut can open in its place.
+
+The caller sees a broken download's missing end only if the host's own middleware keeps the duty on pure ASGI under [Where the host's own middleware goes](#where-the-hosts-own-middleware-goes).
 
 **PEOPLE-06, in detail.** A `datetime` keeps its sub-second part when it is not zero. Any `Mapping` with `str` keys is written as an object in its iteration order; only lists and tuples are sequences. `HeldExport` refuses `bytes`, `bytearray`, a set, a `UUID`, a `Decimal`, a plain `Enum`, a `date` without time, a naive `datetime`, a non-finite float and a non-`str` key. The writer is strict as well: anything that slips through answers the plain 500, and no ZIP leaves.
 
@@ -603,8 +606,8 @@ The operator ruled TOKEN-01, TOKEN-02, TOKEN-06, TOKEN-07, TOKEN-08, TOKEN-09 an
 
 - TOKEN-02: No layer sits on top of the person's rights.
 
-**Host duty:** Name the API paths in `PersonPaths(paths, authorized_parties)` and pass
-it as `BearerGate(person_paths=...)`.
+- **Host duty:** Name the API paths in `PersonPaths(paths, authorized_parties)` and pass
+  it as `BearerGate(person_paths=...)`.
 
 - TOKEN-03: `machine_paths` may then be left out.
 
@@ -695,7 +698,7 @@ budget, is judged against groups that are fresh and verified, not those of the l
 
 - GROUPS-03: No token leaves webauth.
 
-  **Host duty:** The caller is the app, which maps each outcome once:
+- **Host duty:** The caller is the app, which maps each outcome once:
 
   | ID | Outcome | Meaning | Turn? |
   |---|---|---|---|
@@ -754,7 +757,8 @@ budget, is judged against groups that are fresh and verified, not those of the l
   - GROUPS-30: A cancelled caller gets no answer, but its grant still stores its rotated refresh token.
     The cancellation reaches the caller only after the grant ends, so a timeout around the call fires
     then, not at its deadline; the host's `SessionTransaction` is entered and left on the worker thread.
-  - It takes no lock, so overlapping calls are GROUPS-26. **Host duty:** The app maps each refusal to
+  - It takes no lock, so overlapping calls are GROUPS-26.
+  - **Host duty:** The app maps each refusal to
     its own answer and names the group it checks.
 
 ## A person's language
@@ -862,15 +866,15 @@ A host that serves its build through `webauth.page_shell` leaves the `<html lang
   `Accept-Language`, and is reported as `session_store_connection.failed` and `.recovered`. A gated
   request, the callback and logout keep the 503 of STACK-16.
 
-**Host duty:** The session table has a nullable column of at least `MAX_ACCOUNT_LANGUAGE_CHARS`
-characters, written at `create` and returned by the record as `account_language`; a row stored before
-the column reads `None`.
+- **Host duty:** The session table has a nullable column of at least `MAX_ACCOUNT_LANGUAGE_CHARS`
+  characters, written at `create` and returned by the record as `account_language`; a row stored before
+  the column reads `None`.
 
-**Host duty:** The app writes only `request_language`'s answer into `<html lang>`,
-never an account's tag as received.
+- **Host duty:** The app writes only `request_language`'s answer into `<html lang>`,
+  never an account's tag as received.
 
-**Host duty:** The `ui_language` callable answers `request_language`'s answer for the request, or `None` for
-a host that names no language (`lambda request: None`).
+- **Host duty:** The `ui_language` callable answers `request_language`'s answer for the request, or `None` for
+  a host that names no language (`lambda request: None`).
 
 ## A person's theme
 
@@ -911,9 +915,9 @@ the page shell's `shell.page` carries it (SHELL-36), from the `theme_of` the hos
 - THEME-08: A bearer-admitted request, a missing row or one outside its lifetime, and a
   `StoreUnavailableError`, reported as LANGUAGE-31 says, answer `None`.
 
-**Host duty:** The session table has a nullable text column, written at `create`, rewritten by
-`replace_account_theme` and returned by the record as `account_theme`; a row stored before the column
-reads `None`. The column exists before a release that writes it serves.
+- **Host duty:** The session table has a nullable text column, written at `create`, rewritten by
+  `replace_account_theme` and returned by the record as `account_theme`; a row stored before the column
+  reads `None`. The column exists before a release that writes it serves.
 
 ## The protected resource
 
