@@ -158,7 +158,7 @@ def test_session_04_no_host_rule_opens_the_probe_to_a_signed_out_request(
 def test_session_04_the_probe_answers_no_store_ahead_of_the_hosts_cache_rules(
     world: Callable[[], HostWorld],
 ) -> None:
-    """SESSION-04: the session path carries `no-store`, ahead of a host's cache rule."""
+    """COMPOSE-05, SESSION-04: the session path carries `no-store`, ahead of a host's cache rule."""
     host_world = world()
     host = _a_host(
         host_world,
