@@ -350,7 +350,7 @@ The key-set fetch, the provider-metadata fetch and every token-endpoint POST car
 - TRACE-03 (retired).
 - TRACE-04 (retired).
 
-What the carrier writes beside the headers webauth fixes, and what a propagator that raises does, are logline's: see "Outgoing calls" in [logline's README](https://github.com/overnightworks/logline#outgoing-calls).
+What the carrier writes beside the headers webauth fixes, and what a propagator that raises does, are logline's: see [logline's host contract](https://github.com/overnightworks/logline/blob/main/docs/host-contract.md#outgoing-calls).
 
 ## CSRF origin
 
