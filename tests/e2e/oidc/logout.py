@@ -3,8 +3,8 @@ the logout steps every logout scenario shares (``prove.py`` states each).
 
 Scenario 10 ends every session of one subject, 11 ends the sessions of a second app, 12 is the
 admin logout and 13 disables an account and then logs it out everywhere (``prove.py``'s
-docstring states each). They run against the two back-channel apps of ``run_proof`` and print
-``SCENARIO <number> <width> <origin>``. ``log_out_through_keycloak`` is the one logout step of
+docstring states each). They run against the two back-channel apps of ``run_proof``, which
+records their rows. ``log_out_through_keycloak`` is the one logout step of
 every logout scenario of ``prove.py``, and the callback assertions wait for Keycloak's
 back-channel logout to reach an app.
 """

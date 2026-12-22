@@ -16,7 +16,8 @@ The operator ruled the rule that PROXY-07 and PROXY-17 to PROXY-23 state, and th
 
 `TrustedProxies.parse("10.0.0.0/8")` names the trusted proxy addresses for the host, as the `front`
 of the composition call or the `trusted_proxies` of `web_auth_front`. Those are the two places a
-host configures them; `WebAuthConfig` carries none.
+host configures them; `WebAuthConfig` carries none. `TrustedProxies.parse` skips blank entries,
+so an empty setting trusts nobody; a malformed entry still raises.
 
 - PROXY-01: A request from a peer that `trusted_proxies` does not list keeps the
   peer's address and the connection's own scheme, whatever forwarded headers it carries.
