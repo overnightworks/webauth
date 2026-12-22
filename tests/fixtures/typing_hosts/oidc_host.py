@@ -46,6 +46,7 @@ from webauth.dependencies import (
     authenticate_websocket,
     current_user,
     request_language,
+    request_theme,
     session_id_from_request,
 )
 from webauth.https_client import fetch_key_set_over_https, fetch_provider_metadata_over_https
@@ -385,6 +386,7 @@ def a_host_serves_its_static_build(
         build,
         AppLanguages(offered=("en", "de"), default="en"),
         language_of=request_language,
+        theme_of=request_theme,
     )
     sign_in_pages: BuiltSignInPages = shell.load_sign_in_pages(
         SignInPageAddresses(signed_out="/login", no_access="/no-access")

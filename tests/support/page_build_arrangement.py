@@ -31,7 +31,13 @@ from webauth.page_shell import (
     PageShell,
     SignInPageAddresses,
 )
-from webauth.policies import CspDirective, SecurityHeadersPolicy, default_content_security_policy
+from webauth.policies import (
+    CspDirective,
+    PublicRule,
+    SecurityHeadersPolicy,
+    default_content_security_policy,
+)
+from webauth.ports import AccountTheme
 from webauth.sign_in_routes import SignInRefusal
 from webauth.web_auth import SignInPages
 
@@ -174,10 +180,23 @@ def the_language_of_the_header(request: Request) -> str:
     )
 
 
+def no_theme(_request: Request) -> AccountTheme | None:
+    """Nobody has chosen light or dark: the shell arrangements' default decider."""
+    return None
+
+
+def a_dark_theme(_request: Request) -> AccountTheme | None:
+    """A decider that answers dark for every request."""
+    return AccountTheme.DARK
+
+
 def a_page_shell(
-    build: Path, *, language_of: Callable[[Request], str] = the_language_of_the_header
+    build: Path,
+    *,
+    language_of: Callable[[Request], str] = the_language_of_the_header,
+    theme_of: Callable[[Request], AccountTheme | None] = no_theme,
 ) -> PageShell:
-    return PageShell.load(build, LANGUAGES, language_of=language_of)
+    return PageShell.load(build, LANGUAGES, language_of=language_of, theme_of=theme_of)
 
 
 def the_sign_in_addresses() -> SignInPageAddresses:
@@ -201,14 +220,16 @@ def a_shell_host(
     build: Path,
     *,
     language_of: Callable[[Request], str] = the_language_of_the_header,
+    theme_of: Callable[[Request], AccountTheme | None] = no_theme,
     headers_policy: Callable[[str], SecurityHeadersPolicy] | None = None,
     framed_sign_in_page: bool = False,
+    public: tuple[PublicRule, ...] = (),
 ) -> ComposedHost:
     """The host the page shell's contract describes, composed from the shell's own outputs:
     ``headers_policy`` takes the content policy the shell's sources compose, and
     ``framed_sign_in_page`` adds the framed page's files to the build and its route, rule and
-    hashes to the host."""
-    shell = a_page_shell(build, language_of=language_of)
+    hashes to the host. ``public`` adds the host's own public rules to the gate."""
+    shell = a_page_shell(build, language_of=language_of, theme_of=theme_of)
     sign_in_pages = shell.load_sign_in_pages(the_sign_in_addresses())
     framed_page = None
     if framed_sign_in_page:
@@ -234,6 +255,7 @@ def a_shell_host(
             public=(
                 sign_in_pages.public_rule,
                 *((framed_page.public_rule,) if framed_page else ()),
+                *public,
             ),
         ),
     )
