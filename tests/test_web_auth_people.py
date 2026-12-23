@@ -499,7 +499,7 @@ def test_people_05_a_sessions_read_that_cannot_reach_its_store_answers_503() -> 
         ),
     ],
 )
-def test_people_05_a_host_export_that_raises_answers_no_zip_and_no_body_of_ours(
+def test_people_05_a_host_export_that_raises_answers_no_zip_and_no_export_body(
     failure: Exception, status: int, body: str, retry_after: str | None
 ) -> None:
     """PEOPLE-05, PEOPLE-03, STACK-16: the answer is `no-store` and carries no ZIP."""
