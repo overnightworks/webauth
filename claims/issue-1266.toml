@@ -1,8 +1,0 @@
-claim_id = "cb63eafdc4d8407b8c70864ffc13e166"
-agent = "Claude e20dbbe0-52f3-484a-8a6e-d18a2763ed76"
-role = "builder"
-base = "fc6ae898a1c3ab39501ce24b080d3420af381bba"
-branch = "claude/issue-1266-page-shell-status"
-scope = ["docs/host-contract.md", "src/webauth/page_shell.py", "tests/fixtures/typing_hosts/oidc_host.py", "tests/support/page_build_arrangement.py", "tests/test_web_auth_page_shell.py"]
-opened_commit = "5c4990dd463c4b81744d5d123f4251710a8e5fa8"
-whole_reason = "The method's form, its contract sentence, the typed host and the test that proves it change together."
