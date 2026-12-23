@@ -229,10 +229,12 @@ def sign_in_entry(
 
     It takes `pg_advisory_xact_lock(advisory_lock_key)` before it yields any store, so entries of
     every pod over this database run one at a time until the host's transaction ends. It yields the
-    host's `accounts` and the session store over the same connection, and `audit` collects the
-    block's events; they reach the host's `audit` as the last step, so a sink that fails fails the
-    entry and the host rolls back. The host's `accounts` and `audit` write over `connection` too,
-    or an event can outlive a rolled-back entry.
+    host's `accounts` and the session store over the same connection and holds the block's events.
+    They reach `audit` once the block has ended without an exception, as the last step and before
+    the host's commit, so a sink that fails fails the entry and the host rolls back. The host's
+    `accounts` writes over `connection`, and so does `audit`, or an event can outlive a rolled-back
+    entry: a host whose sink writes elsewhere passes a `DeferredAudit` of its own and calls its
+    `flush_to` with that sink after the transaction has ended.
     """
     with database_errors_as_store_errors():
         connection.execute(select(func.pg_advisory_xact_lock(advisory_lock_key)))

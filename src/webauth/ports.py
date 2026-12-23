@@ -591,9 +591,12 @@ class AuditSink(Protocol):
 
 
 class DeferredAudit:
-    """An `AuditSink` for a sign-in entry's `SignInStores.audit` that holds the entry's events until
-    the entry commits: the adapter calls ``flush_to`` with the host's sink once the block ended
-    without an exception, so a rolled-back entry reports none."""
+    """An `AuditSink` that holds the events of a sign-in entry until its owner calls ``flush_to``
+    with another sink; an owner that does so only on success reports none of a failed entry.
+
+    ``sign_in_entry`` of ``webauth.postgres`` flushes its own at the block's end, before the host's
+    commit. A host whose sink writes elsewhere passes one as that entry's ``audit`` and flushes it
+    after its transaction has ended."""
 
     def __init__(self) -> None:
         self._events: list[AccountEvent] = []
