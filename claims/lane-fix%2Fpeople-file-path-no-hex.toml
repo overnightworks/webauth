@@ -1,7 +1,0 @@
-claim_id = "d817f9e443cd4836b3563a2c1b6961e3"
-agent = "Claude e20dbbe0-52f3-484a-8a6e-d18a2763ed76"
-role = "builder"
-base = "9115b567e329a9a1238f772cfdf14980ffd74771"
-branch = "fix/people-file-path-no-hex"
-scope = ["tests/support/people_arrangement.py"]
-opened_commit = "96d226280b5b907d91c8660d5f1d8412fb77c386"
