@@ -287,6 +287,8 @@ def test_stack_21_a_store_bug_stays_a_loud_failure(
     world, response = entry(a_store_bug(), raising=False)
 
     assert response.status_code == bug_status
+    if bug_status == 400:
+        assert response.content == b""
     assert "retry-after" not in response.headers
     assert SECRET not in response.text
     assert world.routes_ran == []
