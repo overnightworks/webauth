@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from fastapi import FastAPI
+from starlette.middleware import Middleware
 from starlette.responses import StreamingResponse
 
 from tests.support.gate_arrangement import bearing
@@ -57,6 +58,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
     from httpx import Response as HttpxResponse
+    from starlette.types import ASGIApp, Receive, Scope, Send
 
     from webauth.ports import SessionRenewalStore, SessionTransaction
 
@@ -104,6 +106,18 @@ def _routes_with_a_person_path_and_host_stores(
     return add
 
 
+class _CannotReachItsStore:
+    """A host middleware whose own store is down."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self._app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            raise a_store_outage()
+        await self._app(scope, receive, send)
+
+
 class _HostTransaction:
     """The host's session transaction, which can swallow a ``StoreUnavailableError`` at its exit."""
 
@@ -125,13 +139,14 @@ def a_host(
     *,
     gate: SessionGate | None = None,
     sessions: SessionTransaction | None = None,
+    inside: tuple[Middleware, ...] = (),
 ) -> ComposedHost:
     stores = WebAuthStores(
         sign_in=world.sign_in, sessions=sessions or world.sessions.in_transaction
     )
     return a_composed_host(
         world,
-        a_composition(world, gate=gate, stores=stores),
+        a_composition(world, gate=gate, stores=stores, inside=inside),
         routes=_routes_with_a_person_path_and_host_stores(world),
         bearer_of=a_resource_and_person_paths(),
     )
@@ -289,7 +304,7 @@ def test_stack_19_the_logout_clears_no_session_cookie_so_it_can_be_retried() -> 
 
 
 def test_stack_16_a_host_route_that_cannot_reach_its_own_store_answers_503() -> None:
-    """STACK-16."""
+    """STACK-16, STACK-18."""
     host = the_host_driven(a_host(a_signed_in_world()), raising=True)
 
     response = host.client.get(OWN_STORE_PATH, headers=forwarded_by_the_proxy())
@@ -603,3 +618,14 @@ def test_log_08_a_clean_sign_in_transaction_ends_an_outage_the_session_gate_open
         STORE_OUTAGE_FAILED_EVENT,
         STORE_OUTAGE_RECOVERED_EVENT,
     ]
+
+
+def test_stack_18_a_host_inside_entry_that_cannot_reach_its_store_answers_503() -> None:
+    """STACK-18."""
+    world = a_signed_in_world()
+    host = the_host_driven(a_host(world, inside=(Middleware(_CannotReachItsStore),)), raising=True)
+
+    response = host.client.get(API_PATH, headers=forwarded_by_the_proxy())
+
+    assert (response.status_code, response.headers.get("retry-after")) == (503, "5")
+    assert world.routes_ran == []
