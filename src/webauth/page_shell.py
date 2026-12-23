@@ -581,10 +581,19 @@ class PageShell:
         """``_app/`` at ``/_app``, which immutable files cache and every other file revalidates."""
         return self._asset_mount
 
-    def page(self, request: Request, *, status_code: int = HTTPStatus.OK) -> Response:
-        """The shell in the request's language and with its choice of light or dark, at whichever
-        address the host chooses."""
-        return self._shell[self._theme_of(request)].answer(request, status_code)
+    def page(self, request: Request) -> Response:
+        """The shell in the request's language and with its choice of light or dark, with 200, at
+        whichever address the host chooses."""
+        return self.page_with_status(HTTPStatus.OK)(request)
+
+    def page_with_status(self, status_code: HTTPStatus) -> Callable[[Request], Response]:
+        """``page`` with ``status_code``, as a function of the request alone: FastAPI reads every
+        other parameter of a route, one a ``partial`` binds included, from the query."""
+
+        def page(request: Request) -> Response:
+            return self._shell[self._theme_of(request)].answer(request, status_code)
+
+        return page
 
     def _read_in_each_language(self, stem: str, *, admit_scripts: bool = False) -> _ReadSignInPages:
         variants: dict[str, _Variant] = {}

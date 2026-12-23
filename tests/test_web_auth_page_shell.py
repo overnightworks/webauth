@@ -9,10 +9,12 @@ import re
 import shutil
 import subprocess
 import sys
+from http import HTTPStatus
 from typing import TYPE_CHECKING, Never
 
 import pytest
-from fastapi import Request
+from fastapi import FastAPI, Request
+from fastapi.testclient import TestClient
 from logline import REQUEST_EVENT
 from logline.testing import captured
 
@@ -33,6 +35,7 @@ from tests.support.page_build_arrangement import (
     STYLESHEET,
     VERSION_FILE,
     a_client_of_the_shell,
+    a_dark_theme,
     a_page_build,
     a_page_shell,
     a_shell,
@@ -57,7 +60,9 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
-    from fastapi.testclient import TestClient
+    from starlette.responses import Response
+
+    from webauth.page_shell import PageShell
 
 pytestmark = pytest.mark.integration
 
@@ -240,14 +245,67 @@ def _a_client_of_every_page(tmp_path: Path) -> TestClient:
 def test_shell_05_the_shell_answers_where_the_host_routes_it_in_the_deciders_language(
     tmp_path: Path, path: str, status: int, tag: str
 ) -> None:
-    """SHELL-05"""
-    shell = a_page_shell(a_page_build(tmp_path), language_of=lambda request: request.url.query)
+    """SHELL-05, SHELL-38"""
+    shell = a_page_shell(
+        a_page_build(tmp_path),
+        language_of=lambda request: request.url.query,
+        theme_of=a_dark_theme,
+    )
     client = a_client_of_the_shell(shell)
 
     response = client.get(f"{path}?{tag}")
 
     assert (response.status_code, response.headers["content-language"]) == (status, tag)
-    assert f'<html lang="{tag}">' in response.text
+    assert f'<html lang="{tag}" data-theme="dark">' in response.text
+
+
+@pytest.mark.parametrize(
+    ("member", "asked", "status"),
+    [
+        pytest.param(lambda shell: shell.page, 404, 200, id="shell-page"),
+        pytest.param(
+            lambda shell: shell.page_with_status(HTTPStatus.FORBIDDEN),
+            200,
+            403,
+            id="shell-page-with-status",
+        ),
+        pytest.param(
+            lambda shell: shell.load_sign_in_pages(the_sign_in_addresses()).signed_out,
+            404,
+            200,
+            id="signed-out-page",
+        ),
+        pytest.param(
+            lambda shell: shell.load_sign_in_pages(the_sign_in_addresses()).no_access,
+            404,
+            200,
+            id="no-access-page",
+        ),
+        pytest.param(
+            lambda shell: shell.load_framed_sign_in_page(FRAMED_ADDRESS).page,
+            404,
+            200,
+            id="framed-page",
+        ),
+    ],
+)
+def test_shell_05_a_page_registered_as_a_route_reads_nothing_and_keeps_its_status(
+    tmp_path: Path,
+    member: Callable[[PageShell], Callable[[Request], Response]],
+    asked: int,
+    status: int,
+) -> None:
+    """SHELL-05, SHELL-39, SHELL-10, SHELL-28"""
+    build = a_page_build(tmp_path)
+    add_a_framed_sign_in_page(build)
+    app = FastAPI()
+    app.add_api_route("/registered", member(a_page_shell(build)))
+
+    operation = app.openapi()["paths"]["/registered"]["get"]
+    response = TestClient(app).get(f"/registered?status_code={asked}")
+
+    assert operation.keys().isdisjoint({"parameters", "requestBody"})
+    assert response.status_code == status
 
 
 def _replace_with_a_directory(relative: str) -> Callable[[Path], None]:
@@ -573,7 +631,7 @@ def test_shell_14_no_other_webauth_module_imports_the_page_shell() -> None:
 
 
 def test_a_signed_in_person_gets_the_shell_through_the_hosts_own_route(tmp_path: Path) -> None:
-    """SHELL-05: the host chooses the address, and the stack gates it like any route."""
+    """SHELL-38: the host chooses the address, and the stack gates it like any route."""
     world = a_signed_in_world()
     host = a_shell_host(world, a_page_build(tmp_path))
 

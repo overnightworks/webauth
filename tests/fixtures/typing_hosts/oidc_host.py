@@ -11,6 +11,7 @@ import time
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime
+from http import HTTPStatus
 from typing import TYPE_CHECKING, assert_never
 
 from fastapi import Depends, FastAPI, Request, Response, WebSocket
@@ -409,6 +410,7 @@ def a_host_serves_its_static_build(
     app.add_api_route("/login", sign_in_pages.signed_out)
     app.add_api_route("/no-access", sign_in_pages.no_access)
     app.add_api_route("/login/call", framed_page.page)
+    app.add_api_route("/forbidden", shell.page_with_status(HTTPStatus.FORBIDDEN))
 
     @app.get("/{client_route:path}")
     def client_routed_page(request: Request, client_route: str) -> Response:
