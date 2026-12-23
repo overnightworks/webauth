@@ -481,28 +481,34 @@ def test_people_05_a_sessions_read_that_cannot_reach_its_store_answers_503() -> 
 
 
 @pytest.mark.parametrize(
-    ("failure", "status", "body"),
+    ("failure", "status", "body", "retry_after"),
     [
         pytest.param(
-            RuntimeError("boom"), 500, "Internal Server Error", id="a-failure-is-the-plain-500"
+            RuntimeError("boom"),
+            500,
+            "Internal Server Error",
+            None,
+            id="a-failure-is-the-plain-500",
         ),
         pytest.param(
             StoreUnavailableError("down"),
             503,
             '{"detail":"Store unavailable"}',
+            "5",
             id="an-unreachable-store-is-503-naming-no-store",
         ),
     ],
 )
 def test_people_05_a_host_export_that_raises_answers_no_zip_and_no_body_of_ours(
-    failure: Exception, status: int, body: str
+    failure: Exception, status: int, body: str, retry_after: str | None
 ) -> None:
     """PEOPLE-05, PEOPLE-03, STACK-16: the answer is `no-store` and carries no ZIP."""
     host = a_people_host(holdings=_failing_with(failure))
 
     response = host.exporting(PERSON.id)
 
-    assert (response.status_code, response.text) == (status, body)
+    answered = (response.status_code, response.text, response.headers.get("retry-after"))
+    assert answered == (status, body, retry_after)
     assert response.headers["content-type"] != "application/zip"
     assert_answers_no_store(response)
 
