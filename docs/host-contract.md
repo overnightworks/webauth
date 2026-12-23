@@ -889,8 +889,8 @@ language, and holds in every app after sign-in; no sentence of this section is r
 
 The choice arrives with the sign-in and is kept on the session row as `SessionRecord.account_theme`: an
 `AccountTheme` from `webauth.ports`, `LIGHT` or `DARK`, or `None` for no choice. Of webauth's pages only
-the page shell's `shell.page` carries it (SHELL-36), from the `theme_of` the host passes, such as
-`request_theme`.
+the page shell's `shell.page` and `shell.page_with_status` carry it (SHELL-36), from the `theme_of` the host
+passes, such as `request_theme`.
 
 - THEME-01: The callback reads the verified ID token's claim `theme`, by that name, into the session row it
   creates: `light` is `AccountTheme.LIGHT` and `dark` is `AccountTheme.DARK`, each exactly as written.
@@ -1449,7 +1449,7 @@ The build is `index.html` (the shell) and `_app/` (its assets). Its sign-in page
   - SHELL-27: a framed sign-in page missing for an offered tag; SHELL-16, SHELL-35, SHELL-19 and SHELL-20 hold for it as for a sign-in page, and SHELL-18 holds for its `<style>` elements and `style` attributes but not for its scripts.
 - SHELL-02: `load`, `load_sign_in_pages` and `load_framed_sign_in_page` read each page once and hold it in each offered language, the shell per theme choice. No request reads it from disk, so a rewritten build changes no answer before the next start.
 - SHELL-03: A page's language is the value of its `<html>` tag's one `lang` attribute; every other byte stays as built, apart from the attribute of SHELL-36, so a build may carry `lang="en"` or a placeholder.
-- SHELL-36: `shell.page` writes `data-theme="light"` or `data-theme="dark"` directly after the `lang` attribute when `theme_of(request)` answers that `AccountTheme`, and nothing for `None`.
+- SHELL-36: The shell of SHELL-05 carries `data-theme="light"` or `data-theme="dark"` directly after the `lang` attribute when `theme_of(request)` answers that `AccountTheme`, and nothing for `None`.
 - SHELL-37: No sign-in page, framed sign-in page or logout page carries `data-theme`, so before sign-in every page follows the device.
 - SHELL-04: Every page answer but the 304 of SHELL-33 carries:
   - `Content-Type: text/html; charset=utf-8`;
@@ -1458,7 +1458,9 @@ The build is `index.html` (the shell) and `_app/` (its assets). Its sign-in page
   - `Vary: Accept-Language, Cookie`;
   - `Cache-Control: no-cache`, or the host's `cache_control_rules` entry for the path.
 - SHELL-33: A page answer of status 200 to `GET` or `HEAD` whose `If-None-Match` matches its `ETag` (weak comparison, a list or `*`) is `304` with no body and the `ETag`, `Cache-Control`, `Vary` and `Content-Language` of SHELL-04.
-- SHELL-05: `shell.page(request, *, status_code=200)` answers the shell in `language_of(request)` and with the choice of `theme_of(request)` with that status, at any address the host chooses: its root, its client-routed paths, its 404, its own refusal.
+- SHELL-05: `shell.page(request)` answers the shell with 200, and `shell.page_with_status(status_code)` answers a `Callable[[Request], Response]` that answers it with that `HTTPStatus`.
+  - SHELL-38: Each answers in `language_of(request)` and with the choice of `theme_of(request)`, at any address the host chooses: its root, its client-routed paths, its 404, its own refusal.
+  - SHELL-39: Each takes only the request, so a host registers it as a FastAPI route as it stands, and no query parameter reaches the status.
 - SHELL-06: When `language_of` answers a tag that `languages` does not offer exactly as spelled, the shell raises `ValueError` naming `language_of`, the host's error. An exception `language_of` or `theme_of` raises passes through unchanged (STACK-16 answers a `StoreUnavailableError`).
 - SHELL-07: `shell.script_hashes` holds the bare hash (`sha256-<base64>`) of each inline `<script>` of `index.html`, in document order and each once, for `default_content_security_policy(script_hashes)`.
 - SHELL-08: `shell.style_sources` is `'unsafe-hashes'` and the quoted SHA-256 hash of the one `style` attribute SvelteKit writes on its route announcer, read from the build's immutable JavaScript at `load` and hashed after decoding its character references, as the browser does, for `added_sources[CspDirective.STYLE_SRC]`.
