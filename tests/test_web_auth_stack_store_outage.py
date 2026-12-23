@@ -651,8 +651,10 @@ def test_stack_21_a_store_bug_reaches_the_server_with_its_traceback(
     _bug_status: int,
 ) -> None:
     """STACK-21."""
+    store_bug = a_store_bug()
+
     with pytest.raises(RuntimeError, match="the statement failed"):
-        entry(a_store_bug(), raising=True)
+        entry(store_bug, raising=True)
 
 
 def test_stack_22_a_callback_that_failed_is_not_replayed_and_a_retry_signs_nobody_in() -> None:
