@@ -1,5 +1,5 @@
-"""STACK-16 to STACK-21 and LOG-08: a store that cannot be reached answers 503 and logs one outage, at every
-entry; a store that fails otherwise stays a loud 500."""
+"""STACK-16 to STACK-21 and LOG-08: a store that cannot be reached answers 503 and logs one
+outage, at every entry; a store that fails otherwise stays a loud 500."""
 
 from __future__ import annotations
 
