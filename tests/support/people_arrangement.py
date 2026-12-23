@@ -178,7 +178,7 @@ class FileOnTheHost:
     a journal show their order. A `read_failure` is raised where `content` ends."""
 
     content: bytes = b""
-    path: str = "3f2a"
+    path: str = "kept-file"
     declared: int | None = None
     open_failure: Exception | None = None
     read_failure: Exception | None = None
