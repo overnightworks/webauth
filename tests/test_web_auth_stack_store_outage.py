@@ -633,3 +633,14 @@ def test_stack_18_a_host_inside_entry_that_cannot_reach_its_store_answers_503() 
 
     assert (response.status_code, response.headers.get("retry-after")) == (503, "5")
     assert world.routes_ran == []
+
+
+@pytest.mark.parametrize(("entry", "_outage_status", "_bug_status"), ENTRIES)
+def test_stack_21_a_store_bug_reaches_the_server_with_its_traceback(
+    entry: Callable[..., tuple[HostWorld, HttpxResponse]],
+    _outage_status: int,
+    _bug_status: int,
+) -> None:
+    """STACK-21."""
+    with pytest.raises(RuntimeError, match="the statement failed"):
+        entry(a_store_bug(), raising=True)
