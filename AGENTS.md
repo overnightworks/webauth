@@ -3,7 +3,7 @@
 ## Commands
 
 - `scripts/run_static_checks.sh`: every static check of CI's `checks` job, from any directory, stopping at the first failure.
-- `uvx --from "git+https://github.com/overnightworks/quality@<sha>" quality check`, with the sha `.github/workflows/ci.yml` pins: the gate's local check.
+- `quality check`: runs the gate's rules locally at the release `.github/workflows/ci.yml` pins.
 - `uv run pytest <test module>`: tests that prove a change.
 - `scripts/build_distributions.sh <version>`: builds the wheel, refusing unless it is the one at that version, holding only `webauth` with its `webauth.testing`.
 - `scripts/regenerate_build_constraints.sh`: regenerates `.github/requirements-build.txt` after the setuptools floor changes in `pyproject.toml`.
