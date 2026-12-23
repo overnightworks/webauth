@@ -31,6 +31,7 @@ from tests.support.oidc_login_host import (
     is_cleared,
     set_cookies,
 )
+from tests.support.people_arrangement import SignInFailingItsFirstEntry
 from tests.support.web_auth_host_arrangement import (
     A_MEMBER,
     ME_PATH,
@@ -63,7 +64,7 @@ if TYPE_CHECKING:
     from httpx import Response as HttpxResponse
     from starlette.types import ASGIApp, Receive, Scope, Send
 
-    from webauth.ports import SessionRenewalStore, SessionTransaction
+    from webauth.ports import SessionRenewalStore, SessionTransaction, SignInTransaction
 
 pytestmark = pytest.mark.integration
 
@@ -141,12 +142,13 @@ def a_host(
     world: HostWorld,
     *,
     gate: SessionGate | None = None,
+    sign_in: SignInTransaction | None = None,
     sessions: SessionTransaction | None = None,
     inside: tuple[Middleware, ...] = (),
     outside: tuple[Middleware, ...] = (),
 ) -> ComposedHost:
     stores = WebAuthStores(
-        sign_in=world.sign_in, sessions=sessions or world.sessions.in_transaction
+        sign_in=sign_in or world.sign_in, sessions=sessions or world.sessions.in_transaction
     )
     return a_composed_host(
         world,
@@ -654,13 +656,13 @@ def test_stack_21_a_store_bug_reaches_the_server_with_its_traceback(
 def test_stack_22_a_callback_that_failed_is_not_replayed_and_a_retry_signs_nobody_in() -> None:
     """STACK-22."""
     world = a_host_world(A_MEMBER)
-    host = a_host(world)
+    host = a_host(world, sign_in=SignInFailingItsFirstEntry(world.sign_in, a_store_outage()))
     started = host.client.get(START_PATH, headers=forwarded_by_the_proxy())
     callback = f"{CALLBACK_PATH}?{world.sign_in_at_issuer(started.headers['location'])}"
-    world.sign_in.entry_failure = a_store_outage()
-    host.client.get(callback, headers=forwarded_by_the_proxy())
-    world.sign_in.entry_failure = None
-    assert world.sessions.record is None
+
+    failed = host.client.get(callback, headers=forwarded_by_the_proxy())
+
+    assert (failed.status_code, world.sessions.record) == (503, None)
 
     retried = host.client.get(callback, headers=forwarded_by_the_proxy())
 
