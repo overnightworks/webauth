@@ -308,7 +308,9 @@ What the installer refuses before any rule or route:
 - STACK-19: The sign-in callback sends the 503 with the deletion of its pending-login cookie, and the logout sends it without clearing a session cookie so a retry can end the session.
 - STACK-20: The back-channel logout keeps its empty 400 (OpenID Back-Channel Logout 1.0, section 2.8) and logs no traceback. Neither it, the callback nor the logout re-raises the error.
 - STACK-21: A failure that is no `StoreUnavailableError` stays a 500 with its traceback.
-- The library never commits, so the host's transaction decides what an aborted one keeps: its exit unwinds first, a transactional host rolls back, a per-call store keeps its earlier writes, and a failed commit leaves the outcome uncertain. webauth sets no session cookie on a failure, replays nothing and promises no rollback, and `Retry-After` is no promise that a consumed callback is safe to replay: a person starts a new sign-in. `authenticate_websocket` raises to the host, which closes the socket, and the host's `outside` middleware and its background calls to `current_groups` or `fresh_access_token` are no part of the stack's answer.
+- STACK-22: webauth sets no session cookie on a failure, replays nothing and promises no rollback. `Retry-After` is no promise that a consumed callback is safe to replay: a person starts a new sign-in.
+- STACK-23: `authenticate_websocket` raises to the host, which closes the socket. The host's `outside` middleware and its background calls to `current_groups` or `fresh_access_token` are no part of the stack's answer.
+- The library never commits, so the host's transaction decides what an aborted one keeps: its exit unwinds first, a transactional host rolls back, a per-call store keeps its earlier writes, and a failed commit leaves the outcome uncertain.
 
 What the installer applies when the host passes none:
 

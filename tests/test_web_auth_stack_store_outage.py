@@ -1,4 +1,4 @@
-"""STACK-16 to STACK-21 and LOG-08: a store that cannot be reached answers 503 and logs one
+"""STACK-16 to STACK-23 and LOG-08: a store that cannot be reached answers 503 and logs one
 outage, at every entry; a store that fails otherwise stays a loud 500."""
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from fastapi import FastAPI
 from starlette.middleware import Middleware
 from starlette.responses import StreamingResponse
 
+from tests.support.current_groups_arrangement import BOTH_READS, an_arrangement
 from tests.support.gate_arrangement import bearing
 from tests.support.log_records import (
     STORE_OUTAGE_FAILED_EVENT,
@@ -46,7 +47,9 @@ from tests.support.web_auth_host_arrangement import (
     the_routes_of,
 )
 from tests.support.webauth_arrangement import (
+    ALLOWED_ORIGIN,
     API_PATH,
+    WEBSOCKET_PATH,
 )
 from webauth import WebAuthError
 from webauth.middleware import SessionGate
@@ -140,13 +143,14 @@ def a_host(
     gate: SessionGate | None = None,
     sessions: SessionTransaction | None = None,
     inside: tuple[Middleware, ...] = (),
+    outside: tuple[Middleware, ...] = (),
 ) -> ComposedHost:
     stores = WebAuthStores(
         sign_in=world.sign_in, sessions=sessions or world.sessions.in_transaction
     )
     return a_composed_host(
         world,
-        a_composition(world, gate=gate, stores=stores, inside=inside),
+        a_composition(world, gate=gate, stores=stores, inside=inside, outside=outside),
         routes=_routes_with_a_person_path_and_host_stores(world),
         bearer_of=a_resource_and_person_paths(),
     )
@@ -256,12 +260,13 @@ def test_stack_16_a_store_outage_answers_503_with_retry_after_and_no_trace_of_th
     _bug_status: int,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """STACK-16, STACK-17, STACK-18, STACK-20."""
+    """STACK-16, STACK-17, STACK-18, STACK-20, STACK-22."""
     world, response = entry(a_store_outage(), raising=True)
 
     assert response.status_code == outage_status
     assert SECRET not in response.text
     assert world.routes_ran == []
+    assert [name for name in set_cookies(response) if not is_cleared(response, name)] == []
     assert [record.getMessage() for record in caplog.records if record.exc_info] == []
     if outage_status == 503:
         assert response.headers["retry-after"] == "5"
@@ -644,3 +649,55 @@ def test_stack_21_a_store_bug_reaches_the_server_with_its_traceback(
     """STACK-21."""
     with pytest.raises(RuntimeError, match="the statement failed"):
         entry(a_store_bug(), raising=True)
+
+
+def test_stack_22_a_callback_that_failed_is_not_replayed_and_a_retry_signs_nobody_in() -> None:
+    """STACK-22."""
+    world = a_host_world(A_MEMBER)
+    host = a_host(world)
+    started = host.client.get(START_PATH, headers=forwarded_by_the_proxy())
+    callback = f"{CALLBACK_PATH}?{world.sign_in_at_issuer(started.headers['location'])}"
+    world.sign_in.entry_failure = a_store_outage()
+    host.client.get(callback, headers=forwarded_by_the_proxy())
+    world.sign_in.entry_failure = None
+    assert world.sessions.record is None
+
+    retried = host.client.get(callback, headers=forwarded_by_the_proxy())
+
+    assert (retried.status_code, world.sessions.record) == (403, None)
+
+
+def test_stack_23_a_websocket_handshake_raises_the_outage_to_the_host() -> None:
+    """STACK-23."""
+    world = a_signed_in_world()
+    host = a_host(world)
+    world.sessions.load_failure = a_store_outage()
+    handshake = {**forwarded_by_the_proxy(), **world.signed_cookie(), "origin": ALLOWED_ORIGIN}
+
+    with (
+        pytest.raises(StoreUnavailableError),
+        host.client.websocket_connect(WEBSOCKET_PATH, headers=handshake),
+    ):
+        pass
+
+
+def test_stack_23_an_outside_entry_that_cannot_reach_its_store_gets_no_503() -> None:
+    """STACK-23."""
+    world = a_signed_in_world()
+    outside = (Middleware(_CannotReachItsStore),)
+    host = the_host_driven(a_host(world, outside=outside), raising=True)
+
+    with pytest.raises(StoreUnavailableError):
+        host.client.get(API_PATH, headers=forwarded_by_the_proxy())
+
+
+@BOTH_READS
+def test_stack_23_a_background_read_raises_the_outage_to_its_caller(
+    read: Callable[..., object],
+) -> None:
+    """STACK-23."""
+    arrangement = an_arrangement()
+    arrangement.sessions.load_failure = a_store_outage()
+
+    with pytest.raises(StoreUnavailableError):
+        read(arrangement, arrangement.sessions.in_transaction)
