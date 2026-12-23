@@ -4,10 +4,10 @@ transaction around it commits or rolls back."""
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import AbstractContextManager, nullcontext
-from dataclasses import dataclass
+from contextlib import AbstractContextManager, contextmanager, nullcontext
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from operator import attrgetter
 
@@ -67,7 +67,9 @@ from webauth.ports import (
     AccountEventKind,
     AccountKind,
     AccountTheme,
+    DeferredAudit,
     SessionGrantStore,
+    SignInStores,
     StoreUnavailableError,
     UsernameTakenError,
 )
@@ -112,6 +114,29 @@ class KnowsNoAccounts(PostgresAccountStore):
 class AccountReadFails(PostgresAccountStore):
     def get(self, user_id: str) -> None:
         raise ProgrammingError("SELECT 1", {"id": user_id}, Exception("secret detail"))
+
+
+def allow_one_session_per_account_at_commit(host: PostgresHost) -> None:
+    """A second session of one account passes its insert and the database refuses the commit."""
+    with host.engine.begin() as connection:
+        connection.execute(
+            text(
+                "ALTER TABLE sessions ADD CONSTRAINT one_session_per_account"
+                " UNIQUE (account_id) DEFERRABLE INITIALLY DEFERRED"
+            )
+        )
+
+
+@contextmanager
+def a_sign_in_reported_after_its_commit(
+    transaction: HostSignInTransaction,
+) -> Iterator[SignInStores]:
+    """The entry of a host whose sink writes elsewhere: a `DeferredAudit` of its own goes to the
+    extra, and the host's sink gets the events once the transaction has ended."""
+    committed = DeferredAudit()
+    with replace(transaction, audit=committed)() as stores:
+        yield stores
+    committed.flush_to(transaction.audit)
 
 
 def an_account(host: PostgresHost) -> str:
@@ -178,13 +203,7 @@ def test_an_audit_sink_that_fails_leaves_no_session_and_raises_its_own_error(
 def test_a_failing_commit_leaves_no_session_and_raises_the_store_error(host: PostgresHost) -> None:
     """PGSTORE-07: a commit the database refuses leaves no row."""
     subject = an_account(host)
-    with host.engine.begin() as connection:
-        connection.execute(
-            text(
-                "ALTER TABLE sessions ADD CONSTRAINT one_session_per_account"
-                " UNIQUE (account_id) DEFERRABLE INITIALLY DEFERRED"
-            )
-        )
+    allow_one_session_per_account_at_commit(host)
 
     def sign_in_twice() -> None:
         with host.transaction() as stores:
@@ -212,6 +231,34 @@ def test_the_audit_reaches_the_hosts_sink_after_the_block_and_from_no_failed_blo
     with host.transaction() as stores:
         stores.audit.account_event(event)
         assert host.audit.account_events == []
+
+    assert host.audit.account_events == [event]
+
+
+def test_a_host_that_flushes_after_its_transaction_reports_only_a_committed_sign_in(
+    host: PostgresHost,
+) -> None:
+    """PGSTORE-03, PGSTORE-07: the extra flushes before the commit, so a host that reports from its
+    own `DeferredAudit` after the transaction reports nothing of a refused one."""
+    allow_one_session_per_account_at_commit(host)
+    subject = str(uuid.uuid4())
+    event = AccountEvent(AccountEventKind.USER_CREATED, None, subject, role="user")
+
+    def sign_in(*, sessions: int) -> None:
+        with a_sign_in_reported_after_its_commit(host.transaction) as stores:
+            stores.accounts.create_for_subject(subject, subject, "user", AccountKind.PERSON)
+            for _ in range(sessions):
+                a_stored_session(stores.sessions, subject)
+            stores.audit.account_event(event)
+
+    with pytest.raises(SessionStoreError):
+        sign_in(sessions=2)
+
+    assert host.audit.account_events == []
+    assert host.count_rows(host.tables.sessions) == 0
+    assert host.count_rows(host.tables.accounts) == 0
+
+    sign_in(sessions=1)
 
     assert host.audit.account_events == [event]
 

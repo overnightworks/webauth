@@ -1539,7 +1539,24 @@ The operator ruled the introduction, PGSTORE-01, PGSTORE-02, PGSTORE-04, PGSTORE
 - PGSTORE-06: `delete_for_user` ends every session of the account and keeps the account; deleting an account deletes its sessions.
 - PGSTORE-07: A failure of the database in a store call or in the lock raises `StoreUnavailableError` when the database cannot be reached and `SessionStoreError` otherwise, and both hide the database error they replace. The classification reads structured evidence and never the message: SQLAlchemy's pool timeout, a connection SQLAlchemy invalidated, and a driver `OperationalError` that carries no SQLSTATE (a connection the client could not open or lost; psycopg 3 sets no SQLSTATE on a failed connect, a rejected password included) or one of class `08` or `57P01` to `57P03` are unreachable, with the driver read through its `sqlstate` attribute as psycopg 3 sets it. A deadlock (`40P01`), a serialization failure (`40001`), a constraint violation and every other database error are `SessionStoreError`, since the server answered and aborted one statement. `StoreUnavailableError`'s text is fixed; `SessionStoreError`'s text names the driver error's class and SQLSTATE and carries no statement, parameter, id, token or subject. `database_errors_as_store_errors()` maps the same way around the host's `engine.begin()`, so a connection that cannot open and a commit that fails raise them too, and it passes every other exception, `UsernameTakenError` and the library's own among them, unchanged.
 - **Host duty:** the host creates its engine with `hide_parameters=True` and logs nothing from `sqlalchemy.engine` at `INFO` or `DEBUG` and sets no `echo`, because result logging prints rows, which hold refresh tokens and subjects.
-- **Host duty:** the host's `AuditSink` and `SubjectUserStore` write over the same connection. A sink that writes elsewhere, to a log or a queue, can emit an event of an entry whose commit then fails; that residue is the host's.
+- **Host duty:** the host's `SubjectUserStore` writes over the entry's connection. Its `AuditSink` writes over it too, or gets the events only after the commit.
+- **Host duty:** a sink that writes elsewhere, to a log or a queue, is not the `audit` of `sign_in_entry`, which reaches it before the commit. The host passes a `webauth.ports.DeferredAudit` of its own and flushes it to the sink after its transaction has ended:
+
+  ```python
+  committed = DeferredAudit()
+  with database_errors_as_store_errors(), engine.begin() as connection:
+      with sign_in_entry(
+          connection,
+          advisory_lock_key=advisory_lock_key,
+          accounts=accounts_over(connection),
+          audit=committed,
+          sessions_table=sessions_table,
+      ) as stores:
+          yield stores
+  committed.flush_to(sink)
+  ```
+
+  A block or a commit that fails never reaches the flush. A sink that fails after the commit fails the request although what the entry wrote stays committed (a new account or session, a changed role or kind, or the sessions a back-channel logout ended), and that event is lost.
 - PGSTORE-08: The core imports without the extra: no module but `webauth.postgres` imports SQLAlchemy, and no module imports `webauth.postgres`.
 - PGSTORE-09: `delete_expired(connection, sessions_table, now)` deletes every session whose `expires_at` lies before `now` in whole seconds, the sessions the gate refuses for their expiry (the gate reads its clock in whole seconds, so a session whose expiry equals that second stays), and returns how many it deleted. It is one conditional delete inside the host's transaction and never commits; a repeat deletes 0, and two sweeps at once leave no expired row once both transactions have ended, the later one waiting for the earlier and then finding its rows gone. A naive `now` raises `ValueError` before any statement, as a naive `now` or `expires_at` does in `create` and a naive `expires_at` in `touch`: every instant the store takes is timezone-aware, and a refused call changes no row. A database failure raises `StoreUnavailableError` or `SessionStoreError` as PGSTORE-07 says.
 - **Host duty:** the host schedules the sweep, in a transaction of its own (`with engine.begin() as connection:`), on any pod and on a timer: an expired session's row, with its tokens, stays until a sweep or a delete removes it. A sweep that raises `SessionStoreError`, a deadlock between two pods' sweeps included, deleted nothing; the host retries it in a fresh transaction or on its next cycle.
