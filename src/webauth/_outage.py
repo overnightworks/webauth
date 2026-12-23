@@ -39,8 +39,8 @@ def unavailable_answer(detail: str) -> JSONResponse:
     )
 
 
-def session_store_unavailable_answer() -> JSONResponse:
-    return unavailable_answer("Session store unavailable")
+def store_unavailable_answer() -> JSONResponse:
+    return unavailable_answer("Store unavailable")
 
 
 def _write_session_store_failed_line(error_type: str) -> None:

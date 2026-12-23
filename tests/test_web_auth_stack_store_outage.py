@@ -1,4 +1,4 @@
-"""STACK-16 and LOG-08: a store that cannot be reached answers 503 and logs one outage, at every
+"""STACK-16 to STACK-21 and LOG-08: a store that cannot be reached answers 503 and logs one outage, at every
 entry; a store that fails otherwise stays a loud 500."""
 
 from __future__ import annotations
@@ -240,7 +240,7 @@ def test_stack_16_a_store_outage_answers_503_with_retry_after_and_no_trace_of_th
     outage_status: int,
     _bug_status: int,
 ) -> None:
-    """STACK-16."""
+    """STACK-16, STACK-17, STACK-18, STACK-20."""
     world, response = entry(a_store_outage(), raising=True)
 
     assert response.status_code == outage_status
@@ -248,16 +248,16 @@ def test_stack_16_a_store_outage_answers_503_with_retry_after_and_no_trace_of_th
     assert world.routes_ran == []
     if outage_status == 503:
         assert response.headers["retry-after"] == "5"
-        assert response.json() == {"detail": "Session store unavailable"}
+        assert response.json() == {"detail": "Store unavailable"}
 
 
 @pytest.mark.parametrize(("entry", "_outage_status", "bug_status"), ENTRIES)
-def test_stack_16_a_store_bug_stays_a_loud_failure(
+def test_stack_21_a_store_bug_stays_a_loud_failure(
     entry: Callable[..., tuple[HostWorld, HttpxResponse]],
     _outage_status: int,
     bug_status: int,
 ) -> None:
-    """STACK-16."""
+    """STACK-21."""
     world, response = entry(a_store_bug(), raising=False)
 
     assert response.status_code == bug_status
@@ -266,8 +266,8 @@ def test_stack_16_a_store_bug_stays_a_loud_failure(
     assert world.routes_ran == []
 
 
-def test_stack_16_the_callback_clears_the_pending_login_cookie_it_consumed() -> None:
-    """STACK-16."""
+def test_stack_19_the_callback_clears_the_pending_login_cookie_it_consumed() -> None:
+    """STACK-19."""
     world = a_host_world(A_MEMBER)
     host = a_host(world)
     started = host.client.get(START_PATH, headers=forwarded_by_the_proxy())
@@ -280,8 +280,8 @@ def test_stack_16_the_callback_clears_the_pending_login_cookie_it_consumed() -> 
     assert (response.status_code, is_cleared(response, pending_cookie)) == (503, True)
 
 
-def test_stack_16_the_logout_clears_no_session_cookie_so_it_can_be_retried() -> None:
-    """STACK-16."""
+def test_stack_19_the_logout_clears_no_session_cookie_so_it_can_be_retried() -> None:
+    """STACK-19."""
     world, response = a_logout(a_store_outage(), raising=True)
 
     assert (response.status_code, set_cookies(response)) == (503, {})
@@ -296,12 +296,12 @@ def test_stack_16_a_host_route_that_cannot_reach_its_own_store_answers_503() -> 
 
     assert (response.status_code, response.json()) == (
         503,
-        {"detail": "Session store unavailable"},
+        {"detail": "Store unavailable"},
     )
 
 
-def test_stack_16_an_outage_after_the_response_started_is_not_answered_twice() -> None:
-    """STACK-16."""
+def test_stack_17_an_outage_after_the_response_started_is_not_answered_twice() -> None:
+    """STACK-17."""
     host = the_host_driven(a_host(a_signed_in_world()), raising=True)
 
     with pytest.raises(StoreUnavailableError):

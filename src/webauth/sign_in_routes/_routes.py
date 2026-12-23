@@ -15,7 +15,7 @@ from starlette.responses import RedirectResponse, Response
 from webauth._account_provisioning import UsernameTakenSignal
 from webauth._installed import installed_web_auth
 from webauth._language_tag import language_tag_rule
-from webauth._outage import session_store_unavailable_answer
+from webauth._outage import store_unavailable_answer
 from webauth._paths import same_app_path
 from webauth._setting_error import require_rule_kept
 from webauth._sign_in_paths import (
@@ -352,7 +352,7 @@ class _RouteAnswer(Response):
         carrier: Response,
         outcome: Response | Exception,
         failure_answer: Callable[[], Response],
-        outage_answer: Callable[[], Response] = session_store_unavailable_answer,
+        outage_answer: Callable[[], Response] = store_unavailable_answer,
     ) -> None:
         super().__init__()
         self._cookies = [header for header in carrier.raw_headers if header[0] == _SET_COOKIE]
