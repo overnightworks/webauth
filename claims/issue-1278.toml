@@ -1,0 +1,7 @@
+claim_id = "0180ee97293547f49e3a37c7e9237fa2"
+agent = "Claude e20dbbe0-52f3-484a-8a6e-d18a2763ed76"
+role = "builder"
+base = "24f86bc71cf0008eefba8eca8c23d9c76197785a"
+branch = "claude/issue-1278-the-host-contract-names-quality-s-check"
+scope = [".importlinter", "docs/ARCHITECTURE.md", "docs/host-contract.md"]
+opened_commit = "92a7e36f609428109e7ee0014a68aa1b3ad3690d"
