@@ -254,6 +254,7 @@ def test_stack_16_a_store_outage_answers_503_with_retry_after_and_no_trace_of_th
     entry: Callable[..., tuple[HostWorld, HttpxResponse]],
     outage_status: int,
     _bug_status: int,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """STACK-16, STACK-17, STACK-18, STACK-20."""
     world, response = entry(a_store_outage(), raising=True)
@@ -261,9 +262,12 @@ def test_stack_16_a_store_outage_answers_503_with_retry_after_and_no_trace_of_th
     assert response.status_code == outage_status
     assert SECRET not in response.text
     assert world.routes_ran == []
+    assert [record.getMessage() for record in caplog.records if record.exc_info] == []
     if outage_status == 503:
         assert response.headers["retry-after"] == "5"
         assert response.json() == {"detail": "Store unavailable"}
+    else:
+        assert response.content == b""
 
 
 @pytest.mark.parametrize(("entry", "_outage_status", "bug_status"), ENTRIES)
