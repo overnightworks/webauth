@@ -1,7 +1,0 @@
-claim_id = "5cf48ed0ffdf46e7aec30d800c492ef4"
-agent = "Claude e20dbbe0-52f3-484a-8a6e-d18a2763ed76"
-role = "builder"
-base = "1ea16d454d5896dfcb3e8a8897430f9070bf9577"
-branch = "dependabot/github_actions/quality-workflows-8a0e419d10"
-scope = [".github/workflows/ci.yml", ".github/workflows/codeql.yml", ".github/workflows/release.yml"]
-opened_commit = "3a10b0e3422eb779f7cb498370535e32d57e6ff1"
