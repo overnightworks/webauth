@@ -1,7 +1,0 @@
-claim_id = "8d46cd58b27d49538602f0ed77e53632"
-agent = "Claude e20dbbe0-52f3-484a-8a6e-d18a2763ed76"
-role = "builder"
-base = "dd5a83e8a15d041ca2a7b32cad3a47f1c845ce9a"
-branch = "claude/issue-1270-installed-quality"
-scope = ["AGENTS.md"]
-opened_commit = "d793ff0a50eb8985074630835be2fc7283d76bc9"
