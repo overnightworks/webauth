@@ -1,0 +1,8 @@
+claim_id = "202d23be84884293b12c9a28b860b101"
+agent = "Claude e20dbbe0-52f3-484a-8a6e-d18a2763ed76"
+role = "builder"
+base = "f105946f3f0cbea6b2c02e9773a862c485fe8649"
+branch = "claude/issue-1276-outage-text"
+scope = ["docs/host-contract.md", "src/webauth/_outage.py", "src/webauth/middleware/_store_outage.py", "src/webauth/sign_in_routes/_routes.py", "tests/test_web_auth_people.py", "tests/test_web_auth_stack_store_outage.py"]
+opened_commit = "8f4f7a274a9d3ab11224f4975df089458a285513"
+whole_reason = "One text with its owner, its two callers, its contract sentence and its tests."
