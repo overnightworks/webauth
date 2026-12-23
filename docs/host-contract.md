@@ -302,7 +302,15 @@ What the installer refuses before any rule or route:
 - STACK-13: A path with a space, a `;`, a trailing slash or a non-ASCII character keeps the answer it has without the refusal.
 - **Host duty:** a route takes no control character in its path; free text goes in the query or the body.
 - STACK-14: A rate limiter that raises fails closed: each refused request answers 503 with `Retry-After: 5`. The host's log gets one `rate_limit_backend.failed` line at ERROR when the limiter first raises, and one `rate_limit_backend.recovered` line at INFO when it next answers; refusals in between log nothing (fields: [What webauth logs](#what-webauth-logs)). The state is per process, so each pod logs its own outage. A host whose backend raises from a bug logs its own traceback; watch the limiter's health through the host's own check.
-- STACK-16: A store, or a transaction's entry or exit, that cannot reach its backing store raises `webauth.ports.StoreUnavailableError` (the port's duty; see [Proving a store adapter](#proving-a-store-adapter)), and webauth answers it 503 with `Retry-After: 5` and `{"detail": "Session store unavailable"}`, with no traceback, token or session id, wherever it leaves a transaction before the response has started: both gates (an optional session path too, which never reads it as signed out and never runs the route), the bearer gate's person paths, `current_user`, the host's `inside` entries and its routes. The sign-in callback sends the 503 with the deletion of its pending-login cookie, the logout sends it without clearing a session cookie so a retry can end the session, and the back-channel logout keeps its empty 400 (OpenID Back-Channel Logout 1.0, section 2.8) and logs no traceback; none of the three re-raises. A failure that is no `StoreUnavailableError` stays a 500 with its traceback. The library never commits, so the host's transaction decides what an aborted one keeps: its exit unwinds first, a transactional host rolls back, a per-call store keeps its earlier writes, and a failed commit leaves the outcome uncertain. webauth sets no session cookie on a failure, replays nothing and promises no rollback, and `Retry-After` is no promise that a consumed callback is safe to replay: a person starts a new sign-in. `authenticate_websocket` raises to the host, which closes the socket, and the host's `outside` middleware and its background calls to `current_groups` or `fresh_access_token` are no part of the stack's answer.
+- STACK-16: A store, or a transaction's entry or exit, that cannot reach its backing store raises `webauth.ports.StoreUnavailableError` (the port's duty; see [Proving a store adapter](#proving-a-store-adapter)), and webauth answers it 503 with `Retry-After: 5` and `{"detail": "Store unavailable"}`.
+- STACK-17: That 503 carries no traceback, token or session id, and webauth sends it wherever the error leaves a transaction before the response has started.
+- STACK-18: It covers both gates (an optional session path too, which never reads it as signed out and never runs the route), the bearer gate's person paths, `current_user`, the host's `inside` entries and its routes.
+- STACK-19: The sign-in callback sends the 503 with the deletion of its pending-login cookie, and the logout sends it without clearing a session cookie so a retry can end the session.
+- STACK-20: The back-channel logout keeps its empty 400 (OpenID Back-Channel Logout 1.0, section 2.8) and logs no traceback. Neither it, the callback nor the logout re-raises the error.
+- STACK-21: A failure that is no `StoreUnavailableError` stays a 500 with its traceback, except at the back-channel logout, which keeps its empty 400 (SIGNIN-50).
+- STACK-22: webauth sets no session cookie on a failure, replays nothing and promises no rollback. `Retry-After` is no promise that a consumed callback is safe to replay: a person starts a new sign-in.
+- STACK-23: `authenticate_websocket` raises to the host, which closes the socket. The host's `outside` middleware and its background calls to `current_groups` or `fresh_access_token` are no part of the stack's answer.
+- The library never commits, so the host's transaction decides what an aborted one keeps: its exit unwinds first, a transactional host rolls back, a per-call store keeps its earlier writes, and a failed commit leaves the outcome uncertain.
 
 What the installer applies when the host passes none:
 
@@ -1318,7 +1326,7 @@ The hook:
 - SIGNIN-29: and returns any `Response`.
 - SIGNIN-30: Every callback answer sent after the pending cookie was selected carries its deletion,
 - SIGNIN-31: also when the hook raises or the answer fails before it starts: the
-  route then sends a plain 500 with the deletion and raises the failure; a `StoreUnavailableError` is answered 503 with the deletion and not raised (STACK-16).
+  route then sends a plain 500 with the deletion and raises the failure; a `StoreUnavailableError` is answered 503 with the deletion and not raised (STACK-16, STACK-19, STACK-20).
 - SIGNIN-32: Other tabs' pending cookies stay.
 - SIGNIN-72: The callback writes `sign_in.refused` and `sign_in.completed` ([What webauth logs](#what-webauth-logs), LOG-07).
 
@@ -1330,7 +1338,7 @@ issuer accepts a code once; webauth keeps no replay store.
 - SIGNIN-34: it enters the transaction once,
 - SIGNIN-35: only when the request's cookie names a session.
 - SIGNIN-36: An exception in the route answers a plain 500 with no page and no cookie cleared.
-- SIGNIN-37: An exception in the transaction, on entering it or at its exit, answers the same, except a `StoreUnavailableError`, which answers 503 with `Retry-After` and clears no cookie, and is not raised (STACK-16).
+- SIGNIN-37: An exception in the transaction, on entering it or at its exit, answers the same, except a `StoreUnavailableError`, which answers 503 with `Retry-After` and clears no cookie, and is not raised (STACK-16, STACK-19, STACK-20).
 - SIGNIN-38: An exception in the host's callables answers the same.
 - SIGNIN-39: A rolling-back host keeps the session, and a retry ends it with its hint.
 - SIGNIN-40: Under per-call persistence or an uncertain commit the row and its ID token may already be gone, and a retry still reaches the
@@ -1360,7 +1368,7 @@ The answers are, in order:
 - SIGNIN-48: an empty 400 for a token that does not verify, before any transaction is entered;
 - SIGNIN-49: an empty 200 after the clean exit of one `SignInTransaction` entry;
 - SIGNIN-50: an empty 400, then the failure re-raised, for any exception in the verification, a store, the audit
-  sink or the exit, except a `StoreUnavailableError`, which gets the 400 and is not re-raised (STACK-16).
+  sink or the exit, except a `StoreUnavailableError`, which gets the 400 and is not re-raised (STACK-20).
 
 - SIGNIN-51: A subject without an account is accepted and provisions nothing;
 - SIGNIN-52: a known subject loses every session in every browser,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from webauth._outage import session_store_unavailable_answer
+from webauth._outage import store_unavailable_answer
 from webauth.ports import StoreUnavailableError
 
 if TYPE_CHECKING:
@@ -42,4 +42,4 @@ class StoreOutageMiddleware:
         except StoreUnavailableError:
             if started:
                 raise
-            await session_store_unavailable_answer()(scope, receive, send)
+            await store_unavailable_answer()(scope, receive, send)
