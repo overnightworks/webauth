@@ -1,8 +1,0 @@
-claim_id = "078af5383ea34c1e8414b50de086f557"
-agent = "Claude e20dbbe0-52f3-484a-8a6e-d18a2763ed76"
-role = "builder"
-base = "bf671f0aeaf80b27c96f16ad8c476a5cfc35ce66"
-branch = "claude/issue-1269-audit-after-commit"
-scope = ["docs/host-contract.md", "src/webauth/ports.py", "src/webauth/postgres.py", "tests/support/postgres_arrangement.py", "tests/test_postgres_sessions.py"]
-opened_commit = "777b9b6beaca8dcc06ddb7d326d2f8e7017fb090"
-whole_reason = "The duty, the two docstrings and the test state one rule."
