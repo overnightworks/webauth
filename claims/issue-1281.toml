@@ -1,0 +1,7 @@
+claim_id = "516c7de69c154ff080403983b74e35a8"
+agent = "Claude e20dbbe0-52f3-484a-8a6e-d18a2763ed76"
+role = "builder"
+base = "9990b3885904851def8fe68994f13bd71b8f779a"
+branch = "claude/issue-1281-two-public-names-without-a-production-co"
+scope = [".aco/ahead-of-caller.toml"]
+opened_commit = "c6fdc917c04990cae1b9d7f7afb7505c71b1b604"
