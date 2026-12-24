@@ -4,16 +4,6 @@ item = "overnightworks/design#264"
 reason = "SessionRenewalStore.replace_account_theme and its Postgres and single-process stores have no caller until slice S3a, the theme's write step."
 
 [[code]]
-path = "src/webauth/dependencies/_session_readers.py"
-item = "overnightworks/design#264"
-reason = "request_theme has no host caller until hopin hands it to PageShell.load in slice S4a."
-
-[[code]]
-path = "src/webauth/postgres.py"
-item = "overnightworks/songmaker#3868"
-reason = "PostgresStoredKeySessions has no host caller until songmaker's store move reads a queued cover job's session by its stored key."
-
-[[code]]
 path = "src/webauth/sessions/_opener.py"
 item = "overnightworks/board#25"
 reason = "open_session and end_session have no host caller until board's console door signs a person in with its own passkey check."
