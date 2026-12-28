@@ -20,12 +20,13 @@ __all__: list[str] = []
 class PathRefusalMiddleware(RefusalMiddleware[None]):
     """Answer 400 to an http request whose route path carries a control character.
 
-    The router and the path rules disagree about such a path: Starlette's route
-    patterns end in ``$``, which also matches before a final line feed, while
-    the rules compare a path exactly. Refusing the path ahead of both leaves no
-    spelling that reaches a route without its rules. The install order places it
-    inside the security headers and ahead of everything else, and
-    ``WebAuth.install`` is the only way to add it.
+    The router matches by pattern and the path rules compare exactly: a plain
+    ``{name}`` path parameter takes a control character, and on a Starlette
+    before 1.11.1 a route also matches its path followed by a line feed.
+    Refusing the path ahead of both leaves no spelling that reaches a route
+    without its rules. The install order places it inside the security headers
+    and ahead of everything else, and ``WebAuth.install`` is the only way to add
+    it.
     """
 
     def __init__(self, app: ASGIApp) -> None:
