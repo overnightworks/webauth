@@ -139,6 +139,8 @@ The operator ruled the form of the call (build, then install), COMPOSE-05, COMPO
 - COMPOSE-35: `ServiceIdentity` names `issuer`, `audience`, `jwks_url`, `workload_role`, `group_claim` or `leeway_seconds`; `RegisteredApp` names `app`; `ServiceCallerCheck` names `registered_apps`, with `identity.issuer` as `peer` for an app whose bound issuer differs.
 - COMPOSE-36: `GroupPath` names `path`; `AdmissionConfig` names `admin_group` when it does not lie below `login_group`.
 - COMPOSE-37: `RateLimitPolicy` names `default`, with `sign_in` as `peer`, when it repeats the `sign_in` budget's name, else `rules`, with the earlier budget it repeats as `peer` (`sign_in`, `default` or `rules`); `rule` gives the earlier entry of `rules` by its position from 1.
+- COMPOSE-38: `installed_web_auth_config(app)` and `web_auth_config(connection)` of `webauth.config` answer the installed handle's configuration; an app without one raises `RuntimeError`.
+- A host reads `auth.config` where it holds `auth`. Where code holds only the application, such as a lifespan, it calls `installed_web_auth_config(app)`; where it holds only a request or WebSocket, `web_auth_config(connection)`, also usable as a FastAPI dependency.
 - **Host duty:** a host without OpenID Connect names its own public paths and its `LoginRedirect` in `gate`, and gives its proof routes their own `RateLimitRule`; the reserved `sign-in` budget stays unused.
 - LIFETIME-01: `SessionLifetime.opened_at(reading)` returns `(created_at, expires_at)` for a session opened at clock reading `reading`: `created_at` is the reading in whole seconds as the gate reads it, `expires_at` its first expiry within the absolute lifetime.
 - LIFETIME-02: The callback, `open_session` and `webauth.testing.signed_in_session` take a new session's instants only from `opened_at(config.wall_clock())`; the gate's renewal and `opened_at` share one expiry rule.
@@ -302,6 +304,7 @@ What the installer refuses before any rule or route:
 - STACK-13: A path with a space, a `;`, a trailing slash or a non-ASCII character keeps the answer it has without the refusal.
 - **Host duty:** a route takes no control character in its path; free text goes in the query or the body.
 - STACK-14: A rate limiter that raises fails closed: each refused request answers 503 with `Retry-After: 5`. The host's log gets one `rate_limit_backend.failed` line at ERROR when the limiter first raises, and one `rate_limit_backend.recovered` line at INFO when it next answers; refusals in between log nothing (fields: [What webauth logs](#what-webauth-logs)). The state is per process, so each pod logs its own outage. A host whose backend raises from a bug logs its own traceback; watch the limiter's health through the host's own check.
+- **Host duty:** a host that builds `RedisRateLimitBackend(redis, key_prefix)` of `webauth.rate_limit` passes a `key_prefix` of its own, and a Redis client with short timeouts and few retries. The client is the synchronous `redis.Redis`, not the one of `redis.asyncio`, against Redis 5.0 or later, or Valkey.
 - STACK-16: A store, or a transaction's entry or exit, that cannot reach its backing store raises `webauth.ports.StoreUnavailableError` (the port's duty; see [Proving a store adapter](#proving-a-store-adapter)), and webauth answers it 503 with `Retry-After: 5` and `{"detail": "Store unavailable"}`.
 - STACK-17: That 503 carries no traceback, token or session id, and webauth sends it wherever the error leaves a transaction before the response has started.
 - STACK-18: It covers both gates (an optional session path too, which never reads it as signed out and never runs the route), the bearer gate's person paths, `current_user`, the host's `inside` entries and its routes.
@@ -688,6 +691,41 @@ The operator ruled TOKEN-01, TOKEN-02, TOKEN-06, TOKEN-07, TOKEN-08, TOKEN-09 an
     plain bearer here, and a copied token is the person until it expires.
   - TOKEN-38: The per-address rate limit is shared with the browser's.
   - TOKEN-39: A WebSocket handshake is not gated.
+
+## A person's access token
+
+Decided by the head.
+
+A host that calls another service for a signed-in person gets a token for that one call with
+`fresh_access_token` of `webauth.oidc_login`. It passes `auth.relying_party`, the session's id, its own
+session transaction ([GROUPS-31](#a-persons-current-groups)) and `auth.config`. For a request, the id is
+`session_id_from_request(connection, auth.config)` of `webauth.dependencies`; on `None` the request names
+no session by cookie, and the host makes no call.
+
+- ACCESS-01: `fresh_access_token(relying_party, session_id, *, session_transaction, config)` answers a new access token for the session's person as a `SecretStr`, or an `AccessTokenRefusal`.
+
+- **Host duty:** map each `reason` of an `AccessTokenRefusal` once; it and `AccessTokenRefusalReason`
+  are imported from `webauth.oidc_login`:
+
+  | ID | Reason | Meaning | The host |
+  |---|---|---|---|
+  | ACCESS-02 | `SESSION_ENDED` | the session is gone or outside its lifetime | treats the person as signed out |
+  | ACCESS-03 | `SIGN_IN_AGAIN` | the session stood, when read, without a usable refresh token: none held, or refused as `invalid_grant` | sends the person to sign in again |
+  | ACCESS-04 | `ISSUER_UNAVAILABLE` | the issuer is unreachable, unusable or refuses otherwise; only here is `issuer_refusal` set, else `None` | fails the call and logs `issuer_refusal`; the person stays signed in |
+
+- ACCESS-05: A session that ends during a successful grant yields no token: the call answers `SESSION_ENDED`.
+- ACCESS-06: Asking for a token does not renew the session.
+- ACCESS-07: A store failure raises, and no token is handed out.
+- ACCESS-08: A failed transaction exit raises, and no token is handed out.
+
+A token handed out stays valid until its own `exp`, even after a logout: webauth makes no revocation call.
+
+Overlapping calls for one session are [GROUPS-26](#a-persons-current-groups) where the issuer lets a
+refresh token be used again; for an issuer that revokes it on use, the false `SIGN_IN_AGAIN` that section
+describes applies.
+
+- **Host duty:** call it from a worker thread, outside any open session or sign-in transaction.
+- **Host duty:** hold the token in memory for the one call it serves, and store it nowhere.
 
 ## A person's current groups
 
@@ -1155,13 +1193,16 @@ The operator ruled CALLER-06, CALLER-20 and CALLER-26; no other sentence of this
 A service that is not a browser app (no sessions, no sign-in) admits an app acting for a person, with
 `ServiceCallerCheck` of `webauth.service_callers`. The service builds one per process from a
 `ServiceIdentity` (issuer, key-set URL, its own audience, the realm role that marks a workload, the group
-claim, the clock leeway) and its registered apps (`RegisteredApp`, keyed by the workload client id).
+claim, the clock leeway) and its registered apps, keyed by the workload client id: each is a `RegisteredApp`,
+which takes `app` and `admission`, an `AdmissionConfig`.
 
+- **Host duty:** the service also passes `ServiceCallerCheck` three arguments: as `fetch_key_set`,
+  `webauth.https_client.fetch_key_set_over_https`; as `wall_clock`, `time.time`; as `monotonic_clock`,
+  `time.monotonic`.
 - CALLER-01: nothing has a default;
 - CALLER-02: nothing is read from the environment;
 - CALLER-03: `person_caller(workload_token, person_token)` is synchronous;
 - **Host duty:** an async service runs `person_caller` in a thread.
-
 - CALLER-04: it returns a `PersonCaller` (the app, the client id, the person's `Principal` and groups, and the
   person's `AppRole`) or a `CallerRefusal`;
 - CALLER-05: it never says which token a refusal concerns;
@@ -1694,6 +1735,7 @@ Decided by the head.
 `webauth.testing` opens a session in a host's own store, so a test needs neither an issuer nor a hand-built row. It signs under the config's key, imports no test framework and offers no way past the gate.
 
 - TESTSESSION-01: `signed_in_session(sign_in, config, account_id, *, max_sessions=None, refresh_token=None, id_token=None, account_language=None, account_theme=None)` opens a session for an existing account inside one entry of the host's `SignInTransaction` and returns a `SignedInSession`.
+- `refresh_token` and `id_token` are each a `SecretStr` or `None`.
 - TESTSESSION-02: The row matches what the callback writes at the same `config.wall_clock` second: a `new_session_id()` id, created then, expiring one idle period later within the absolute lifetime; under `max_sessions` the account keeps at most that many.
 - TESTSESSION-03: `SignedInSession` holds `session_id`, `account_id`, `session_cookie` (its `SessionCookie`), `issued_at`, `cookies` (each cookie's name to its value) and `cookie_header`, the `Cookie` value a browser sends back.
 - TESTSESSION-06: `SignedInSession.browser_cookies(host)` returns the session cookie as a list of `BrowserCookie` dicts for Playwright's `add_cookies` and CDP's `Network.setCookie`: `name`, `value`, `domain` (the host), `path`, `secure`, `httpOnly`, `sameSite` (`Strict` or `Lax`) and `expires`, the issue second plus `Max-Age`.
