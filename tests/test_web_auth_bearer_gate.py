@@ -72,36 +72,32 @@ class Answer:
     status: int
     challenge: str
     detail: str
-    level: int
     logged: tuple[str, ...]
 
 
-NO_CREDENTIALS = Answer(401, REALM, "Authentication required", logging.INFO, ("no-credentials",))
+NO_CREDENTIALS = Answer(401, REALM, "Authentication required", ("no-credentials",))
 INVALID_REQUEST = Answer(
     401,
     REALM_INVALID_REQUEST,
     "Invalid request",
-    logging.WARNING,
     ("invalid-request",),
 )
 NOT_A_TOKEN = Answer(
     401,
     REALM_INVALID_TOKEN,
     "Invalid token",
-    logging.WARNING,
     ("invalid-token",),
 )
 
 
 def a_refused_token(*logged: str) -> Answer:
-    return Answer(401, REALM_INVALID_TOKEN, "Invalid token", logging.WARNING, logged)
+    return Answer(401, REALM_INVALID_TOKEN, "Invalid token", logged)
 
 
 INSUFFICIENT_SCOPE = Answer(
     403,
     REALM_INSUFFICIENT_SCOPE,
     "Admin access required",
-    logging.WARNING,
     ("insufficient-scope",),
 )
 PLAIN_GET: dict[str, Any] = {}
@@ -276,14 +272,14 @@ def test_every_refusal_is_logged_once_with_its_case_or_reason(
     sent: dict[str, Any],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """LOG-02: a refusal is one `bearer.refused` event whose fields name its case and codes."""
+    """LOG-02: a refusal is one `bearer.refused` event at INFO, naming its case and codes."""
     app = a_bearer_app(key_sets=a_key_set_answering(key_set_response))
 
     with caplog.at_level(logging.DEBUG):
         app.ask(EXPORT_PATH + query, authorization=lines, **sent)
 
     records = gate_records(caplog)
-    assert [record.levelno for record in records] == [answer.level]
+    assert [record.levelno for record in records] == [logging.INFO]
     [record] = records
     assert record.getMessage() == "bearer.refused"
     assert set(answer.logged) <= set(fields_of(record).values())
