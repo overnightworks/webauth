@@ -20,7 +20,7 @@
 - Tests of `webauth.postgres` need a real Postgres, named by `WEBAUTH_TEST_POSTGRES_URL`; a local run without it skips them.
 - A name is private when it, or a module on its path, starts with `_`. Tests take public names, or the functions and classes a module defines without a leading underscore, a private module's included; never a value outside its `__all__` or a name it only imports.
 - Tests arrange through the builders in `tests/support/` and `webauth.testing.FakeIssuer`, never through a second set of fakes: no class in `tests/support/` stands in for the issuer's token endpoint and key set together (`LoopbackHttpsServer`, `FakeTokenEndpoint`, `FakeKeySetEndpoint` serve canned answers).
-- `webauth.testing` takes only public webauth names, never from a `_` module (`tests/test_webauth_public_api.py`); no other `webauth` module imports it (`.importlinter`).
+- `webauth.testing` takes only public webauth names, never from a `_` module (`tests/test_webauth_public_api.py`); no other `webauth` module imports it (quality's `kit-import` rule).
 - An allowance for a known secret false positive lives only in `quality/config.toml`.
 - A pull request that changes what a host sees states its **Breaking** line when a public contract changes, and the hosts' migration or "No migration".
 - `webauth.__version__` is the one version, a plain string literal, raised alone in the pull request before the release.
