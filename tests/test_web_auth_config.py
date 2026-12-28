@@ -26,9 +26,20 @@ if TYPE_CHECKING:
 
 pytestmark = pytest.mark.integration
 
+_READERS = pytest.mark.parametrize(
+    "read",
+    [
+        pytest.param(installed_web_auth_config, id="from-the-app"),
+        pytest.param(
+            lambda app: web_auth_config(HTTPConnection({"type": "http", "app": app})),
+            id="from-a-connection",
+        ),
+    ],
+)
+
 
 def test_a_request_reads_the_configuration_installed_on_its_application() -> None:
-    """COMPOSE-38: both readers answer the installed configuration."""
+    """COMPOSE-38: a route reads the installed configuration from its connection."""
     config = a_web_auth_config()
     app = FastAPI()
     install_the_gated_stack(app, config=config)
@@ -39,19 +50,21 @@ def test_a_request_reads_the_configuration_installed_on_its_application() -> Non
         assert client.get(CONFIG_SECRET_LENGTH_PATH).json() == {
             "length": MIN_SESSION_SECRET_CHARS,
         }
-    assert installed_web_auth_config(app) is config
 
 
-@pytest.mark.parametrize(
-    "read",
-    [
-        pytest.param(installed_web_auth_config, id="from-the-app"),
-        pytest.param(
-            lambda app: web_auth_config(HTTPConnection({"type": "http", "app": app})),
-            id="from-a-connection",
-        ),
-    ],
-)
+@_READERS
+def test_both_readers_answer_the_installed_configuration(
+    read: Callable[[FastAPI], WebAuthConfig],
+) -> None:
+    """COMPOSE-38: the answer is the configuration the composition call installed."""
+    config = a_web_auth_config()
+    app = FastAPI()
+    install_the_gated_stack(app, config=config)
+
+    assert read(app) is config
+
+
+@_READERS
 def test_an_app_without_an_installed_configuration_raises(
     read: Callable[[FastAPI], WebAuthConfig],
 ) -> None:
