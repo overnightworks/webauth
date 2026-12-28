@@ -511,15 +511,23 @@ class TestAFailingStore:
         with pytest.raises(ConnectionError):
             arrangement.fresh_access_token(provider)
 
-    def test_a_commit_of_the_second_transaction_that_fails_reaches_the_caller(self) -> None:
+    @pytest.mark.parametrize("fails_in_transaction", [1, 2])
+    def test_a_commit_that_fails_reaches_the_caller_from_either_transaction(
+        self,
+        fails_in_transaction: int,
+    ) -> None:
         """ACCESS-08: a failed transaction exit raises."""
         arrangement = an_arrangement()
+        sessions = arrangement.sessions
         failure = RuntimeError("commit failed")
-        arrangement.issuer.before_exchange = lambda _request: setattr(
-            arrangement.sessions,
-            "commit_failure",
-            failure,
-        )
+        if fails_in_transaction == 1:
+            sessions.commit_failure = failure
+        else:
+            arrangement.issuer.before_exchange = lambda _request: setattr(
+                sessions, "commit_failure", failure
+            )
 
         with pytest.raises(RuntimeError, match="commit failed"):
-            arrangement.fresh_access_token(arrangement.sessions.in_transaction)
+            arrangement.fresh_access_token(sessions.in_transaction)
+
+        assert len(arrangement.issuer.requests) == fails_in_transaction - 1
