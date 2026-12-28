@@ -1,8 +1,0 @@
-claim_id = "730e868125e6461ab84852c6e7379f66"
-agent = "Claude 45dd73d6-60d6-4d3e-8de3-d53324a88571"
-role = "builder"
-base = "7ea885bf7a9003dbfb9ca3c45415a6789dbd6c0f"
-branch = "fix/platform-pin-with-theme"
-scope = ["docs/runbooks", "tests/e2e/oidc"]
-opened_commit = "2fd6a8ba42b0edb9b5c63ff4e41cfd31bcbd4726"
-whole_reason = "The pin and whatever the harness needs to run against the newer realm are one proof."
