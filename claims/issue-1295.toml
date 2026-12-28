@@ -1,8 +1,0 @@
-claim_id = "552798ba818543ae8eae98236e9a9449"
-agent = "Claude 45dd73d6-60d6-4d3e-8de3-d53324a88571"
-role = "builder"
-base = "a59f179b798357d07f51d64564f3c272afed2329"
-branch = "claude/issue-1295-pyright-steps"
-scope = [".github/workflows/ci.yml", "AGENTS.md", "docs/ARCHITECTURE.md", "scripts/run_static_checks.sh"]
-opened_commit = "a4e1a3b812412b736a0fcebd8cce67e37370a8d8"
-whole_reason = "The step, the script it leaves and the two documents that name the script are one change."
