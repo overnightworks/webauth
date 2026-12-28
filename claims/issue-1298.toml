@@ -1,0 +1,8 @@
+claim_id = "d78a4064a4144bd4a573efb7131510a7"
+agent = "Claude 45dd73d6-60d6-4d3e-8de3-d53324a88571"
+role = "builder"
+base = "865c8e1a6e13218f374469b8df7a85fdd889db55"
+branch = "claude/issue-1298-refused-token-request"
+scope = ["docs/host-contract.md", "src/webauth/https_client/_client.py", "src/webauth/middleware/_bearer_gate.py", "tests/test_https_client_log.py", "tests/test_web_auth_bearer_gate.py"]
+opened_commit = "ce8dc757dfcd3304e49679fcccc7303915015537"
+whole_reason = "Both lines break the same sentence of the logging standard, and one lane changes how webauth logs a refusal."
