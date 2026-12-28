@@ -1,8 +1,0 @@
-claim_id = "1f672470c7904a60958f3aa15042794c"
-agent = "Claude 45dd73d6-60d6-4d3e-8de3-d53324a88571"
-role = "builder"
-base = "5a1c9331f4c01e4764470262fcf9bd9ff3072c32"
-branch = "fix/quality-0-41-0"
-scope = [".github/workflows/ci.yml", ".github/workflows/codeql.yml", ".github/workflows/release.yml"]
-opened_commit = "457abe6d72c64b9c7ce623838eac002a006dc60d"
-whole_reason = "The v0.41.0 pin brings the kit-import rule that replaces the import-linter contract deleted here, so both change together."
