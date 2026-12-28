@@ -1,0 +1,7 @@
+claim_id = "40d00e4d6ef04f57bb836c091e99373f"
+agent = "Claude 45dd73d6-60d6-4d3e-8de3-d53324a88571"
+role = "builder"
+base = "c41f7cf4e24616b10a25cd99ef5b17304020d22d"
+branch = "dependabot/uv/starlette-1.11.2"
+scope = ["uv.lock"]
+opened_commit = "baec0e0f018eaa3a66ba4460f43d2ff2f64aedc1"
