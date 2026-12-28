@@ -1,8 +1,0 @@
-claim_id = "f1e207b2e1834e8591d565dae312c2a8"
-agent = "Claude 45dd73d6-60d6-4d3e-8de3-d53324a88571"
-role = "builder"
-base = "529619944b9e61f060a1a4f19c02954e254f768e"
-branch = "claude/issue-1291-documents-for-hosts"
-scope = ["README.md", "docs/host-contract.md", "tests/test_rate_limit_redis.py", "tests/test_service_callers.py", "tests/test_web_auth_config.py", "tests/test_web_auth_oidc_login_fresh_access_token.py"]
-opened_commit = "578da2b0f2ccc2fbca46ab59e092b5b69f48299b"
-whole_reason = "One closing of the gap between the vision sentence and the two documents a host reads; the tests are touched only to cite the new IDs."
