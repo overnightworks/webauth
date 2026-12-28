@@ -304,7 +304,7 @@ What the installer refuses before any rule or route:
 - STACK-13: A path with a space, a `;`, a trailing slash or a non-ASCII character keeps the answer it has without the refusal.
 - **Host duty:** a route takes no control character in its path; free text goes in the query or the body.
 - STACK-14: A rate limiter that raises fails closed: each refused request answers 503 with `Retry-After: 5`. The host's log gets one `rate_limit_backend.failed` line at ERROR when the limiter first raises, and one `rate_limit_backend.recovered` line at INFO when it next answers; refusals in between log nothing (fields: [What webauth logs](#what-webauth-logs)). The state is per process, so each pod logs its own outage. A host whose backend raises from a bug logs its own traceback; watch the limiter's health through the host's own check.
-- **Host duty:** a host that builds `RedisRateLimitBackend(redis, key_prefix)` of `webauth.rate_limit` passes a `key_prefix` of its own, and a Redis client with short timeouts and few retries.
+- **Host duty:** a host that builds `RedisRateLimitBackend(redis, key_prefix)` of `webauth.rate_limit` passes a `key_prefix` of its own, and a Redis client with short timeouts and few retries. The client is the synchronous `redis.Redis`, not the one of `redis.asyncio`, against Redis 5.0 or later, or Valkey.
 - STACK-16: A store, or a transaction's entry or exit, that cannot reach its backing store raises `webauth.ports.StoreUnavailableError` (the port's duty; see [Proving a store adapter](#proving-a-store-adapter)), and webauth answers it 503 with `Retry-After: 5` and `{"detail": "Store unavailable"}`.
 - STACK-17: That 503 carries no traceback, token or session id, and webauth sends it wherever the error leaves a transaction before the response has started.
 - STACK-18: It covers both gates (an optional session path too, which never reads it as signed out and never runs the route), the bearer gate's person paths, `current_user`, the host's `inside` entries and its routes.
@@ -1193,7 +1193,8 @@ The operator ruled CALLER-06, CALLER-20 and CALLER-26; no other sentence of this
 A service that is not a browser app (no sessions, no sign-in) admits an app acting for a person, with
 `ServiceCallerCheck` of `webauth.service_callers`. The service builds one per process from a
 `ServiceIdentity` (issuer, key-set URL, its own audience, the realm role that marks a workload, the group
-claim, the clock leeway) and its registered apps (`RegisteredApp`, keyed by the workload client id).
+claim, the clock leeway) and its registered apps, keyed by the workload client id: each is a `RegisteredApp`,
+which takes `app` and `admission`, an `AdmissionConfig`.
 
 - **Host duty:** the service also passes `ServiceCallerCheck` three arguments: as `fetch_key_set`,
   `webauth.https_client.fetch_key_set_over_https`; as `wall_clock`, `time.time`; as `monotonic_clock`,
@@ -1734,6 +1735,7 @@ Decided by the head.
 `webauth.testing` opens a session in a host's own store, so a test needs neither an issuer nor a hand-built row. It signs under the config's key, imports no test framework and offers no way past the gate.
 
 - TESTSESSION-01: `signed_in_session(sign_in, config, account_id, *, max_sessions=None, refresh_token=None, id_token=None, account_language=None, account_theme=None)` opens a session for an existing account inside one entry of the host's `SignInTransaction` and returns a `SignedInSession`.
+- `refresh_token` and `id_token` are each a `SecretStr` or `None`.
 - TESTSESSION-02: The row matches what the callback writes at the same `config.wall_clock` second: a `new_session_id()` id, created then, expiring one idle period later within the absolute lifetime; under `max_sessions` the account keeps at most that many.
 - TESTSESSION-03: `SignedInSession` holds `session_id`, `account_id`, `session_cookie` (its `SessionCookie`), `issued_at`, `cookies` (each cookie's name to its value) and `cookie_header`, the `Cookie` value a browser sends back.
 - TESTSESSION-06: `SignedInSession.browser_cookies(host)` returns the session cookie as a list of `BrowserCookie` dicts for Playwright's `add_cookies` and CDP's `Network.setCookie`: `name`, `value`, `domain` (the host), `path`, `secure`, `httpOnly`, `sameSite` (`Strict` or `Lax`) and `expires`, the issue second plus `Max-Age`.
