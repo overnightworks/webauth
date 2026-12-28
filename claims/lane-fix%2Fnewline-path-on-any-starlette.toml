@@ -1,0 +1,7 @@
+claim_id = "4022dca047524eb5975548370c48fd45"
+agent = "Claude 45dd73d6-60d6-4d3e-8de3-d53324a88571"
+role = "builder"
+base = "5a1c9331f4c01e4764470262fcf9bd9ff3072c32"
+branch = "fix/newline-path-on-any-starlette"
+scope = ["docs/host-contract.md", "tests/test_web_auth_stack_path_refusal.py"]
+opened_commit = "dcf01018d5bf8b8f892508867b11f8745d3e3567"
