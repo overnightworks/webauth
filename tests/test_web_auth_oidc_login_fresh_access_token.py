@@ -29,6 +29,7 @@ from tests.support.session_store_arrangement import (
     FakeSessionRecord,
     SessionRecordsInMemory,
     SessionsEndedBeforeReplacingTheRefreshToken,
+    SessionsFailingToReplace,
     SessionsRecordingTheirTransaction,
 )
 from tests.support.web_auth_config_arrangement import (
@@ -493,6 +494,19 @@ class TestAFailingStore:
             )
 
         provider = provider_of(sessions)
+
+        with pytest.raises(ConnectionError):
+            arrangement.fresh_access_token(provider)
+
+    @_SHAPES
+    def test_a_replace_that_raises_reaches_the_caller(
+        self,
+        provider_of: Callable[[SessionRecordsInMemory], SessionTransaction],
+    ) -> None:
+        """ACCESS-07: a store that fails to keep the rotated refresh token raises."""
+        arrangement = an_arrangement(SessionsFailingToReplace)
+
+        provider = provider_of(arrangement.sessions)
 
         with pytest.raises(ConnectionError):
             arrangement.fresh_access_token(provider)
