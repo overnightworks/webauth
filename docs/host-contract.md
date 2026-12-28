@@ -294,7 +294,7 @@ Decided by the head.
 
 What the installer refuses before any rule or route:
 
-- STACK-08: A request whose route path, the path below `root_path`, carries a control character (U+0000 to U+001F or U+007F) gets 400 with the JSON body `{"detail": "Malformed request path"}` and the security headers. Starlette's route patterns end in `$`, which also matches before a final line feed, so without the refusal a path with a trailing newline reaches a route that the path rules, which compare exactly, do not know.
+- STACK-08: A request whose route path, the path below `root_path`, carries a control character (U+0000 to U+001F or U+007F) gets 400 with the JSON body `{"detail": "Malformed request path"}` and the security headers. The router matches by pattern and the path rules compare exactly: a path parameter takes a control character, and on a Starlette before 1.11.1 a route also matches its path followed by a line feed, so without the refusal such a request reaches a route through a path that its rules may not match.
 - STACK-09: The refusal sits directly inside the security headers and ahead of every other library middleware: a refused request spends no rate budget, opens no session lookup, and reaches neither a host middleware added before the call nor a route.
 - STACK-10: The refusal reads the path below `root_path`; a control character in `root_path` itself refuses nothing.
 - STACK-11: The install always places it. It has no policy and no option, and no host names the class: `auth.install` is the only way to add it, and an app that already carries it, which only another handle installed, is refused (COMPOSE-13).

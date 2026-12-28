@@ -74,7 +74,7 @@ def some_routes(sign_in_paths: SignInPaths) -> dict[str, str]:
         "logout": sign_in_paths.logout_path,
         "backchannel": sign_in_paths.backchannel_logout_path,
         "host": "/api/thing",
-        "websocket": "/ws",
+        "websocket": "/ws/{room}",
     }
 
 
@@ -248,7 +248,7 @@ class TestARouteWithAControlCharacterInItsPath:
     def test_a_websocket_handshake_and_the_lifespan_pass_the_stack(self) -> None:
         """STACK-12: the lifespan scope and a WebSocket scope pass the stack."""
         arrangement = a_stack_over_every_route()
-        socket_path = arrangement.routes["websocket"]
+        socket_path = arrangement.routes["websocket"].format(room="lobby")
 
         with arrangement.client() as client:
             with client.websocket_connect(f"{socket_path}%0A"):
