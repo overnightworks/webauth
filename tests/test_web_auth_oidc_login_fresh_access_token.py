@@ -389,7 +389,7 @@ class TestRefusals:
         self,
         provider_of: Callable[[SessionRecordsInMemory], SessionTransaction],
     ) -> None:
-        """ACCESS-03: `invalid_grant` asks for a new sign-in while the session stands."""
+        """ACCESS-03, ACCESS-04: `invalid_grant` asks for a new sign-in, no `issuer_refusal`."""
         arrangement = an_arrangement(SessionsRecordingTheirTransaction)
         sessions = arrangement.sessions
         assert isinstance(sessions, SessionsRecordingTheirTransaction)
@@ -461,7 +461,7 @@ class TestRefusals:
         age: timedelta,
         idle_for: int,
     ) -> None:
-        """ACCESS-02: a session gone or outside its lifetime answers `SESSION_ENDED`."""
+        """ACCESS-02, ACCESS-04: an ended session is `SESSION_ENDED`, with no `issuer_refusal`."""
         arrangement = an_arrangement(age=age)
         arrangement.clock.now += idle_for
         before = arrangement.instants
