@@ -135,7 +135,7 @@ dependencies = [
 ]
 ```
 
-Two extras are optional: `redis` shares rate-limit windows across processes, and `postgres` stores the sessions in the host's Postgres over its SQLAlchemy 2 connection ([the host contract](docs/host-contract.md#the-postgres-session-store)); the host brings its own driver. Name one the same way, with `overnightworks-webauth[postgres] @ git+https://github.com/overnightworks/webauth@vX.Y.Z`.
+Two extras are optional: `redis` shares rate-limit windows across processes through `webauth.rate_limit.RedisRateLimitBackend` ([its duties](docs/host-contract.md#where-the-hosts-own-middleware-goes)), and `postgres` stores the sessions in the host's Postgres over its SQLAlchemy 2 connection ([the host contract](docs/host-contract.md#the-postgres-session-store)); the host brings its own driver. Name one the same way, with `overnightworks-webauth[postgres] @ git+https://github.com/overnightworks/webauth@vX.Y.Z`.
 
 The fake issuer, the store contract kit (`webauth.testing.store_contract`, [proving a store adapter](docs/host-contract.md#proving-a-store-adapter)), the in-memory stores (`webauth.testing.single_process_stores`, [the single-process stores](docs/host-contract.md#the-single-process-stores)) and a signed-in session ([a signed-in session for a host's tests](docs/host-contract.md#a-signed-in-session-for-a-hosts-tests)) for a host's tests are the package `webauth.testing` of the same distribution, so the pin above installs them and needs no second line ([the host contract](docs/host-contract.md#the-fake-issuer)).
 

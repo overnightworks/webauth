@@ -183,6 +183,7 @@ class TestTheTwoTransactions:
         provider_of: Callable[[SessionRecordsInMemory], SessionTransaction],
         refresh_answer_members: dict[str, Any],
     ) -> None:
+        """ACCESS-05: a session deleted during the grant yields no token."""
         arrangement = an_arrangement()
         arrangement.issuer.refresh_answer_members = refresh_answer_members
         arrangement.issuer.before_exchange = lambda _request: arrangement.sessions.delete(
@@ -201,6 +202,7 @@ class TestTheTwoTransactions:
         provider_of: Callable[[SessionRecordsInMemory], SessionTransaction],
         refresh_answer_members: dict[str, Any],
     ) -> None:
+        """ACCESS-05: a session that expires during the grant yields no token."""
         arrangement = an_arrangement()
         arrangement.issuer.refresh_answer_members = refresh_answer_members
 
@@ -285,6 +287,7 @@ class TestAGrantedToken:
         self,
         provider_of: Callable[[SessionRecordsInMemory], SessionTransaction],
     ) -> None:
+        """ACCESS-01, ACCESS-06: the answer is the grant's token and the session is not renewed."""
         arrangement = an_arrangement()
         arrangement.issuer.refresh_answer_members = {"access_token": GRANTED_ACCESS_TOKEN}
         before = arrangement.instants
@@ -385,6 +388,7 @@ class TestRefusals:
         self,
         provider_of: Callable[[SessionRecordsInMemory], SessionTransaction],
     ) -> None:
+        """ACCESS-03: `invalid_grant` asks for a new sign-in while the session stands."""
         arrangement = an_arrangement(SessionsRecordingTheirTransaction)
         sessions = arrangement.sessions
         assert isinstance(sessions, SessionsRecordingTheirTransaction)
@@ -406,6 +410,7 @@ class TestRefusals:
         self,
         provider_of: Callable[[SessionRecordsInMemory], SessionTransaction],
     ) -> None:
+        """ACCESS-03: a session without a refresh token asks for a new sign-in."""
         arrangement = an_arrangement(refresh_token=None)
 
         outcome = arrangement.fresh_access_token(provider_of(arrangement.sessions))
@@ -421,6 +426,7 @@ class TestRefusals:
         answer: Any,
         reason: OidcRefusalReason,
     ) -> None:
+        """ACCESS-04: `issuer_refusal` carries the issuer's answer."""
         arrangement = an_arrangement(token_endpoint=FakeTokenEndpoint(answer=answer))
         before = arrangement.instants
 
@@ -454,6 +460,7 @@ class TestRefusals:
         age: timedelta,
         idle_for: int,
     ) -> None:
+        """ACCESS-02: a session gone or outside its lifetime answers `SESSION_ENDED`."""
         arrangement = an_arrangement(age=age)
         arrangement.clock.now += idle_for
         before = arrangement.instants
@@ -474,6 +481,7 @@ class TestAFailingStore:
         provider_of: Callable[[SessionRecordsInMemory], SessionTransaction],
         fails_in_transaction: int,
     ) -> None:
+        """ACCESS-07: a store failure raises."""
         arrangement = an_arrangement()
         sessions = arrangement.sessions
         failure = ConnectionError("session store down")
@@ -490,6 +498,7 @@ class TestAFailingStore:
             arrangement.fresh_access_token(provider)
 
     def test_a_commit_of_the_second_transaction_that_fails_reaches_the_caller(self) -> None:
+        """ACCESS-08: a failed transaction exit raises."""
         arrangement = an_arrangement()
         failure = RuntimeError("commit failed")
         arrangement.issuer.before_exchange = lambda _request: setattr(
