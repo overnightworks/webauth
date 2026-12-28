@@ -100,22 +100,6 @@ def test_a_token_request_answered_with_another_status_ends_refused_and_hands_the
     assert_no_canary_in(caplog.text)
 
 
-def test_a_redirected_token_request_ends_refused_with_that_status(
-    token_server: LoopbackHttpsServer, caplog: pytest.LogCaptureFixture
-) -> None:
-    """LOG-05: a redirect is no accepted status."""
-    with pytest.raises(HttpsExchangeError):
-        post_canary_token_form(f"{token_server.base_url}/moved")
-
-    [line] = _ended_lines(caplog)
-    assert (line.levelno, line.getMessage()) == (logging.INFO, "token_request.ended")
-    assert _fields_besides_the_duration(line) == {
-        "outcome": "refused",
-        "reason": "status-not-accepted",
-        "status": 302,
-    }
-
-
 def test_a_key_set_fetch_writes_one_ended_line_with_the_status(
     token_server: LoopbackHttpsServer, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -139,14 +123,30 @@ def test_a_provider_metadata_fetch_writes_one_ended_line_with_the_status(
     assert_no_canary_in(caplog.text)
 
 
-def test_a_key_set_answered_with_another_status_ends_refused_with_that_status(
-    token_server: LoopbackHttpsServer, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize(
+    ("event", "exchange", "error"),
+    [
+        pytest.param(
+            "key_set_fetch.ended", fetch_key_set_over_https, KeySetFetchError, id="key-set"
+        ),
+        pytest.param(
+            "token_request.ended", post_canary_token_form, HttpsExchangeError, id="token-request"
+        ),
+    ],
+)
+def test_a_redirected_exchange_ends_refused_with_that_status(
+    token_server: LoopbackHttpsServer,
+    caplog: pytest.LogCaptureFixture,
+    event: str,
+    exchange: Callable[..., object],
+    error: type[Exception],
 ) -> None:
-    with pytest.raises(KeySetFetchError):
-        fetch_key_set_over_https(f"{token_server.base_url}/moved")
+    """LOG-05: a redirect is no accepted status."""
+    with pytest.raises(error):
+        exchange(f"{token_server.base_url}/moved")
 
     [line] = _ended_lines(caplog)
-    assert (line.levelno, line.getMessage()) == (logging.INFO, "key_set_fetch.ended")
+    assert (line.levelno, line.getMessage()) == (logging.INFO, event)
     assert _fields_besides_the_duration(line) == {
         "outcome": "refused",
         "reason": "status-not-accepted",
