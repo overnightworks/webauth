@@ -697,19 +697,21 @@ The operator ruled TOKEN-01, TOKEN-02, TOKEN-06, TOKEN-07, TOKEN-08, TOKEN-09 an
 Decided by the head.
 
 A host that calls another service for a signed-in person gets a token for that one call with
-`fresh_access_token` of `webauth.oidc_login`. It passes `auth.relying_party`, the session's id (for a
-request, `session_id_from_request` of `webauth.dependencies`), its own session transaction
-([GROUPS-31](#a-persons-current-groups)) and `auth.config`.
+`fresh_access_token` of `webauth.oidc_login`. It passes `auth.relying_party`, the session's id, its own
+session transaction ([GROUPS-31](#a-persons-current-groups)) and `auth.config`. For a request, the id is
+`session_id_from_request(connection, auth.config)` of `webauth.dependencies`; on `None` the request names
+no session by cookie, and the host makes no call.
 
 - ACCESS-01: `fresh_access_token(relying_party, session_id, *, session_transaction, config)` answers a new access token for the session's person as a `SecretStr`, or an `AccessTokenRefusal`.
 
-An `AccessTokenRefusal` holds a `reason` of `AccessTokenRefusalReason`:
+- **Host duty:** map each `reason` of an `AccessTokenRefusal` once; it and `AccessTokenRefusalReason`
+  are imported from `webauth.oidc_login`:
 
-| ID | Reason | Meaning | The host |
-|---|---|---|---|
-| ACCESS-02 | `SESSION_ENDED` | the session is gone or outside its lifetime | treats the person as signed out |
-| ACCESS-03 | `SIGN_IN_AGAIN` | the session stands without a usable refresh token: none held, or refused as `invalid_grant` | sends the person to sign in again |
-| ACCESS-04 | `ISSUER_UNAVAILABLE` | the issuer is unreachable, unusable or refuses otherwise; only here is `issuer_refusal` set, else `None` | fails the call and logs `issuer_refusal`; the person stays signed in |
+  | ID | Reason | Meaning | The host |
+  |---|---|---|---|
+  | ACCESS-02 | `SESSION_ENDED` | the session is gone or outside its lifetime | treats the person as signed out |
+  | ACCESS-03 | `SIGN_IN_AGAIN` | the session stood, when read, without a usable refresh token: none held, or refused as `invalid_grant` | sends the person to sign in again |
+  | ACCESS-04 | `ISSUER_UNAVAILABLE` | the issuer is unreachable, unusable or refuses otherwise; only here is `issuer_refusal` set, else `None` | fails the call and logs `issuer_refusal`; the person stays signed in |
 
 - ACCESS-05: A session that ends during a successful grant yields no token: the call answers `SESSION_ENDED`.
 - ACCESS-06: Asking for a token does not renew the session.
@@ -1193,14 +1195,13 @@ A service that is not a browser app (no sessions, no sign-in) admits an app acti
 `ServiceIdentity` (issuer, key-set URL, its own audience, the realm role that marks a workload, the group
 claim, the clock leeway) and its registered apps (`RegisteredApp`, keyed by the workload client id).
 
+- **Host duty:** the service also passes `ServiceCallerCheck` three arguments: as `fetch_key_set`,
+  `webauth.https_client.fetch_key_set_over_https`; as `wall_clock`, `time.time`; as `monotonic_clock`,
+  `time.monotonic`.
 - CALLER-01: nothing has a default;
 - CALLER-02: nothing is read from the environment;
 - CALLER-03: `person_caller(workload_token, person_token)` is synchronous;
 - **Host duty:** an async service runs `person_caller` in a thread.
-- **Host duty:** the service also passes `ServiceCallerCheck` three arguments: as `fetch_key_set`,
-  `webauth.https_client.fetch_key_set_over_https`; as `wall_clock`, `time.time`; as `monotonic_clock`,
-  `time.monotonic`.
-
 - CALLER-04: it returns a `PersonCaller` (the app, the client id, the person's `Principal` and groups, and the
   person's `AppRole`) or a `CallerRefusal`;
 - CALLER-05: it never says which token a refusal concerns;
