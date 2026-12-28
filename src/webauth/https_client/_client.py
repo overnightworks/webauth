@@ -300,11 +300,12 @@ def _exchange(
     headers: Mapping[str, str] | None = None,
     body: str | None = None,
 ) -> _HttpsAnswer | _RefusedStatus:
-    """One request under the bounded posture. Every status but 200 ends the
-    line `refused`. The answer's body is read, at most one byte past
-    `max_body_bytes` of it, only for a status the caller `reads_body` of; any
-    other status comes back as `_RefusedStatus`, so an answer the caller refuses
-    by its status alone never waits for its body.
+    """One request under the bounded posture. A status other than 200 refuses
+    the step, so the line ends `refused` unless the exchange then fails. The
+    answer's body is read, at most one byte past `max_body_bytes` of it, only
+    for a status the caller `reads_body` of; any other status comes back as
+    `_RefusedStatus`, so an answer the caller refuses by its status alone never
+    waits for its body.
 
     A `timeout_seconds` or `deadline_seconds` of zero or less raises
     `ValueError`, since every exchange would then time out at once.
