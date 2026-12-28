@@ -48,6 +48,12 @@ jobs:
       - name: Static checks
         run: scripts/run_static_checks.sh
 
+      - name: Types
+        run: uv run --locked --group dev --group e2e pyright --stats
+
+      - name: Public types are fully annotated
+        run: uv run --locked --group dev pyright --verifytypes webauth --ignoreexternal
+
       - name: Tests
         run: uv run --locked pytest -n auto --cov=webauth --cov-report=xml --cov-report=term-missing:skip-covered
 

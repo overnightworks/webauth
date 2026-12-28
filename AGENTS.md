@@ -2,7 +2,8 @@
 
 ## Commands
 
-- `scripts/run_static_checks.sh`: every static check of CI's `checks` job, from any directory, stopping at the first failure.
+- `scripts/run_static_checks.sh`: the static checks of CI's `checks` job but the types of `src` and `tests`, from any directory, stopping at the first failure.
+- `uv run --locked --group dev --group e2e pyright --stats`, `uv run --locked --group dev pyright --verifytypes webauth --ignoreexternal`: the type steps of CI's `checks` job, over `src`, `tests` and public types.
 - `quality check`: runs the gate's rules locally at the release `.github/workflows/ci.yml` pins.
 - `uv run pytest <test module>`: tests that prove a change.
 - `scripts/build_distributions.sh <version>`: builds the wheel, refusing unless it is the one at that version, holding only `webauth` with its `webauth.testing`.
