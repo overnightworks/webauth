@@ -53,7 +53,7 @@ from webauth.postgres import PostgresSessionStore
 from webauth.web_auth import WebAuthStores
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Generator
     from contextlib import AbstractContextManager
 
     from fastapi import Request
@@ -126,7 +126,7 @@ class HoldingsInMemory:
         return self.counts
 
     @contextmanager
-    def stop_work(self, subject: str) -> Iterator[tuple[KindCount, ...]]:
+    def stop_work(self, subject: str) -> Generator[tuple[KindCount, ...]]:
         self._reach("stop_work")
         self.blocking += 1
         try:
@@ -159,7 +159,7 @@ class HoldingsOneErasureAtATime(HoldingsInMemory):
         self._erasing = Lock()
 
     @contextmanager
-    def stop_work(self, subject: str) -> Iterator[tuple[KindCount, ...]]:
+    def stop_work(self, subject: str) -> Generator[tuple[KindCount, ...]]:
         if not self._erasing.acquire(blocking=False):
             yield (KindCount("erasure", 1),)
             return
@@ -182,23 +182,23 @@ class FileOnTheHost:
     declared: int | None = None
     open_failure: Exception | None = None
     read_failure: Exception | None = None
-    journal: list[tuple[str, str, int]] = field(default_factory=list)
+    journal: list[tuple[str, str, int]] = field(default_factory=list[tuple[str, str, int]])
 
     @contextmanager
-    def open(self) -> Iterator[io.Reader[bytes]]:
-        self._note("open")
+    def open(self) -> Generator[io.Reader[bytes]]:
+        self.note("open")
         if self.open_failure is not None:
             raise self.open_failure
         try:
             yield _Reading(self, io.BytesIO(self.content))
         finally:
-            self._note("close")
+            self.note("close")
 
     def held(self, kind: str = "video") -> HeldFile:
         size = len(self.content) if self.declared is None else self.declared
         return HeldFile(PurePosixPath(self.path), kind, size, self.open)
 
-    def _note(self, event: str) -> None:
+    def note(self, event: str) -> None:
         self.journal.append((event, self.path, get_ident()))
 
 
@@ -208,7 +208,7 @@ class _Reading:
     content: io.BytesIO
 
     def read(self, size: int = -1, /) -> bytes:
-        self.file._note("read")
+        self.file.note("read")
         block = self.content.read(size)
         if not block and self.file.read_failure is not None:
             raise self.file.read_failure

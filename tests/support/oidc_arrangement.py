@@ -16,10 +16,10 @@ import secrets
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass, field, fields, is_dataclass
+from dataclasses import dataclass, field, fields, is_dataclass, replace
 from functools import cache
 from html.parser import HTMLParser
-from typing import Any, NoReturn, Protocol
+from typing import Any, NoReturn, Protocol, TypeIs
 
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
@@ -77,7 +77,11 @@ def rs256(key: rsa.RSAPrivateKey) -> Callable[[bytes], bytes]:
     return lambda signing_input: key.sign(signing_input, padding.PKCS1v15(), hashes.SHA256())
 
 
-def jws(header: dict[str, Any] | str, claims: dict[str, Any] | str, sign: Callable) -> str:
+def jws(
+    header: dict[str, Any] | str,
+    claims: dict[str, Any] | str,
+    sign: Callable[[bytes], bytes],
+) -> str:
     signing_input = f"{segment(header)}.{segment(claims)}"
     signature = base64.urlsafe_b64encode(sign(signing_input.encode())).rstrip(b"=").decode()
     return f"{signing_input}.{signature}"
@@ -149,7 +153,7 @@ def a_logout_token(
         "exp": now + 50,
         "jti": "logout-token-1",
         "sid": "4c2a9f0e-session",
-        "events": {BACKCHANNEL_LOGOUT_EVENT: {}},
+        "events": {BACKCHANNEL_LOGOUT_EVENT: dict[str, str]()},
     }
     token_header = {"alg": "RS256", "kid": key_id, "typ": "logout+jwt"}
     return jws(
@@ -177,7 +181,7 @@ class FakeKeySetEndpoint:
     metadata's alike."""
 
     response: bytes | Exception
-    fetched_urls: list[str] = field(default_factory=list)
+    fetched_urls: list[str] = field(default_factory=list[str])
     before_answer: Callable[[], None] = lambda: None
 
     def __call__(self, url: str) -> bytes:
@@ -196,7 +200,7 @@ class FakeTokenEndpoint:
     answer: TokenEndpointAnswer | Exception = field(
         default_factory=lambda: TokenEndpointAnswer(500, b"")
     )
-    requests: list[TokenRequest] = field(default_factory=list)
+    requests: list[TokenRequest] = field(default_factory=list[TokenRequest])
 
     def __call__(self, request: TokenRequest) -> TokenEndpointAnswer:
         self.requests.append(request)
@@ -266,20 +270,20 @@ def an_access_token(
 
 def a_realm_client_config(**changes: Any) -> OidcClientConfig:
     """The configuration of `APP_CLIENT_ID` at `REALM_ISSUER`; `changes` replace its fields."""
-    arguments = {
-        "issuer": REALM_ISSUER,
-        "authorization_endpoint": AUTHORIZATION_ENDPOINT,
-        "token_endpoint": TOKEN_ENDPOINT,
-        "jwks_url": REALM_JWKS_URL,
-        "end_session_endpoint": END_SESSION_ENDPOINT,
-        "client_id": APP_CLIENT_ID,
-        "client_secret": SecretStr(CLIENT_SECRET),
-        "redirect_uri": REDIRECT_URI,
-        "post_logout_redirect_uri": POST_LOGOUT_REDIRECT_URI,
-        "scopes": ("openid", "profile"),
-        "leeway_seconds": ACCESS_TOKEN_LEEWAY_SECONDS,
-    }
-    return OidcClientConfig(**{**arguments, **changes})
+    realm_client = OidcClientConfig(
+        issuer=REALM_ISSUER,
+        authorization_endpoint=AUTHORIZATION_ENDPOINT,
+        token_endpoint=TOKEN_ENDPOINT,
+        jwks_url=REALM_JWKS_URL,
+        end_session_endpoint=END_SESSION_ENDPOINT,
+        client_id=APP_CLIENT_ID,
+        client_secret=SecretStr(CLIENT_SECRET),
+        redirect_uri=REDIRECT_URI,
+        post_logout_redirect_uri=POST_LOGOUT_REDIRECT_URI,
+        scopes=("openid", "profile"),
+        leeway_seconds=ACCESS_TOKEN_LEEWAY_SECONDS,
+    )
+    return replace(realm_client, **changes)
 
 
 ISSUED_SUBJECT = "7335d417-61da-459d-899c-0a01c76a2f94"
@@ -391,6 +395,17 @@ def s256_code_challenge(code_verifier: str) -> str:
     return base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
 
 
+def is_mapping(value: object) -> TypeIs[Mapping[object, object]]:
+    """Whether ``value`` is a mapping; nothing is said of its members."""
+    return isinstance(value, Mapping)
+
+
+def _is_collection(
+    value: object,
+) -> TypeIs[list[object] | tuple[object, ...] | set[object] | frozenset[object]]:
+    return isinstance(value, list | tuple | set | frozenset)
+
+
 def leaf_texts(
     subject: object,
     path: tuple[str, ...] = (),
@@ -401,11 +416,11 @@ def leaf_texts(
     elif is_dataclass(subject) and not isinstance(subject, type):
         for member in fields(subject):
             yield from leaf_texts(getattr(subject, member.name), (*path, member.name))
-    elif isinstance(subject, Mapping):
+    elif is_mapping(subject):
         for key, member in subject.items():
             yield from leaf_texts(key, path)
             yield from leaf_texts(member, (*path, str(key)))
-    elif isinstance(subject, list | tuple | set | frozenset):
+    elif _is_collection(subject):
         for index, member in enumerate(subject):
             yield from leaf_texts(member, (*path, str(index)))
     else:

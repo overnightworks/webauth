@@ -33,7 +33,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
@@ -67,7 +67,7 @@ class RunRecord:
     """What every run keeps: its lines, its failures and its stop state."""
 
     evidence_dir: Path
-    lines: list[str] = field(default_factory=list)
+    lines: list[str] = field(default_factory=list[str])
     failures: int = 0
     stop_requested: threading.Event = field(default_factory=threading.Event)
     winding_down: bool = False
@@ -106,7 +106,7 @@ def refuse_used_scratch(scratch: Path) -> bool:
 
 
 @contextlib.contextmanager
-def runtime_directory(scratch: Path) -> Iterator[Path]:
+def runtime_directory(scratch: Path) -> Generator[Path]:
     """The run's private scratch, deleted on every way out."""
     runtime = scratch / "runtime"
     runtime.mkdir(mode=0o700)
@@ -217,7 +217,7 @@ class _Tunnel(socketserver.BaseRequestHandler):
 @contextlib.contextmanager
 def launch_behind_host_mapping(
     engine: BrowserType, mapped_hosts: dict[str, int]
-) -> Iterator[Browser]:
+) -> Generator[Browser]:
     """Firefox or WebKit reaching each host name at its loopback port.
 
     Open its contexts with ``ignore_https_errors=True``: the apps and the shim answer
@@ -238,7 +238,7 @@ def without_query_values(text: str) -> str:
 
 
 @contextlib.contextmanager
-def browser_context(browser: Browser, **options: Any) -> Iterator[BrowserContext]:
+def browser_context(browser: Browser, **options: Any) -> Generator[BrowserContext]:
     context = browser.new_context(**options)
     context.set_default_timeout(PAGE_TIMEOUT_MILLISECONDS)
     try:
@@ -362,7 +362,7 @@ def stop_on_first_signal(run: RunRecord) -> None:
 
 
 def runtime_leftovers(scratch: Path) -> list[str]:
-    left = []
+    left: list[str] = []
     runtime = scratch / "runtime"
     if runtime.exists():
         left.append("runtime/ survived the run")

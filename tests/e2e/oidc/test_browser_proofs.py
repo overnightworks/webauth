@@ -33,7 +33,7 @@ def unheld(request: pytest.FixtureRequest) -> Callable[[int], list[str]]:
     modules_before = set(sys.modules)
     try:
         with pytest.MonkeyPatch.context() as patch:
-            patch.syspath_prepend(str(Path(__file__).parent))
+            patch.setattr(sys, "path", [str(Path(__file__).parent), *sys.path])
             from proof import unheld_rows
             from prove import prove
 

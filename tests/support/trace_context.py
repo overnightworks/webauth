@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 
 from opentelemetry import context, trace
@@ -23,7 +23,7 @@ _SPAN_ID = int("00f067aa0ba902b7", 16)
 
 
 @contextmanager
-def inside_a_trace(*, tracestate: str | None = None) -> Iterator[None]:
+def inside_a_trace(*, tracestate: str | None = None) -> Generator[None]:
     """The current context holds the sampled remote span `TRACEPARENT` names, with `tracestate`
     when given."""
     span_context = trace.SpanContext(
@@ -67,7 +67,7 @@ class _RaisingPropagator(TextMapPropagator):
 
 
 @contextmanager
-def a_raising_global_propagator(error_type: type[Exception] = RuntimeError) -> Iterator[None]:
+def a_raising_global_propagator(error_type: type[Exception] = RuntimeError) -> Generator[None]:
     """OpenTelemetry's global propagator raises `error_type(PROPAGATOR_FAILURE_MESSAGE)` on
     every injection; the previous one returns when the block ends."""
     previous = get_global_textmap()

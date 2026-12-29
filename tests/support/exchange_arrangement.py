@@ -89,8 +89,8 @@ class ExchangeIssuer(FakeTokenEndpoint):
     """A token endpoint that keeps the thread of each post and the end of it in `events`, and
     runs `before_answer` while the post is in flight."""
 
-    threads: list[int] = field(default_factory=list)
-    events: list[str] = field(default_factory=list)
+    threads: list[int] = field(default_factory=list[int])
+    events: list[str] = field(default_factory=list[str])
     before_answer: Callable[[TokenRequest], object] = lambda _request: None
 
     def __call__(self, request: TokenRequest) -> TokenEndpointAnswer:
@@ -116,9 +116,11 @@ class ExchangeApp:
     relay: ScopeRelay
     issuer_url: str = REALM_ISSUER
     scopes: tuple[str, ...] = SCENARIO.scopes
-    outcomes: list[ExchangedAccess | OidcRefusal] = field(default_factory=list)
-    raised: list[Exception] = field(default_factory=list)
-    route_threads: list[int] = field(default_factory=list)
+    outcomes: list[ExchangedAccess | OidcRefusal] = field(
+        default_factory=list[ExchangedAccess | OidcRefusal]
+    )
+    raised: list[Exception] = field(default_factory=list[Exception])
+    route_threads: list[int] = field(default_factory=list[int])
 
     def exchange(
         self,

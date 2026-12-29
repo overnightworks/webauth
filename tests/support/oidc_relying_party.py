@@ -85,9 +85,9 @@ class Attempt:
     endpoint's answer given the ID token minted for this login, and the
     seconds the wall clock moves between the login's begin and its callback."""
 
-    callback: dict[str, Any] = field(default_factory=dict)
+    callback: dict[str, Any] = field(default_factory=lambda: {})
     appended_to_callback: str = ""
-    claims: dict[str, Any] = field(default_factory=dict)
+    claims: dict[str, Any] = field(default_factory=lambda: {})
     token_answer: Callable[[str], TokenEndpointAnswer | Exception] = issued
     elapsed_seconds: float = 0
 
@@ -113,7 +113,7 @@ class LoginScenario:
     config: OidcClientConfig = field(default_factory=a_realm_client_config)
     wall_clock: FakeClock = field(default_factory=lambda: FakeClock(float(ACCESS_TOKEN_NOW)))
     relying_party: OidcRelyingParty = field(init=False)
-    minted_id_tokens: list[str] = field(default_factory=list)
+    minted_id_tokens: list[str] = field(default_factory=list[str])
 
     def __post_init__(self) -> None:
         self.relying_party = a_relying_party_for(self.token_endpoint, self.config, self.wall_clock)

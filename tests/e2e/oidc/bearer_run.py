@@ -48,8 +48,8 @@ class Call:
     method: str
     path: str
     token: str | None = None
-    cookies: dict[str, str] = field(default_factory=dict)
-    headers: dict[str, str] = field(default_factory=dict)
+    cookies: dict[str, str] = field(default_factory=dict[str, str])
+    headers: dict[str, str] = field(default_factory=dict[str, str])
 
 
 @dataclass
@@ -64,11 +64,11 @@ class BearerRun(ObservedHost):
     client_uuids: dict[str, str]
     redirect_uris: dict[str, str]
     stack: contextlib.ExitStack
-    sso_pages: dict[str, Page] = field(default_factory=dict)
-    host_pages: dict[str, Page] = field(default_factory=dict)
-    tokens: dict[str, str] = field(default_factory=dict, repr=False)
-    answers: list[httpx2.Response] = field(default_factory=list)
-    sent: list[str] = field(default_factory=list, repr=False)
+    sso_pages: dict[str, Page] = field(default_factory=dict[str, Page])
+    host_pages: dict[str, Page] = field(default_factory=dict[str, Page])
+    tokens: dict[str, str] = field(default_factory=dict[str, str], repr=False)
+    answers: list[httpx2.Response] = field(default_factory=list[httpx2.Response])
+    sent: list[str] = field(default_factory=list[str], repr=False)
     admin_id: str = ""
 
     # --- the host ---

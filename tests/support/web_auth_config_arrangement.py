@@ -71,5 +71,5 @@ def add_the_config_secret_length_route(app: FastAPI) -> None:
     """Add a route answering the length of the signing key the request's configuration holds."""
 
     @app.get(CONFIG_SECRET_LENGTH_PATH)
-    def config_secret_length(installed: WebAuthConfig = Depends(web_auth_config)) -> dict:
+    def config_secret_length(installed: WebAuthConfig = Depends(web_auth_config)) -> dict[str, int]:
         return {"length": len(installed.signing_key)}

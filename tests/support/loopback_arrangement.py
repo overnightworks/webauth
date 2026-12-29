@@ -11,7 +11,7 @@ import ssl
 import threading
 import time
 import urllib.parse
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -218,7 +218,7 @@ _ROUTES: dict[str, _Route] = {
 @contextlib.contextmanager
 def loopback_https_server(
     directory: Path, monkeypatch: pytest.MonkeyPatch
-) -> Iterator[LoopbackHttpsServer]:
+) -> Generator[LoopbackHttpsServer]:
     """Serves until the block ends, under a certificate written to `directory`
     that `SSL_CERT_FILE` makes the system trust; a test unsets it to see the
     certificate refused."""
@@ -249,7 +249,7 @@ def loopback_https_server(
 
 
 @contextlib.contextmanager
-def closed_loopback_port() -> Iterator[int]:
+def closed_loopback_port() -> Generator[int]:
     """A loopback port bound by nobody listening on it, for as long as the block lasts."""
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
@@ -257,7 +257,7 @@ def closed_loopback_port() -> Iterator[int]:
 
 
 @contextlib.contextmanager
-def unanswering_loopback_port() -> Iterator[int]:
+def unanswering_loopback_port() -> Generator[int]:
     """A loopback port whose connections the kernel accepts but nobody ever
     answers, so a TLS handshake waits on it, for as long as the block lasts."""
     with socket.socket() as listener:
@@ -267,7 +267,7 @@ def unanswering_loopback_port() -> Iterator[int]:
 
 
 @contextlib.contextmanager
-def unconnectable_loopback_port() -> Iterator[int]:
+def unconnectable_loopback_port() -> Generator[int]:
     """A loopback port whose accept queue is full, so the kernel drops every
     further connection attempt and connecting waits, for as long as the block
     lasts."""

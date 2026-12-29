@@ -9,7 +9,7 @@ import os
 import time
 import traceback
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -106,7 +106,7 @@ class DatabaseLocation:
 
 
 @contextmanager
-def a_schema_of_its_own(url: str) -> Iterator[DatabaseLocation]:
+def a_schema_of_its_own(url: str) -> Generator[DatabaseLocation]:
     identity = uuid.uuid4()
     location = DatabaseLocation(url, f"webauth_test_{identity.hex}", identity.int & _LOCK_KEY_MASK)
     engine = create_engine(url)
@@ -198,7 +198,7 @@ class HostSignInTransaction:
         return self._entry()
 
     @contextmanager
-    def _entry(self) -> Iterator[SignInStores]:
+    def _entry(self) -> Generator[SignInStores]:
         with database_errors_as_store_errors(), self.engine.begin() as connection:
             with sign_in_entry(
                 connection,
@@ -224,7 +224,7 @@ class HostSessionTransaction[S: SessionGrantStore]:
         return self._entry()
 
     @contextmanager
-    def _entry(self) -> Iterator[S]:
+    def _entry(self) -> Generator[S]:
         with database_errors_as_store_errors(), self.engine.begin() as connection:
             yield self.store_of(
                 connection,
