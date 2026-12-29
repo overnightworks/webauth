@@ -71,8 +71,8 @@ class HeldSuite:
     project: str = field(default_factory=lambda: f"d2-suite-{secrets.token_hex(4)}")
     port: int = 0
     down_completed: bool = field(default=False, init=False)
-    failures: list[str] = field(default_factory=list, init=False)
-    remaining: list[str] = field(default_factory=list, init=False)
+    failures: list[str] = field(default_factory=list[str], init=False)
+    remaining: list[str] = field(default_factory=list[str], init=False)
 
     @property
     def leftovers(self) -> list[str]:

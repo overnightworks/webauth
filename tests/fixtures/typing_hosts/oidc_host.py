@@ -459,8 +459,7 @@ def a_host_maps_an_access_token_refusal(refusal: AccessTokenRefusal) -> int:
             return 403
         case AccessTokenRefusalReason.ISSUER_UNAVAILABLE:
             return 503
-        case unhandled:
-            assert_never(unhandled)
+    assert_never(refusal.reason)
 
 
 def a_host_gets_current_groups(

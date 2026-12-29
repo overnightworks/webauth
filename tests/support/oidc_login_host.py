@@ -5,7 +5,7 @@ from __future__ import annotations
 import enum
 import json
 import urllib.parse
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from datetime import datetime
@@ -403,7 +403,7 @@ class RecordingSignInTransaction:
         return self._entered()
 
     @contextmanager
-    def _entered(self) -> Iterator[SignInStores]:
+    def _entered(self) -> Generator[SignInStores]:
         with self._lock.hold():
             if self._open:
                 raise AssertionError("the sign-in transaction was entered from inside its block")
@@ -424,7 +424,7 @@ class RecordingSignInTransaction:
                 self._open -= 1
 
     @contextmanager
-    def _failing_as_the_kind_does(self) -> Iterator[None]:
+    def _failing_as_the_kind_does(self) -> Generator[None]:
         if self.kind is TransactionKind.PER_CALL:
             yield
             return

@@ -103,6 +103,7 @@ from harness import (
 )
 from host_app import LOGIN_PATH, HostSettings
 from playwright.sync_api import Browser, sync_playwright
+from pydantic import JsonValue
 from shim import TlsShim
 from suite import PROJECT_RECORD, HeldSuite, SuiteApi
 
@@ -547,7 +548,7 @@ def table_row(module: str, *cells: str) -> str:
     return " | ".join([f"{module:<{MODULE_COLUMN_WIDTH}}", *cells])
 
 
-def check_exposed_issuer(run: RunRecord, module: str, status: dict[str, object]) -> None:
+def check_exposed_issuer(run: RunRecord, module: str, status: dict[str, JsonValue]) -> None:
     exposed = status.get("exposed")
     issuer = exposed.get("issuer") if isinstance(exposed, dict) else None
     if issuer == ISSUER:
@@ -577,7 +578,7 @@ def count_rs256_eligible_keys_at_jwks_url(
 
 
 def error_chain(error: BaseException) -> list[BaseException]:
-    chain = []
+    chain: list[BaseException] = []
     link: BaseException | None = error
     while link is not None and link not in chain:
         chain.append(link)

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from typing import Any
 
 from certificates import ThrowawayTls
@@ -214,7 +214,7 @@ def remove_from_group(admin: Admin, member: str, group_id: str) -> None:
 @contextlib.contextmanager
 def short_lived_tokens(
     fresh_admin: Callable[[], Admin], client_uuid: str, seconds: int
-) -> Iterator[None]:
+) -> Generator[None]:
     """The client `client_uuid` issues tokens that live `seconds`; its previous setting returns."""
     path = f"/{REALM}/clients/{client_uuid}"
     before = fresh_admin().get(path)

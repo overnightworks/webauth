@@ -4,7 +4,7 @@ grant answers a signed ID token, over both shapes of ``SessionTransaction``: a h
 
 from __future__ import annotations
 
-import sys
+import inspect
 from contextlib import nullcontext
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -57,11 +57,20 @@ NONCE = "nonce-of-the-login"
 LEEWAY = a_realm_client_config().leeway_seconds
 GROUPS = ["/apps/notes", "/apps/notes/billing"]
 
+
+def _in_transaction(sessions: SessionRecordsInMemory) -> SessionGrantTransaction:
+    return sessions.in_transaction
+
+
+def _as_it_stands(sessions: SessionRecordsInMemory) -> SessionGrantTransaction:
+    return lambda: nullcontext(sessions)
+
+
 SHAPES = pytest.mark.parametrize(
     "provider_of",
     [
-        pytest.param(lambda sessions: sessions.in_transaction, id="transaction"),
-        pytest.param(lambda sessions: lambda: nullcontext(sessions), id="nullcontext"),
+        pytest.param(_in_transaction, id="transaction"),
+        pytest.param(_as_it_stands, id="nullcontext"),
     ],
 )
 ROTATIONS = pytest.mark.parametrize(
@@ -89,11 +98,16 @@ def a_stored_id_token(**claims: Any) -> SecretStr:
 STORED_ID_TOKEN = a_stored_id_token()
 
 
+def _caller_module() -> str:
+    """The module that called the function calling this one."""
+    return inspect.stack(context=0)[2].frame.f_globals["__name__"]
+
+
 class _RecordThatForbidsReadingItsIdToken(FakeSessionRecord):
     """A record whose ID token the library must not read; the test store's own copies may."""
 
     def __getattribute__(self, name: str) -> object:
-        if name == "id_token" and sys._getframe(1).f_globals["__name__"].startswith("webauth."):
+        if name == "id_token" and _caller_module().startswith("webauth."):
             raise AssertionError("current_groups read the stored ID token")
         return super().__getattribute__(name)
 
@@ -121,7 +135,7 @@ class Arrangement:
     clock: FakeClock
     config: WebAuthConfig
     relying_party: OidcRelyingParty
-    answered_tokens: list[str] = field(default_factory=list)
+    answered_tokens: list[str] = field(default_factory=list[str])
 
     def answer_with_access_token(self) -> None:
         token = "access-token-of-the-scenario"

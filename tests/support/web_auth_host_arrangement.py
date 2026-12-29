@@ -29,6 +29,7 @@ from tests.support.gated_stack_arrangement import an_issuer_called_through
 from tests.support.oidc_arrangement import (
     FakeClock,
     an_access_token_claims,
+    is_mapping,
 )
 from tests.support.oidc_login_host import (
     CALLBACK_PATH,
@@ -80,7 +81,7 @@ from webauth.web_auth import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Callable
+    from collections.abc import AsyncGenerator, Callable
 
     from starlette.middleware import Middleware
     from starlette.types import ASGIApp, Receive, Scope, Send
@@ -103,10 +104,12 @@ class HostWorld:
     accounts: UsersWithSnapshots
     sessions: SessionsRecordingTheirTransaction
     sign_in: RecordingSignInTransaction
-    refusals: list[SignInRefusal] = field(default_factory=list)
-    routes_ran: list[str] = field(default_factory=list)
-    socket_outcomes: list[AuthenticatedUser | ConnectionRefusal] = field(default_factory=list)
-    session_ids: list[str | None] = field(default_factory=list)
+    refusals: list[SignInRefusal] = field(default_factory=list[SignInRefusal])
+    routes_ran: list[str] = field(default_factory=list[str])
+    socket_outcomes: list[AuthenticatedUser | ConnectionRefusal] = field(
+        default_factory=list[AuthenticatedUser | ConnectionRefusal]
+    )
+    session_ids: list[str | None] = field(default_factory=list[str | None])
 
     def signed_cookie(self) -> dict[str, str]:
         """The Cookie header of the stored session `a_stored_session` seeds."""
@@ -468,14 +471,17 @@ def a_shared_front_host(
     )
 
     @asynccontextmanager
-    async def lifespan(_router: Router) -> AsyncIterator[None]:
+    async def lifespan(_router: Router) -> AsyncGenerator[None]:
         if lifespan_events is not None:
             lifespan_events.append("startup")
         yield
 
+    def answer_ok(_request: Request) -> PlainTextResponse:
+        return PlainTextResponse("ok")
+
     router = Router(
         routes=[
-            Route(SHARED_PATH, lambda _request: PlainTextResponse("ok"), methods=["GET"]),
+            Route(SHARED_PATH, answer_ok, methods=["GET"]),
             Host(FIRST_HOST, app=first.app),
             Host(SECOND_HOST, app=second.app),
         ],
@@ -490,8 +496,7 @@ def the_app_as_it_stands(app: FastAPI) -> tuple[object, object, object]:
     Starlette's `State` keeps every key in one inner dict, so the state is copied one level down.
     """
     state = {
-        name: dict(value) if isinstance(value, dict) else value
-        for name, value in vars(app.state).items()
+        name: dict(value) if is_mapping(value) else value for name, value in vars(app.state).items()
     }
     return list(app.router.routes), list(app.user_middleware), state
 

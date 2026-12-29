@@ -116,8 +116,8 @@ class HeldStack:
 
     platform: Path
     scratch: Path
-    output: list[str] = field(default_factory=list)
-    ready: dict[str, Any] = field(default_factory=dict)
+    output: list[str] = field(default_factory=list[str])
+    ready: dict[str, Any] = field(default_factory=lambda: {})
     _process: subprocess.Popen[str] | None = None
     _drainer: threading.Thread | None = None
 

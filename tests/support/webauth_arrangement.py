@@ -150,7 +150,7 @@ class AuthApp:
     route_runs: list[str]
     route_threads: list[int]
     web_auth: WebAuth
-    resource_persons: list[AuthenticatedUser] = field(default_factory=list)
+    resource_persons: list[AuthenticatedUser] = field(default_factory=list[AuthenticatedUser])
 
     def get(
         self, path: str, *, cookie: str | None = None, accept: str | None = None

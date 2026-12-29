@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from typing import Any, NoReturn
@@ -71,7 +71,7 @@ def _a_store_that_is_down() -> NoReturn:
 
 def a_transaction_failing_to_be_entered() -> AbstractContextManager[SignInStores]:
     @contextmanager
-    def never_entered() -> Iterator[SignInStores]:
+    def never_entered() -> Generator[SignInStores]:
         yield _a_store_that_is_down()
 
     return never_entered()

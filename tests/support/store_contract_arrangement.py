@@ -6,7 +6,7 @@ from __future__ import annotations
 import fcntl
 import unicodedata
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
@@ -57,7 +57,7 @@ def an_adapter_over_the_suites_doubles() -> StoreAdapter:
     sessions = SessionRecordsInMemory(users=users)
 
     @contextmanager
-    def transaction() -> Iterator[SignInStores]:
+    def transaction() -> Generator[SignInStores]:
         yield SignInStores(users, sessions, RecordingAuditSink())
 
     return StoreAdapter(
@@ -495,7 +495,9 @@ class FileLockedTransaction:
 
 
 @contextmanager
-def _locked(lock_path: Path, entry: AbstractContextManager[SignInStores]) -> Iterator[SignInStores]:
+def _locked(
+    lock_path: Path, entry: AbstractContextManager[SignInStores]
+) -> Generator[SignInStores]:
     with lock_path.open("a") as lock_file:
         fcntl.flock(lock_file, fcntl.LOCK_EX)
         with entry as stores:
@@ -587,7 +589,7 @@ class _FailingExit:
 
 
 @contextmanager
-def _raises_on_exit(entry: AbstractContextManager[SignInStores]) -> Iterator[SignInStores]:
+def _raises_on_exit(entry: AbstractContextManager[SignInStores]) -> Generator[SignInStores]:
     with entry as stores:
         yield stores
     message = "the other process cannot leave its entry"

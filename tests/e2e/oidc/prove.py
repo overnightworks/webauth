@@ -182,7 +182,7 @@ import secrets
 import signal
 import sys
 import urllib.parse
-from collections.abc import Iterator
+from collections.abc import Generator
 from pathlib import Path
 
 from bearer import drive_bearer_phase
@@ -287,7 +287,7 @@ def prepare_keycloak(admin: Admin, proof: Proof, client_secret: str) -> None:
 @contextlib.contextmanager
 def backchannel_apps(
     proof: Proof, runtime: Path, tls: ThrowawayTls, shim_port: int
-) -> Iterator[tuple[App, ...]]:
+) -> Generator[tuple[App, ...]]:
     """The apps of the back-channel phase, each behind its own bridge that Keycloak's client
     names, all gone again before the stack is released."""
     assert proof.stack is not None

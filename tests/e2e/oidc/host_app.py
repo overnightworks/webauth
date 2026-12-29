@@ -227,13 +227,9 @@ class HostSettings:
     @staticmethod
     def read(path: Path) -> HostSettings:
         fields = json.loads(path.read_text())
-        return HostSettings(
-            **{
-                **fields,
-                "app_origins": tuple(fields["app_origins"]),
-                "bearer_authorized_parties": tuple(fields["bearer_authorized_parties"]),
-            }
-        )
+        for name in ("app_origins", "bearer_authorized_parties"):
+            fields[name] = tuple(fields[name])
+        return HostSettings(**fields)
 
     def write(self, path: Path) -> None:
         path.touch(mode=0o600)

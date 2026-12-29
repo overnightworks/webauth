@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from threading import RLock
@@ -22,7 +22,7 @@ class FakeUser:
 
 @dataclass
 class RecordingAuditSink:
-    account_events: list[AccountEvent] = field(default_factory=list)
+    account_events: list[AccountEvent] = field(default_factory=list[AccountEvent])
 
     def account_event(self, event: AccountEvent) -> None:
         self.account_events.append(event)
@@ -91,7 +91,7 @@ class WriteLockInMemory:
         return self._hold_depth > 0
 
     @contextmanager
-    def hold(self) -> Iterator[None]:
+    def hold(self) -> Generator[None]:
         with self._lock:
             self._hold_depth += 1
             try:

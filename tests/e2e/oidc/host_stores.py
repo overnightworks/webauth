@@ -7,7 +7,7 @@ its routes and of its background reads, and the counts the observer reports."""
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import AbstractContextManager, contextmanager
 from typing import Any, Protocol
 
@@ -63,7 +63,7 @@ class InMemoryStores:
         self.sign_in: SignInTransaction = self._sign_in
 
     @contextmanager
-    def _sign_in(self) -> Iterator[SignInStores]:
+    def _sign_in(self) -> Generator[SignInStores]:
         with self.lock.hold(), self.sessions.transaction():
             yield SignInStores(self.accounts, self.sessions, self.audit)
 
@@ -133,7 +133,7 @@ class PersonNotes:
             )
 
     @contextmanager
-    def stop_work(self, subject: str) -> Iterator[tuple[KindCount, ...]]:
+    def stop_work(self, subject: str) -> Generator[tuple[KindCount, ...]]:
         """The host runs no work of its own for a person."""
         yield ()
 
@@ -166,7 +166,7 @@ class PostgresStores:
         self._member_role = arrangement.accounts.MEMBER_ROLE
 
     @contextmanager
-    def session_transaction(self) -> Iterator[SessionRecordStore]:
+    def session_transaction(self) -> Generator[SessionRecordStore]:
         host = self._host
         with database_errors_as_store_errors(), host.engine.begin() as connection:
             yield PostgresSessionStore(

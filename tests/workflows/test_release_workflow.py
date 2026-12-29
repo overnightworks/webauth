@@ -96,7 +96,9 @@ def _checkout_head(directory: Path) -> str:
 
 
 @pytest.mark.parametrize("gated_is_head", [True, False], ids=["the gated commit", "another commit"])
-def test_the_build_must_check_out_the_commit_the_gate_judged(tmp_path, release, gated_is_head):
+def test_the_build_must_check_out_the_commit_the_gate_judged(
+    tmp_path: Path, release: _Release, gated_is_head: bool
+):
     head = _checkout_head(tmp_path)
     gated = replace(release, gated_commit=head if gated_is_head else "0" * 40)
 
@@ -182,7 +184,7 @@ _ANOTHER_VERSION = "9999.0.0"
     ],
 )
 def test_the_build_is_one_wheel_at_the_version_holding_only_webauth_with_its_test_kit(
-    tmp_path, build, dispatched_version, passes
+    tmp_path: Path, build: _Build, dispatched_version: str, passes: bool
 ):
     result = _check_distributions(dispatched_version, _fabricate(tmp_path, build))
 
@@ -191,7 +193,7 @@ def test_the_build_is_one_wheel_at_the_version_holding_only_webauth_with_its_tes
 
 
 @pytest.mark.parametrize("workflow", ["ci.yml", "release.yml"])
-def test_ci_and_the_release_build_through_the_one_script(workflow):
+def test_ci_and_the_release_build_through_the_one_script(workflow: str):
     text = (_WORKFLOWS / workflow).read_text(encoding="utf-8")
 
     assert re.search(r"^ +run: scripts/build_distributions\.sh ", text, re.MULTILINE)
@@ -260,7 +262,7 @@ def test_a_failed_or_skipped_gate_or_build_skips_the_jobs_after_it():
 
 
 @pytest.mark.parametrize("workflow", ["release-gate", "release-tag"])
-def test_each_quality_workflow_is_pinned_where_ci_pins_the_quality_gate(workflow):
+def test_each_quality_workflow_is_pinned_where_ci_pins_the_quality_gate(workflow: str):
     ci_pin = re.search(
         _QUALITY_WORKFLOW.format("gate"), (_WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
     )
