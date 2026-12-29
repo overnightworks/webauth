@@ -20,8 +20,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from types import MappingProxyType
-
-from pydantic import JsonValue
+from typing import TYPE_CHECKING
 
 from webauth._setting_error import WebAuthSettingError, require_rule_kept
 from webauth._validation import (
@@ -44,6 +43,9 @@ from webauth.jwt_verification._verifier import (
     key_set_url_rule,
 )
 from webauth.ports import WallClock
+
+if TYPE_CHECKING:
+    from pydantic import JsonValue
 
 __all__ = [
     "CallerRefusal",
