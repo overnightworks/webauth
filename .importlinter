@@ -69,16 +69,28 @@ protected_modules =
 allowed_importers =
     webauth.https_client
 
-# webauth.oidc_transport sends the token request through the HTTPS client, and
-# webauth.web_auth names the client's HTTPS fetches as the defaults of IssuerCalls.
-[importlinter:contract:only-the-verifier-the-relying-party-and-the-token-transport-import-the-https-client]
-name = webauth.https_client is imported only by jwt_verification, oidc_transport, oidc and web_auth
+# webauth.oidc_transport sends the token request and webauth.keycloak the account's read and
+# write through the HTTPS client, and webauth.web_auth names the client's HTTPS fetches as the
+# defaults of IssuerCalls.
+[importlinter:contract:only-the-adapters-and-web-auth-import-the-https-client]
+name = webauth.https_client is imported only by the adapters that send through it and by webauth.web_auth
 type = protected
 protected_modules =
     webauth.https_client
 allowed_importers =
     webauth.oidc_transport
     webauth.web_auth
+    webauth.keycloak
+
+# webauth.keycloak is the adapter of one vendor's account interface, built by the host: no
+# webauth module reaches it, so the rest of the library names no vendor's address.
+[importlinter:contract:no-webauth-module-imports-the-keycloak-adapter]
+name = webauth.keycloak is imported by no other webauth module
+type = protected
+protected_modules =
+    webauth.keycloak
+allowed_importers =
+    webauth.keycloak
 
 # redis is the optional `[redis]` extra; only the Redis backend's module may reach it.
 [importlinter:contract:only-the-rate-limit-module-imports-redis]
@@ -266,6 +278,7 @@ forbidden_modules =
     webauth.rate_limit
     webauth.https_client
     webauth.oidc_transport
+    webauth.keycloak
     sqlalchemy
     redis
     urllib3

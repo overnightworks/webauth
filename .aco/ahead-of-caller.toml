@@ -1,7 +1,17 @@
 [[code]]
 path = "src/webauth/ports.py"
 item = "overnightworks/design#264"
-reason = "SessionRenewalStore.replace_account_theme and its Postgres and single-process stores have no caller until slice S3a, the theme's write step."
+reason = "AccountThemeWriter and AccountThemeWriteOutcome have no caller in a host until slice S3b, the installed write route."
+
+[[code]]
+path = "src/webauth/oidc_login/_steps.py"
+item = "overnightworks/design#264"
+reason = "set_account_theme and AccountThemeOutcome have no caller until slice S3b, the installed write route."
+
+[[code]]
+path = "src/webauth/keycloak.py"
+item = "overnightworks/design#264"
+reason = "KeycloakAccountThemeWriter has no caller until slice S3b, the installed write route a host gives it to."
 
 [[code]]
 path = "src/webauth/sessions/_opener.py"

@@ -4,8 +4,9 @@
 posts each grant over the injected `TokenRequestPost`: the authorization-code exchange
 with its PKCE verifier, `renew_access` (a refresh grant), `workload_access_token` (a
 `client_credentials` grant for the host's scopes) and the token exchange (RFC 8693, of
-the access token a resource admitted). `renew_access` and the exchange keep nothing and
-lock nothing, so each call is a fresh token. `workload_access_token` reuses the client's
+an access token a resource admitted or a refresh grant answered). `renew_access` and the
+exchange keep nothing and lock nothing, so each call is a fresh token.
+`workload_access_token` reuses the client's
 own token per scope tuple until a margin before its `expires_in` on the injected
 monotonic clock, with one grant in flight per tuple across threads; a refusal, a raised
 error and an answer without a usable lifetime are shared with the callers waiting on

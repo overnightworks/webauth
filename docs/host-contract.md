@@ -4,8 +4,9 @@ For a host developer: what a host sees from webauth and what it must provide.
 
 A rule webauth promises is a list item that opens with its ID and a colon, such as
 `- CSRF-01:`, and a test that proves it names the ID at the start of its
-docstring. A test under `tests/e2e/` runs by hand against a real Keycloak, not
-in CI. A list item that opens with **Host duty:** says what the host
+docstring. Of the tests under `tests/e2e/`, the browser proofs and the conformance suite
+run by hand against a real Keycloak; CI runs the rest, the account write's against a real
+Keycloak too. A list item that opens with **Host duty:** says what the host
 must do and prove itself. A sentence with neither an ID nor a label explains.
 
 ## Trusted proxies
@@ -340,7 +341,8 @@ Every line webauth writes goes through the standard-library logger `webauth` or 
 - LOG-03: `key_set_refresh.failed` (WARNING) carries `reason`, the code of why the fetched key set was refused (for example `not-json`, `duplicate-key-id`, `key-too-short`), and no error class. A refresh that failed because the fetch failed writes no such line: the fetch's own `key_set_fetch.ended` line (LOG-05) already records that failure.
 - LOG-04: `forwarded_for.ignored` (WARNING) carries `reason`: `not-an-address` when the nearest entry of the chain is no address, `too-many-trusted-hops` when more trusted hops follow in a row than the bound. Behind uvicorn's own proxy-header handling (its default `--proxy-headers` with `forwarded-allow-ips`), uvicorn rewrites the peer from `X-Forwarded-For` before webauth sees it, so `TrustedProxies` and this line apply only when the host turns uvicorn's handling off.
 - LOG-05: The calls to the issuer each write one `.ended` line through logline's `StepTimer`: `key_set_fetch.ended`, `provider_metadata_fetch.ended` and `token_request.ended` carry `duration_ms`, `outcome`, `status` once the origin answered, a `reason` code when the call failed (`unreachable`, `tls-failed`, `timed-out`, `broken-off` or `too-large`) or the origin answered a status it does not accept (`status-not-accepted`, outcome `refused`, at INFO), and `error_type`, the class name of the transport error, when the call failed on one (an answer past the size limit fails as `too-large` with no error). An exception other than an `OSError` that the host's propagator raises inside the call propagates unchanged from it, its line `failed` with its class as `error_type` and no `reason`, so the verifier, discovery or the sign-in fails with it and it is no failure of the fetch; an `OSError` fails the call like a transport error (the reason by its class, `broken-off` for most). A failed key-set fetch is a WARNING, since the verifier goes on with the key set it holds; a failed provider-metadata fetch is an ERROR, since the host cannot start without it, and so is a failed token request. No line carries the URL, the document or a secret.
-- LOG-12: Each call of LOG-05 accepts status 200 alone. The token request still hands any other answer to its caller, status and body, unless it is a redirect or past the size limit.
+- LOG-13: The account's read and write each write one such line, `account_read.ended` and `account_write.ended`, with the fields and reasons of LOG-05; a failed one is an ERROR.
+- LOG-12: Each call of LOG-05 and LOG-13 accepts status 200 alone, the account write 204 alone. The token request still hands any other answer to its caller, status and body, unless it is a redirect or past the size limit.
 - LOG-06: The request line, `request.ended`, is written by logline's `RequestLineMiddleware`, which the install or `web_auth_front` places outermost (PROXY-17, PROXY-19); the host adds no request line, no writer, no `set_client_ip` and no `set_sub`.
 - LOG-07: The sign-in callback writes one line for its outcome, `sign_in.refused` or `sign_in.completed`, both at INFO. Logout and back-channel logout write no line of their own.
 - LOG-09: `sign_in.refused` carries `reason`, the value of the refusal's `OidcRefusalReason` or `AdmissionRefusal` (renaming a value is Breaking); `token_rejection` when the verifier rejected a token; `idp_error`, the refusal's `idp_error`, when the issuer named a well-formed one (REFUSE-29).
@@ -355,7 +357,7 @@ Ruled by the operator.
 
 The operator ruled TRACE-01; no other sentence of this section is ruled.
 
-The key-set fetch, the provider-metadata fetch and every token-endpoint POST carry the caller's trace context, so the issuer's side of a sign-in, a refresh or a workload grant joins the trace.
+The key-set fetch, the provider-metadata fetch, every token-endpoint POST and the account's read and write carry the caller's trace context, so the issuer's side of a sign-in, a refresh or a workload grant joins the trace.
 
 - TRACE-01: Inside a trace each call carries `traceparent`, and `tracestate` when the context has one; outside a trace nothing is added and the request is the one it was before. logline's `configure` (1.11 or later) carries it on every outgoing `http.client` request, which urllib3 sends through; webauth sets no propagator, creates no span and injects nothing, so a host that never calls `configure` sends no trace context or baggage on issuer calls.
 - TRACE-02 (retired).
@@ -951,7 +953,7 @@ passes, such as `request_theme`.
 
 - THEME-04: `SessionRenewalStore.replace_account_theme(session_id, *, account_theme)` answers `True` when
   the stored row now holds the value and `False`, writing nothing, when the row is gone. It changes that
-  one row and only its theme, and `None` removes the choice. webauth does not call it.
+  one row and only its theme, and `None` removes the choice.
 
 - THEME-05: `request_theme(connection)` from `webauth.dependencies` answers the `account_theme` of the
   connection's session row, `AccountTheme.LIGHT`, `AccountTheme.DARK` or `None`. Without an installed
@@ -969,6 +971,31 @@ passes, such as `request_theme`.
 - **Host duty:** The session table has a nullable text column, written at `create`, rewritten by
   `replace_account_theme` and returned by the record as `account_theme`; a row stored before the column
   reads `None`. The column exists before a release that writes it serves.
+
+The choice is written to the person's account through the port `webauth.ports.AccountThemeWriter`.
+`webauth.keycloak.KeycloakAccountThemeWriter(config)`, built from the `OidcClientConfig` that signs
+people in, is its adapter for Keycloak's account interface.
+
+- THEME-09: `write(access_token, account_theme=...)` takes a token of the writer's one `scope`, `None`
+  removing the choice, and answers `STORED`, `ISSUER_UNAVAILABLE`, `ISSUER_REFUSED` or `NOT_CONFIRMED`.
+
+- THEME-10: The adapter's `scope` is `account-theme`, and it sends the token it is given only to
+  `<config.issuer>/account`, under the bounds of the other calls to the issuer.
+
+- THEME-11: A `config` whose `scopes` hold `account-theme` raises `WebAuthSettingError` with `field`
+  `scopes`, since a sign-in asking for it puts the right into every ordinary token.
+
+- THEME-12: The adapter reads the account first. Unless the account offers `theme` for editing, it
+  writes nothing and answers `ISSUER_REFUSED`, a removal included.
+
+- THEME-13: It sends the account back as read, `theme` set or, for `None`, removed; another write
+  to the account between the read and this write is lost.
+
+- THEME-14: A 4xx answers `ISSUER_REFUSED`. Another failed read answers `ISSUER_UNAVAILABLE`. A write
+  that brings neither 204 nor a 4xx answers `NOT_CONFIRMED`: the account may have changed.
+
+- **Host duty:** Before the adapter is used, the realm declares the user attribute `theme`, editable
+  by the person and with no default, and lets the client exchange its tokens for `account-theme`.
 
 ## The protected resource
 

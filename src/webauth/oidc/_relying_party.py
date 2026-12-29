@@ -20,7 +20,7 @@ token in the answer must be RFC 6749 Appendix A.17's `1*VSCHAR`, or the login
 is refused as `TOKEN_ENDPOINT_FAILED`; the access token is not read.
 
 Token grants other than the code exchange (`renew_access`, `workload_access_token` and
-the bearer gate's token exchange) belong to `TokenGrants`, and the judgement of an
+the token exchange) belong to `TokenGrants`, and the judgement of an
 access token to `webauth.oidc._access_tokens`; the relying party builds their
 verifiers and shares its one key-set cache with them.
 

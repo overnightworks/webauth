@@ -7,6 +7,8 @@ writes into a transaction the host opens and commits, and `SessionTransaction`
 is that transaction when the host hands it to the library.
 `SessionGrantTransaction` is the narrower one `current_groups` and
 `fresh_access_token` ask for, which every `SessionTransaction` is.
+`AccountThemeWriter` writes a person's theme to their account at the issuer;
+`webauth.keycloak` implements it.
 `SignInTransaction` is the serialized one the library's sign-in routes, the
 bearer gate's person paths and the resource's entry point enter. A store, or a
 transaction's entry or exit, raises `StoreUnavailableError` when it cannot reach its backing
@@ -53,6 +55,8 @@ __all__ = [
     "AccountEventKind",
     "AccountKind",
     "AccountTheme",
+    "AccountThemeWriteOutcome",
+    "AccountThemeWriter",
     "AgentFacts",
     "AuditSink",
     "AuthenticatedUser",
@@ -117,6 +121,41 @@ class AccountTheme(StrEnum):
     def read(cls, value: object) -> AccountTheme | None:
         """The choice whose text is exactly ``value``, else ``None``."""
         return next((choice for choice in cls if choice.value == value), None)
+
+
+class AccountThemeWriteOutcome(StrEnum):
+    """How a write of a person's theme to their account at the issuer ended."""
+
+    STORED = "stored"
+    """The account holds the choice."""
+    ISSUER_UNAVAILABLE = "issuer-unavailable"
+    """Nothing was written, for a reason a repeat may get past: the issuer was unreachable, too
+    slow or answered something unusable."""
+    ISSUER_REFUSED = "issuer-refused"
+    """Nothing was written and a repeat does not help: the issuer refused the token or the
+    write, or the account does not offer the choice."""
+    NOT_CONFIRMED = "not-confirmed"
+    """The write was attempted and no answer confirms or refuses it: the account may have
+    changed, and a repeat sets it."""
+
+
+class AccountThemeWriter(Protocol):
+    """Writes a person's theme to their account at the issuer."""
+
+    @property
+    def scope(self) -> str:
+        """The one scope token (RFC 6749) the access token of ``write`` must be issued for."""
+        ...
+
+    def write(
+        self, access_token: SecretStr, *, account_theme: AccountTheme | None
+    ) -> AccountThemeWriteOutcome:
+        """Set the theme on the account of the person ``access_token`` names, ``None`` removing
+        the choice, and answer how that ended.
+
+        The token goes to the issuer that made it and nowhere else, and is neither stored nor
+        logged."""
+        ...
 
 
 @dataclass(frozen=True)

@@ -1,5 +1,5 @@
 [gate]
-mandatory_jobs = ["checks", "lowest-direct"]
+mandatory_jobs = ["checks", "lowest-direct", "keycloak"]
 
 [secrets]
 allow = [
@@ -17,6 +17,12 @@ what = 'import contract "only webauth.jwt_verification imports jwt and cryptogra
 item = "#1215"
 date = 2026-12-12
 reason = "the fake issuer moved into webauth.testing, and the contract that only webauth.jwt_verification and webauth.testing import jwt and cryptography still keeps every other module off the crypto stack"
+
+[[gate.loosened]]
+what = 'import contract "webauth.https_client is imported only by jwt_verification, oidc_transport, oidc and web_auth" removed'
+item = "#1294"
+date = 2026-12-29
+reason = "webauth.keycloak sends the account's read and write through the HTTPS client, and the contract that only the adapters that send through it and webauth.web_auth import webauth.https_client replaces this one"
 
 [[dead.library]]
 module = "webauth"

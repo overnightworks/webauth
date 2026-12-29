@@ -66,18 +66,38 @@ class LoopbackHttpsServer:
     gzipped, `/silent` nothing until released, `/dripping-status`,
     `/dripping-head` and `/dripping-body` a 200 whose status line, header
     block or body arrives one byte every `DRIP_INTERVAL_SECONDS` until
-    released, hung up on or `SILENT_HOLD_SECONDS` have passed, and any other
-    path the key set.
+    released, hung up on or `SILENT_HOLD_SECONDS` have passed, any path ending
+    in `/account` as `account` says, and any other path the key set.
     """
 
     base_url: str
     received: list[ReceivedRequest]
     silent_request_arrived: threading.Event
     release_silent_request: threading.Event
+    account: AccountAnswers
 
     @property
     def requested_paths(self) -> list[str]:
         return [request.path for request in self.received]
+
+
+def account_representation(**members: object) -> dict[str, object]:
+    """The account as the issuer's account interface answers it: its person's names and
+    attributes, and metadata that offers `theme` for editing. `members` replace members."""
+    return {
+        "username": "ada",
+        "firstName": "Ada",
+        "attributes": {"locale": ["de"]},
+        "userProfileMetadata": {"attributes": [{"name": "theme", "readOnly": False}]},
+    } | members
+
+
+@dataclass
+class AccountAnswers:
+    """What a GET and a POST of a path ending in `/account` answer."""
+
+    read: Route
+    write: Route
 
 
 class _RecordingServer(HTTPServer):
@@ -88,6 +108,10 @@ class _RecordingServer(HTTPServer):
         self.received: list[ReceivedRequest] = []
         self.silent_request_arrived = threading.Event()
         self.release_silent_request = threading.Event()
+        self.account = AccountAnswers(
+            read=answering(200, json.dumps(account_representation()).encode()),
+            write=answering(204, b""),
+        )
 
 
 class _LoopbackHandler(BaseHTTPRequestHandler):
@@ -108,7 +132,11 @@ class _LoopbackHandler(BaseHTTPRequestHandler):
             ReceivedRequest(self.command, self.path, headers, body, header_lines)
         )
         route = urllib.parse.urlsplit(self.path).path
-        _ROUTES.get(route, _serve_the_key_set)(self, body)
+        if route.endswith("/account"):
+            account = self.recording.account
+            (account.read if self.command == "GET" else account.write)(self, body)
+        else:
+            _ROUTES.get(route, _serve_the_key_set)(self, body)
 
     def answer(self, status: int, body: bytes, content_encoding: str | None = None) -> None:
         headers = {"Content-Length": str(len(body))}
@@ -132,11 +160,37 @@ class _LoopbackHandler(BaseHTTPRequestHandler):
         del format, args
 
 
-type _Route = Callable[[_LoopbackHandler, bytes], None]
+type Route = Callable[[_LoopbackHandler, bytes], None]
 
 
-def _answers(status: int, body: bytes) -> _Route:
+def answering(status: int, body: bytes) -> Route:
     return lambda handler, _body: handler.answer(status, body)
+
+
+def route_of(path: str) -> Route:
+    """How the server answers `path`, to answer another path the same way."""
+    return _ROUTES[path]
+
+
+def after(act: Callable[[], object], route: Route) -> Route:
+    """`route`, answered once `act` has run."""
+
+    def act_then_answer(handler: _LoopbackHandler, body: bytes) -> None:
+        act()
+        route(handler, body)
+
+    return act_then_answer
+
+
+def then_no_further_connection(route: Route) -> Route:
+    """`route`, answered by a server that has stopped listening, so the next connection to it
+    is refused."""
+
+    def stop_listening_then_answer(handler: _LoopbackHandler, body: bytes) -> None:
+        handler.recording.socket.close()
+        route(handler, body)
+
+    return stop_listening_then_answer
 
 
 def _serve_the_key_set(handler: _LoopbackHandler, _body: bytes) -> None:
@@ -166,7 +220,7 @@ def _redirect_and_stall(handler: _LoopbackHandler, _body: bytes) -> None:
     handler.recording.release_silent_request.wait(timeout=SILENT_HOLD_SECONDS)
 
 
-def _dripping(head: bytes) -> _Route:
+def _dripping(head: bytes) -> Route:
     def drip(handler: _LoopbackHandler, _body: bytes) -> None:
         # Dripping ends with an OSError once the client hangs up, and after
         # SILENT_HOLD_SECONDS at the latest, so a client that never hangs
@@ -190,19 +244,19 @@ def _reflect_in_a_malformed_header(handler: _LoopbackHandler, body: bytes) -> No
     )
 
 
-_ROUTES: dict[str, _Route] = {
-    "/oversized": _answers(200, b" " * _OVERSIZED_ANSWER_BYTES),
-    "/metadata-at-limit": _answers(200, a_json_object_of_bytes(METADATA_LIMIT_BYTES)),
-    "/metadata-past-limit": _answers(200, a_json_object_of_bytes(METADATA_LIMIT_BYTES + 1)),
-    "/token": _answers(200, SERVED_TOKEN_ANSWER),
-    "/token-refused": _answers(400, REFUSED_TOKEN_ANSWER),
-    "/token-created": _answers(201, SERVED_TOKEN_ANSWER),
-    "/token-unauthorized": _answers(401, REFUSED_TOKEN_ANSWER),
-    "/token-failing": _answers(500, b""),
-    "/token-failing-past-limit": _answers(500, b" " * (64 * 1024 + 1)),
-    "/token-at-limit": _answers(200, b" " * 64 * 1024),
-    "/token-past-limit": _answers(200, b" " * (64 * 1024 + 1)),
-    "/missing": _answers(404, b""),
+_ROUTES: dict[str, Route] = {
+    "/oversized": answering(200, b" " * _OVERSIZED_ANSWER_BYTES),
+    "/metadata-at-limit": answering(200, a_json_object_of_bytes(METADATA_LIMIT_BYTES)),
+    "/metadata-past-limit": answering(200, a_json_object_of_bytes(METADATA_LIMIT_BYTES + 1)),
+    "/token": answering(200, SERVED_TOKEN_ANSWER),
+    "/token-refused": answering(400, REFUSED_TOKEN_ANSWER),
+    "/token-created": answering(201, SERVED_TOKEN_ANSWER),
+    "/token-unauthorized": answering(401, REFUSED_TOKEN_ANSWER),
+    "/token-failing": answering(500, b""),
+    "/token-failing-past-limit": answering(500, b" " * (64 * 1024 + 1)),
+    "/token-at-limit": answering(200, b" " * 64 * 1024),
+    "/token-past-limit": answering(200, b" " * (64 * 1024 + 1)),
+    "/missing": answering(404, b""),
     "/silent": _stay_silent,
     "/moved": _redirect,
     "/moved-stalling": _redirect_and_stall,
@@ -240,6 +294,7 @@ def loopback_https_server(
             server.received,
             server.silent_request_arrived,
             server.release_silent_request,
+            server.account,
         )
     finally:
         server.release_silent_request.set()

@@ -1,5 +1,5 @@
 # Runbook: refresh the e2e pins
-Purpose: bump a pin of the proof harness safely. Impact: a bump can break what only a real browser, a real Keycloak or the OIDF suite shows, and CI does not run those.
+Purpose: bump a pin of the proof harness safely. Impact: a bump can break what only a real browser, a real Keycloak or the OIDF suite shows; of these CI runs only the account write's tests, against the pinned Keycloak.
 
 ## Check
 Pins Dependabot does not own:

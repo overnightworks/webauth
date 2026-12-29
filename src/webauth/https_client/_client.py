@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import json
 import logging
 import ssl
 import time
@@ -12,6 +13,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from http import HTTPStatus
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import urllib3
 from logline import StepTimer
@@ -22,9 +24,13 @@ from webauth._validation import HTTPS_URL_WORDING, is_https_url
 from webauth.issuer_exchange import ExchangeFailure, KeySetFetchError, ProviderMetadataFetchError
 from webauth.issuer_exchange._exchange import MAX_KEY_SET_BYTES, DocumentFetchError
 
+if TYPE_CHECKING:
+    from pydantic import JsonValue
+
 _DOCUMENT_FETCH_TIMEOUT_SECONDS = 5
 _DOCUMENT_FETCH_DEADLINE_SECONDS = 10
 _MAX_PROVIDER_METADATA_BYTES = 64 * 1024
+_JSON_MEDIA_TYPE = "application/json"
 
 __all__ = [
     "fetch_key_set_over_https",
@@ -59,8 +65,8 @@ class _HttpsAnswer:
 
 
 @dataclass(frozen=True)
-class _RefusedStatus:
-    """An answer refused by its status alone, whose body was never read."""
+class _UnreadAnswer:
+    """An answer judged by its status alone, whose body was never read."""
 
     status: int
 
@@ -159,6 +165,7 @@ def _fetch_document(
             step,
             "GET",
             url,
+            accepted_status=HTTPStatus.OK,
             failure_is_handled=document.failure_is_handled,
             reads_body=_is_ok_status,
             timeout_seconds=timeout_seconds,
@@ -174,7 +181,7 @@ def _fetch_document(
             f"fetching the {document.name} failed: {reason}", refusal.failure
         )
     else:
-        if isinstance(answer, _RefusedStatus):
+        if isinstance(answer, _UnreadAnswer):
             raise document.error_type(
                 f"the {document.name} origin answered {answer.status}, not 200"
             )
@@ -206,12 +213,12 @@ def post_form_over_https(
     total `deadline_seconds` passing, a broken exchange, a redirect, and a
     body past `max_body_bytes`. A `timeout_seconds` or `deadline_seconds` of
     zero or less raises `ValueError`."""
-    if not is_https_url(url):
-        raise HttpsExchangeError(ExchangeFailure.NOT_AN_HTTPS_URL)
+    _require_https(url)
     answer = _exchange(
         StepTimer("token_request.ended", _log),
         "POST",
         url,
+        accepted_status=HTTPStatus.OK,
         failure_is_handled=False,
         reads_body=_is_no_redirect,
         timeout_seconds=timeout_seconds,
@@ -219,16 +226,92 @@ def post_form_over_https(
         max_body_bytes=max_body_bytes,
         headers={
             "Authorization": authorization.get_secret_value(),
-            "Accept": "application/json",
+            "Accept": _JSON_MEDIA_TYPE,
             "Content-Type": "application/x-www-form-urlencoded",
         },
         body=urllib.parse.urlencode(form),
     )
-    if isinstance(answer, _RefusedStatus):
+    if isinstance(answer, _UnreadAnswer):
         raise HttpsExchangeError(ExchangeFailure.REDIRECTED)
     if answer.exceeds_limit:
         raise HttpsExchangeError(ExchangeFailure.TOO_LARGE)
     return answer
+
+
+def get_account_over_https(
+    url: str,
+    *,
+    bearer: SecretStr,
+    max_body_bytes: int,
+    timeout_seconds: float,
+    deadline_seconds: float,
+) -> _HttpsAnswer:
+    """GETs the account at `url` as the person the access token `bearer` names,
+    asking for JSON. A 200 answers with its body; any other status, a
+    redirect included, answers with an empty one, its body never read.
+
+    Raises `HttpsExchangeError` for a URL that is not well-formed https, an
+    origin that cannot be reached, a failed TLS handshake, a timeout or the
+    total `deadline_seconds` passing, a broken exchange, and a body past
+    `max_body_bytes`. A `timeout_seconds` or `deadline_seconds` of zero or
+    less raises `ValueError`."""
+    _require_https(url)
+    answer = _exchange(
+        StepTimer("account_read.ended", _log),
+        "GET",
+        url,
+        accepted_status=HTTPStatus.OK,
+        failure_is_handled=False,
+        reads_body=_is_ok_status,
+        timeout_seconds=timeout_seconds,
+        deadline_seconds=deadline_seconds,
+        max_body_bytes=max_body_bytes,
+        headers=_headers_of_a_person(bearer),
+    )
+    if isinstance(answer, _UnreadAnswer):
+        return _HttpsAnswer(answer.status, b"", exceeds_limit=False)
+    if answer.exceeds_limit:
+        raise HttpsExchangeError(ExchangeFailure.TOO_LARGE)
+    return answer
+
+
+def post_account_over_https(
+    url: str,
+    document: Mapping[str, JsonValue],
+    *,
+    bearer: SecretStr,
+    timeout_seconds: float,
+    deadline_seconds: float,
+) -> int:
+    """POSTs `document` as JSON to the account at `url` as the person the access
+    token `bearer` names, and answers the status, a redirect's included. 204
+    is the one accepted status, and no body of any answer is read.
+
+    Raises `HttpsExchangeError` as `get_account_over_https` does, but never
+    for a body's size."""
+    _require_https(url)
+    return _exchange(
+        StepTimer("account_write.ended", _log),
+        "POST",
+        url,
+        accepted_status=HTTPStatus.NO_CONTENT,
+        failure_is_handled=False,
+        reads_body=_reads_no_body,
+        timeout_seconds=timeout_seconds,
+        deadline_seconds=deadline_seconds,
+        max_body_bytes=0,
+        headers=_headers_of_a_person(bearer) | {"Content-Type": _JSON_MEDIA_TYPE},
+        body=json.dumps(document),
+    ).status
+
+
+def _require_https(url: str) -> None:
+    if not is_https_url(url):
+        raise HttpsExchangeError(ExchangeFailure.NOT_AN_HTTPS_URL)
+
+
+def _headers_of_a_person(bearer: SecretStr) -> dict[str, str]:
+    return {"Authorization": f"Bearer {bearer.get_secret_value()}", "Accept": _JSON_MEDIA_TYPE}
 
 
 def _is_ok_status(status: int) -> bool:
@@ -238,6 +321,11 @@ def _is_ok_status(status: int) -> bool:
 def _is_no_redirect(status: int) -> bool:
     """Any status but a redirect, which is never followed."""
     return not HTTPStatus.MULTIPLE_CHOICES <= status < HTTPStatus.BAD_REQUEST
+
+
+def _reads_no_body(status: int) -> bool:
+    del status
+    return False
 
 
 def _failure_of(error: Exception, deadline: _Deadline) -> ExchangeFailure:
@@ -258,18 +346,19 @@ def _failure_of(error: Exception, deadline: _Deadline) -> ExchangeFailure:
 def _read_answer(
     response: urllib3.BaseHTTPResponse,
     step: StepTimer,
+    accepted_status: HTTPStatus,
     reads_body: Callable[[int], bool],
     max_body_bytes: int,
-) -> _HttpsAnswer | _RefusedStatus:
-    """The response, its step refused for a status not accepted, and its body, where
-    `reads_body` says so for the status, read at most one byte past the limit; the response is
-    closed either way."""
+) -> _HttpsAnswer | _UnreadAnswer:
+    """The response, its step refused for a status other than `accepted_status`, and its body,
+    where `reads_body` says so for the status, read at most one byte past the limit; the
+    response is closed either way."""
     try:
         step.add(status=response.status)
-        if not _is_ok_status(response.status):
+        if response.status != accepted_status:
             step.refuse(_REFUSED_STATUS_REASON)
         if not reads_body(response.status):
-            return _RefusedStatus(response.status)
+            return _UnreadAnswer(response.status)
         read = response.read(max_body_bytes + 1)
         answer = _HttpsAnswer(response.status, read, exceeds_limit=len(read) > max_body_bytes)
         if answer.exceeds_limit:
@@ -292,6 +381,7 @@ def _exchange(
     method: str,
     url: str,
     *,
+    accepted_status: HTTPStatus,
     failure_is_handled: bool,
     reads_body: Callable[[int], bool],
     timeout_seconds: float,
@@ -299,13 +389,13 @@ def _exchange(
     max_body_bytes: int,
     headers: Mapping[str, str] | None = None,
     body: str | None = None,
-) -> _HttpsAnswer | _RefusedStatus:
-    """One request under the bounded posture. A status other than 200 refuses
-    the step, so the line ends `refused` unless the exchange then fails. The
-    answer's body is read, at most one byte past `max_body_bytes` of it, only
-    for a status the caller `reads_body` of; any other status comes back as
-    `_RefusedStatus`, so an answer the caller refuses by its status alone never
-    waits for its body.
+) -> _HttpsAnswer | _UnreadAnswer:
+    """One request under the bounded posture. A status other than
+    `accepted_status` refuses the step, so the line ends `refused` unless the
+    exchange then fails. The answer's body is read, at most one byte past
+    `max_body_bytes` of it, only for a status the caller `reads_body` of; any
+    other status comes back as `_UnreadAnswer`, so an answer the caller judges
+    by its status alone never waits for its body.
 
     A `timeout_seconds` or `deadline_seconds` of zero or less raises
     `ValueError`, since every exchange would then time out at once.
@@ -332,7 +422,7 @@ def _exchange(
                         preload_content=False,
                         decode_content=False,
                     )
-                    return _read_answer(response, step, reads_body, max_body_bytes)
+                    return _read_answer(response, step, accepted_status, reads_body, max_body_bytes)
             except urllib3.exceptions.HTTPError as error:
                 failure = _failure_of(error, deadline)
                 step.fail(log_reason(failure))

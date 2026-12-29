@@ -206,8 +206,8 @@ class SessionGrantsInMemory:
 
 class SessionsRecordingTheirTransaction(SessionRecordsInMemory):
     """A store that records, with the thread each ran on, the factory call (``open``),
-    ``load``, ``touch``, ``replace``, ``summaries``, ``delete_for_user``, a clean exit (``commit``)
-    and an exit by exception (``rollback``)."""
+    ``load``, ``touch``, ``replace``, ``replace_theme``, ``summaries``, ``delete_for_user``, a
+    clean exit (``commit``) and an exit by exception (``rollback``)."""
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -251,6 +251,10 @@ class SessionsRecordingTheirTransaction(SessionRecordsInMemory):
         self.events.append(("replace", get_ident()))
         return super().replace_refresh_token(session_id, refresh_token=refresh_token)
 
+    def replace_account_theme(self, session_id: str, *, account_theme: AccountTheme | None) -> bool:
+        self.events.append(("replace_theme", get_ident()))
+        return super().replace_account_theme(session_id, account_theme=account_theme)
+
     def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
         self.events.append(("summaries", get_ident()))
         return super().summaries_for_user(user_id)
@@ -258,6 +262,20 @@ class SessionsRecordingTheirTransaction(SessionRecordsInMemory):
     def delete_for_user(self, user_id: str) -> int:
         self.events.append(("delete_for_user", get_ident()))
         return super().delete_for_user(user_id)
+
+
+class SessionsFailingToReplaceThemeOnce(SessionRecordsInMemory):
+    """A store whose first ``replace_account_theme`` raises, as a store that was down does."""
+
+    def __init__(self, record: FakeSessionRecord) -> None:
+        super().__init__(record)
+        self._down = True
+
+    def replace_account_theme(self, session_id: str, *, account_theme: AccountTheme | None) -> bool:
+        if self._down:
+            self._down = False
+            raise ConnectionError("session store down")
+        return super().replace_account_theme(session_id, account_theme=account_theme)
 
 
 class SessionsEndedBetweenLoadAndTouch(SessionRecordsInMemory):
