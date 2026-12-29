@@ -1,0 +1,7 @@
+claim_id = "5de612a1f5714889a1772e9fbac87bdd"
+agent = "Claude 45dd73d6-60d6-4d3e-8de3-d53324a88571"
+role = "builder"
+base = "9abb8da91d3a6576beb5988a8a84aa41c513b584"
+branch = "claude/issue-1315-sign-in-entry-flush"
+scope = ["src/webauth/postgres.py"]
+opened_commit = "72291006a33bc4bfb79c2eca5c04e0266e5ffb15"
