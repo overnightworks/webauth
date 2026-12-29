@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import AbstractContextManager, contextmanager
 from typing import cast
 
@@ -34,7 +34,7 @@ class _StoreThatFailsTheTest:
 
 def _transaction_without_accounts(host: OidcHost) -> AbstractContextManager[SignInStores]:
     @contextmanager
-    def entered() -> Iterator[SignInStores]:
+    def entered() -> Generator[SignInStores]:
         with host.lock.hold():
             accounts = cast("SubjectUserStore", _StoreThatFailsTheTest("accounts"))
             audit = cast("AuditSink", _StoreThatFailsTheTest("audit"))
@@ -116,7 +116,7 @@ def test_the_session_is_opened_inside_one_entry_of_the_transaction() -> None:
 def test_the_account_keeps_at_most_max_sessions() -> None:
     """TESTSESSION-02: under max_sessions=2 a third session leaves the newest two."""
     host = an_oidc_host(ACCOUNT)
-    opened = []
+    opened: list[SignedInSession] = []
     for _ in range(3):
         host.wall_clock.now += 1
         opened.append(signed_in_session(host.transaction, host.config, ACCOUNT.id, max_sessions=2))

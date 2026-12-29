@@ -220,8 +220,7 @@ async def test_a_start_held_past_the_deadline_fails_after_the_bound_with_no_seco
         app=app,
     )
 
-    assert isinstance(raised, BaseExceptionGroup)
-    assert raised.subgroup(TimeoutError) is not None
+    assert pytest.RaisesGroup(Exception, TimeoutError, flatten_subgroups=True).matches(raised)
     assert [start["status"] for start in starts(sent)] == []
 
 

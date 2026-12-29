@@ -59,7 +59,7 @@ from webauth.ports import StoreUnavailableError
 from webauth.web_auth import WebAuth, WebAuthStores
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Generator, Iterator
 
     from httpx2 import Response as Httpx2Response
     from starlette.types import ASGIApp, Receive, Scope, Send
@@ -130,7 +130,7 @@ class _HostTransaction:
         self.swallowing = False
 
     @contextmanager
-    def __call__(self) -> Iterator[SessionRenewalStore]:
+    def __call__(self) -> Generator[SessionRenewalStore]:
         with (
             suppress(StoreUnavailableError) if self.swallowing else nullcontext(),
             self._transaction() as store,

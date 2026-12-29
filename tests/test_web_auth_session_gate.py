@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import timedelta
 from enum import Enum
@@ -21,6 +20,7 @@ from tests.support.asgi_arrangement import (
     drive,
     starts,
 )
+from tests.support.current_groups_arrangement import SHAPES
 from tests.support.gated_stack_arrangement import GATED_APP_HEADERS_POLICY
 from tests.support.security_headers_arrangement import assert_carries_policy_headers
 from tests.support.session_gate_arrangement import (
@@ -77,6 +77,14 @@ def assert_answers_alike(gated: Response, plain: Response) -> None:
     assert gated.status_code == plain.status_code
     assert gated.content == plain.content
     assert {name: gated.headers[name] for name in plain.headers} == dict(plain.headers)
+
+
+def a_forged_cookie(_app: AuthApp) -> str:
+    return session_cookie_header("forged.signature")
+
+
+def the_cookie_twice(app: AuthApp) -> str:
+    return session_cookie_header(app.signed_cookie(), app.signed_cookie())
 
 
 class TestPublicPaths:
@@ -154,13 +162,13 @@ class TestRefusalsAreTheDependencysBytes:
             pytest.param(
                 "Invalid session",
                 a_session,
-                lambda app: session_cookie_header("forged.signature"),
+                a_forged_cookie,
                 id="forged",
             ),
             pytest.param(
                 "Invalid session",
                 a_session,
-                lambda app: session_cookie_header(app.signed_cookie(), app.signed_cookie()),
+                the_cookie_twice,
                 id="doubled",
             ),
             pytest.param(
@@ -191,13 +199,7 @@ class TestRefusalsAreTheDependencysBytes:
 
 
 class TestAdmission:
-    @pytest.mark.parametrize(
-        "provider_of",
-        [
-            pytest.param(lambda sessions: sessions.in_transaction, id="transaction"),
-            pytest.param(lambda sessions: lambda: nullcontext(sessions), id="nullcontext"),
-        ],
-    )
+    @SHAPES
     def test_a_live_session_is_admitted_and_renewed_once_with_either_provider(
         self,
         provider_of: Callable[[SessionsRecordingTheirTransaction], SessionTransaction],

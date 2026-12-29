@@ -11,7 +11,7 @@ once for each; the others are ``request_language``'s own.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, replace
 from datetime import timedelta
@@ -138,7 +138,7 @@ class SessionsExpiringTheirRecords(SessionsRecordingTheirTransaction):
     @contextmanager
     def _expiring(
         self, transaction: AbstractContextManager[SessionRecordStore]
-    ) -> Iterator[SessionRecordStore]:
+    ) -> Generator[SessionRecordStore]:
         with transaction as store:
             yield store
         for record in self._handed_out:
