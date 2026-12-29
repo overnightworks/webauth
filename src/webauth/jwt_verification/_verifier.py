@@ -289,7 +289,7 @@ class JwtVerifier:
         if len(token.split(".", 1)[0]) > _MAX_HEADER_SEGMENT_CHARACTERS:
             raise _VerificationRefusal(RejectionReason.MALFORMED_TOKEN)
         try:
-            header = jwt.get_unverified_header(token)  # NOSONAR(S5659) picks key and refusal only
+            header = jwt.get_unverified_header(token)
         except jwt.InvalidTokenError as error:
             raise _VerificationRefusal(RejectionReason.MALFORMED_TOKEN) from error
         if header.get("alg") != _ALGORITHM:
