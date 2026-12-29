@@ -1,0 +1,8 @@
+claim_id = "a9db852d6037461a97375e85aabc5358"
+agent = "Claude 45dd73d6-60d6-4d3e-8de3-d53324a88571"
+role = "builder"
+base = "896565e6d676300df78ee8cde8cb9b2a5bb59b69"
+branch = "claude/issue-1294-account-theme-writer"
+scope = [".aco/ahead-of-caller.toml", ".github/workflows/ci.yml", ".importlinter", "docs/ARCHITECTURE.md", "docs/host-contract.md", "docs/runbooks", "pyproject.toml", "quality/config.toml", "src/webauth/https_client", "src/webauth/keycloak.py", "src/webauth/oidc", "src/webauth/oidc_login", "src/webauth/ports.py", "tests"]
+opened_commit = "e41638c42bcd6d396cae1da3723a65ccbfa8c078"
+whole_reason = "The step, its port, the one adapter behind it and the proof against a real Keycloak are one change; apart, the port would have no proven implementation."
