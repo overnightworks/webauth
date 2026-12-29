@@ -291,6 +291,7 @@ def test_the_account_and_the_row_hold_the_choice(
 def test_every_other_field_of_the_account_reads_back_equal(signed_in: SignedIn) -> None:
     """THEME-13: the names, the e-mail, the language and the administrator's attributes stay."""
     before = signed_in.person.representation()
+    assert before["attributes"].keys() >= OTHER_ATTRIBUTES.keys()
 
     signed_in.set_theme(AccountTheme.DARK)
     with_theme = signed_in.person.representation()
