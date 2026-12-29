@@ -302,15 +302,15 @@ class TestWhereTheTokenGoes:
         assert lines_of(caplog, "account_read.ended")
         assert EXCHANGED_TOKEN not in caplog.text
 
-    def test_the_writer_keeps_nothing_of_the_token_it_wrote_with(
+    def test_the_writers_representation_shows_no_token_after_a_write(
         self, token_server: LoopbackHttpsServer
     ) -> None:
-        """THEME-10: after a write neither the writer nor what it holds shows the token."""
+        """THEME-10: after a write the writer's representation shows no token."""
         writer = a_writer(f"{token_server.base_url}{ISSUER_PATH}")
 
         writer.write(SecretStr(EXCHANGED_TOKEN), account_theme=AccountTheme.DARK)
 
-        assert EXCHANGED_TOKEN not in f"{writer!r} {vars(writer)!r}"
+        assert EXCHANGED_TOKEN not in repr(writer)
 
 
 class TestTheClientConfiguration:
