@@ -55,6 +55,7 @@ from webauth.sessions import whole_second_at
 if TYPE_CHECKING:
     from collections.abc import Generator
     from datetime import datetime
+    from types import TracebackType
 
     from sqlalchemy import ColumnElement, Row
     from sqlalchemy.engine import Connection
@@ -216,6 +217,26 @@ def delete_expired(connection: Connection, sessions_table: Table, now: datetime)
         ).rowcount
 
 
+class _ReportedOnSuccess:
+    """One block's account events, which reach `audit` when the block ends without an exception."""
+
+    def __init__(self, audit: AuditSink) -> None:
+        self._audit = audit
+        self._events = DeferredAudit()
+
+    def __enter__(self) -> DeferredAudit:
+        return self._events
+
+    def __exit__(
+        self,
+        exception_type: type[BaseException] | None,
+        _exception: BaseException | None,
+        _traceback: TracebackType | None,
+    ) -> None:
+        if exception_type is None:
+            self._events.flush_to(self._audit)
+
+
 @contextmanager
 def sign_in_entry(
     connection: Connection,
@@ -238,13 +259,12 @@ def sign_in_entry(
     """
     with database_errors_as_store_errors():
         connection.execute(select(func.pg_advisory_xact_lock(advisory_lock_key)))
-    deferred = DeferredAudit()
-    yield SignInStores(  # NOSONAR(S9152) the flush runs only when the block succeeds
-        accounts=accounts,
-        sessions=PostgresSessionStore(connection, accounts, sessions_table),
-        audit=deferred,
-    )
-    deferred.flush_to(audit)
+    with _ReportedOnSuccess(audit) as events:
+        yield SignInStores(
+            accounts=accounts,
+            sessions=PostgresSessionStore(connection, accounts, sessions_table),
+            audit=events,
+        )
 
 
 def stored_key(session_id: str) -> str:
