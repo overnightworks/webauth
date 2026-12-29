@@ -1,0 +1,8 @@
+claim_id = "7d3c67736dab44f08ab5babf6fe5e935"
+agent = "Claude 45dd73d6-60d6-4d3e-8de3-d53324a88571"
+role = "builder"
+base = "9abb8da91d3a6576beb5988a8a84aa41c513b584"
+branch = "claude/issue-1312-no-noqa-comments"
+scope = ["src/webauth/jwt_verification/_verifier.py", "src/webauth/middleware/_bearer_credential.py", "src/webauth/oidc/_relying_party.py", "src/webauth/oidc/_token_endpoint.py", "src/webauth/ports.py", "src/webauth/service_callers.py", "src/webauth/testing/_issuer.py", "tests/e2e/oidc/harness.py", "tests/e2e/oidc/host_app.py", "tests/e2e/oidc/realm.py", "tests/e2e/oidc/stack.py", "tests/e2e/oidc/suite.py", "tests/support/exchange_arrangement.py", "tests/support/gate_arrangement.py", "tests/support/oidc_arrangement.py", "tests/support/oidc_relying_party.py", "tests/support/people_arrangement.py", "tests/support/postgres_arrangement.py", "tests/support/token_request_canaries.py", "tests/test_https_client.py", "tests/test_https_client_jwt_verification_refresh.py", "tests/test_https_client_oidc_discovery.py", "tests/test_web_auth_oidc_login_fresh_access_token.py", "tests/test_web_auth_sign_in_routes_log.py"]
+opened_commit = "ec1e74d19e69c67e0ec7f1d03397317d4862919c"
+whole_reason = "The same mechanical removal in every file; apart, the parts would prove nothing on their own."
