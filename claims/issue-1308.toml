@@ -1,8 +1,0 @@
-claim_id = "d8c60a621b684f64a18322707434398a"
-agent = "Claude 45dd73d6-60d6-4d3e-8de3-d53324a88571"
-role = "builder"
-base = "4073098037cb143d02a030d7781bd23a32ffa734"
-branch = "claude/issue-1308-strict-part-tests"
-scope = ["pyproject.toml", "tests"]
-opened_commit = "bbc6ec07427b12cffe952604ad2f794ca12b3ff3"
-whole_reason = "Sixteen modules with one kind of finding, most of it answered in the arrangement they share."
