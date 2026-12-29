@@ -288,16 +288,10 @@ class JwtVerifier:
         # is small (musl's default); the bound keeps the depth far below that.
         if len(token.split(".", 1)[0]) > _MAX_HEADER_SEGMENT_CHARACTERS:
             raise _VerificationRefusal(RejectionReason.MALFORMED_TOKEN)
-        try:
-            header = jwt.get_unverified_header(token)  # NOSONAR(S5659) picks key and refusal only
-        except jwt.InvalidTokenError as error:
-            raise _VerificationRefusal(RejectionReason.MALFORMED_TOKEN) from error
-        if header.get("alg") != _ALGORITHM:
-            raise _VerificationRefusal(RejectionReason.UNSUPPORTED_ALGORITHM)
+        signing_key = self._key_set_cache.signing_key(_named_key_id(token))
+        header, claims = self._verified_parts(token, signing_key)
         if not _has_expected_type(header, expected_type, expected_media_types):
             raise _VerificationRefusal(RejectionReason.INVALID_TOKEN_TYPE)
-        key_id = _header_key_id(header)
-        claims = self._verified_payload(token, self._key_set_cache.signing_key(key_id))
         expires_at, issued_at = self._checked_time_claims(claims)
         return VerifiedClaims(
             subject=_subject(claims),
@@ -308,9 +302,12 @@ class JwtVerifier:
             claims=claims,
         )
 
-    def _verified_payload(self, token: str, key: RSAPublicKey) -> Mapping[str, JsonValue]:
+    def _verified_parts(
+        self, token: str, key: RSAPublicKey
+    ) -> tuple[Mapping[str, object], Mapping[str, JsonValue]]:
+        """The header and the claims of a token whose signature, audience and issuer held."""
         try:
-            claims = jwt.decode(
+            verified = jwt.decode_complete(
                 token,
                 key=key,
                 algorithms=[_ALGORITHM],
@@ -328,7 +325,7 @@ class JwtVerifier:
             raise _VerificationRefusal(RejectionReason.INVALID_CLAIM) from error
         except jwt.InvalidTokenError as error:
             raise _VerificationRefusal(RejectionReason.MALFORMED_TOKEN) from error
-        return MappingProxyType(claims)
+        return verified["header"], MappingProxyType(verified["payload"])
 
     def _checked_time_claims(self, claims: Mapping[str, object]) -> tuple[int, int]:
         expires_at = _integer_claim(claims, "exp")
@@ -375,7 +372,15 @@ def _has_expected_type(
     return expected_type is None or declared == expected_type
 
 
-def _header_key_id(header: Mapping[str, object]) -> str | None:
+def _named_key_id(token: str) -> str | None:
+    """The key id an RS256 token names, `None` when it names none: all that is taken from a
+    header before its signature holds."""
+    try:
+        header = jwt.get_unverified_header(token)
+    except jwt.InvalidTokenError as error:
+        raise _VerificationRefusal(RejectionReason.MALFORMED_TOKEN) from error
+    if header.get("alg") != _ALGORITHM:
+        raise _VerificationRefusal(RejectionReason.UNSUPPORTED_ALGORITHM)
     if "kid" not in header:
         return None
     key_id = header["kid"]

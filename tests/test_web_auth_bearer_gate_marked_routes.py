@@ -54,6 +54,7 @@ from tests.support.oidc_arrangement import (
     ACCESS_TOKEN_NOW,
     APP_CLIENT_ID,
     OPERATOR_SUBJECT,
+    an_access_token,
 )
 from tests.support.oidc_login_host import failing
 from tests.support.setting_refusal import assert_refused_naming
@@ -393,6 +394,48 @@ def test_a_token_of_another_audience_is_ignored_on_any_other_path_and_the_cookie
     response = app.ask(A_NOTE, authorization=bearing(token), cookie=True)
 
     assert (response.status_code, response.json()) == (200, THE_COOKIE_PERSON)
+    assert the_transaction(app).entries == 0
+
+
+@pytest.mark.parametrize(
+    ("audience", "path", "cookie", "status", "challenge"),
+    [
+        pytest.param(APP_CLIENT_ID, A_NOTE, True, 200, None, id="id-token-the-cookie-decides"),
+        pytest.param(APP_CLIENT_ID, A_NOTE, False, 401, None, id="id-token-the-session-gate"),
+        pytest.param(
+            APP_CLIENT_ID,
+            A_PERSON_NOTE,
+            True,
+            401,
+            PERSON_INVALID_TOKEN,
+            id="id-token-the-person-path",
+        ),
+        pytest.param(
+            RESOURCE_URL,
+            A_NOTE,
+            True,
+            401,
+            f'{RESOURCE_CHALLENGE}, error="invalid_token"',
+            id="for-the-resource-the-challenge",
+        ),
+    ],
+)
+def test_on_a_marked_route_the_audience_decides_whatever_the_tokens_type(
+    app: BearerApp,
+    audience: str,
+    path: str,
+    cookie: bool,
+    status: int,
+    challenge: str | None,
+) -> None:
+    """RESOURCE-52, RESOURCE-53, RESOURCE-54, RESOURCE-56: a `JWT`-typed token of another
+    audience, as the app's ID token is, takes the path it would take without the marking; one
+    for the resource is refused beside a valid cookie."""
+    token = an_access_token(header={"typ": "JWT"}, claims={"aud": audience})
+
+    response = app.ask(path, authorization=bearing(token), cookie=cookie)
+
+    assert (response.status_code, response.headers.get("www-authenticate")) == (status, challenge)
     assert the_transaction(app).entries == 0
 
 

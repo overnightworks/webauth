@@ -1101,7 +1101,7 @@ On a marked route:
 - RESOURCE-49: With no bearer credential the session decides as without the marking.
 - RESOURCE-50: With no bearer credential CSRF decides as without the marking.
 - RESOURCE-51: Another scheme is no bearer credential.
-- A token whose audience is not the resource (the resource's check refuses it as `INVALID_AUDIENCE`) goes on exactly as unmarked:
+- A token whose audience is not the resource (the resource's check refuses it as `INVALID_AUDIENCE`) goes on exactly as unmarked, so the audience decides there whatever the token's `typ`, the app's own ID token included:
   - RESOURCE-52: a person path runs its complete check;
   - RESOURCE-53: any other path ignores the bearer;
   - RESOURCE-54: it is never a resource admission.

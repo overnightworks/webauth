@@ -89,27 +89,17 @@ def test_an_access_token_type_is_compared_as_a_media_type(media_type: str) -> No
 
 
 @pytest.mark.parametrize(
-    "typ",
-    [
-        pytest.param("JWT", id="jwt"),
-        pytest.param(ABSENT, id="absent"),
-        pytest.param(["at+jwt"], id="an-array"),
-        pytest.param("logout+jwt", id="a-logout-token"),
-    ],
-)
-def test_a_token_of_another_type_is_refused_before_any_key_set_is_fetched(typ: Any) -> None:
-    key_sets = a_key_set()
-
-    outcome = verified(an_access_token(header={"typ": typ}), key_sets=key_sets)
-
-    assert (outcome, key_sets.fetched_urls) == (rejected(RejectionReason.INVALID_TOKEN_TYPE), [])
-
-
-@pytest.mark.parametrize(
     ("header", "refusal"),
     [
         pytest.param({}, None, id="rs256-at-jwt"),
         pytest.param({"typ": "JWT"}, rejected(RejectionReason.INVALID_TOKEN_TYPE), id="jwt-type"),
+        pytest.param({"typ": ABSENT}, rejected(RejectionReason.INVALID_TOKEN_TYPE), id="no-type"),
+        pytest.param(
+            {"typ": ["at+jwt"]}, rejected(RejectionReason.INVALID_TOKEN_TYPE), id="array-type"
+        ),
+        pytest.param(
+            {"typ": "logout+jwt"}, rejected(RejectionReason.INVALID_TOKEN_TYPE), id="logout-type"
+        ),
         pytest.param(
             {"alg": "none"}, rejected(RejectionReason.UNSUPPORTED_ALGORITHM), id="alg-none"
         ),
