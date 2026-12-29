@@ -1,8 +1,0 @@
-claim_id = "0117fbf42ca24560a3eedf0723207452"
-agent = "Claude 45dd73d6-60d6-4d3e-8de3-d53324a88571"
-role = "builder"
-base = "69dba5db457b5d434ee0162645580a9d43d2afe9"
-branch = "claude/issue-1300-httpx2-test-client"
-scope = ["pyproject.toml", "tests", "uv.lock"]
-opened_commit = "fc64b9e210157e771631154bd499db1b1e862ced"
-whole_reason = "One client replaces another in about 37 test files by the same edit; two clients side by side would leave their types mixed."
