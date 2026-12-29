@@ -17,11 +17,11 @@ the throwaway leaf's public key, and nothing is installed in any profile or
 store. The host app process trusts the throwaway CA through ``SSL_CERT_FILE``.
 ``shim.py`` owns the TLS front for Keycloak and the callback bridge from
 Keycloak's container to the apps."""
-# ruff: noqa: T201 - the proof harness prints run progress for the operator
 
 from __future__ import annotations
 
 import contextlib
+import logging
 import os
 import re
 import selectors
@@ -55,6 +55,14 @@ HOST_STOPS_SECONDS = 15
 PAGE_TIMEOUT_MILLISECONDS = 30_000
 QUERY_IN_TEXT = re.compile(r"\?[^\s\"'<>]*")
 
+_progress = logging.getLogger("oidc_proof")
+_progress.setLevel(logging.INFO)
+
+
+def show_progress_on_stdout() -> None:
+    """Every line a run reports reaches the terminal at once, and no other library's log does."""
+    _progress.addHandler(logging.StreamHandler(sys.stdout))
+
 
 class Interrupted(BaseException):
     """The first stop signal, raised wherever the main thread stands."""
@@ -85,7 +93,7 @@ class RunRecord:
 
     def record(self, line: str) -> None:
         self.lines.append(line)
-        print(line, flush=True)
+        _progress.info(line)
 
 
 @dataclass(frozen=True)
@@ -102,7 +110,7 @@ class Host:
 def refuse_used_scratch(scratch: Path) -> bool:
     """Whether ``scratch`` already holds files; says so, so the run stops before it writes."""
     if scratch.exists() and any(scratch.iterdir()):
-        print(f"FAILED: --scratch {scratch} is not empty")
+        _progress.error("FAILED: --scratch %s is not empty", scratch)
         return True
     return False
 
@@ -401,8 +409,8 @@ def keep_results(run: RunRecord) -> int:
     if run.browser_outlived_run:
         for screenshot in run.evidence_dir.glob("*.png"):
             screenshot.unlink()
-        print("FAILED: the browser outlived the run; screenshots deleted")
+        _progress.error("FAILED: the browser outlived the run; screenshots deleted")
         return 1
     (run.evidence_dir / "result-table.txt").write_text("\n".join(run.lines) + "\n")
-    print(f"result table and screenshots kept: {run.evidence_dir}", flush=True)
+    _progress.info("result table and screenshots kept: %s", run.evidence_dir)
     return 0

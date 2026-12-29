@@ -97,6 +97,7 @@ from harness import (
     reset_host,
     runtime_directory,
     runtime_leftovers,
+    show_progress_on_stdout,
     start_host,
     stop_host,
     stop_on_first_signal,
@@ -623,6 +624,7 @@ def conform(scratch: Path) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument("--scratch", type=Path, required=True)
+    show_progress_on_stdout()
     return conform(parser.parse_args().scratch.resolve())
 
 

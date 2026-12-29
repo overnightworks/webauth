@@ -10,7 +10,6 @@ module. Run it as `docs/runbooks/run-the-browser-proof.md` says, through
 from __future__ import annotations
 
 import signal
-import sys
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
@@ -27,25 +26,18 @@ def unheld(request: pytest.FixtureRequest) -> Callable[[int], list[str]]:
         pytest.skip("--platform names no platform checkout, so no stack is up")
     if not scratch:
         raise pytest.UsageError("--scratch names no run directory; use run_oidc_proof.sh test")
-    # `prove` takes over SIGTERM and SIGINT and ignores them for good, and its modules import one
-    # another by bare name; both are put back so no later test sees them.
+    request.getfixturevalue("proof_modules")
+    # `prove` takes over SIGTERM and SIGINT and ignores them for good; both are put back so no
+    # later test sees them.
     handlers = {number: signal.getsignal(number) for number in (signal.SIGTERM, signal.SIGINT)}
-    modules_before = set(sys.modules)
     try:
-        with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(sys, "path", [str(Path(__file__).parent), *sys.path])
-            from proof import unheld_rows
-            from prove import prove
+        from proof import unheld_rows
+        from prove import prove
 
-            prove(Path(platform).resolve(), Path(scratch).resolve())
+        prove(Path(platform).resolve(), Path(scratch).resolve())
     finally:
         for number, handler in handlers.items():
             signal.signal(number, handler)
-        proof_directory = Path(__file__).parent.resolve()
-        for name in set(sys.modules) - modules_before:
-            module_file = getattr(sys.modules[name], "__file__", None)
-            if module_file and Path(module_file).resolve().is_relative_to(proof_directory):
-                del sys.modules[name]
     result_table = (Path(scratch) / "evidence" / "result-table.txt").read_text().splitlines()
     return partial(unheld_rows, result_table)
 
