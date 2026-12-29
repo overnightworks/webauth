@@ -14,9 +14,9 @@ import threading
 from dataclasses import dataclass
 from typing import Any
 
-import httpx
+import httpx2
 import pytest
-from httpx import Response
+from httpx2 import Response
 
 from tests.support.asgi_arrangement import (
     an_http_scope,
@@ -472,10 +472,10 @@ async def test_a_blocked_key_set_fetch_stalls_no_other_request(
         key_sets=key_sets,
         public=(PublicRule(PathRules(exact=frozenset({HEALTH_PATH}))),),
     )
-    transport = httpx.ASGITransport(app=app.auth.app)
+    transport = httpx2.ASGITransport(app=app.auth.app)
 
     with caplog.at_level(logging.DEBUG):
-        async with httpx.AsyncClient(transport=transport, base_url=HTTPS_TEST_SERVER) as client:
+        async with httpx2.AsyncClient(transport=transport, base_url=HTTPS_TEST_SERVER) as client:
             blocked = asyncio.create_task(
                 client.get(path, headers={"authorization": f"Bearer {token}"}),
             )

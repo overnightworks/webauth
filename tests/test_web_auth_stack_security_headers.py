@@ -48,7 +48,7 @@ from webauth.sign_in_routes import SignInPaths
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable
 
-    from httpx import Response as HttpxResponse
+    from httpx2 import Response as Httpx2Response
     from starlette.middleware.base import RequestResponseEndpoint
     from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -471,7 +471,7 @@ def the_logout_page(
     host_policy: SecurityHeadersPolicy = HOST_POLICY,
     cookie_secure: bool = True,
     host_middleware: Callable[[FastAPI], None] | None = None,
-) -> HttpxResponse:
+) -> Httpx2Response:
     """What a browser gets from a logout route behind this stack."""
     app = the_logout_app(
         host_policy=host_policy,
@@ -481,7 +481,7 @@ def the_logout_page(
     return TestClient(app).post(LOGOUT_PATH, headers={"sec-fetch-site": "same-origin"})
 
 
-def the_logout_policy_of(page: HttpxResponse) -> str:
+def the_logout_policy_of(page: Httpx2Response) -> str:
     return "; ".join(
         (
             "default-src 'none'",

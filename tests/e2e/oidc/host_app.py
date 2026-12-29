@@ -38,7 +38,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, Literal
 
 import anyio.to_thread
-import httpx
+import httpx2
 import uvicorn
 from client_config import client_config, provider_metadata_fetch_through_the_shim
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
@@ -347,13 +347,13 @@ def call_userinfo(settings: HostSettings, current: World) -> None:
         return
     current.userinfo_calls += 1
     try:
-        httpx.get(
+        httpx2.get(
             settings.userinfo_endpoint,
             headers={"Authorization": f"Bearer {access_token}"},
             verify=ssl.create_default_context(cafile=os.environ["SSL_CERT_FILE"]),
             timeout=USERINFO_TIMEOUT_SECONDS,
         ).raise_for_status()
-    except httpx.HTTPError as error:
+    except httpx2.HTTPError as error:
         logger.warning("the UserInfo call failed: %s", type(error).__name__)
         return
     current.userinfo_answered += 1

@@ -18,7 +18,7 @@ import ssl
 import time
 from typing import Any
 
-import httpx
+import httpx2
 from bearer_run import BEARER_CLIENT, BearerRun, Call, Person, claims_of, session_cookies
 from host_app import CURRENT_GROUPS_PATH
 from proof import Proof
@@ -31,7 +31,7 @@ COMPACT_JWS = re.compile(r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*")
 
 
 def refresh(run: BearerRun, refresh_token: str) -> dict[str, str]:
-    answer = httpx.post(
+    answer = httpx2.post(
         run.settings.token_endpoint,
         data={
             "grant_type": "refresh_token",

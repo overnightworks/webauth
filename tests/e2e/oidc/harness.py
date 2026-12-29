@@ -38,7 +38,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
 
-import httpx
+import httpx2
 from host_app import HostSettings
 from playwright.sync_api import Browser, BrowserContext, BrowserType, Cookie, Playwright
 from shim import LOOPBACK
@@ -152,11 +152,11 @@ def start_host(run: RunRecord, runtime: Path, settings: HostSettings, ca_certifi
 
 
 def host_state(host: Host) -> dict[str, Any]:
-    return httpx.get(f"http://{LOOPBACK}:{host.observe_port}/state").json()
+    return httpx2.get(f"http://{LOOPBACK}:{host.observe_port}/state").json()
 
 
 def tell_host(host: Host, order: str) -> None:
-    httpx.post(f"http://{LOOPBACK}:{host.observe_port}/{order}").raise_for_status()
+    httpx2.post(f"http://{LOOPBACK}:{host.observe_port}/{order}").raise_for_status()
 
 
 def reset_host(host: Host) -> None:

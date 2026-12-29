@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 
 import anyio
 import pytest
-from httpx import Response as HttpxResponse
+from httpx2 import Response as Httpx2Response
 from pydantic import SecretStr
 
 from tests.support.account_arrangement import FakeUser
@@ -88,11 +88,11 @@ def post_backchannel_logout(
     host: OidcHost,
     content: bytes | Iterator[bytes],
     headers: dict[str, str] = FORM,
-) -> HttpxResponse:
+) -> Httpx2Response:
     return host.client.post(BACKCHANNEL_LOGOUT_PATH, content=content, headers=headers)
 
 
-def post_logout_token(host: OidcHost, logout_token: str, **other_fields: str) -> HttpxResponse:
+def post_logout_token(host: OidcHost, logout_token: str, **other_fields: str) -> Httpx2Response:
     return post_backchannel_logout(host, a_form_of(logout_token, **other_fields))
 
 

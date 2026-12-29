@@ -45,7 +45,7 @@ from webauth.ports import StoreUnavailableError
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from httpx import Response as HttpxResponse
+    from httpx2 import Response as Httpx2Response
 
 pytestmark = pytest.mark.integration
 
@@ -61,11 +61,11 @@ def _proof_headers(cookie: str | None = None) -> dict[str, str]:
     return SAME_ORIGIN_REQUEST if cookie is None else {**SAME_ORIGIN_REQUEST, "cookie": cookie}
 
 
-def _sign_in(host: ComposedHost, *, cookie: str | None = None) -> HttpxResponse:
+def _sign_in(host: ComposedHost, *, cookie: str | None = None) -> Httpx2Response:
     return host.client.post(PROOF_SIGN_IN_PATH, headers=_proof_headers(cookie))
 
 
-def _sign_out(host: ComposedHost, *, cookie: str | None = None) -> HttpxResponse:
+def _sign_out(host: ComposedHost, *, cookie: str | None = None) -> Httpx2Response:
     return host.client.post(PROOF_SIGN_OUT_PATH, headers=_proof_headers(cookie))
 
 

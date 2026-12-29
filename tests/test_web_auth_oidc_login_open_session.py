@@ -6,7 +6,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from httpx import Response as HttpxResponse
+from httpx2 import Response as Httpx2Response
 from pydantic import SecretStr
 
 from tests.support.account_arrangement import FakeUser
@@ -103,7 +103,7 @@ class OpeningHost:
     def ids(self) -> list[str]:
         return [record.id for record in self.host.sessions.list_active()]
 
-    def sign_in(self, *cookie_values: str) -> HttpxResponse:
+    def sign_in(self, *cookie_values: str) -> Httpx2Response:
         """``ACCOUNT`` signs in through the callback, the browser carrying the session cookies."""
         query = self.host.sign_in_at_issuer()
         cookies = [self.host.pending_cookie(query)]

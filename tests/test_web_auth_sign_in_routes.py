@@ -22,7 +22,7 @@ import pytest
 from fastapi import FastAPI, Request
 from fastapi.responses import StreamingResponse
 from fastapi.routing import APIRoute
-from httpx import Response as HttpxResponse
+from httpx2 import Response as Httpx2Response
 from starlette.responses import Response
 from starlette.types import Message, Receive, Scope, Send
 
@@ -131,7 +131,7 @@ def _state_of(host: OidcHost) -> tuple[list[tuple[str, str]], list[str], list[Ac
 
 
 def _is_refused_and_leaves_no_session_cookie(
-    response: HttpxResponse,
+    response: Httpx2Response,
     host: OidcHost,
     query: str,
 ) -> bool:

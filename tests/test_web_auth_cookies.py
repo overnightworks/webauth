@@ -9,7 +9,7 @@ from typing import TypedDict
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from httpx import Response as ClientResponse
+from httpx2 import Response as ClientResponse
 from starlette.requests import Request
 from starlette.responses import Response
 

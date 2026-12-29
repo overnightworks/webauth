@@ -12,7 +12,7 @@ from pathlib import PurePosixPath
 from threading import Lock, get_ident
 from typing import TYPE_CHECKING, Any
 
-import httpx
+import httpx2
 from fastapi import FastAPI
 
 from tests.support.account_arrangement import FakeUser
@@ -58,7 +58,7 @@ if TYPE_CHECKING:
 
     from fastapi import Request
     from fastapi import Response as AppResponse
-    from httpx import Response
+    from httpx2 import Response
 
     from webauth.ports import SignInStores, SignInTransaction
     from webauth.web_auth import WebAuth
@@ -251,11 +251,11 @@ class PeopleHost:
 
         return event_loop_threads
 
-    def async_client(self) -> httpx.AsyncClient:
+    def async_client(self) -> httpx2.AsyncClient:
         """A client that drives the app in the caller's event loop, so a test can cancel a
         request."""
-        transport = httpx.ASGITransport(app=self.composed.app, client=(TRUSTED_PEER, 55000))
-        return httpx.AsyncClient(transport=transport, base_url=HTTPS_TEST_SERVER)
+        transport = httpx2.ASGITransport(app=self.composed.app, client=(TRUSTED_PEER, 55000))
+        return httpx2.AsyncClient(transport=transport, base_url=HTTPS_TEST_SERVER)
 
     def erasing(
         self, subject: str, query: str = "", *, headers: dict[str, str] | None = None

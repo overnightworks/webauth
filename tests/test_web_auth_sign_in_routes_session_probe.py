@@ -40,7 +40,7 @@ from webauth.sign_in_routes import SignInPaths
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from httpx import Response as HttpxResponse
+    from httpx2 import Response as Httpx2Response
 
     from webauth.web_auth import WebAuth
 
@@ -76,7 +76,7 @@ def _a_host(
     )
 
 
-def _probe(host: ComposedHost, headers: dict[str, str]) -> HttpxResponse:
+def _probe(host: ComposedHost, headers: dict[str, str]) -> Httpx2Response:
     return host.client.get(SESSION_PATH, headers={**forwarded_by_the_proxy(), **headers})
 
 
@@ -91,7 +91,7 @@ def test_session_02_an_admitting_session_answers_204_with_no_body_and_no_redirec
     assert all("location" not in answer.headers for answer in answers)
 
 
-def _the_gates_own_refusal(host: ComposedHost, headers: dict[str, str]) -> HttpxResponse:
+def _the_gates_own_refusal(host: ComposedHost, headers: dict[str, str]) -> Httpx2Response:
     return host.client.get(API_PATH, headers={**forwarded_by_the_proxy(), **JSON, **headers})
 
 
