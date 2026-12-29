@@ -1,8 +1,0 @@
-claim_id = "0e332506a55545818f0137a269b32538"
-agent = "Claude 45dd73d6-60d6-4d3e-8de3-d53324a88571"
-role = "builder"
-base = "9abb8da91d3a6576beb5988a8a84aa41c513b584"
-branch = "claude/issue-1314-harness-progress-logger"
-scope = ["tests"]
-opened_commit = "d721efbf2759d39462c0af416e64ed439a5d7ef6"
-whole_reason = "The harness, its two programs and one test module; the folder is named because the test's place is the builder's."
