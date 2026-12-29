@@ -354,8 +354,8 @@ def test_a_credential_the_gate_refuses_is_answered_with_the_challenge_beside_a_c
     authorization: tuple[str, ...],
     error: str,
 ) -> None:
-    """RESOURCE-55: a credential the gate refuses is answered with the challenge beside a valid
-    cookie, and nothing is admitted."""
+    """RESOURCE-55, RESOURCE-56: a credential the gate refuses, or a forged token of another
+    audience, is answered with the challenge beside a valid cookie, and nothing is admitted."""
     response = app.ask(A_NOTE, authorization=authorization, cookie=True)
 
     assert response.status_code == 401
