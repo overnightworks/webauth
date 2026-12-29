@@ -104,7 +104,7 @@ _LOGOUT_TOKEN_MAX_AGE_SECONDS = 120
 
 _LOGOUT_TOKEN_TYPE = "logout+jwt"
 # An identifier fixed by OpenID Connect Back-Channel Logout 1.0 section 2.4, never fetched.
-_BACKCHANNEL_LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout"  # NOSONAR(S5332)
+_BACKCHANNEL_LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout"
 
 
 @dataclass(frozen=True)

@@ -23,3 +23,19 @@ module = "webauth"
 item = "overnightworks/quality#1264"
 date = 2026-12-07
 reason = "other repositories use webauth's public names and its test kit webauth.testing, which the dead-code rule cannot see from this repository"
+
+[[sonar.allow]]
+path = "src/webauth/oidc/_relying_party.py"
+rule = "python:S5332"
+until = 2027-06-30
+item = "overnightworks/webauth#1306"
+date = 2026-12-29
+reason = "the event name is an identifier fixed by OpenID Connect Back-Channel Logout 1.0 section 2.4 and never fetched"
+
+[[sonar.allow]]
+path = "src/webauth/testing/_issuer.py"
+rule = "python:S5332"
+until = 2027-06-30
+item = "overnightworks/webauth#1306"
+date = 2026-12-29
+reason = "the event name is an identifier fixed by OpenID Connect Back-Channel Logout 1.0 section 2.4 and never fetched"
