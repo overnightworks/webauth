@@ -84,7 +84,8 @@ def test_a_token_request_answered_with_another_status_ends_refused_and_hands_the
     status: int,
     body: bytes,
 ) -> None:
-    """LOG-05: the token request accepts 200 alone, and the caller still reads the refusal."""
+    """LOG-05, LOG-12: the token request accepts 200 alone, and the caller still reads the
+    refusal."""
     answer = post_token_request_over_https(
         a_canary_token_request(f"{token_server.base_url}{path}?{CANARY_URL_QUERY}")
     )
