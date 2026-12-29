@@ -108,27 +108,7 @@ include = [
     "tests",
 ]
 pythonVersion = "3.14"
-strict = [
-    "src/webauth",
-    "tests/e2e",
-    "tests/fixtures",
-    "tests/middleware",
-    "tests/support",
-    "tests/conftest.py",
-    "tests/test_a*.py",
-    "tests/test_c*.py",
-    "tests/test_h*.py",
-    "tests/test_j*.py",
-    "tests/test_l*.py",
-    "tests/test_o*.py",
-    "tests/test_p*.py",
-    "tests/test_r*.py",
-    "tests/test_s*.py",
-    "tests/test_t*.py",
-    "tests/test_web_auth*.py",
-    "tests/test_webauth_*.py",
-    "tests/workflows",
-]
+typeCheckingMode = "strict"
 
 [tool.uv]
 cache-keys = [{ file = "pyproject.toml" }, { file = "src/webauth/__init__.py" }]
