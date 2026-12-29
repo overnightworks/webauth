@@ -1,0 +1,7 @@
+claim_id = "79f6638dfae54e1dab792515937bb630"
+agent = "Claude 45dd73d6-60d6-4d3e-8de3-d53324a88571"
+role = "builder"
+base = "896565e6d676300df78ee8cde8cb9b2a5bb59b69"
+branch = "claude/issue-1324-backchannel-event-name"
+scope = ["quality/config.toml", "src/webauth/oidc/_relying_party.py", "src/webauth/testing/_issuer.py"]
+opened_commit = "8f17d3ec767782cf04819113443f84b0490f920e"
