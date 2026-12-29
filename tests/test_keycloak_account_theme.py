@@ -204,7 +204,16 @@ READ_FAILURES = [
     ),
     pytest.param(answer_the_read(route_of("/token-failing")), UNAVAILABLE, id="read 500"),
     pytest.param(answer_the_read(route_of("/moved")), UNAVAILABLE, id="read redirected"),
-    pytest.param(answer_the_read(route_of("/oversized")), UNAVAILABLE, id="read oversized"),
+    pytest.param(
+        answer_the_read(
+            answering(
+                200,
+                json.dumps(account_representation(attributes={"locale": ["x" * 70_000]})).encode(),
+            )
+        ),
+        UNAVAILABLE,
+        id="read oversized",
+    ),
     pytest.param(answer_the_read(answering(200, b"not json")), UNAVAILABLE, id="read not JSON"),
     pytest.param(answer_the_read(answering(200, b"[]")), UNAVAILABLE, id="read no object"),
     pytest.param(
