@@ -160,7 +160,7 @@ def _fetch_document(
             "GET",
             url,
             failure_is_handled=document.failure_is_handled,
-            accepts_status=_is_ok_status,
+            reads_body=_is_ok_status,
             timeout_seconds=timeout_seconds,
             deadline_seconds=deadline_seconds,
             max_body_bytes=document.max_body_bytes,
@@ -213,7 +213,7 @@ def post_form_over_https(
         "POST",
         url,
         failure_is_handled=False,
-        accepts_status=_is_form_answer_status,
+        reads_body=_is_no_redirect,
         timeout_seconds=timeout_seconds,
         deadline_seconds=deadline_seconds,
         max_body_bytes=max_body_bytes,
@@ -235,7 +235,7 @@ def _is_ok_status(status: int) -> bool:
     return status == HTTPStatus.OK
 
 
-def _is_form_answer_status(status: int) -> bool:
+def _is_no_redirect(status: int) -> bool:
     """Any status but a redirect, which is never followed."""
     return not HTTPStatus.MULTIPLE_CHOICES <= status < HTTPStatus.BAD_REQUEST
 
@@ -258,15 +258,17 @@ def _failure_of(error: Exception, deadline: _Deadline) -> ExchangeFailure:
 def _read_answer(
     response: urllib3.BaseHTTPResponse,
     step: StepTimer,
-    accepts_status: Callable[[int], bool],
+    reads_body: Callable[[int], bool],
     max_body_bytes: int,
 ) -> _HttpsAnswer | _RefusedStatus:
-    """The response judged by its status and, when accepted, read at most one byte past the
-    limit; the response is closed either way."""
+    """The response, its step refused for a status not accepted, and its body, where
+    `reads_body` says so for the status, read at most one byte past the limit; the response is
+    closed either way."""
     try:
         step.add(status=response.status)
-        if not accepts_status(response.status):
+        if not _is_ok_status(response.status):
             step.refuse(_REFUSED_STATUS_REASON)
+        if not reads_body(response.status):
             return _RefusedStatus(response.status)
         read = response.read(max_body_bytes + 1)
         answer = _HttpsAnswer(response.status, read, exceeds_limit=len(read) > max_body_bytes)
@@ -291,17 +293,19 @@ def _exchange(
     url: str,
     *,
     failure_is_handled: bool,
-    accepts_status: Callable[[int], bool],
+    reads_body: Callable[[int], bool],
     timeout_seconds: float,
     deadline_seconds: float,
     max_body_bytes: int,
     headers: Mapping[str, str] | None = None,
     body: str | None = None,
 ) -> _HttpsAnswer | _RefusedStatus:
-    """One request under the bounded posture. The answer's body is read, at
-    most one byte past `max_body_bytes` of it, only for a status the caller
-    `accepts_status`; any other status comes back as `_RefusedStatus`, so an
-    answer the caller refuses by its status alone never waits for its body.
+    """One request under the bounded posture. A status other than 200 refuses
+    the step, so the line ends `refused` unless the exchange then fails. The
+    answer's body is read, at most one byte past `max_body_bytes` of it, only
+    for a status the caller `reads_body` of; any other status comes back as
+    `_RefusedStatus`, so an answer the caller refuses by its status alone never
+    waits for its body.
 
     A `timeout_seconds` or `deadline_seconds` of zero or less raises
     `ValueError`, since every exchange would then time out at once.
@@ -311,7 +315,6 @@ def _exchange(
     `TIMED_OUT` whatever error urllib3 made of it."""
     _require_positive_bounds(timeout_seconds, deadline_seconds)
     deadline = _Deadline.after(deadline_seconds)
-    timeout = urllib3.Timeout(connect=timeout_seconds, read=timeout_seconds)
     # Only an error leaves the timer's block without a return; a transport error sets `failure`.
     failure = ExchangeFailure.BROKEN_OFF
     try:
@@ -319,12 +322,7 @@ def _exchange(
             if failure_is_handled:
                 step.handled()
             try:
-                with (
-                    _urllib3_unlogged(),
-                    urllib3.PoolManager(
-                        timeout=timeout, retries=False, ssl_context=_tls_context_under(deadline)
-                    ) as pool,
-                ):
+                with _unlogged_pool_under(deadline, timeout_seconds) as pool:
                     response = pool.request(
                         method,
                         url,
@@ -334,7 +332,7 @@ def _exchange(
                         preload_content=False,
                         decode_content=False,
                     )
-                    return _read_answer(response, step, accepts_status, max_body_bytes)
+                    return _read_answer(response, step, reads_body, max_body_bytes)
             except urllib3.exceptions.HTTPError as error:
                 failure = _failure_of(error, deadline)
                 step.fail(log_reason(failure))
@@ -399,10 +397,19 @@ def _tls_context_under(deadline: _Deadline) -> ssl.SSLContext:
 
 
 @contextlib.contextmanager
-def _urllib3_unlogged() -> Iterator[None]:
+def _unlogged_pool_under(
+    deadline: _Deadline, timeout_seconds: float
+) -> Iterator[urllib3.PoolManager]:
+    """A pool that retries nothing and bounds its TLS steps by `deadline`; urllib3 logs
+    nothing while the block is open."""
     exchanging = _exchanging.set(True)
     try:
-        yield
+        with urllib3.PoolManager(
+            timeout=urllib3.Timeout(connect=timeout_seconds, read=timeout_seconds),
+            retries=False,
+            ssl_context=_tls_context_under(deadline),
+        ) as pool:
+            yield pool
     finally:
         _exchanging.reset(exchanging)
 

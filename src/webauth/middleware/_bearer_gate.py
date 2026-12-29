@@ -246,8 +246,7 @@ class BearerGateMiddleware(RefusalMiddleware[BearerGate]):
             fields["oidc_reason"] = reason.reason.value
             if reason.token_rejection is not None:
                 fields["token_rejection"] = reason.token_rejection.value
-        level = logging.INFO if refusal is BearerRefusal.NO_CREDENTIALS else logging.WARNING
-        _LOGGER.log(level, _REFUSED_EVENT, extra=fields)
+        _LOGGER.info(_REFUSED_EVENT, extra=fields)
         return refusal.response(challenge)
 
 

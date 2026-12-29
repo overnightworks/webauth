@@ -16,6 +16,8 @@ import pytest
 
 from tests.support.log_records import fields_of, lines_of
 from tests.support.loopback_arrangement import (
+    REFUSED_TOKEN_ANSWER,
+    SERVED_TOKEN_ANSWER,
     LoopbackHttpsServer,
 )
 from tests.support.token_request_canaries import (
@@ -66,6 +68,39 @@ def test_a_token_request_writes_one_ended_line_with_the_status(
     assert_no_canary_in(caplog.text)
 
 
+@pytest.mark.parametrize(
+    ("path", "status", "body"),
+    [
+        pytest.param("/token-created", 201, SERVED_TOKEN_ANSWER, id="201"),
+        pytest.param("/token-refused", 400, REFUSED_TOKEN_ANSWER, id="400"),
+        pytest.param("/token-unauthorized", 401, REFUSED_TOKEN_ANSWER, id="401"),
+        pytest.param("/token-failing", 500, b"", id="500"),
+    ],
+)
+def test_a_token_request_answered_with_another_status_ends_refused_and_hands_the_answer_on(
+    token_server: LoopbackHttpsServer,
+    caplog: pytest.LogCaptureFixture,
+    path: str,
+    status: int,
+    body: bytes,
+) -> None:
+    """LOG-05, LOG-12: the token request accepts 200 alone, and the caller still reads the
+    refusal."""
+    answer = post_token_request_over_https(
+        a_canary_token_request(f"{token_server.base_url}{path}?{CANARY_URL_QUERY}")
+    )
+
+    assert (answer.status, answer.body) == (status, body)
+    [line] = _ended_lines(caplog)
+    assert (line.levelno, line.getMessage()) == (logging.INFO, "token_request.ended")
+    assert _fields_besides_the_duration(line) == {
+        "outcome": "refused",
+        "reason": "status-not-accepted",
+        "status": status,
+    }
+    assert_no_canary_in(caplog.text)
+
+
 def test_a_key_set_fetch_writes_one_ended_line_with_the_status(
     token_server: LoopbackHttpsServer, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -89,14 +124,30 @@ def test_a_provider_metadata_fetch_writes_one_ended_line_with_the_status(
     assert_no_canary_in(caplog.text)
 
 
-def test_a_key_set_answered_with_another_status_ends_refused_with_that_status(
-    token_server: LoopbackHttpsServer, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize(
+    ("event", "exchange", "error"),
+    [
+        pytest.param(
+            "key_set_fetch.ended", fetch_key_set_over_https, KeySetFetchError, id="key-set"
+        ),
+        pytest.param(
+            "token_request.ended", post_canary_token_form, HttpsExchangeError, id="token-request"
+        ),
+    ],
+)
+def test_a_redirected_exchange_ends_refused_with_that_status(
+    token_server: LoopbackHttpsServer,
+    caplog: pytest.LogCaptureFixture,
+    event: str,
+    exchange: Callable[..., object],
+    error: type[Exception],
 ) -> None:
-    with pytest.raises(KeySetFetchError):
-        fetch_key_set_over_https(f"{token_server.base_url}/moved")
+    """LOG-05, LOG-12: a redirect is no accepted status, and no answer of it is handed on."""
+    with pytest.raises(error):
+        exchange(f"{token_server.base_url}/moved")
 
     [line] = _ended_lines(caplog)
-    assert (line.levelno, line.getMessage()) == (logging.INFO, "key_set_fetch.ended")
+    assert (line.levelno, line.getMessage()) == (logging.INFO, event)
     assert _fields_besides_the_duration(line) == {
         "outcome": "refused",
         "reason": "status-not-accepted",
@@ -149,13 +200,22 @@ def test_every_exchange_failure_has_a_hyphenated_lower_case_log_reason(
     assert re.fullmatch(r"[a-z]+(-[a-z]+)*", log_reason(failure))
 
 
-@pytest.mark.parametrize("path", ["/oversized", "/token-past-limit"], ids=["far", "one-byte"])
+@pytest.mark.parametrize(
+    ("path", "status"),
+    [
+        pytest.param("/oversized", 200, id="far"),
+        pytest.param("/token-past-limit", 200, id="one-byte"),
+        pytest.param("/token-failing-past-limit", 500, id="refused-status"),
+    ],
+)
 def test_a_token_answer_past_the_size_limit_ends_failed_as_too_large(
     token_server: LoopbackHttpsServer,
     caplog: pytest.LogCaptureFixture,
     path: str,
+    status: int,
 ) -> None:
-    """LOG-05: an answer the caller then refuses for its size is no `ok` line."""
+    """LOG-05, LOG-12: an answer past the size limit fails as too large, whatever its status,
+    and is not handed on."""
     with pytest.raises(HttpsExchangeError):
         post_canary_token_form(f"{token_server.base_url}{path}")
 
@@ -164,7 +224,7 @@ def test_a_token_answer_past_the_size_limit_ends_failed_as_too_large(
     assert _fields_besides_the_duration(line) == {
         "outcome": "failed",
         "reason": "too-large",
-        "status": 200,
+        "status": status,
     }
 
 
@@ -184,14 +244,33 @@ def test_a_provider_metadata_document_past_the_size_limit_ends_failed_as_too_lar
     }
 
 
-def test_a_provider_metadata_answered_with_another_status_ends_refused_with_that_status(
-    token_server: LoopbackHttpsServer, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize(
+    ("event", "fetch", "error"),
+    [
+        pytest.param(
+            "key_set_fetch.ended", fetch_key_set_over_https, KeySetFetchError, id="key-set"
+        ),
+        pytest.param(
+            "provider_metadata_fetch.ended",
+            fetch_provider_metadata_over_https,
+            ProviderMetadataFetchError,
+            id="provider-metadata",
+        ),
+    ],
+)
+def test_a_document_fetch_answered_with_another_status_ends_refused_with_that_status(
+    token_server: LoopbackHttpsServer,
+    caplog: pytest.LogCaptureFixture,
+    event: str,
+    fetch: Callable[[str], bytes],
+    error: type[Exception],
 ) -> None:
-    with pytest.raises(ProviderMetadataFetchError):
-        fetch_provider_metadata_over_https(f"{token_server.base_url}/missing")
+    """LOG-05, LOG-12: each document fetch accepts 200 alone."""
+    with pytest.raises(error):
+        fetch(f"{token_server.base_url}/missing")
 
     [line] = _ended_lines(caplog)
-    assert (line.levelno, line.getMessage()) == (logging.INFO, "provider_metadata_fetch.ended")
+    assert (line.levelno, line.getMessage()) == (logging.INFO, event)
     assert _fields_besides_the_duration(line) == {
         "outcome": "refused",
         "reason": "status-not-accepted",

@@ -52,9 +52,12 @@ class ReceivedRequest:
 @dataclass
 class LoopbackHttpsServer:
     """Answers by path, whatever the method or query: `/token` a token answer,
-    `/token-refused` a 400 `invalid_grant`, `/token-at-limit` and `/token-past-limit` a body
-    of `64 * 1024` and one byte more, `/token-reflecting` a token answer whose header block
-    carries the request body as a malformed line, `/moved` a 302, `/moved-stalling` a 302
+    `/token-refused` a 400 `invalid_grant`, `/token-unauthorized` the same body as a 401,
+    `/token-created` the token answer as a 201, `/token-failing` an empty 500,
+    `/token-failing-past-limit` a 500 one byte past `64 * 1024`, `/token-at-limit`
+    and `/token-past-limit` a body of `64 * 1024` and one byte more, `/token-reflecting` a
+    token answer whose header block carries the request body as a malformed line, `/moved` a
+    302, `/moved-stalling` a 302
     whose body never arrives until released, `/missing` a 404,
     `/oversized` a body past every size limit, `/.well-known/openid-configuration` the
     discovery document of this server as its own issuer, `/metadata-at-limit` and
@@ -193,6 +196,10 @@ _ROUTES: dict[str, _Route] = {
     "/metadata-past-limit": _answers(200, a_json_object_of_bytes(METADATA_LIMIT_BYTES + 1)),
     "/token": _answers(200, SERVED_TOKEN_ANSWER),
     "/token-refused": _answers(400, REFUSED_TOKEN_ANSWER),
+    "/token-created": _answers(201, SERVED_TOKEN_ANSWER),
+    "/token-unauthorized": _answers(401, REFUSED_TOKEN_ANSWER),
+    "/token-failing": _answers(500, b""),
+    "/token-failing-past-limit": _answers(500, b" " * (64 * 1024 + 1)),
     "/token-at-limit": _answers(200, b" " * 64 * 1024),
     "/token-past-limit": _answers(200, b" " * (64 * 1024 + 1)),
     "/missing": _answers(404, b""),
