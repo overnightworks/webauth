@@ -90,7 +90,7 @@ class TestTheRequests:
         held: str | None,
         choice: AccountTheme | None,
     ) -> None:
-        """THEME-12: the account goes back as read, with `theme` set or removed."""
+        """THEME-13: the account goes back as read, with `theme` set or removed."""
         others: dict[str, list[str]] = {"locale": ["de"], "agent_owner": ["someone"]}
         themed = others if held is None else others | {"theme": [held]}
         read = account_representation(attributes=themed)
@@ -106,7 +106,7 @@ class TestTheRequests:
     def test_an_account_without_attributes_gets_the_theme_alone(
         self, token_server: LoopbackHttpsServer
     ) -> None:
-        """THEME-12: an account that lists no attributes gets `theme` alone."""
+        """THEME-13: an account that lists no attributes gets `theme` alone."""
         bare = account_representation()
         del bare["attributes"]
         serving_account(token_server, json.dumps(bare).encode())
@@ -145,7 +145,7 @@ class TestAnAccountThatDoesNotOfferTheTheme:
         metadata: object,
         choice: AccountTheme | None,
     ) -> None:
-        """THEME-11: no write unless the account offers `theme` for editing."""
+        """THEME-12: no write unless the account offers `theme` for editing."""
         serving_account(
             token_server,
             json.dumps(account_representation(userProfileMetadata=metadata)).encode(),
@@ -240,7 +240,7 @@ class TestAFailedRead:
         arrange: Arrange,
         expected: AccountThemeWriteOutcome,
     ) -> None:
-        """THEME-13: a 4xx at the read is refused, any other failure of it unavailable."""
+        """THEME-14: a 4xx at the read is refused, any other failure of it unavailable."""
         arrange(token_server, monkeypatch)
 
         assert write(token_server) is expected
@@ -248,7 +248,7 @@ class TestAFailedRead:
         assert {request.path for request in token_server.received} <= {ACCOUNT_PATH}
 
     def test_an_issuer_nobody_answers_is_unavailable(self, closed_port: int) -> None:
-        """THEME-13: a connection that never stood at the read is unavailable."""
+        """THEME-14: a connection that never stood at the read is unavailable."""
         writer = a_writer(f"https://127.0.0.1:{closed_port}{ISSUER_PATH}")
 
         assert writer.write(SecretStr(EXCHANGED_TOKEN), account_theme=None) is UNAVAILABLE
@@ -263,7 +263,7 @@ class TestAFailedWrite:
         arrange: Arrange,
         expected: AccountThemeWriteOutcome,
     ) -> None:
-        """THEME-13: a 4xx at the write is refused, any other answer but 204 is not confirmed."""
+        """THEME-14: a 4xx at the write is refused, any other answer but 204 is not confirmed."""
         arrange(token_server, monkeypatch)
 
         assert write(token_server) is expected
@@ -293,16 +293,20 @@ class TestWhereTheTokenGoes:
         assert lines_of(caplog, "account_read.ended")
         assert EXCHANGED_TOKEN not in caplog.text
 
-    def test_neither_the_writer_nor_the_token_shows_it(self) -> None:
-        """THEME-10: the writer's representation holds no token."""
-        writer = a_writer("https://login.example.org/realms/workshop")
+    def test_the_writer_keeps_nothing_of_the_token_it_wrote_with(
+        self, token_server: LoopbackHttpsServer
+    ) -> None:
+        """THEME-10: after a write neither the writer nor what it holds shows the token."""
+        writer = a_writer(f"{token_server.base_url}{ISSUER_PATH}")
 
-        assert EXCHANGED_TOKEN not in f"{writer!r} {SecretStr(EXCHANGED_TOKEN)!r}"
+        writer.write(SecretStr(EXCHANGED_TOKEN), account_theme=AccountTheme.DARK)
+
+        assert EXCHANGED_TOKEN not in f"{writer!r} {vars(writer)!r}"
 
 
 class TestTheClientConfiguration:
     def test_scopes_that_hold_the_writes_scope_are_refused(self) -> None:
-        """THEME-10: a sign-in that asks for the write's scope is refused, named."""
+        """THEME-11: a sign-in that asks for the write's scope is refused, named."""
         config = a_realm_client_config(scopes=("openid", "account-theme"))
 
         with pytest.raises(WebAuthSettingError) as refusal:

@@ -123,6 +123,7 @@ class TestAStoredChoice:
         assert outcome is AccountThemeOutcome.STORED
         assert stored_theme(arrangement.sessions) == choice
         assert [written for _token, written in writer.writes] == [choice]
+        assert arrangement.stored_refresh_token != ISSUED_REFRESH_TOKEN
 
     def test_only_this_sessions_row_changes(self) -> None:
         arrangement = an_arrangement()
