@@ -24,6 +24,7 @@ from tests.support.oidc_login_host import (
     an_oidc_host,
     raise_store_down_in_refusal_hook,
     with_an_unissued_code,
+    without_a_state,
 )
 from webauth.admission import AdmissionRefusal
 from webauth.jwt_verification import RejectionReason
@@ -52,7 +53,7 @@ def _lines(caplog: pytest.LogCaptureFixture) -> list[_Line]:
 
 
 def _the_state_dropped(_host: OidcHost, query: str) -> str:
-    return query.replace("state=", "other=")
+    return without_a_state(query)
 
 
 def _denied_with(error: str) -> Callable[[OidcHost, str], str]:

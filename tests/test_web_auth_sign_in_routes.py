@@ -453,7 +453,7 @@ def test_a_refusal_answer_that_fails_before_start_answers_500_with_the_deletion(
 def test_a_refusal_hook_raising_before_the_pending_cookie_answers_the_ordinary_500() -> None:
     host = an_oidc_host()
     host.answer_refusals = raise_store_down_in_refusal_hook
-    query = host.sign_in_at_issuer().replace("state=", "other=")
+    query = without_a_state(host.sign_in_at_issuer())
 
     response = host.callback(query)
 
