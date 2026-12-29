@@ -6,11 +6,13 @@ carried between requests by `relayed`, the way a host's outer middleware could.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
 
 import pytest
 from fastapi import Depends, FastAPI, Request
+from httpx2 import Response
 from starlette.middleware import Middleware
 
 from tests.support.gate_arrangement import (
@@ -50,6 +52,7 @@ from tests.support.person_paths_arrangement import (
 )
 from tests.support.security_headers_arrangement import A_CONTENT_SECURITY_POLICY
 from tests.support.session_store_arrangement import SessionsThatMustNotBeAsked
+from tests.support.typed_lambda import LambdaTypedAs
 from tests.support.web_auth_config_arrangement import (
     session_cookie_header,
 )
@@ -73,8 +76,6 @@ from webauth.policies import (
 from webauth.ports import BearerCaller
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from starlette.types import ASGIApp, Receive, Scope, Send
 
 pytestmark = pytest.mark.integration
@@ -428,17 +429,25 @@ def without_authorization(headers: list[tuple[bytes, bytes]]) -> list[tuple[byte
     return [(name, value) for name, value in headers if name != b"authorization"]
 
 
+_rewriting = LambdaTypedAs[Callable[[list[tuple[bytes, bytes]]], list[tuple[bytes, bytes]]]]()
+
+
 @pytest.mark.parametrize("path", [EXPORT_PATH, ADMITTED_USER_PATH], ids=["caller", "admitted_user"])
 @pytest.mark.parametrize(
     "rewrite",
     [
         pytest.param(
-            lambda headers: [*without_authorization(headers), (b"authorization", b"Bearer other")],
+            _rewriting(
+                lambda headers: [
+                    *without_authorization(headers),
+                    (b"authorization", b"Bearer other"),
+                ]
+            ),
             id="M03a-replaces",
         ),
         pytest.param(without_authorization, id="M03b-removes"),
         pytest.param(
-            lambda headers: [*headers, (b"authorization", b"Bearer second")],
+            _rewriting(lambda headers: [*headers, (b"authorization", b"Bearer second")]),
             id="M03c-duplicates",
         ),
     ],
@@ -501,6 +510,9 @@ class TestTheGateSitsInsideTheRateLimitAndBodyLimitAndBehindTheHeaders:
         assert "set-cookie" not in response.headers
 
 
+_asking = LambdaTypedAs[Callable[[BearerApp], Response]]()
+
+
 class TestAGatedPathAnswersAsDocumented:
     def test_the_caller_holds_the_subject_alone_and_no_account_appears(self) -> None:
         """MACHINE-02: the caller is the token's `sub` with no account and no role."""
@@ -535,30 +547,38 @@ class TestAGatedPathAnswersAsDocumented:
         ("arrangement", "ask", "status"),
         [
             pytest.param(
-                {}, lambda app: app.ask(authorization=bearing(A_TOKEN)), 200, id="admitted"
+                {}, _asking(lambda app: app.ask(authorization=bearing(A_TOKEN))), 200, id="admitted"
             ),
-            pytest.param({}, lambda app: app.ask(), 401, id="no-credential"),
+            pytest.param({}, _asking(lambda app: app.ask()), 401, id="no-credential"),
             pytest.param(
                 {},
-                lambda app: app.ask(authorization=(f"Bearer {A_TOKEN}", f"Bearer {A_TOKEN}")),
+                _asking(
+                    lambda app: app.ask(authorization=(f"Bearer {A_TOKEN}", f"Bearer {A_TOKEN}"))
+                ),
                 401,
                 id="malformed",
             ),
             pytest.param(
-                {}, lambda app: app.ask(authorization=("Bearer abc!def",)), 401, id="invalid"
-            ),
-            pytest.param(
-                {}, lambda app: app.ask(authorization=bearing(NOT_ADMIN)), 403, id="not-admin"
+                {},
+                _asking(lambda app: app.ask(authorization=("Bearer abc!def",))),
+                401,
+                id="invalid",
             ),
             pytest.param(
                 {},
-                lambda app: app.ask(RAISING_PATH, authorization=bearing(A_TOKEN)),
+                _asking(lambda app: app.ask(authorization=bearing(NOT_ADMIN))),
+                403,
+                id="not-admin",
+            ),
+            pytest.param(
+                {},
+                _asking(lambda app: app.ask(RAISING_PATH, authorization=bearing(A_TOKEN))),
                 500,
                 id="route-raises",
             ),
             pytest.param(
                 {},
-                lambda app: app.ask(f"{EXPORT_PATH}/none", authorization=bearing(A_TOKEN)),
+                _asking(lambda app: app.ask(f"{EXPORT_PATH}/none", authorization=bearing(A_TOKEN))),
                 404,
                 id="no-such-route",
             ),
@@ -568,14 +588,18 @@ class TestAGatedPathAnswersAsDocumented:
                         "rate_limit": RateLimitPolicy(default=RateLimitBudget("api", 1, 60))
                     }
                 },
-                lambda app: [app.ask(authorization=bearing(A_TOKEN)) for _ in range(2)][-1],
+                _asking(
+                    lambda app: [app.ask(authorization=bearing(A_TOKEN)) for _ in range(2)][-1]
+                ),
                 429,
                 id="rate-limited",
             ),
             pytest.param(
                 {"policies": {"body_size": BodySizePolicy(default_max_bytes=100)}},
-                lambda app: app.ask(
-                    method="DELETE", authorization=bearing(A_TOKEN), content=b"x" * 101
+                _asking(
+                    lambda app: app.ask(
+                        method="DELETE", authorization=bearing(A_TOKEN), content=b"x" * 101
+                    )
                 ),
                 413,
                 id="body-too-large",
@@ -585,7 +609,7 @@ class TestAGatedPathAnswersAsDocumented:
     def test_every_answer_is_no_store_and_sets_no_cookie(
         self,
         arrangement: dict[str, Any],
-        ask: Callable[[BearerApp], Any],
+        ask: Callable[[BearerApp], Response],
         status: int,
     ) -> None:
         """MACHINE-17, MACHINE-18: every answer on a gated path is `no-store` and sets no cookie."""

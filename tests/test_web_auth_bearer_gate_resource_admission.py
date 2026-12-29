@@ -48,6 +48,7 @@ from tests.support.oidc_arrangement import (
 )
 from tests.support.oidc_login_host import StoreDown, failing
 from tests.support.person_paths_arrangement import DisabledUser
+from tests.support.typed_lambda import LambdaTypedAs
 from tests.support.webauth_arrangement import (
     ADMIN_ROLE,
 )
@@ -546,64 +547,73 @@ def asked_with(path: str, token: str, method: str = "POST") -> Asked:
     return {"path": path, "method": method, "authorization": bearing(token)}
 
 
+_asking = LambdaTypedAs[Callable[[ProtectedResource], Asked]]()
+
+
 @pytest.mark.parametrize(
     ("asked", "is_resource", "agent"),
     [
         pytest.param(
-            lambda r: asked_by_a_session(MARKED_ADMISSION_PROBE.template),
+            _asking(lambda r: asked_by_a_session(MARKED_ADMISSION_PROBE.template)),
             False,
             None,
             id="session-on-a-marked-route",
         ),
         pytest.param(
-            lambda r: asked_with(PERSON_ADMISSION_PROBE_PATH, A_TOKEN),
+            _asking(lambda r: asked_with(PERSON_ADMISSION_PROBE_PATH, A_TOKEN)),
             False,
             None,
             id="person-token-on-a-person-path",
         ),
         pytest.param(
-            lambda r: asked_with(MARKED_PERSON_ADMISSION_PROBE.template, A_TOKEN),
+            _asking(lambda r: asked_with(MARKED_PERSON_ADMISSION_PROBE.template, A_TOKEN)),
             False,
             None,
             id="person-token-of-another-audience-on-a-marked-route-below-a-person-path",
         ),
         pytest.param(
-            lambda r: asked_with(r.entry_point, an_interactive_agent_token(r), "LINK"),
+            _asking(lambda r: asked_with(r.entry_point, an_interactive_agent_token(r), "LINK")),
             True,
             None,
             id="own-agent-at-the-entry-point",
         ),
         pytest.param(
-            lambda r: asked_with(MARKED_ADMISSION_PROBE.template, an_interactive_agent_token(r)),
+            _asking(
+                lambda r: asked_with(MARKED_ADMISSION_PROBE.template, an_interactive_agent_token(r))
+            ),
             True,
             None,
             id="own-agent-on-a-marked-route",
         ),
         pytest.param(
-            lambda r: asked_with(
-                MARKED_ADMISSION_PROBE.template,
-                an_agent_group_token(r, str(r.agent_group), str(r.required_group)),
+            _asking(
+                lambda r: asked_with(
+                    MARKED_ADMISSION_PROBE.template,
+                    an_agent_group_token(r, str(r.agent_group), str(r.required_group)),
+                )
             ),
             True,
             {"owner": AGENT_OWNER, "name": AGENT_NAME},
             id="agent-group-on-a-marked-route",
         ),
         pytest.param(
-            lambda r: asked_with(
-                MARKED_PERSON_ADMISSION_PROBE.template, an_interactive_agent_token(r)
+            _asking(
+                lambda r: asked_with(
+                    MARKED_PERSON_ADMISSION_PROBE.template, an_interactive_agent_token(r)
+                )
             ),
             True,
             None,
             id="resource-token-on-a-marked-route-below-a-person-path",
         ),
         pytest.param(
-            lambda r: asked_with(MACHINE_ADMISSION_PROBE_PATH, A_TOKEN),
+            _asking(lambda r: asked_with(MACHINE_ADMISSION_PROBE_PATH, A_TOKEN)),
             False,
             None,
             id="machine-request",
         ),
         pytest.param(
-            lambda r: {"path": ADMISSION_PROBE_PATH},
+            _asking(lambda r: {"path": ADMISSION_PROBE_PATH}),
             False,
             None,
             id="no-credential-on-a-public-path",
@@ -675,20 +685,27 @@ def test_an_app_without_a_bearer_gate_has_no_resource_admission(
     }
 
 
+_changing = LambdaTypedAs[Callable[[str], dict[str, object]]]()
+
+
 @pytest.mark.parametrize("surface", ["entry-point", "marked-route"])
 @pytest.mark.parametrize(
     ("changes_after", "status"),
     [
-        pytest.param(lambda other: {"app": FastAPI()}, REFUSED_AS_RUNTIME_ERROR, id="sub-app"),
         pytest.param(
-            lambda other: {"method": other}, REFUSED_AS_RUNTIME_ERROR, id="method-changed"
+            _changing(lambda other: {"app": FastAPI()}), REFUSED_AS_RUNTIME_ERROR, id="sub-app"
         ),
         pytest.param(
-            lambda other: {"headers": [(b"authorization", b"Bearer other")]},
+            _changing(lambda other: {"method": other}),
+            REFUSED_AS_RUNTIME_ERROR,
+            id="method-changed",
+        ),
+        pytest.param(
+            _changing(lambda other: {"headers": [(b"authorization", b"Bearer other")]}),
             REFUSED_AS_RUNTIME_ERROR,
             id="authorization-changed",
         ),
-        pytest.param(lambda other: {}, 200, id="unchanged"),
+        pytest.param(_changing(lambda other: {}), 200, id="unchanged"),
     ],
 )
 def test_the_predicate_raises_for_an_admission_that_no_longer_holds(

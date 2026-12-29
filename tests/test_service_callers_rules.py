@@ -35,6 +35,8 @@ from tests.support.service_caller_arrangement import (
     a_service_identity,
     a_workload_token,
     an_app_admission,
+    each_on_person,
+    each_on_workload,
     on_person,
     on_workload,
     tokens_with,
@@ -210,32 +212,26 @@ THE_TABLE = [
     *a_row(
         REASONS.NOT_A_WORKLOAD,
         FORBIDDEN,
-        [
-            on_workload(change)
-            for change in [
-                {"realm_access": ABSENT},
-                {"realm_access": "workload"},
-                {"realm_access": {}},
-                {"realm_access": {"roles": WORKLOAD_ROLE}},
-                {"realm_access": {"roles": ["other"]}},
-            ]
-        ],
+        each_on_workload(
+            {"realm_access": ABSENT},
+            {"realm_access": "workload"},
+            {"realm_access": {}},
+            {"realm_access": {"roles": WORKLOAD_ROLE}},
+            {"realm_access": {"roles": ["other"]}},
+        ),
     ),
     *a_row(
         REASONS.UNBOUND_CLIENT,
         FORBIDDEN,
-        [
-            on_workload(change)
-            for change in [
-                {"azp": ABSENT},
-                {"azp": ""},
-                {"azp": 5},
-                {"client_id": ABSENT},
-                {"client_id": ""},
-                {"client_id": 5},
-                {"client_id": "another-client"},
-            ]
-        ],
+        each_on_workload(
+            {"azp": ABSENT},
+            {"azp": ""},
+            {"azp": 5},
+            {"client_id": ABSENT},
+            {"client_id": ""},
+            {"client_id": 5},
+            {"client_id": "another-client"},
+        ),
     ),
     *a_row(
         REASONS.UNREGISTERED_CLIENT,
@@ -245,13 +241,13 @@ THE_TABLE = [
     *a_row(
         REASONS.CLIENT_MISMATCH,
         FORBIDDEN,
-        [on_person(change) for change in [{"azp": ABSENT}, {"azp": 5}, {"azp": "another-client"}]],
+        each_on_person({"azp": ABSENT}, {"azp": 5}, {"azp": "another-client"}),
     ),
     *a_row(REASONS.SAME_SUBJECT, FORBIDDEN, [on_person({"sub": SUBJECT_CANARY})]),
     *a_row(
         REASONS.NOT_A_MEMBER,
         FORBIDDEN,
-        [on_person(change) for change in [{"groups": ["/x"]}, {"groups": []}, {"groups": ABSENT}]],
+        each_on_person({"groups": ["/x"]}, {"groups": []}, {"groups": ABSENT}),
     ),
     *a_row(
         REASONS.NOT_A_MEMBER,
@@ -332,7 +328,7 @@ def test_the_audience_of_a_token_must_name_the_service_and_may_name_others(
     ("side", "groups_of_the_caller"),
     [
         pytest.param("workload", frozenset({"/apps/notes"}), id="workload"),
-        pytest.param("person", frozenset(), id="person"),
+        pytest.param("person", frozenset[str](), id="person"),
     ],
 )
 def test_a_null_group_claim_is_malformed_and_only_an_absent_one_means_no_groups(

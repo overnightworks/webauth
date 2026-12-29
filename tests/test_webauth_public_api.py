@@ -126,6 +126,8 @@ def _bound_names(target: ast.expr) -> Iterator[str]:
                 yield from _bound_names(element)
         case ast.Starred(value=value):
             yield from _bound_names(value)
+        case _:
+            pass
 
 
 def _defined_value_names(statement: ast.TypeAlias | ast.Assign | ast.AnnAssign) -> Iterator[str]:

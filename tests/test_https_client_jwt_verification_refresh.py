@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -178,7 +178,7 @@ _WHILE_WAITING_SECONDS = 0.3
 
 
 @contextmanager
-def _held_fetch(issuer: IssuerScenario) -> Iterator[tuple[threading.Event, threading.Event]]:
+def _held_fetch(issuer: IssuerScenario) -> Generator[tuple[threading.Event, threading.Event]]:
     fetch_started, release_fetch = threading.Event(), threading.Event()
 
     def hold_the_fetch() -> None:

@@ -160,6 +160,14 @@ def on_person(changes: Mapping[str, object] | WholeToken) -> Fault:
     return Fault("person", changes)
 
 
+def each_on_workload(*changes: Mapping[str, object]) -> list[Fault]:
+    return [on_workload(change) for change in changes]
+
+
+def each_on_person(*changes: Mapping[str, object]) -> list[Fault]:
+    return [on_person(change) for change in changes]
+
+
 def a_replacement_token(kind: WholeToken) -> str | None:
     """The token a `WholeToken` fault puts in place of a valid one."""
     return {

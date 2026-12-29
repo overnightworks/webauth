@@ -58,6 +58,7 @@ from tests.support.oidc_arrangement import (
     an_access_token,
 )
 from tests.support.oidc_login_host import StoreDown, TransactionKind, failing
+from tests.support.typed_lambda import LambdaTypedAs
 from tests.support.webauth_arrangement import (
     ADMIN_ROLE,
 )
@@ -103,7 +104,7 @@ def ask(
     path = resource.entry_point if surface == "entry-point" else A_NOTE
     response = app.ask(path, authorization=bearing(token))
     is_json = response.headers.get("content-type", "").startswith("application/json")
-    body = response.json() if is_json else {}
+    body: dict[str, object] = response.json() if is_json else {}
     return response.status_code, dict(response.headers), body
 
 
@@ -145,7 +146,7 @@ def test_a_token_holding_the_agent_group_passes_the_party_check_whatever_its_azp
 
 
 # Tokens signed by the test issuer, with the agent group, that the resource's check refuses.
-WRONG_FOR_THE_RESOURCE = {
+WRONG_FOR_THE_RESOURCE: dict[str, Callable[[ProtectedResource], str]] = {
     "foreign-issuer": lambda resource: an_agent_group_token(resource, iss="https://evil.example/r"),
     "bad-signature": lambda resource: an_access_token(
         key_name="forged", claims=an_agent_group_claims(resource)
@@ -456,7 +457,11 @@ def test_two_concurrent_first_admissions_through_a_serialized_transaction_create
     token = an_agent_group_token(resource)
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        statuses = list(pool.map(lambda _: ask(app, resource, "entry-point", token)[0], range(2)))
+
+        def ask_for_status(_attempt: int) -> int:
+            return ask(app, resource, "entry-point", token)[0]
+
+        statuses = list(pool.map(ask_for_status, range(2)))
 
     assert statuses == [200, 200]
     assert [user.id for user in the_accounts(app)].count(OPERATOR_SUBJECT) == 1
@@ -539,16 +544,23 @@ def test_a_stored_admin_is_admitted_as_an_agent_with_the_role_user_and_keeps_its
     assert stored.role == ADMIN_ROLE
 
 
+_path_at = LambdaTypedAs[Callable[[ProtectedResource], str]]()
+
+
 @pytest.mark.parametrize(
     ("method", "path_of"),
     [
-        pytest.param("POST", lambda r: r.entry_point, id="entry-point-resource-person"),
-        pytest.param("PATCH", lambda r: r.entry_point, id="entry-point-current-user"),
-        pytest.param("POST", lambda r: MARKED_NEW_NOTE.template, id="marked-current-user"),
+        pytest.param("POST", _path_at(lambda r: r.entry_point), id="entry-point-resource-person"),
+        pytest.param("PATCH", _path_at(lambda r: r.entry_point), id="entry-point-current-user"),
         pytest.param(
-            "POST", lambda r: MARKED_RESOURCE_PERSON.template, id="marked-resource-person"
+            "POST", _path_at(lambda r: MARKED_NEW_NOTE.template), id="marked-current-user"
         ),
-        pytest.param("POST", lambda r: MARKED_ADMITTED_USER.template, id="marked-admitted-user"),
+        pytest.param(
+            "POST", _path_at(lambda r: MARKED_RESOURCE_PERSON.template), id="marked-resource-person"
+        ),
+        pytest.param(
+            "POST", _path_at(lambda r: MARKED_ADMITTED_USER.template), id="marked-admitted-user"
+        ),
     ],
 )
 @pytest.mark.parametrize("sent", [{}, {"origin": "https://evil.example"}], ids=["plain", "origin"])
@@ -579,27 +591,29 @@ def test_an_admitted_agent_needs_no_cookie_or_origin_and_every_reader_returns_it
 @pytest.mark.parametrize(
     ("path_of", "method", "changes"),
     [
-        pytest.param(lambda r: r.entry_point, "POST", {"method": "PATCH"}, id="entry-method"),
         pytest.param(
-            lambda r: r.entry_point,
+            _path_at(lambda r: r.entry_point), "POST", {"method": "PATCH"}, id="entry-method"
+        ),
+        pytest.param(
+            _path_at(lambda r: r.entry_point),
             "POST",
             {"headers": [(b"authorization", b"Bearer other")]},
             id="entry-header",
         ),
         pytest.param(
-            lambda r: MARKED_RESOURCE_PERSON.template,
+            _path_at(lambda r: MARKED_RESOURCE_PERSON.template),
             "POST",
             {"method": "GET"},
             id="marked-method",
         ),
         pytest.param(
-            lambda r: MARKED_RESOURCE_PERSON.template,
+            _path_at(lambda r: MARKED_RESOURCE_PERSON.template),
             "POST",
             {"headers": [(b"authorization", b"Bearer other")]},
             id="marked-header",
         ),
         pytest.param(
-            lambda r: MARKED_RESOURCE_PERSON.template,
+            _path_at(lambda r: MARKED_RESOURCE_PERSON.template),
             "POST",
             {"app": FastAPI()},
             id="marked-sub-app",
