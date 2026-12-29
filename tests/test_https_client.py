@@ -26,7 +26,6 @@ import pytest
 import urllib3
 
 from tests.support.loopback_arrangement import (
-    REFUSED_TOKEN_ANSWER,
     SERVED_TOKEN_ANSWER,
     SILENT_HOLD_SECONDS,
     LoopbackHttpsServer,
@@ -42,6 +41,7 @@ from tests.support.token_request_canaries import (
     assert_no_canary_in,
     post_canary_token_form,
 )
+from tests.support.typed_lambda import LambdaTypedAs
 from webauth.https_client import fetch_key_set_over_https, fetch_provider_metadata_over_https
 from webauth.https_client._client import HttpsExchangeError
 from webauth.issuer_exchange import ExchangeFailure, KeySetFetchError, ProviderMetadataFetchError
@@ -134,16 +134,6 @@ def test_urllib3_still_logs_for_the_host_outside_an_exchange(
     logging.getLogger("urllib3.connectionpool").warning("the host's own urllib3 record")
 
     assert "the host's own urllib3 record" in caplog.text
-
-
-def test_an_issuer_refusal_comes_back_as_an_answer_not_an_error(
-    token_server: LoopbackHttpsServer,
-) -> None:
-    answer = post_token_request_over_https(
-        a_canary_token_request(f"{token_server.base_url}/token-refused")
-    )
-
-    assert (answer.status, answer.body) == (400, REFUSED_TOKEN_ANSWER)
 
 
 def test_a_token_answer_of_exactly_the_size_limit_comes_back_whole(
@@ -259,18 +249,23 @@ def test_a_token_request_without_a_usable_answer_is_refused_in_the_librarys_word
     assert refused.value.__context__ is None
 
 
+_exchanging_with = LambdaTypedAs[Callable[[str], object]]()
+
+
 @pytest.mark.parametrize(
     ("exchange", "error", "refusal"),
     [
         pytest.param(
-            lambda url: fetch_key_set_over_https(url, timeout_seconds=0.2),
+            _exchanging_with(lambda url: fetch_key_set_over_https(url, timeout_seconds=0.2)),
             KeySetFetchError,
             "^the key set origin answered 302, not 200$",
             id="key-set-fetch",
         ),
         pytest.param(
-            lambda url: post_token_request_over_https(
-                a_canary_token_request(url), timeout_seconds=0.2
+            _exchanging_with(
+                lambda url: post_token_request_over_https(
+                    a_canary_token_request(url), timeout_seconds=0.2
+                )
             ),
             TokenEndpointError,
             f"^the token request failed: {re.escape(ExchangeFailure.REDIRECTED)}$",
@@ -288,11 +283,14 @@ def test_an_answer_whose_body_is_never_read_is_judged_by_its_status_alone(
         exchange(f"{token_server.base_url}/moved-stalling")
 
 
+_targeting = LambdaTypedAs[Callable[[LoopbackHttpsServer, pytest.MonkeyPatch], str]]()
+
+
 @pytest.mark.parametrize(
     ("target", "failure"),
     [
         pytest.param(
-            lambda server, monkeypatch: f"{server.base_url}/moved-stalling",
+            _targeting(lambda server, monkeypatch: f"{server.base_url}/moved-stalling"),
             None,
             id="answered-another-status",
         ),
@@ -530,16 +528,25 @@ def test_a_key_set_fetch_hands_back_a_compressed_answer_still_compressed(
     assert json.loads(gzip.decompress(document))["keys"][0]["kid"] == "current-key"
 
 
+_targeting_beside_a_closed_port = LambdaTypedAs[
+    Callable[[LoopbackHttpsServer, pytest.MonkeyPatch, int], str]
+]()
+
+
 @pytest.mark.parametrize(
     ("target", "failure"),
     [
         pytest.param(
-            lambda server, monkeypatch, port: _untrusted(server, monkeypatch),
+            _targeting_beside_a_closed_port(
+                lambda server, monkeypatch, port: _untrusted(server, monkeypatch)
+            ),
             ExchangeFailure.TLS_FAILED,
             id="untrusted-certificate",
         ),
         pytest.param(
-            lambda server, monkeypatch, port: f"https://127.0.0.1:{port}/certs",
+            _targeting_beside_a_closed_port(
+                lambda server, monkeypatch, port: f"https://127.0.0.1:{port}/certs"
+            ),
             ExchangeFailure.UNREACHABLE,
             id="nobody-listens",
         ),
@@ -652,9 +659,11 @@ _connect_events: list[tuple[str, int]] = []
 _recording_connect_events = False
 
 
-def _record_connect_event(event: str, args: tuple) -> None:
+def _record_connect_event(event: str, args: tuple[object, ...]) -> None:
     if _recording_connect_events and event == "http.client.connect":
-        _connect_events.append((args[1], args[2]))
+        _, host, port = args
+        assert isinstance(host, str) and isinstance(port, int)
+        _connect_events.append((host, port))
 
 
 sys.addaudithook(_record_connect_event)

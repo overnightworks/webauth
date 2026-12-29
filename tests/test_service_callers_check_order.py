@@ -50,7 +50,7 @@ CHECKS_IN_ORDER = [
 
 
 def two_faults_at_once() -> list[pytest.ParameterSet]:
-    cases = []
+    cases: list[pytest.ParameterSet] = []
     for (first_stage, first, first_reason), (later_stage, later, later_reason) in combinations(
         CHECKS_IN_ORDER, 2
     ):

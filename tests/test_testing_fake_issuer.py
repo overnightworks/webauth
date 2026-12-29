@@ -32,6 +32,7 @@ from tests.support.oidc_arrangement import (
     GrantHeldUntilReleased,
     an_access_token_claims,
 )
+from tests.support.typed_lambda import LambdaTypedAs
 from webauth.issuer_exchange import ExchangeFailure, KeySetFetchError, ProviderMetadataFetchError
 from webauth.oidc import (
     OidcRefusal,
@@ -75,13 +76,18 @@ def test_a_sign_in_completes_through_the_relying_party_with_no_https_call(
     ]
 
 
+_signing = LambdaTypedAs[Callable[[Scenario], FakeIssuer]]()
+
+
 @pytest.mark.parametrize(
     ("signer", "holds"),
     [
-        pytest.param(lambda scenario: scenario.issuer, True, id="its-own-token"),
+        pytest.param(_signing(lambda scenario: scenario.issuer), True, id="its-own-token"),
         pytest.param(
-            lambda scenario: FakeIssuer(
-                issuer=REALM_ISSUER, client_id=APP_CLIENT_ID, clock=scenario.clock
+            _signing(
+                lambda scenario: FakeIssuer(
+                    issuer=REALM_ISSUER, client_id=APP_CLIENT_ID, clock=scenario.clock
+                )
             ),
             False,
             id="a-second-issuers-token-under-the-same-key-id",
@@ -519,18 +525,23 @@ def test_a_hook_holds_one_grant_type_while_another_is_answered(scenario: Scenari
     assert (workload.status, refreshed.status) == (200, 200)
 
 
+_calling = LambdaTypedAs[Callable[[FakeIssuer], object]]()
+
+
 @pytest.mark.parametrize(
     ("switch", "call", "failure"),
     [
         pytest.param(
             "token_endpoint_down",
-            lambda issuer: issuer.post_token_request(a_request(grant_type="client_credentials")),
+            _calling(
+                lambda issuer: issuer.post_token_request(a_request(grant_type="client_credentials"))
+            ),
             TokenEndpointError,
             id="token-endpoint",
         ),
         pytest.param(
             "key_set_down",
-            lambda issuer: issuer.fetch_key_set("https://keys.example/certs"),
+            _calling(lambda issuer: issuer.fetch_key_set("https://keys.example/certs")),
             KeySetFetchError,
             id="key-set",
         ),
