@@ -33,6 +33,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 from collections.abc import Callable, Generator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -47,6 +48,7 @@ from stack import StackError
 from webauth.cookies import CookieSameSite
 
 APP_START_SECONDS = 30
+LOG_END_LINES = 40
 STOP_SIGNALS = (signal.SIGTERM, signal.SIGINT)
 WORKER_ENDS_SECONDS = 15
 HOST_STOPS_SECONDS = 15
@@ -145,10 +147,25 @@ def start_host(run: RunRecord, runtime: Path, settings: HostSettings, ca_certifi
     )
     try:
         wait_until_serving(run, process, settings.observe_port, settings.port)
+    except StackError as error:
+        stop_host(process)
+        raise StackError(f"{error}; its log ends:\n{log_end(log_path, settings)}") from error
     except BaseException:
         stop_host(process)
         raise
     return Host(process, cookie_samesite, settings.port, settings.observe_port, log_path)
+
+
+def log_end(log_file: Path, settings: HostSettings) -> str:
+    """The last lines of a host's log, every secret the host was told cut out."""
+    text = log_file.read_text(errors="replace")
+    database_password = (
+        urllib.parse.urlsplit(settings.postgres_url).password if settings.postgres_url else None
+    )
+    for secret in (settings.client_secret, settings.session_secret, database_password):
+        if secret:
+            text = text.replace(secret, "...")
+    return "\n".join(text.splitlines()[-LOG_END_LINES:])
 
 
 def host_state(host: Host) -> dict[str, Any]:
