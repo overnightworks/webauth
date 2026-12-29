@@ -217,6 +217,8 @@ def test_an_unreachable_origin_ends_failed_with_a_reason_and_the_error_class_onl
     exchange: Callable[..., object],
     level: int,
 ) -> None:
+    """LOG-05, LOG-13: an unreachable origin ends one failed line with its reason and error class
+    alone, an account call's an ERROR."""
     with pytest.raises((KeySetFetchError, ProviderMetadataFetchError, HttpsExchangeError)):
         exchange(f"https://127.0.0.1:{closed_port}/path?{CANARY_URL_QUERY}")
 
