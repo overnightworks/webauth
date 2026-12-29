@@ -246,6 +246,7 @@ class TestAFailedRead:
         self,
         token_server: LoopbackHttpsServer,
         monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
         arrange: Arrange,
         expected: AccountThemeWriteOutcome,
     ) -> None:
@@ -255,6 +256,8 @@ class TestAFailedRead:
         assert write(token_server) is expected
         assert "POST" not in methods_of(token_server)
         assert {request.path for request in token_server.received} <= {ACCOUNT_PATH}
+        assert lines_of(caplog, "account_read.ended")
+        assert EXCHANGED_TOKEN not in caplog.text
 
     def test_an_issuer_nobody_answers_is_unavailable(self, closed_port: int) -> None:
         """THEME-14: a connection that never stood at the read is unavailable."""
@@ -269,6 +272,7 @@ class TestAFailedWrite:
         self,
         token_server: LoopbackHttpsServer,
         monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
         arrange: Arrange,
         expected: AccountThemeWriteOutcome,
     ) -> None:
@@ -277,30 +281,27 @@ class TestAFailedWrite:
 
         assert write(token_server) is expected
         assert {request.path for request in token_server.received} <= {ACCOUNT_PATH}
+        assert lines_of(caplog, "account_read.ended")
+        assert EXCHANGED_TOKEN not in caplog.text
 
 
 class TestWhereTheTokenGoes:
     @pytest.mark.parametrize(
-        "issuer_path", ["", ISSUER_PATH, f"{ISSUER_PATH}/"], ids=["bare", "realm", "slash"]
+        ("issuer_path", "account_path"),
+        [
+            ("", "/account"),
+            (ISSUER_PATH, ACCOUNT_PATH),
+            (f"{ISSUER_PATH}/", f"{ISSUER_PATH}//account"),
+        ],
+        ids=["bare", "realm", "slash"],
     )
-    @pytest.mark.parametrize(("arrange", "expected"), [*READ_FAILURES, *WRITE_FAILURES])
-    def test_a_failure_calls_only_under_the_issuer_and_logs_no_token(
-        self,
-        token_server: LoopbackHttpsServer,
-        monkeypatch: pytest.MonkeyPatch,
-        caplog: pytest.LogCaptureFixture,
-        issuer_path: str,
-        arrange: Arrange,
-        expected: AccountThemeWriteOutcome,
+    def test_the_account_is_called_under_the_issuer_alone(
+        self, token_server: LoopbackHttpsServer, issuer_path: str, account_path: str
     ) -> None:
-        """THEME-10: the token goes only to the configured issuer and into no log line."""
-        arrange(token_server, monkeypatch)
+        """THEME-10: the token goes only to the configured issuer."""
+        write(token_server, issuer_path=issuer_path)
 
-        assert write(token_server, issuer_path=issuer_path) is expected
-
-        assert all(request.path.startswith(f"{issuer_path}/") for request in token_server.received)
-        assert lines_of(caplog, "account_read.ended")
-        assert EXCHANGED_TOKEN not in caplog.text
+        assert token_server.requested_paths == [account_path, account_path]
 
     def test_the_writers_representation_shows_no_token_after_a_write(
         self, token_server: LoopbackHttpsServer

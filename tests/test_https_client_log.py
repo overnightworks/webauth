@@ -206,6 +206,8 @@ def test_a_redirected_exchange_ends_refused_with_that_status(
         pytest.param(
             "token_request.ended", post_canary_token_form, logging.ERROR, id="token-request"
         ),
+        pytest.param("account_read.ended", _read_the_account, logging.ERROR, id="account-read"),
+        pytest.param("account_write.ended", _write_the_account, logging.ERROR, id="account-write"),
     ],
 )
 def test_an_unreachable_origin_ends_failed_with_a_reason_and_the_error_class_only(
@@ -368,29 +370,19 @@ def test_an_account_call_answered_with_another_status_ends_refused_with_that_sta
     }
 
 
-@pytest.mark.parametrize(
-    ("event", "exchange"),
-    [
-        pytest.param("account_read.ended", _read_the_account, id="read"),
-        pytest.param("account_write.ended", _write_the_account, id="write"),
-    ],
-)
-def test_a_failed_account_call_raises_and_logs_nothing_of_the_request(
+@pytest.mark.parametrize("exchange", [_read_the_account, _write_the_account], ids=["read", "write"])
+def test_a_failed_account_call_keeps_the_request_out_of_its_error_and_the_token_out_of_the_log(
     closed_port: int,
     caplog: pytest.LogCaptureFixture,
-    event: str,
     exchange: Callable[[str], object],
 ) -> None:
-    """LOG-13: a failed account call is an ERROR, and neither its line nor its error holds the
-    URL or the token."""
+    """LOG-13: neither a failed account call's line nor its error holds the URL or the token."""
     with pytest.raises(HttpsExchangeError) as failure:
         exchange(f"https://127.0.0.1:{closed_port}/account?{CANARY_URL_QUERY}")
 
-    [line] = _ended_lines(caplog)
-    assert (line.levelno, line.getMessage()) == (logging.ERROR, event)
     assert failure.value.__context__ is None
     assert _PERSON_TOKEN not in f"{failure.value!r} {caplog.text}"
-    assert_no_canary_in(f"{failure.value!r} {caplog.text}")
+    assert_no_canary_in(repr(failure.value))
 
 
 @pytest.mark.parametrize("exchange", [_read_the_account, _write_the_account], ids=["read", "write"])
