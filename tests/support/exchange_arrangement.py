@@ -63,7 +63,7 @@ class ExchangeScenario:
     person_path: str = f"{PERSON_PREFIX}exchange"
     machine_path: str = f"{MACHINE_PREFIX}exchange"
     socket_path: str = "/exchange-socket"
-    exchanged_token: str = "exchanged-token-canary-never-shown"  # noqa: S105
+    exchanged_token: str = "exchanged-token-canary-never-shown"
     lifetime_seconds: int = 300
     scopes: tuple[str, ...] = ("calendar:read", "calendar:write")
     other_issuer: str = "https://other-login.example.org/realms/workshop"

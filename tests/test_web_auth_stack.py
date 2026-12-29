@@ -150,6 +150,10 @@ def get_api(client: TestClient) -> Response:
     return client.get(API_PATH)
 
 
+def get_the_raising_path(client: TestClient) -> Response:
+    return client.get(RAISING_PATH)
+
+
 def get_api_twice(client: TestClient) -> Response:
     get_api(client)
     return get_api(client)
@@ -268,7 +272,7 @@ class TestHostMiddlewarePlacement:
             ),
             pytest.param(
                 a_client_between_host_middlewares,
-                lambda client: client.get(RAISING_PATH),
+                get_the_raising_path,
                 Refusal(500, admitted_before=1),
                 id="500-raising-route",
             ),
@@ -404,7 +408,7 @@ class TestBudgetSemantics:
             pytest.param(post_oversized, 413, 200, id="content-length-413-spends-nothing"),
             pytest.param(post_without_provenance, 403, 429, id="csrf-403-spends-one"),
             pytest.param(
-                lambda client: client.get(RAISING_PATH),
+                get_the_raising_path,
                 500,
                 429,
                 id="raising-route-spends-one",

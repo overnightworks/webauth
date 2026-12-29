@@ -23,7 +23,7 @@ CANARY_TOKEN_FORM = MappingProxyType(
     }
 )
 _CANARY_CLIENT_ID = "notes-app"
-_CANARY_CLIENT_SECRET = "canary-client-secret"  # noqa: S105
+_CANARY_CLIENT_SECRET = "canary-client-secret"
 _CANARY_BASIC_CREDENTIALS = base64.b64encode(
     f"{_CANARY_CLIENT_ID}:{_CANARY_CLIENT_SECRET}".encode()
 ).decode()

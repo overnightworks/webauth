@@ -420,10 +420,6 @@ def _a_page_text_with_a_malformed_language(_request: Request) -> LogoutPageText:
     return LogoutPageText(language="en_US", button_label=LOGOUT_BUTTON_LABEL)
 
 
-def _a_page_text(_request: Request) -> LogoutPageText:
-    return LogoutPageText(language=LOGOUT_LANGUAGE, button_label=LOGOUT_BUTTON_LABEL)
-
-
 @pytest.mark.parametrize(
     "page_text",
     [

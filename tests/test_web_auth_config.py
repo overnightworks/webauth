@@ -26,12 +26,17 @@ if TYPE_CHECKING:
 
 pytestmark = pytest.mark.integration
 
+
+def _configuration_of_a_connection(app: FastAPI) -> WebAuthConfig:
+    return web_auth_config(HTTPConnection({"type": "http", "app": app}))
+
+
 _READERS = pytest.mark.parametrize(
     "read",
     [
         pytest.param(installed_web_auth_config, id="from-the-app"),
         pytest.param(
-            lambda app: web_auth_config(HTTPConnection({"type": "http", "app": app})),
+            _configuration_of_a_connection,
             id="from-a-connection",
         ),
     ],

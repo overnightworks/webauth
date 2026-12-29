@@ -18,6 +18,10 @@ from webauth.policies import (
 pytestmark = pytest.mark.integration
 
 
+def _an_empty_answer() -> dict[str, str]:
+    return {}
+
+
 class TestSecurityHeadersPolicy:
     @pytest.mark.parametrize(
         ("policy", "expected"),
@@ -49,7 +53,7 @@ class TestSecurityHeadersPolicy:
     ) -> None:
         """STACK-07: the default header turns off display-capture with the other features."""
         app = FastAPI()
-        app.get("/")(lambda: {})
+        app.get("/")(_an_empty_answer)
         install_the_gated_stack(
             app,
             config=a_web_auth_config(),

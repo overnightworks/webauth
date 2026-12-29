@@ -45,6 +45,22 @@ def naive(instant: datetime) -> datetime:
     return instant.replace(tzinfo=None)
 
 
+def as_it_stands(instant: datetime) -> datetime:
+    return instant
+
+
+def in_utc(edge: datetime) -> datetime:
+    return edge.replace(tzinfo=UTC)
+
+
+def one_hour_ahead(edge: datetime) -> datetime:
+    return edge.replace(tzinfo=timezone(timedelta(hours=1)))
+
+
+def a_store_that_touches_no_row(record: FakeSessionRecord) -> SessionsAnsweringTouch:
+    return SessionsAnsweringTouch(record, False)
+
+
 def at_offset(hours: int) -> Callable[[datetime], datetime]:
     return lambda instant: instant.astimezone(timezone(timedelta(hours=hours)))
 
@@ -159,7 +175,7 @@ def test_a_session_of_an_account_marked_disabled_is_still_admitted() -> None:
 )
 @pytest.mark.parametrize(
     "stored_as",
-    [lambda instant: instant, naive, at_offset(2), at_offset(-5)],
+    [as_it_stands, naive, at_offset(2), at_offset(-5)],
     ids=["aware", "naive", "+02:00", "-05:00"],
 )
 def test_a_session_is_admitted_inside_its_lifetime_and_renewed_no_further_than_its_cap(
@@ -205,7 +221,7 @@ def test_a_session_whose_store_never_renews_ends_once_its_old_expiry_passes() ->
         ),
         pytest.param(
             SESSION_ID,
-            lambda record: SessionsAnsweringTouch(record, False),
+            a_store_that_touches_no_row,
             id="a touch that finds no row",
         ),
         pytest.param(
@@ -286,9 +302,9 @@ def test_a_session_renewed_across_a_clock_change_is_held_at_the_cap_instant() ->
 @pytest.mark.parametrize(
     "stored_as",
     [
-        lambda edge: edge.replace(tzinfo=UTC),
-        lambda edge: edge,
-        lambda edge: edge.replace(tzinfo=timezone(timedelta(hours=1))),
+        in_utc,
+        as_it_stands,
+        one_hour_ahead,
     ],
     ids=["aware", "naive", "+01:00"],
 )

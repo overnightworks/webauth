@@ -40,10 +40,8 @@ DOCKER_OBJECTS = ("container", "volume", "network")
 def project_objects(project: str, kind: str) -> list[str]:
     """The docker objects of one kind still carrying the project's label."""
     listing = ["ps", "-a"] if kind == "container" else [kind, "ls"]
-    # Fixed command list
-    found = subprocess.run(  # noqa: S603
-        # The operator's own PATH by design
-        ["docker", *listing, "--filter", f"label={PROJECT_LABEL}={project}", "-q"],  # noqa: S607
+    found = subprocess.run(
+        ["docker", *listing, "--filter", f"label={PROJECT_LABEL}={project}", "-q"],
         check=True,
         capture_output=True,
         text=True,
@@ -126,10 +124,8 @@ class HeldSuite:
         return self.leftovers
 
     def _compose(self, *arguments: str, timeout: int) -> subprocess.CompletedProcess[str]:
-        # Fixed command list
-        finished = subprocess.run(  # noqa: S603
-            # The operator's own PATH by design
-            ["docker", "compose", "-p", self.project, "-f", str(COMPOSE_FILE), *arguments],  # noqa: S607
+        finished = subprocess.run(
+            ["docker", "compose", "-p", self.project, "-f", str(COMPOSE_FILE), *arguments],
             env={**os.environ, "SUITE_HOST": self.host},
             capture_output=True,
             text=True,
