@@ -42,12 +42,12 @@ _REFRESH_TOKEN = re.compile(r"[\x20-\x7e]+")
 # RFC 6750 section 2.1: a bearer token is a b64token, so it can sit in an
 # `Authorization` header without a CR, LF or space.
 ACCESS_TOKEN = re.compile(r"[A-Za-z0-9\-._~+/]+=*")
-_BEARER_TOKEN_TYPE = "bearer"  # noqa: S105 - token type not a credential
+_BEARER_TOKEN_TYPE = "bearer"
 TOKEN_ERROR_STATUSES = frozenset({HTTPStatus.BAD_REQUEST, HTTPStatus.UNAUTHORIZED})
 # Keycloak refuses a token exchange its client may not make with 403 and `access_denied`.
 EXCHANGE_ERROR_STATUSES = TOKEN_ERROR_STATUSES | {HTTPStatus.FORBIDDEN}
-TOKEN_EXCHANGE_GRANT = "urn:ietf:params:oauth:grant-type:token-exchange"  # noqa: S105 - grant type
-ACCESS_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:access_token"  # noqa: S105 - token type
+TOKEN_EXCHANGE_GRANT = "urn:ietf:params:oauth:grant-type:token-exchange"
+ACCESS_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:access_token"
 
 
 @dataclass(frozen=True)
@@ -88,20 +88,19 @@ class OidcRefusalReason(StrEnum):
     PENDING_LOGIN_EXPIRED = "pending-login-expired"
     ISSUER_MISMATCH = "issuer-mismatch"
     AUTHORIZATION_DENIED = "authorization-denied"
-    # A refusal reason, not a credential
-    TOKEN_REQUEST_REFUSED = "token-request-refused"  # noqa: S105 - refusal reason not a credential
-    TOKEN_ENDPOINT_FAILED = "token-endpoint-failed"  # noqa: S105 - refusal reason not a credential
-    ID_TOKEN_REJECTED = "id-token-rejected"  # noqa: S105 - refusal reason not a credential
+    TOKEN_REQUEST_REFUSED = "token-request-refused"
+    TOKEN_ENDPOINT_FAILED = "token-endpoint-failed"
+    ID_TOKEN_REJECTED = "id-token-rejected"
     NONCE_MISMATCH = "nonce-mismatch"
     AUTHORIZED_PARTY_MISMATCH = "authorized-party-mismatch"
     INVALID_IDENTITY_CLAIM = "invalid-identity-claim"
-    LOGOUT_TOKEN_REJECTED = "logout-token-rejected"  # noqa: S105 - refusal reason not a credential
+    LOGOUT_TOKEN_REJECTED = "logout-token-rejected"
     INVALID_LOGOUT_CLAIM = "invalid-logout-claim"
-    ACCESS_TOKEN_REJECTED = "access-token-rejected"  # noqa: S105 - refusal reason not a credential
+    ACCESS_TOKEN_REJECTED = "access-token-rejected"
     INVALID_ACCESS_CLAIM = "invalid-access-claim"
     INSUFFICIENT_SCOPE = "insufficient-scope"
     SUBJECT_MISMATCH = "subject-mismatch"
-    STALE_ID_TOKEN = "stale-id-token"  # noqa: S105 - refusal reason not a credential
+    STALE_ID_TOKEN = "stale-id-token"
 
 
 class IdpErrorCode(StrEnum):

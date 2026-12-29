@@ -137,7 +137,7 @@ def an_arrangement(
 
 SESSION_ENDED = AccessTokenRefusal(AccessTokenRefusalReason.SESSION_ENDED)
 SIGN_IN_AGAIN = AccessTokenRefusal(AccessTokenRefusalReason.SIGN_IN_AGAIN)
-GRANTED_ACCESS_TOKEN = "access-token-canary-granted"  # noqa: S105
+GRANTED_ACCESS_TOKEN = "access-token-canary-granted"
 
 _REFRESH_ANSWERS = pytest.mark.parametrize(
     "refresh_answer_members",

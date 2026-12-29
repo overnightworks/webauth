@@ -31,7 +31,7 @@ GROUPED_NAME = "d1-grouped"
 ADMIN_GROUP = f"{USER_GROUP}/admin"
 RESOURCE_AUDIENCE_SCOPE = "aud-mcp"
 LIFESPAN_ATTRIBUTE = "access.token.lifespan"
-ACCESS_TOKEN_TYPE_ATTRIBUTE = "access.token.header.type.rfc9068"  # noqa: S105  # an attribute name
+ACCESS_TOKEN_TYPE_ATTRIBUTE = "access.token.header.type.rfc9068"
 
 
 def host_settings(

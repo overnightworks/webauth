@@ -623,8 +623,8 @@ class SessionSecretKind(StrEnum):
     ``Withheld.kind`` is none of them."""
 
     SESSION_ID = "session_id"
-    REFRESH_TOKEN = "refresh_token"  # noqa: S105 - a kind word and no credential
-    ID_TOKEN = "id_token"  # noqa: S105 - a kind word and no credential
+    REFRESH_TOKEN = "refresh_token"
+    ID_TOKEN = "id_token"
 
 
 type ExportValue = (
@@ -652,7 +652,7 @@ def _require_kind_word(field: str, kind: str, *, reserved: Container[str] = ()) 
 class WithheldReason(StrEnum):
     """Why an export leaves a kind out: it is a ``SECRET``, or it belongs to ``OTHERS``."""
 
-    SECRET = "secret"  # noqa: S105 - a reason word and no credential
+    SECRET = "secret"
     OTHERS = "others"
 
 
