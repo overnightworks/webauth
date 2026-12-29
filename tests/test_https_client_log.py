@@ -142,7 +142,7 @@ def test_a_redirected_exchange_ends_refused_with_that_status(
     exchange: Callable[..., object],
     error: type[Exception],
 ) -> None:
-    """LOG-05: a redirect is no accepted status."""
+    """LOG-05, LOG-12: a redirect is no accepted status, and no answer of it is handed on."""
     with pytest.raises(error):
         exchange(f"{token_server.base_url}/moved")
 
@@ -214,7 +214,8 @@ def test_a_token_answer_past_the_size_limit_ends_failed_as_too_large(
     path: str,
     status: int,
 ) -> None:
-    """LOG-05: an answer past the size limit fails as too large, whatever its status."""
+    """LOG-05, LOG-12: an answer past the size limit fails as too large, whatever its status,
+    and is not handed on."""
     with pytest.raises(HttpsExchangeError):
         post_canary_token_form(f"{token_server.base_url}{path}")
 
@@ -243,14 +244,33 @@ def test_a_provider_metadata_document_past_the_size_limit_ends_failed_as_too_lar
     }
 
 
-def test_a_provider_metadata_answered_with_another_status_ends_refused_with_that_status(
-    token_server: LoopbackHttpsServer, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize(
+    ("event", "fetch", "error"),
+    [
+        pytest.param(
+            "key_set_fetch.ended", fetch_key_set_over_https, KeySetFetchError, id="key-set"
+        ),
+        pytest.param(
+            "provider_metadata_fetch.ended",
+            fetch_provider_metadata_over_https,
+            ProviderMetadataFetchError,
+            id="provider-metadata",
+        ),
+    ],
+)
+def test_a_document_fetch_answered_with_another_status_ends_refused_with_that_status(
+    token_server: LoopbackHttpsServer,
+    caplog: pytest.LogCaptureFixture,
+    event: str,
+    fetch: Callable[[str], bytes],
+    error: type[Exception],
 ) -> None:
-    with pytest.raises(ProviderMetadataFetchError):
-        fetch_provider_metadata_over_https(f"{token_server.base_url}/missing")
+    """LOG-05, LOG-12: each document fetch accepts 200 alone."""
+    with pytest.raises(error):
+        fetch(f"{token_server.base_url}/missing")
 
     [line] = _ended_lines(caplog)
-    assert (line.levelno, line.getMessage()) == (logging.INFO, "provider_metadata_fetch.ended")
+    assert (line.levelno, line.getMessage()) == (logging.INFO, event)
     assert _fields_besides_the_duration(line) == {
         "outcome": "refused",
         "reason": "status-not-accepted",
