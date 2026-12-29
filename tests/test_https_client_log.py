@@ -378,7 +378,8 @@ def test_a_failed_account_call_keeps_the_request_out_of_its_error_and_the_token_
     caplog: pytest.LogCaptureFixture,
     exchange: Callable[[str], object],
 ) -> None:
-    """LOG-13: neither a failed account call's line nor its error holds the URL or the token."""
+    """LOG-13: a failed account call's error holds neither the URL nor the token, and its line not
+    the token."""
     with pytest.raises(HttpsExchangeError) as failure:
         exchange(f"https://127.0.0.1:{closed_port}/account?{CANARY_URL_QUERY}")
 
