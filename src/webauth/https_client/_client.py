@@ -30,6 +30,7 @@ if TYPE_CHECKING:
 _DOCUMENT_FETCH_TIMEOUT_SECONDS = 5
 _DOCUMENT_FETCH_DEADLINE_SECONDS = 10
 _MAX_PROVIDER_METADATA_BYTES = 64 * 1024
+_JSON_MEDIA_TYPE = "application/json"
 
 __all__ = [
     "fetch_key_set_over_https",
@@ -225,7 +226,7 @@ def post_form_over_https(
         max_body_bytes=max_body_bytes,
         headers={
             "Authorization": authorization.get_secret_value(),
-            "Accept": "application/json",
+            "Accept": _JSON_MEDIA_TYPE,
             "Content-Type": "application/x-www-form-urlencoded",
         },
         body=urllib.parse.urlencode(form),
@@ -299,7 +300,7 @@ def post_account_over_https(
         timeout_seconds=timeout_seconds,
         deadline_seconds=deadline_seconds,
         max_body_bytes=0,
-        headers=_headers_of_a_person(bearer) | {"Content-Type": "application/json"},
+        headers=_headers_of_a_person(bearer) | {"Content-Type": _JSON_MEDIA_TYPE},
         body=json.dumps(document),
     ).status
 
@@ -310,7 +311,7 @@ def _require_https(url: str) -> None:
 
 
 def _headers_of_a_person(bearer: SecretStr) -> dict[str, str]:
-    return {"Authorization": f"Bearer {bearer.get_secret_value()}", "Accept": "application/json"}
+    return {"Authorization": f"Bearer {bearer.get_secret_value()}", "Accept": _JSON_MEDIA_TYPE}
 
 
 def _is_ok_status(status: int) -> bool:
