@@ -8,7 +8,7 @@ from typing import TypedDict
 import pytest
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
-from httpx import Response
+from httpx2 import Response
 
 from tests.support.gated_stack_arrangement import install_the_gated_stack
 from tests.support.web_auth_config_arrangement import (

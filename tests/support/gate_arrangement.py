@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from fastapi import Depends, Request, WebSocket
-from httpx import Response
+from httpx2 import Response
 from starlette.middleware import Middleware
 from starlette.requests import HTTPConnection
 from starlette.responses import JSONResponse
@@ -505,6 +505,7 @@ def _an_auth_app_behind_the_stack(
         *auth_app_keywords.pop("public", ()),
         *([FOREIGN_SECRET_PUBLIC] if with_person_paths else []),
     )
+    auth_app_keywords.setdefault("config", a_web_auth_config_that_counts(wall_clock=clock))
     return an_auth_app(
         side.record,
         gate=session_gate,
@@ -512,7 +513,7 @@ def _an_auth_app_behind_the_stack(
         sessions=side.sessions,
         public=public,
         stack_policies={"issuer_calls": an_issuer_nobody_calls(key_sets), **stack_policies},
-        **{"config": a_web_auth_config_that_counts(wall_clock=clock), **auth_app_keywords},
+        **auth_app_keywords,
     )
 
 
@@ -628,8 +629,8 @@ class RewritingTheRequest:
 class ScopeRelay:
     """What an outer host middleware saw the inner app add to the scope, and what it replays."""
 
-    added: dict[str, Any] = field(default_factory=dict)
-    replay: dict[str, Any] = field(default_factory=dict)
+    added: dict[str, Any] = field(default_factory=lambda: {})
+    replay: dict[str, Any] = field(default_factory=lambda: {})
 
 
 class RelayingScope:

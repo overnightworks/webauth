@@ -9,7 +9,7 @@ from dataclasses import dataclass, field, replace
 import pytest
 from fastapi import FastAPI, Request, WebSocket
 from fastapi.testclient import TestClient
-from httpx import Response
+from httpx2 import Response
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import JSONResponse
 from starlette.responses import Response as StarletteResponse

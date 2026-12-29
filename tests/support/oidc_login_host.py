@@ -5,7 +5,7 @@ from __future__ import annotations
 import enum
 import json
 import urllib.parse
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from datetime import datetime
@@ -16,7 +16,7 @@ import pytest
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
-from httpx import Response as HttpxResponse
+from httpx2 import Response as Httpx2Response
 from pydantic import SecretStr
 from starlette.types import Message
 
@@ -403,7 +403,7 @@ class RecordingSignInTransaction:
         return self._entered()
 
     @contextmanager
-    def _entered(self) -> Iterator[SignInStores]:
+    def _entered(self) -> Generator[SignInStores]:
         with self._lock.hold():
             if self._open:
                 raise AssertionError("the sign-in transaction was entered from inside its block")
@@ -424,7 +424,7 @@ class RecordingSignInTransaction:
                 self._open -= 1
 
     @contextmanager
-    def _failing_as_the_kind_does(self) -> Iterator[None]:
+    def _failing_as_the_kind_does(self) -> Generator[None]:
         if self.kind is TransactionKind.PER_CALL:
             yield
             return
@@ -511,7 +511,7 @@ class OidcHost:
         as they stand in the issuer; answer the callback query."""
         return self.issuer.authorize(self.start(return_to=return_to), subject=SUBJECT)
 
-    def callback(self, query: str, *, cookie: str | None = None) -> HttpxResponse:
+    def callback(self, query: str, *, cookie: str | None = None) -> Httpx2Response:
         """Return to the callback route, with the browser's cookies or only ``cookie``."""
         if cookie is not None:
             self.client.cookies.clear()
@@ -717,7 +717,7 @@ async def _pass_through(request: Request, call_next: Callable[[Request], Any]) -
     return await call_next(request)
 
 
-def set_cookies(response: HttpxResponse) -> dict[str, set[str]]:
+def set_cookies(response: Httpx2Response) -> dict[str, set[str]]:
     """Each cookie the response sets or clears, by name, with its attributes
     lower-cased and without the clock-dependent ``Expires``."""
     cookies: dict[str, set[str]] = {}
@@ -732,7 +732,7 @@ def set_cookies(response: HttpxResponse) -> dict[str, set[str]]:
     return cookies
 
 
-def is_cleared(response: HttpxResponse, name: str) -> bool:
+def is_cleared(response: Httpx2Response, name: str) -> bool:
     return "max-age=0" in set_cookies(response).get(name, set())
 
 
@@ -749,11 +749,11 @@ def after_signing_in(host: OidcHost) -> OidcHost:
     return host
 
 
-def post_logout(host: OidcHost, headers: dict[str, str]) -> HttpxResponse:
+def post_logout(host: OidcHost, headers: dict[str, str]) -> Httpx2Response:
     return host.client.post(LOGOUT_PATH, headers=headers, follow_redirects=False)
 
 
-def hint_of(response: HttpxResponse) -> str | None:
+def hint_of(response: Httpx2Response) -> str | None:
     return LogoutPage(response.text).hidden_fields.get("id_token_hint")
 
 

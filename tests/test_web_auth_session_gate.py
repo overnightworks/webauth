@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 import anyio
 import pytest
 from fastapi import FastAPI
-from httpx import Response
+from httpx2 import Response
 from starlette.websockets import WebSocketDisconnect
 
 from tests.support.account_arrangement import MEMBER_ROLE, FakeUser

@@ -1,4 +1,4 @@
-"""The scopes and drives that turn the unix-socket peer on, which httpx's transport cannot build."""
+"""Scopes and drives turning the unix-socket peer on, which httpx2's transport cannot build."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def a_connection_scope(
 ) -> Scope:
     """The scope a server hands the app: by default a unix socket's, which has no client.
 
-    Built from the raw-scope builder, as httpx's transport cannot build a unix scope.
+    Built from the raw-scope builder, as httpx2's transport cannot build a unix scope.
     """
     scope = an_http_scope(
         headers=[(name.encode(), value.encode()) for name, value in (headers or {}).items()],

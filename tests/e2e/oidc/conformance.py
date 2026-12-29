@@ -72,13 +72,14 @@ from __future__ import annotations
 import argparse
 import secrets
 import signal
+import ssl
 import sys
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, NamedTuple
 
-import httpx
+import httpx2
 from certificates import ThrowawayTls, issue_throwaway_tls
 from harness import (
     STOP_SIGNALS,
@@ -102,6 +103,7 @@ from harness import (
 )
 from host_app import LOGIN_PATH, HostSettings
 from playwright.sync_api import Browser, sync_playwright
+from pydantic import JsonValue
 from shim import TlsShim
 from suite import PROJECT_RECORD, HeldSuite, SuiteApi
 
@@ -546,7 +548,7 @@ def table_row(module: str, *cells: str) -> str:
     return " | ".join([f"{module:<{MODULE_COLUMN_WIDTH}}", *cells])
 
 
-def check_exposed_issuer(run: RunRecord, module: str, status: dict[str, object]) -> None:
+def check_exposed_issuer(run: RunRecord, module: str, status: dict[str, JsonValue]) -> None:
     exposed = status.get("exposed")
     issuer = exposed.get("issuer") if isinstance(exposed, dict) else None
     if issuer == ISSUER:
@@ -560,8 +562,10 @@ def count_rs256_eligible_keys_at_jwks_url(
 ) -> int:
     """Logs the key set the host's ``jwks_url`` serves and returns how many keys the library's
     own RS256 check admits: the suite pads a single-key module's set with other key types."""
-    answer = httpx.get(
-        settings.jwks_url, verify=str(tls.ca_certificate), timeout=JWKS_TIMEOUT_SECONDS
+    answer = httpx2.get(
+        settings.jwks_url,
+        verify=ssl.create_default_context(cafile=str(tls.ca_certificate)),
+        timeout=JWKS_TIMEOUT_SECONDS,
     )
     answer.raise_for_status()
     keys = answer.json()["keys"]
@@ -574,7 +578,7 @@ def count_rs256_eligible_keys_at_jwks_url(
 
 
 def error_chain(error: BaseException) -> list[BaseException]:
-    chain = []
+    chain: list[BaseException] = []
     link: BaseException | None = error
     while link is not None and link not in chain:
         chain.append(link)

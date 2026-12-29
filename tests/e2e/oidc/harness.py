@@ -33,12 +33,13 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable, Iterator
+import urllib.parse
+from collections.abc import Callable, Generator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
 
-import httpx
+import httpx2
 from host_app import HostSettings
 from playwright.sync_api import Browser, BrowserContext, BrowserType, Cookie, Playwright
 from shim import LOOPBACK
@@ -47,6 +48,7 @@ from stack import StackError
 from webauth.cookies import CookieSameSite
 
 APP_START_SECONDS = 30
+LOG_END_LINES = 40
 STOP_SIGNALS = (signal.SIGTERM, signal.SIGINT)
 WORKER_ENDS_SECONDS = 15
 HOST_STOPS_SECONDS = 15
@@ -67,7 +69,7 @@ class RunRecord:
     """What every run keeps: its lines, its failures and its stop state."""
 
     evidence_dir: Path
-    lines: list[str] = field(default_factory=list)
+    lines: list[str] = field(default_factory=list[str])
     failures: int = 0
     stop_requested: threading.Event = field(default_factory=threading.Event)
     winding_down: bool = False
@@ -106,7 +108,7 @@ def refuse_used_scratch(scratch: Path) -> bool:
 
 
 @contextlib.contextmanager
-def runtime_directory(scratch: Path) -> Iterator[Path]:
+def runtime_directory(scratch: Path) -> Generator[Path]:
     """The run's private scratch, deleted on every way out."""
     runtime = scratch / "runtime"
     runtime.mkdir(mode=0o700)
@@ -145,18 +147,33 @@ def start_host(run: RunRecord, runtime: Path, settings: HostSettings, ca_certifi
     )
     try:
         wait_until_serving(run, process, settings.observe_port, settings.port)
+    except StackError as error:
+        stop_host(process)
+        raise StackError(f"{error}; its log ends:\n{log_end(log_path, settings)}") from error
     except BaseException:
         stop_host(process)
         raise
     return Host(process, cookie_samesite, settings.port, settings.observe_port, log_path)
 
 
+def log_end(log_file: Path, settings: HostSettings) -> str:
+    """The last lines of a host's log, every secret the host was told cut out."""
+    text = log_file.read_text(errors="replace")
+    database_password = (
+        urllib.parse.urlsplit(settings.postgres_url).password if settings.postgres_url else None
+    )
+    for secret in (settings.client_secret, settings.session_secret, database_password):
+        if secret:
+            text = text.replace(secret, "...")
+    return "\n".join(text.splitlines()[-LOG_END_LINES:])
+
+
 def host_state(host: Host) -> dict[str, Any]:
-    return httpx.get(f"http://{LOOPBACK}:{host.observe_port}/state").json()
+    return httpx2.get(f"http://{LOOPBACK}:{host.observe_port}/state").json()
 
 
 def tell_host(host: Host, order: str) -> None:
-    httpx.post(f"http://{LOOPBACK}:{host.observe_port}/{order}").raise_for_status()
+    httpx2.post(f"http://{LOOPBACK}:{host.observe_port}/{order}").raise_for_status()
 
 
 def reset_host(host: Host) -> None:
@@ -217,7 +234,7 @@ class _Tunnel(socketserver.BaseRequestHandler):
 @contextlib.contextmanager
 def launch_behind_host_mapping(
     engine: BrowserType, mapped_hosts: dict[str, int]
-) -> Iterator[Browser]:
+) -> Generator[Browser]:
     """Firefox or WebKit reaching each host name at its loopback port.
 
     Open its contexts with ``ignore_https_errors=True``: the apps and the shim answer
@@ -238,7 +255,7 @@ def without_query_values(text: str) -> str:
 
 
 @contextlib.contextmanager
-def browser_context(browser: Browser, **options: Any) -> Iterator[BrowserContext]:
+def browser_context(browser: Browser, **options: Any) -> Generator[BrowserContext]:
     context = browser.new_context(**options)
     context.set_default_timeout(PAGE_TIMEOUT_MILLISECONDS)
     try:
@@ -362,7 +379,7 @@ def stop_on_first_signal(run: RunRecord) -> None:
 
 
 def runtime_leftovers(scratch: Path) -> list[str]:
-    left = []
+    left: list[str] = []
     runtime = scratch / "runtime"
     if runtime.exists():
         left.append("runtime/ survived the run")

@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from typing import Any, NoReturn
 
 import pytest
-from httpx import Response
+from httpx2 import Response
 
 from tests.support.account_arrangement import MEMBER_ROLE, FakeUser
 from tests.support.gate_arrangement import (
@@ -71,7 +71,7 @@ def _a_store_that_is_down() -> NoReturn:
 
 def a_transaction_failing_to_be_entered() -> AbstractContextManager[SignInStores]:
     @contextmanager
-    def never_entered() -> Iterator[SignInStores]:
+    def never_entered() -> Generator[SignInStores]:
         yield _a_store_that_is_down()
 
     return never_entered()

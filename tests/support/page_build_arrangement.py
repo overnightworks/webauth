@@ -46,7 +46,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
-    import httpx
+    import httpx2
 
     from webauth.web_auth import WebAuth
 
@@ -341,7 +341,7 @@ def assert_loading_refuses(
         load(shell, *address)
 
 
-def assert_page_headers(response: httpx.Response, tag: str) -> None:
+def assert_page_headers(response: httpx2.Response, tag: str) -> None:
     """The headers SHELL-04 gives every page of the shell."""
     assert response.headers["content-type"] == "text/html; charset=utf-8"
     assert response.headers["content-language"] == tag
@@ -350,7 +350,7 @@ def assert_page_headers(response: httpx.Response, tag: str) -> None:
     assert response.headers["cache-control"] == "no-cache"
 
 
-def content_policy_directives(response: httpx.Response) -> dict[str, str]:
+def content_policy_directives(response: httpx2.Response) -> dict[str, str]:
     """The directives of the response's content policy by name."""
     policy = response.headers["content-security-policy"]
     return dict(directive.split(" ", 1) for directive in policy.split("; "))

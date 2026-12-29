@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi import HTTPException, Request
-from httpx import Response as HttpxResponse
+from httpx2 import Response as Httpx2Response
 from pydantic import SecretStr
 
 from tests.support.oidc_arrangement import (
@@ -54,7 +54,7 @@ pytestmark = pytest.mark.integration
 BOUND_ISSUER_ORIGIN = "https://id.example"
 
 
-def content_security_policy_of(response: HttpxResponse) -> dict[str, list[str]]:
+def content_security_policy_of(response: Httpx2Response) -> dict[str, list[str]]:
     directives = (
         directive.split() for directive in response.headers["content-security-policy"].split("; ")
     )
@@ -138,7 +138,7 @@ def test_rotation_and_renewal_keep_the_logins_id_token_for_the_logout() -> None:
     assert hint_of(response) == login_token
 
 
-def the_session_cookie_is_cleared(host: OidcHost, response: HttpxResponse) -> bool:
+def the_session_cookie_is_cleared(host: OidcHost, response: Httpx2Response) -> bool:
     return is_cleared(response, host.config.session_cookie_name)
 
 
@@ -333,7 +333,7 @@ def test_a_logout_enters_the_transaction_once_and_reads_no_record_after_its_exit
     assert host.transaction.entries - entries_before == 1
 
 
-def _answers_a_plain_500_and_clears_no_cookie(response: HttpxResponse) -> bool:
+def _answers_a_plain_500_and_clears_no_cookie(response: Httpx2Response) -> bool:
     return (
         response.status_code == 500
         and set_cookies(response) == {}

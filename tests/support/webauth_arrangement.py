@@ -12,8 +12,8 @@ from typing import TYPE_CHECKING, Any
 
 from fastapi import Depends, FastAPI, Request, WebSocket
 from fastapi.testclient import TestClient
-from httpx import Headers as HttpxHeaders
-from httpx import Response as HttpxResponse
+from httpx2 import Headers as Httpx2Headers
+from httpx2 import Response as Httpx2Response
 from pydantic import SecretStr
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import HTTPConnection
@@ -150,11 +150,11 @@ class AuthApp:
     route_runs: list[str]
     route_threads: list[int]
     web_auth: WebAuth
-    resource_persons: list[AuthenticatedUser] = field(default_factory=list)
+    resource_persons: list[AuthenticatedUser] = field(default_factory=list[AuthenticatedUser])
 
     def get(
         self, path: str, *, cookie: str | None = None, accept: str | None = None
-    ) -> HttpxResponse:
+    ) -> Httpx2Response:
         headers = {} if cookie is None else {"cookie": f"{SESSION_COOKIE_NAME}={cookie}"}
         if accept is not None:
             headers["accept"] = accept
@@ -174,7 +174,7 @@ class AuthApp:
             sent.append(("cookie", f"{self.config.session_cookie_name}={cookie}"))
         if origin is not None:
             sent.append(("origin", origin))
-        return self.client.websocket_connect(path, headers=HttpxHeaders(sent))
+        return self.client.websocket_connect(path, headers=Httpx2Headers(sent))
 
     def signed_cookie(self, session_id: str = SESSION_ID) -> str:
         return sign_session_id(session_id, self.signing_key)

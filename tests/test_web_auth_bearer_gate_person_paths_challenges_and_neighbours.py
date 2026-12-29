@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 from fastapi import HTTPException
-from httpx import Response
+from httpx2 import Response
 
 from tests.support.account_arrangement import MEMBER_ROLE
 from tests.support.gate_arrangement import (

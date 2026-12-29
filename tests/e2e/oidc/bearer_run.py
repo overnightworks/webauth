@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2
 from harness import Host, cookie_name_and_value, reset_host
 from host_app import HostSettings, session_cookie_name
 from logline.testing import parse_lines
@@ -48,8 +48,8 @@ class Call:
     method: str
     path: str
     token: str | None = None
-    cookies: dict[str, str] = field(default_factory=dict)
-    headers: dict[str, str] = field(default_factory=dict)
+    cookies: dict[str, str] = field(default_factory=dict[str, str])
+    headers: dict[str, str] = field(default_factory=dict[str, str])
 
 
 @dataclass
@@ -64,16 +64,16 @@ class BearerRun(ObservedHost):
     client_uuids: dict[str, str]
     redirect_uris: dict[str, str]
     stack: contextlib.ExitStack
-    sso_pages: dict[str, Page] = field(default_factory=dict)
-    host_pages: dict[str, Page] = field(default_factory=dict)
-    tokens: dict[str, str] = field(default_factory=dict, repr=False)
-    answers: list[httpx.Response] = field(default_factory=list)
-    sent: list[str] = field(default_factory=list, repr=False)
+    sso_pages: dict[str, Page] = field(default_factory=dict[str, Page])
+    host_pages: dict[str, Page] = field(default_factory=dict[str, Page])
+    tokens: dict[str, str] = field(default_factory=dict[str, str], repr=False)
+    answers: list[httpx2.Response] = field(default_factory=list[httpx2.Response])
+    sent: list[str] = field(default_factory=list[str], repr=False)
     admin_id: str = ""
 
     # --- the host ---
 
-    def send(self, call: Call) -> httpx.Response:
+    def send(self, call: Call) -> httpx2.Response:
         headers = {"Host": urllib.parse.urlsplit(self.settings.app_origins[0]).netloc}
         headers |= call.headers
         if call.token is not None:
@@ -81,7 +81,7 @@ class BearerRun(ObservedHost):
             self.sent.append(call.token)
         if call.cookies:
             headers["Cookie"] = "; ".join(f"{name}={value}" for name, value in call.cookies.items())
-        answer = httpx.request(
+        answer = httpx2.request(
             call.method,
             f"https://localhost:{self.host.app_port}{call.path}",
             headers=headers,
@@ -165,7 +165,7 @@ class BearerRun(ObservedHost):
         landing = self.follow_to_loopback(page, authorization_url, person, redirect_uri)
         answer = urllib.parse.parse_qs(urllib.parse.urlsplit(landing).query)
         assert answer["state"] == [state], "Keycloak answered another state"
-        exchange = httpx.post(
+        exchange = httpx2.post(
             self.settings.token_endpoint,
             data={
                 "grant_type": "authorization_code",
@@ -195,7 +195,7 @@ def as_list(claim: str | list[str]) -> list[str]:
 
 
 def assert_answer(
-    answer: httpx.Response, status: int, error: str | None = None, detail: str | None = None
+    answer: httpx2.Response, status: int, error: str | None = None, detail: str | None = None
 ) -> None:
     assert answer.status_code == status, f"answered {answer.status_code}: {answer.text[:80]}"
     wanted = None
@@ -208,7 +208,7 @@ def assert_answer(
         assert answer.json()["detail"] == detail, f"detail {answer.json()['detail']!r}"
 
 
-def export_of(answer: httpx.Response) -> dict[str, Any]:
+def export_of(answer: httpx2.Response) -> dict[str, Any]:
     """The ``export.json`` of the ZIP the export route answered."""
     assert answer.status_code == 200, f"answered {answer.status_code}: {answer.text[:80]}"
     assert answer.headers["content-type"] == "application/zip", answer.headers["content-type"]
@@ -217,14 +217,14 @@ def export_of(answer: httpx.Response) -> dict[str, Any]:
         return json.loads(archive.read("export.json"))
 
 
-def erasure_of(answer: httpx.Response) -> dict[str, Any]:
+def erasure_of(answer: httpx2.Response) -> dict[str, Any]:
     """The body of an erasure or dry run the erase route answered with 200."""
     assert answer.status_code == 200, f"answered {answer.status_code}: {answer.text[:80]}"
     return answer.json()
 
 
 def assert_person_answer(
-    answer: httpx.Response, status: int, challenge: str | None = None, detail: str | None = None
+    answer: httpx2.Response, status: int, challenge: str | None = None, detail: str | None = None
 ) -> None:
     assert answer.status_code == status, f"answered {answer.status_code}: {answer.text[:80]}"
     assert answer.headers.get("www-authenticate") == challenge, (

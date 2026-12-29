@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -95,7 +95,7 @@ class SessionRecordsInMemory:
         return record
 
     @contextmanager
-    def transaction(self) -> Iterator[None]:
+    def transaction(self) -> Generator[None]:
         """The host's transaction: leaving the block commits unless ``commit_failure``
         is set, and an exception rolls back."""
         committed = {session_id: replace(record) for session_id, record in self._records.items()}
@@ -112,7 +112,7 @@ class SessionRecordsInMemory:
         return self._store_in_transaction()
 
     @contextmanager
-    def _store_in_transaction(self) -> Iterator[SessionRecordStore]:
+    def _store_in_transaction(self) -> Generator[SessionRecordStore]:
         with self.transaction():
             yield self
 
@@ -230,7 +230,7 @@ class SessionsRecordingTheirTransaction(SessionRecordsInMemory):
         return self._recorded_transaction()
 
     @contextmanager
-    def _recorded_transaction(self) -> Iterator[SessionRecordStore]:
+    def _recorded_transaction(self) -> Generator[SessionRecordStore]:
         try:
             with super().in_transaction() as store:
                 yield store

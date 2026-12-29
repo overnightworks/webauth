@@ -14,7 +14,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any
 
-import httpx
+import httpx2
 
 PLATFORM_SHA_FILE = Path(__file__).with_name("platform_sha.txt")
 HOLD_SCRIPT = "scripts/keycloak_hold.sh"
@@ -98,8 +98,8 @@ class Admin:
         if answer.status_code != 204:
             raise StackError(f"POST {path} answered {answer.status_code}")
 
-    def _call(self, method: str, path: str, **options: Any) -> httpx.Response:
-        return httpx.request(
+    def _call(self, method: str, path: str, **options: Any) -> httpx2.Response:
+        return httpx2.request(
             method,
             f"{self.admin_url}/admin/realms{path}",
             timeout=ADMIN_TIMEOUT_SECONDS,
@@ -116,8 +116,8 @@ class HeldStack:
 
     platform: Path
     scratch: Path
-    output: list[str] = field(default_factory=list)
-    ready: dict[str, Any] = field(default_factory=dict)
+    output: list[str] = field(default_factory=list[str])
+    ready: dict[str, Any] = field(default_factory=lambda: {})
     _process: subprocess.Popen[str] | None = None
     _drainer: threading.Thread | None = None
 
@@ -198,7 +198,7 @@ class HeldStack:
 
     def admin(self) -> Admin:
         secret = Path(self.ready["admin_client_secret_file"]).read_text().strip()
-        answer = httpx.post(
+        answer = httpx2.post(
             f"{self.ready['admin_url']}/realms/master/protocol/openid-connect/token",
             data={
                 "grant_type": "client_credentials",

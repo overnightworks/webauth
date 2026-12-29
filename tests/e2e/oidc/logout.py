@@ -19,7 +19,7 @@ import urllib.parse
 from collections.abc import Callable
 from typing import Any
 
-import httpx
+import httpx2
 from harness import (
     Finding,
     cookie_name_and_value,
@@ -489,14 +489,14 @@ def back_button_shows(proof: Proof, page: Page) -> str:
     return f"{page_text} (the host's last sign-in refusal: {proof.host_state()['last_refusal']})"
 
 
-def host_answer(proof: Proof, path: str, session: Cookie | None = None) -> httpx.Response:
+def host_answer(proof: Proof, path: str, session: Cookie | None = None) -> httpx2.Response:
     """A request to the default host as the app's origin, with the session cookie if given."""
     assert proof.ca_certificate is not None and proof.host is not None
     headers = {"Host": APP_HOST}
     if session is not None:
         name, value = cookie_name_and_value(session)
         headers["Cookie"] = f"{name}={value}"
-    return httpx.get(
+    return httpx2.get(
         f"https://localhost:{proof.host.app_port}{path}",
         headers=headers,
         verify=ssl.create_default_context(cafile=str(proof.ca_certificate)),

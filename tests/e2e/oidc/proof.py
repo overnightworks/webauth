@@ -5,7 +5,7 @@ from __future__ import annotations
 import contextlib
 import re
 import urllib.parse
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any, cast
@@ -185,7 +185,7 @@ class Proof(RunRecord):
         return True
 
     @contextlib.contextmanager
-    def browsing(self, width: Width = DESKTOP, **options: Any) -> Iterator[Page]:
+    def browsing(self, width: Width = DESKTOP, **options: Any) -> Generator[Page]:
         assert self.browser is not None
         self.width = width
         with browser_context(self.browser, **width.context_options, **options) as context:
