@@ -19,7 +19,6 @@ from tests.support.oidc_arrangement import (
 )
 from tests.support.oidc_relying_party import a_relying_party_for
 from tests.support.session_store_arrangement import (
-    SessionsFailingAtEntry,
     SessionsFailingToReplaceThemeOnce,
     SessionsRecordingTheirTransaction,
 )
@@ -34,7 +33,6 @@ if TYPE_CHECKING:
 
     from tests.support.session_store_arrangement import SessionRecordsInMemory
     from webauth.oidc import TokenEndpointAnswer, TokenRequest
-    from webauth.ports import SessionTransaction
 
 pytestmark = pytest.mark.integration
 
@@ -72,7 +70,6 @@ def set_theme(
     writer: ThemeWriter,
     choice: AccountTheme | None = AccountTheme.DARK,
     *,
-    session_transaction: SessionTransaction | None = None,
     session_id: str = SESSION_ID,
 ) -> AccountThemeOutcome:
     return set_account_theme(
@@ -80,7 +77,7 @@ def set_theme(
         writer,
         session_id,
         account_theme=choice,
-        session_transaction=session_transaction or arrangement.sessions.in_transaction,
+        session_transaction=arrangement.sessions.in_transaction,
         config=arrangement.config,
     )
 
@@ -381,14 +378,18 @@ class TestAWriteThatWasNotStored:
         assert arrangement.sessions.list_active() == []
 
 
-def _raising_at_the_write() -> tuple[Arrangement, SessionTransaction]:
-    arrangement = an_arrangement(SessionsFailingToReplaceThemeOnce)
-    return arrangement, arrangement.sessions.in_transaction
+def _fail_the_store(sessions: SessionRecordsInMemory, knob: str) -> None:
+    setattr(sessions, knob, ConnectionError("session store down"))
 
 
-def _raising_at_the_exit_of_the_write() -> tuple[Arrangement, SessionTransaction]:
+def _raising_at_the_write(_writer: ThemeWriter) -> Arrangement:
+    return an_arrangement(SessionsFailingToReplaceThemeOnce)
+
+
+def _raising_at_the_exit_of_the_write(writer: ThemeWriter) -> Arrangement:
     arrangement = an_arrangement()
-    return arrangement, SessionsFailingAtEntry(arrangement.sessions, entry=3, at_exit=True)
+    writer.while_writing = lambda: _fail_the_store(arrangement.sessions, "commit_failure")
+    return arrangement
 
 
 class TestAStoreThatRaises:
@@ -398,30 +399,39 @@ class TestAStoreThatRaises:
         ids=["at the write", "at the exit"],
     )
     def test_a_raise_at_the_row_write_reaches_the_caller_and_a_repeat_completes_the_row(
-        self, arranged: Callable[[], tuple[Arrangement, SessionTransaction]]
+        self, arranged: Callable[[ThemeWriter], Arrangement]
     ) -> None:
-        arrangement, failing = arranged()
         writer = ThemeWriter()
+        arrangement = arranged(writer)
 
         with pytest.raises(ConnectionError):
-            set_theme(arrangement, writer, session_transaction=failing)
+            set_theme(arrangement, writer)
 
         assert writer.account_theme is AccountTheme.DARK
         assert stored_theme(arrangement.sessions) is None
+        writer.while_writing = lambda: None
+        arrangement.sessions.commit_failure = None
         assert set_theme(arrangement, writer) is AccountThemeOutcome.STORED
         assert stored_theme(arrangement.sessions) is AccountTheme.DARK
 
     @pytest.mark.parametrize("entry", [1, 2], ids=["at the first entry", "at the second entry"])
-    @pytest.mark.parametrize("at_exit", [False, True], ids=["entering", "leaving"])
+    @pytest.mark.parametrize(
+        "knob", ["load_failure", "commit_failure"], ids=["at the load", "at the exit"]
+    )
     def test_a_raise_before_anything_is_written_reaches_the_caller_and_the_writer_is_not_called(
-        self, entry: int, at_exit: bool
+        self, entry: int, knob: str
     ) -> None:
         arrangement = an_arrangement()
         writer = ThemeWriter()
-        failing = SessionsFailingAtEntry(arrangement.sessions, entry=entry, at_exit=at_exit)
+        if entry == 1:
+            _fail_the_store(arrangement.sessions, knob)
+        else:
+            arrangement.issuer.before_exchange = lambda _request: _fail_the_store(
+                arrangement.sessions, knob
+            )
 
         with pytest.raises(ConnectionError):
-            set_theme(arrangement, writer, session_transaction=failing)
+            set_theme(arrangement, writer)
 
         assert writer.writes == []
         assert stored_theme(arrangement.sessions) is None

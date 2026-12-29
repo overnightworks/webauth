@@ -278,33 +278,6 @@ class SessionsFailingToReplaceThemeOnce(SessionRecordsInMemory):
         return super().replace_account_theme(session_id, account_theme=account_theme)
 
 
-class SessionsFailingAtEntry:
-    """A ``SessionTransaction`` provider over ``sessions`` whose ``entry``-th transaction, counted
-    from 1, raises ``ConnectionError``: when its block is entered, or, with ``at_exit``, when it is
-    left, so that nothing of the block is committed. Every other one is the store's own."""
-
-    def __init__(self, sessions: SessionRecordsInMemory, *, entry: int, at_exit: bool) -> None:
-        self._sessions = sessions
-        self._failing_entry = entry
-        self._at_exit = at_exit
-        self._entries = 0
-
-    def __call__(self) -> AbstractContextManager[SessionRecordStore]:
-        self._entries += 1
-        if self._entries != self._failing_entry:
-            return self._sessions.in_transaction()
-        return self._failing_transaction()
-
-    @contextmanager
-    def _failing_transaction(self) -> Generator[SessionRecordStore]:
-        failure = ConnectionError("session store down")
-        if not self._at_exit:
-            raise failure
-        with self._sessions.in_transaction() as store:
-            yield store
-            raise failure
-
-
 class SessionsEndedBetweenLoadAndTouch(SessionRecordsInMemory):
     """A store whose session is ended by another request right after ``load`` reads it."""
 
