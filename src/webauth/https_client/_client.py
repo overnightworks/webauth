@@ -7,7 +7,7 @@ import logging
 import ssl
 import time
 import urllib.parse
-from collections.abc import Buffer, Callable, Iterator, Mapping
+from collections.abc import Buffer, Callable, Generator, Iterator, Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from http import HTTPStatus
@@ -380,9 +380,9 @@ def _tls_context_under(deadline: _Deadline) -> ssl.SSLContext:
             self.settimeout(deadline.bound(self.gettimeout()))
             super().do_handshake(block)
 
-        def read(self, len: int = 1024, buffer: Buffer | None = None) -> bytes:
+        def recv_into(self, buffer: Buffer, nbytes: int | None = None, flags: int = 0) -> int:
             self.settimeout(deadline.bound(self.gettimeout()))
-            return super().read(len, buffer)
+            return super().recv_into(buffer, nbytes, flags)
 
         def send(self, data: Buffer, flags: int = 0) -> int:
             self.settimeout(deadline.bound(self.gettimeout()))
@@ -399,7 +399,7 @@ def _tls_context_under(deadline: _Deadline) -> ssl.SSLContext:
 @contextlib.contextmanager
 def _unlogged_pool_under(
     deadline: _Deadline, timeout_seconds: float
-) -> Iterator[urllib3.PoolManager]:
+) -> Generator[urllib3.PoolManager]:
     """A pool that retries nothing and bounds its TLS steps by `deadline`; urllib3 logs
     nothing while the block is open."""
     exchanging = _exchanging.set(True)

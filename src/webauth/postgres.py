@@ -53,7 +53,7 @@ from webauth.ports import (
 from webauth.sessions import whole_second_at
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator
     from datetime import datetime
 
     from sqlalchemy import ColumnElement, Row
@@ -131,7 +131,7 @@ def _store_error_for(error: SQLAlchemyError) -> SessionStoreError:
 
 
 @contextmanager
-def database_errors_as_store_errors() -> Iterator[None]:
+def database_errors_as_store_errors() -> Generator[None]:
     """Raise `StoreUnavailableError` for a database that cannot be reached and `SessionStoreError`
     for every other database error inside the block, and pass every other exception unchanged.
 
@@ -224,7 +224,7 @@ def sign_in_entry(
     accounts: SubjectUserStore,
     audit: AuditSink,
     sessions_table: Table,
-) -> Iterator[SignInStores]:
+) -> Generator[SignInStores]:
     """One sign-in entry inside the host's transaction on `connection`.
 
     It takes `pg_advisory_xact_lock(advisory_lock_key)` before it yields any store, so entries of

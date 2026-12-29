@@ -109,6 +109,7 @@ include = [
 ]
 pythonVersion = "3.14"
 strict = [
+    "src/webauth",
     "tests/e2e",
     "tests/fixtures",
     "tests/middleware",

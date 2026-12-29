@@ -25,6 +25,8 @@ from webauth.issuer_exchange import KeySetFetchError
 from webauth.issuer_exchange._exchange import MAX_KEY_SET_BYTES
 
 if TYPE_CHECKING:
+    from pydantic import JsonValue
+
     from webauth.ports import WallClock
 
 _log = logging.getLogger(__name__)
@@ -91,7 +93,7 @@ class VerifiedClaims:
     audiences: tuple[str, ...]
     expires_at: int
     issued_at: int
-    claims: Mapping[str, object]
+    claims: Mapping[str, JsonValue]
 
 
 @dataclass(frozen=True)
@@ -308,7 +310,7 @@ class JwtVerifier:
             claims=claims,
         )
 
-    def _verified_payload(self, token: str, key: RSAPublicKey) -> Mapping[str, object]:
+    def _verified_payload(self, token: str, key: RSAPublicKey) -> Mapping[str, JsonValue]:
         try:
             claims = jwt.decode(
                 token,
@@ -436,7 +438,7 @@ def _parse_key_set(
 
 
 def _rs256_verification_keys(
-    jwks: list[object],
+    jwks: list[JsonValue],
 ) -> tuple[dict[str, RSAPublicKey], RSAPublicKey | None]:
     named: dict[str, RSAPublicKey] = {}
     eligible = 0
@@ -456,7 +458,7 @@ def _rs256_verification_keys(
     return named, last_key if eligible == 1 else None
 
 
-def _rs256_verification_jwks(jwks: list[object]) -> Iterator[dict[str, object]]:
+def _rs256_verification_jwks(jwks: list[JsonValue]) -> Iterator[dict[str, JsonValue]]:
     for jwk in jwks:
         if not isinstance(jwk, dict):
             raise _InvalidKeySetError(_RefreshFailure.KEY_NOT_AN_OBJECT)
@@ -466,7 +468,7 @@ def _rs256_verification_jwks(jwks: list[object]) -> Iterator[dict[str, object]]:
             yield jwk
 
 
-def is_rs256_verification_key(jwk: Mapping[str, object]) -> bool:
+def is_rs256_verification_key(jwk: Mapping[str, JsonValue]) -> bool:
     """An RSA key may limit itself by `alg`, `use` and `key_ops`; each it
     names must allow verifying an RS256 signature."""
     key_operations = jwk.get("key_ops", ["verify"])

@@ -149,7 +149,7 @@ def _effective_security_headers(
     if oidc is None:
         return security_headers
     bearer_gate = oidc.bearer_gate
-    no_store_rules = []
+    no_store_rules: list[PathRules] = []
     if bearer_gate is not None and bearer_gate.machine_paths is not None:
         no_store_rules.append(bearer_gate.machine_paths.paths)
     if bearer_gate is not None and bearer_gate.resource is not None:

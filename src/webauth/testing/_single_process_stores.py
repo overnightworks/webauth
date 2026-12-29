@@ -75,7 +75,7 @@ class Tables:
     """The accounts and session rows of one process, and the guard every access takes."""
 
     def __init__(self) -> None:
-        self.guard = threading.RLock()
+        self.guard: threading.RLock = threading.RLock()
         self.accounts: dict[str, StoredAccount] = {}
         self.rows: dict[str, _SessionRow] = {}
 
@@ -126,7 +126,22 @@ def _joined(row: _SessionRow, user: StoredAccount) -> StoredSession:
     )
 
 
-class SingleProcessAccountStore:
+class _TableAdapter:
+    """An adapter over one set of tables, the one its host's other adapters read and write."""
+
+    def __init__(self, tables: Tables) -> None:
+        self._tables = tables
+
+
+class _AccountBackedAdapter(_TableAdapter):
+    """An adapter over the account store it is given and that store's tables."""
+
+    def __init__(self, accounts: SingleProcessAccountStore) -> None:
+        super().__init__(accounts._tables)
+        self._accounts = accounts
+
+
+class SingleProcessAccountStore(_TableAdapter):
     """Accounts keyed by the issuer's subject and compared exactly.
 
     `create_for_subject` never raises `UsernameTakenError`: the username is for
@@ -135,7 +150,7 @@ class SingleProcessAccountStore:
     """
 
     def __init__(self) -> None:
-        self._tables = Tables()
+        super().__init__(Tables())
 
     def get(self, user_id: str) -> StoredAccount | None:
         with self._tables.guard:
@@ -180,16 +195,12 @@ class SingleProcessAccountStore:
             return self._tables.remove_sessions_of(user_id)
 
 
-class SingleProcessSessionStore:
+class SingleProcessSessionStore(_AccountBackedAdapter):
     """Sessions; each record answers its account from the account store, as a join would.
 
     `load` returns an expired row as the port says; the gate decides expiry.
     It shares the tables of the account store it is given.
     """
-
-    def __init__(self, accounts: SingleProcessAccountStore) -> None:
-        self._accounts = accounts
-        self._tables = accounts._tables
 
     def create(
         self,
@@ -289,7 +300,7 @@ class SingleProcessSessionStore:
             )
 
 
-class SingleProcessSignInTransaction:
+class SingleProcessSignInTransaction(_AccountBackedAdapter):
     """One sign-in entry at a time; a block that raises leaves both stores as they were at entry.
 
     An entry holds the guard from its enter to its exit, so no other thread
@@ -302,8 +313,7 @@ class SingleProcessSignInTransaction:
     """
 
     def __init__(self, sessions: SingleProcessSessionStore, *, audit: AuditSink) -> None:
-        self._tables = sessions._tables
-        self._accounts = sessions._accounts
+        super().__init__(sessions._accounts)
         self._sessions = sessions
         self._audit = audit
 

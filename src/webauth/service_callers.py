@@ -20,6 +20,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from types import MappingProxyType
+from typing import TYPE_CHECKING
 
 from webauth._setting_error import WebAuthSettingError, require_rule_kept
 from webauth._validation import (
@@ -42,6 +43,9 @@ from webauth.jwt_verification._verifier import (
     key_set_url_rule,
 )
 from webauth.ports import WallClock
+
+if TYPE_CHECKING:
+    from pydantic import JsonValue
 
 __all__ = [
     "CallerRefusal",
@@ -310,12 +314,12 @@ def _verifier_refusal(reason: RejectionReason) -> CallerRefusal:
     return CallerRefusal(CallerRefusalReason.TOKEN_REJECTED, reason)
 
 
-def _groups(claims: Mapping[str, object], group_claim: str) -> frozenset[str] | None:
+def _groups(claims: Mapping[str, JsonValue], group_claim: str) -> frozenset[str] | None:
     groups = string_list_claim(claims, group_claim)
     return None if groups is None else frozenset(groups)
 
 
-def _has_role(claims: Mapping[str, object], role: str) -> bool:
+def _has_role(claims: Mapping[str, JsonValue], role: str) -> bool:
     realm_access = claims.get("realm_access")
     if not isinstance(realm_access, dict):
         return False

@@ -29,7 +29,6 @@ _ENDPOINT_URL_FIELDS = (
 _APP_URL_FIELDS = ("redirect_uri", "post_logout_redirect_uri")
 # The logout page posts to `end_session_endpoint`; the issuer then redirects to
 # `post_logout_redirect_uri`; both are `form-action` sources: a plain host and optional port.
-_FORM_TARGET_FIELDS = ("end_session_endpoint", "post_logout_redirect_uri")
 PLAIN_AUTHORITY = re.compile(r"(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::\d+)?", re.ASCII)
 # RFC 8252 sections 7.3 and 8.3: the loopback literals and localhost, which let the app's own
 # URLs and the protected resource's `url` (`ProtectedResource`) take http.
@@ -102,8 +101,12 @@ class OidcClientConfig:
                     "must be an https URL, or an http URL whose host is"
                     f" localhost, 127.0.0.1 or [::1], naming {_URL_RULE}",
                 )
-        for name in _FORM_TARGET_FIELDS:
-            if not PLAIN_AUTHORITY.fullmatch(urllib.parse.urlsplit(getattr(self, name)).netloc):
+        form_targets = {
+            "end_session_endpoint": self.end_session_endpoint,
+            "post_logout_redirect_uri": self.post_logout_redirect_uri,
+        }
+        for name, url in form_targets.items():
+            if not PLAIN_AUTHORITY.fullmatch(urllib.parse.urlsplit(url).netloc):
                 raise WebAuthSettingError(name, "must name a plain host and optional port")
 
 

@@ -6,7 +6,10 @@ import json
 import re
 import urllib.parse
 from collections.abc import Collection, Mapping
-from typing import TypeGuard
+from typing import TYPE_CHECKING, TypeGuard, TypeIs
+
+if TYPE_CHECKING:
+    from pydantic import JsonValue
 
 __all__: list[str] = []
 
@@ -16,11 +19,18 @@ __all__: list[str] = []
 _SCOPE_TOKEN = re.compile(r"[\x21\x23-\x5b\x5d-\x7e]+")
 
 
+def _is_tuple(value: object) -> TypeIs[tuple[object, ...]]:
+    """Whether ``value`` is a tuple; nothing is said of its items."""
+    return isinstance(value, tuple)
+
+
+def _holds_only_scope_tokens(items: tuple[object, ...]) -> bool:
+    return all(isinstance(item, str) and _SCOPE_TOKEN.fullmatch(item) for item in items)
+
+
 def is_scope_token_tuple(scopes: object) -> TypeGuard[tuple[str, ...]]:
     """Whether ``scopes`` is a tuple whose every item is one RFC 6749 scope token."""
-    return isinstance(scopes, tuple) and all(
-        isinstance(scope, str) and _SCOPE_TOKEN.fullmatch(scope) for scope in scopes
-    )
+    return _is_tuple(scopes) and _holds_only_scope_tokens(scopes)
 
 
 # RFC 9110 section 5.6.2 token characters, with upper-case letters only: the
@@ -58,23 +68,24 @@ def is_whole_number(value: object) -> TypeGuard[int]:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def json_object(document: bytes) -> dict[str, object] | None:
+def json_object(document: bytes) -> dict[str, JsonValue] | None:
     """The JSON object `document` holds, or `None` for anything else. The
     issuer is trusted for what it serves, so the stdlib parser reads it as is:
     a member named twice keeps its last value."""
     try:
-        parsed = json.loads(document)
+        parsed: JsonValue = json.loads(document)
     except ValueError, RecursionError:
         return None
     return parsed if isinstance(parsed, dict) else None
 
 
-def string_list_claim(claims: Mapping[str, object], claim_name: str) -> list[str] | None:
+def string_list_claim(claims: Mapping[str, JsonValue], claim_name: str) -> list[str] | None:
     """The strings the claim lists (none when missing), or `None` when it is no list of strings."""
     value = claims.get(claim_name, [])
-    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+    if not isinstance(value, list):
         return None
-    return value
+    strings = [item for item in value if isinstance(item, str)]
+    return strings if len(strings) == len(value) else None
 
 
 def non_negative_whole_number_rule(value: object, *, unit: str) -> str | None:
