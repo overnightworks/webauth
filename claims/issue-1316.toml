@@ -1,7 +1,0 @@
-claim_id = "b505cb06dd0d47daa0de620a7b28d18e"
-agent = "Claude 45dd73d6-60d6-4d3e-8de3-d53324a88571"
-role = "builder"
-base = "9ff08b35e33dd0f7d4ea8361d1ed47cd906ee3c2"
-branch = "claude/issue-1316-strict-everywhere"
-scope = ["docs/ARCHITECTURE.md", "pyproject.toml"]
-opened_commit = "bfbb5cad9c3d79786a0d02ac7a1f1bd1217932b8"
