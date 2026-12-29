@@ -338,6 +338,15 @@ def test_an_opted_in_resource_ignores_the_client_id_alone_on_a_marked_route() ->
         pytest.param((*bearing("a"), *bearing("b")), "invalid_request", id="repeated"),
         pytest.param(("Bearer not a token",), "invalid_request", id="two-credentials"),
         pytest.param(("Bearer ?",), "invalid_token", id="not-a-b64token"),
+        pytest.param(
+            bearing(
+                an_access_token(
+                    key_name="foreign", header={"typ": "JWT"}, claims={"aud": APP_CLIENT_ID}
+                )
+            ),
+            "invalid_token",
+            id="forged-id-token",
+        ),
     ],
 )
 def test_a_credential_the_gate_refuses_is_answered_with_the_challenge_beside_a_cookie(
