@@ -5,7 +5,9 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections.abc import Sequence
 from types import SimpleNamespace
+from typing import Protocol
 from unittest.mock import MagicMock
 
 import fakeredis
@@ -40,6 +42,7 @@ HOST_PREFIX = "host"
 WINDOW_SECONDS = 60
 ONE_HOUR = 3600
 WORLD_START = 1_800_000_000.0
+TwoHosts = tuple[RedisRateLimitBackend, RedisRateLimitBackend]
 
 
 class WorldClock:
@@ -49,32 +52,44 @@ class WorldClock:
         return self.now
 
 
+class _KeyListing(Protocol):
+    """`keys`, which the client's own stubs leave partly untyped."""
+
+    def keys(self) -> Sequence[bytes | str]: ...
+
+
+def _stored_keys(client: _KeyListing) -> Sequence[bytes | str]:
+    return client.keys()
+
+
 @pytest.fixture
-def world_clock(monkeypatch):
+def world_clock(monkeypatch: pytest.MonkeyPatch) -> WorldClock:
     world = WorldClock()
     monkeypatch.setattr(time, "time", world)
     return world
 
 
 @pytest.fixture
-def fake_redis():
+def fake_redis() -> fakeredis.FakeRedis:
     return fakeredis.FakeRedis(decode_responses=True)
 
 
 class TestRedisRateLimitBackend:
-    def test_allows_within_limit(self, fake_redis) -> None:
+    def test_allows_within_limit(self, fake_redis: fakeredis.FakeRedis) -> None:
         backend = RedisRateLimitBackend(fake_redis, HOST_PREFIX)
         assert backend.is_allowed("rl:test", limit=3, window_seconds=60) is True
         assert backend.is_allowed("rl:test", limit=3, window_seconds=60) is True
         assert backend.is_allowed("rl:test", limit=3, window_seconds=60) is True
 
-    def test_blocks_over_limit(self, fake_redis) -> None:
+    def test_blocks_over_limit(self, fake_redis: fakeredis.FakeRedis) -> None:
         backend = RedisRateLimitBackend(fake_redis, HOST_PREFIX)
         backend.is_allowed("rl:test", limit=2, window_seconds=60)
         backend.is_allowed("rl:test", limit=2, window_seconds=60)
         assert backend.is_allowed("rl:test", limit=2, window_seconds=60) is False
 
-    def test_counts_requests_with_identical_timestamps(self, fake_redis, world_clock) -> None:
+    def test_counts_requests_with_identical_timestamps(
+        self, fake_redis: fakeredis.FakeRedis, world_clock: WorldClock
+    ) -> None:
         backend = RedisRateLimitBackend(fake_redis, HOST_PREFIX)
         assert backend.is_allowed("rl:test", limit=2, window_seconds=60) is True
         assert backend.is_allowed("rl:test", limit=2, window_seconds=60) is True
@@ -83,14 +98,16 @@ class TestRedisRateLimitBackend:
             assert backend.is_allowed("rl:test", limit=2, window_seconds=60) is False
         assert fake_redis.zcard(f"{HOST_PREFIX}:rl:test") == 2
 
-    def test_different_keys_independent(self, fake_redis) -> None:
+    def test_different_keys_independent(self, fake_redis: fakeredis.FakeRedis) -> None:
         backend = RedisRateLimitBackend(fake_redis, HOST_PREFIX)
         assert backend.is_allowed("rl:a", limit=1, window_seconds=60) is True
         assert backend.is_allowed("rl:b", limit=1, window_seconds=60) is True
         assert backend.is_allowed("rl:a", limit=1, window_seconds=60) is False
         assert backend.is_allowed("rl:b", limit=1, window_seconds=60) is False
 
-    def test_two_prefixes_over_one_redis_count_independently(self, fake_redis) -> None:
+    def test_two_prefixes_over_one_redis_count_independently(
+        self, fake_redis: fakeredis.FakeRedis
+    ) -> None:
         host_a = RedisRateLimitBackend(fake_redis, "host-a")
         host_b = RedisRateLimitBackend(fake_redis, "host-b")
         assert host_a.is_allowed("api:1.2.3.4", limit=1, window_seconds=60) is True
@@ -99,7 +116,7 @@ class TestRedisRateLimitBackend:
         assert host_b.is_allowed("api:1.2.3.4", limit=1, window_seconds=60) is False
 
     def test_regains_budget_once_the_window_slides_on_the_server_clock(
-        self, fake_redis, world_clock
+        self, fake_redis: fakeredis.FakeRedis, world_clock: WorldClock
     ) -> None:
         backend = RedisRateLimitBackend(fake_redis, HOST_PREFIX)
         assert backend.is_allowed("rl:test", limit=1, window_seconds=1) is True
@@ -108,10 +125,10 @@ class TestRedisRateLimitBackend:
         assert backend.is_allowed("rl:test", limit=1, window_seconds=1) is True
 
     def test_trims_a_request_only_once_a_full_window_has_passed_to_the_fraction_of_a_second(
-        self, fake_redis, world_clock
+        self, fake_redis: fakeredis.FakeRedis, world_clock: WorldClock
     ) -> None:
         backend = RedisRateLimitBackend(fake_redis, HOST_PREFIX)
-        verdicts = []
+        verdicts: list[bool] = []
         for seconds_after_start in (0.75, 30.75, 60.50, 60.75):
             world_clock.now = WORLD_START + seconds_after_start
             verdicts.append(backend.is_allowed("rl:k", limit=2, window_seconds=WINDOW_SECONDS))
@@ -131,7 +148,13 @@ class TestHostsWithSkewedClocksSharingOneRedis:
     take no part: the server clock is the world's, every host reads another."""
 
     @pytest.fixture
-    def two_hosts(self, fake_redis, world_clock, monkeypatch, offset_seconds):
+    def two_hosts(
+        self,
+        fake_redis: fakeredis.FakeRedis,
+        world_clock: WorldClock,
+        monkeypatch: pytest.MonkeyPatch,
+        offset_seconds: int,
+    ) -> TwoHosts:
         monkeypatch.setattr(fakeredis_server, "time", SimpleNamespace(time=world_clock))
         host_clock = WorldClock()
         host_clock.now = world_clock.now + offset_seconds
@@ -141,7 +164,7 @@ class TestHostsWithSkewedClocksSharingOneRedis:
             RedisRateLimitBackend(fake_redis, HOST_PREFIX),
         )
 
-    def test_never_pass_more_than_the_limit(self, two_hosts) -> None:
+    def test_never_pass_more_than_the_limit(self, two_hosts: TwoHosts) -> None:
         first, second = two_hosts
         verdicts = [first.is_allowed("rl:k", limit=2, window_seconds=WINDOW_SECONDS)]
         verdicts.append(second.is_allowed("rl:k", limit=2, window_seconds=WINDOW_SECONDS))
@@ -150,7 +173,7 @@ class TestHostsWithSkewedClocksSharingOneRedis:
         assert verdicts == [True, True, False, False]
 
     def test_one_host_does_not_deny_the_other_after_the_window_slides(
-        self, two_hosts, world_clock
+        self, two_hosts: TwoHosts, world_clock: WorldClock
     ) -> None:
         first, second = two_hosts
         assert second.is_allowed("rl:k", limit=2, window_seconds=WINDOW_SECONDS) is True
@@ -206,7 +229,9 @@ class TestLimiterOutageLogging:
 
         return asyncio.run(drive())
 
-    def test_concurrent_refusals_log_one_error_with_the_class_name_only(self, caplog) -> None:
+    def test_concurrent_refusals_log_one_error_with_the_class_name_only(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """LOG-01: the outage opens one event with the exception's class name."""
         client, backend = self.a_switchable_client()
         backend.down = True
@@ -222,7 +247,9 @@ class TestLimiterOutageLogging:
             (503, "5")
         ] * self.OUTAGE_REQUESTS
 
-    def test_recovery_logs_one_info_with_the_refused_count(self, caplog) -> None:
+    def test_recovery_logs_one_info_with_the_refused_count(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """LOG-01: the outage's end is one event with the refused count."""
         client, backend = self.a_switchable_client()
         caplog.set_level(logging.INFO)
@@ -236,7 +263,7 @@ class TestLimiterOutageLogging:
         assert recoveries[0].getMessage() == "rate_limit_backend.recovered"
         assert fields_of(recoveries[0]) == {"refused_count": self.OUTAGE_REQUESTS}
 
-    def test_a_second_outage_logs_again(self, caplog) -> None:
+    def test_a_second_outage_logs_again(self, caplog: pytest.LogCaptureFixture) -> None:
         client, backend = self.a_switchable_client()
         caplog.set_level(logging.INFO)
         for down in (True, False, True):
@@ -248,7 +275,7 @@ class TestLimiterOutageLogging:
 
 class TestRedisKeysOfNamedBudgets:
     @staticmethod
-    def a_client(redis_client, default_max_requests: int = 5) -> TestClient:
+    def a_client(redis_client: fakeredis.FakeRedis, default_max_requests: int = 5) -> TestClient:
         policy = RateLimitPolicy(
             default=RateLimitBudget(DEFAULT_BUDGET_NAME, default_max_requests, WINDOW_SECONDS),
             rules=(
@@ -264,21 +291,25 @@ class TestRedisKeysOfNamedBudgets:
             paths=(API_PATH, BULK_PATH),
         )
 
-    def test_keys_hold_the_budget_name_and_the_budget_address(self, fake_redis) -> None:
+    def test_keys_hold_the_budget_name_and_the_budget_address(
+        self, fake_redis: fakeredis.FakeRedis
+    ) -> None:
         client = self.a_client(fake_redis)
         for address in ("203.0.113.7", "2001:db8:1:2::1"):
             peer = TestClient(client.app, base_url=HTTPS_TEST_SERVER, client=(address, 50000))
             peer.get(BULK_PATH)
             peer.get(API_PATH)
 
-        assert set(fake_redis.keys()) == {
+        assert set(_stored_keys(fake_redis)) == {
             "host:bulk:203.0.113.7",
             "host:api:203.0.113.7",
             "host:bulk:2001:db8:1:2::/64",
             "host:api:2001:db8:1:2::/64",
         }
 
-    def test_two_named_rules_over_one_redis_stay_independent(self, fake_redis) -> None:
+    def test_two_named_rules_over_one_redis_stay_independent(
+        self, fake_redis: fakeredis.FakeRedis
+    ) -> None:
         policy = RateLimitPolicy(
             default=RateLimitBudget(DEFAULT_BUDGET_NAME, 1, WINDOW_SECONDS),
             rules=(
@@ -305,7 +336,7 @@ class TestRedisKeysOfNamedBudgets:
 
     def test_an_exhausted_key_of_the_fixed_classes_does_not_limit_the_new_default(
         self,
-        fake_redis,
+        fake_redis: fakeredis.FakeRedis,
     ) -> None:
         RedisRateLimitBackend(fake_redis, HOST_PREFIX).is_allowed(
             "API:203.0.113.7",

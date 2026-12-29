@@ -31,6 +31,7 @@ from tests.support.oidc_arrangement import (
     rsa_key,
     segment,
 )
+from tests.support.typed_lambda import LambdaTypedAs
 from webauth.jwt_verification import RejectionReason
 from webauth.jwt_verification._verifier import Rejected, VerifiedClaims
 from webauth.testing import ABSENT
@@ -121,71 +122,80 @@ def test_a_tokens_type_header_is_judged_against_the_expected_type_only_when_one_
     )
 
 
+_building_a_token = LambdaTypedAs[Callable[[IssuerScenario], str]]()
+
+
 @pytest.mark.parametrize(
     ("build_token", "reason"),
     [
         # Signature and algorithm
         pytest.param(
-            lambda issuer: issuer.token(sign=rs256(rsa_key("forger"))),
+            _building_a_token(lambda issuer: issuer.token(sign=rs256(rsa_key("forger")))),
             RejectionReason.INVALID_SIGNATURE,
             id="forged-signature",
         ),
         pytest.param(
-            lambda issuer: issuer.token(header={"alg": "none"}, sign=lambda _: b""),
+            _building_a_token(
+                lambda issuer: issuer.token(header={"alg": "none"}, sign=lambda _: b"")
+            ),
             RejectionReason.UNSUPPORTED_ALGORITHM,
             id="alg-none",
         ),
         pytest.param(
-            lambda issuer: issuer.token(
-                header={"alg": "HS256"}, sign=_hs256_with_public_key(rsa_key("current"))
+            _building_a_token(
+                lambda issuer: issuer.token(
+                    header={"alg": "HS256"}, sign=_hs256_with_public_key(rsa_key("current"))
+                )
             ),
             RejectionReason.UNSUPPORTED_ALGORITHM,
             id="hs256-signed-with-the-public-key",
         ),
         pytest.param(
-            lambda issuer: issuer.token(header={"alg": "RS512"}),
+            _building_a_token(lambda issuer: issuer.token(header={"alg": "RS512"})),
             RejectionReason.UNSUPPORTED_ALGORITHM,
             id="alg-rs512",
         ),
         # Claims
         pytest.param(
-            lambda issuer: issuer.token({"aud": "another-app"}),
+            _building_a_token(lambda issuer: issuer.token({"aud": "another-app"})),
             RejectionReason.INVALID_AUDIENCE,
             id="foreign-audience-string",
         ),
         pytest.param(
-            lambda issuer: issuer.token({"aud": ["another-app", "third-app"]}),
+            _building_a_token(lambda issuer: issuer.token({"aud": ["another-app", "third-app"]})),
             RejectionReason.INVALID_AUDIENCE,
             id="foreign-audience-list",
         ),
         pytest.param(
-            lambda issuer: issuer.token({"aud": [7]}),
+            _building_a_token(lambda issuer: issuer.token({"aud": [7]})),
             RejectionReason.INVALID_AUDIENCE,
             id="audience-list-of-non-strings",
         ),
         pytest.param(
-            lambda issuer: issuer.token({"aud": []}),
+            _building_a_token(lambda issuer: issuer.token({"aud": []})),
             RejectionReason.INVALID_CLAIM,
             id="empty-audience-list",
         ),
         pytest.param(
-            lambda issuer: issuer.token({"iss": "https://login.example.org/realms/other"}),
+            _building_a_token(
+                lambda issuer: issuer.token({"iss": "https://login.example.org/realms/other"})
+            ),
             RejectionReason.INVALID_ISSUER,
             id="foreign-issuer",
         ),
         pytest.param(
-            lambda issuer: issuer.token({"iss": REALM_ISSUER + "/"}),
+            _building_a_token(lambda issuer: issuer.token({"iss": REALM_ISSUER + "/"})),
             RejectionReason.INVALID_ISSUER,
             id="issuer-with-trailing-slash",
         ),
         pytest.param(
-            lambda issuer: issuer.token({"iss": 7}),
+            _building_a_token(lambda issuer: issuer.token({"iss": 7})),
             RejectionReason.INVALID_ISSUER,
             id="issuer-not-a-string",
         ),
         *(
             pytest.param(
-                lambda issuer, claim=claim: issuer.token({claim: ABSENT}),
+                _building_a_token(lambda issuer, claim=claim: issuer.token({claim: ABSENT})),
                 RejectionReason.INVALID_CLAIM,
                 id=f"missing-{claim}",
             )
@@ -193,7 +203,9 @@ def test_a_tokens_type_header_is_judged_against_the_expected_type_only_when_one_
         ),
         *(
             pytest.param(
-                lambda issuer, claim=claim, value=value: issuer.token({claim: value}),
+                _building_a_token(
+                    lambda issuer, claim=claim, value=value: issuer.token({claim: value})
+                ),
                 RejectionReason.INVALID_CLAIM,
                 id=f"{claim}-as-{type(value).__name__}-{value!r}",
             )
@@ -210,70 +222,80 @@ def test_a_tokens_type_header_is_judged_against_the_expected_type_only_when_one_
         ),
         # Headers
         pytest.param(
-            lambda issuer: issuer.token(header={"kid": None}),
+            _building_a_token(lambda issuer: issuer.token(header={"kid": None})),
             RejectionReason.MALFORMED_TOKEN,
             id="kid-null",
         ),
         pytest.param(
-            lambda issuer: issuer.token(header={"kid": 7}),
+            _building_a_token(lambda issuer: issuer.token(header={"kid": 7})),
             RejectionReason.MALFORMED_TOKEN,
             id="kid-not-a-string",
         ),
         pytest.param(
-            lambda issuer: issuer.token(header={"alg": "RS512", "kid": 7}),
+            _building_a_token(lambda issuer: issuer.token(header={"alg": "RS512", "kid": 7})),
             RejectionReason.MALFORMED_TOKEN,
             id="kid-not-a-string-beside-a-wrong-alg",
         ),
         pytest.param(
-            lambda issuer: issuer.token(header={"kid": ""}),
+            _building_a_token(lambda issuer: issuer.token(header={"kid": ""})),
             RejectionReason.INVALID_KEY_ID,
             id="kid-empty",
         ),
         pytest.param(
-            lambda issuer: issuer.token(header={"kid": "k" * (MAX_KEY_ID_CHARACTERS + 1)}),
+            _building_a_token(
+                lambda issuer: issuer.token(header={"kid": "k" * (MAX_KEY_ID_CHARACTERS + 1)})
+            ),
             RejectionReason.INVALID_KEY_ID,
             id="kid-oversized",
         ),
         pytest.param(
-            lambda issuer: issuer.token(header={"kid": "retired-key"}),
+            _building_a_token(lambda issuer: issuer.token(header={"kid": "retired-key"})),
             RejectionReason.UNKNOWN_KEY_ID,
             id="kid-unknown",
         ),
         pytest.param(
-            lambda issuer: jws(
-                '{"alg": "RS256", "kid": "current-key", "alg": "HS256"}',
-                issuer.claims(),
-                rs256(rsa_key("current")),
+            _building_a_token(
+                lambda issuer: jws(
+                    '{"alg": "RS256", "kid": "current-key", "alg": "HS256"}',
+                    issuer.claims(),
+                    rs256(rsa_key("current")),
+                )
             ),
             RejectionReason.UNSUPPORTED_ALGORITHM,
             id="duplicate-alg",
         ),
         pytest.param(
-            lambda issuer: jws(
-                '{"alg": "RS256", "kid": "current-key", "kid": "retired-key"}',
-                issuer.claims(),
-                rs256(rsa_key("current")),
+            _building_a_token(
+                lambda issuer: jws(
+                    '{"alg": "RS256", "kid": "current-key", "kid": "retired-key"}',
+                    issuer.claims(),
+                    rs256(rsa_key("current")),
+                )
             ),
             RejectionReason.UNKNOWN_KEY_ID,
             id="duplicate-kid",
         ),
         pytest.param(
-            lambda issuer: issuer.token(header={"crit": ["exp"]}),
+            _building_a_token(lambda issuer: issuer.token(header={"crit": ["exp"]})),
             RejectionReason.MALFORMED_TOKEN,
             id="header-crit",
         ),
         pytest.param(
-            lambda issuer: issuer.token(header={"b64": False}),
+            _building_a_token(lambda issuer: issuer.token(header={"b64": False})),
             RejectionReason.MALFORMED_TOKEN,
             id="header-b64-false",
         ),
         pytest.param(
-            lambda issuer: _token_of_length(issuer, _TOKEN_CHARACTER_LIMIT + 1),
+            _building_a_token(lambda issuer: _token_of_length(issuer, _TOKEN_CHARACTER_LIMIT + 1)),
             RejectionReason.TOKEN_TOO_LONG,
             id="oversized-token",
         ),
         *(
-            pytest.param(lambda issuer, raw=raw: raw, RejectionReason.MALFORMED_TOKEN, id=name)
+            pytest.param(
+                _building_a_token(lambda issuer, raw=raw: raw),
+                RejectionReason.MALFORMED_TOKEN,
+                id=name,
+            )
             for name, raw in (
                 ("empty", ""),
                 ("one-segment", "abc"),
@@ -288,14 +310,16 @@ def test_a_tokens_type_header_is_judged_against_the_expected_type_only_when_one_
             )
         ),
         pytest.param(
-            lambda issuer: jws(
-                {"alg": "RS256", "kid": "current-key"}, "[]", rs256(rsa_key("current"))
+            _building_a_token(
+                lambda issuer: jws(
+                    {"alg": "RS256", "kid": "current-key"}, "[]", rs256(rsa_key("current"))
+                )
             ),
             RejectionReason.MALFORMED_TOKEN,
             id="claims-not-an-object",
         ),
         pytest.param(
-            lambda issuer: _with_unused_signature_bits_set(issuer.token()),
+            _building_a_token(lambda issuer: _with_unused_signature_bits_set(issuer.token())),
             RejectionReason.MALFORMED_TOKEN,
             id="non-canonical-base64url",
         ),

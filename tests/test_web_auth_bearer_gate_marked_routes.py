@@ -57,6 +57,7 @@ from tests.support.oidc_arrangement import (
 )
 from tests.support.oidc_login_host import failing
 from tests.support.setting_refusal import assert_refused_naming
+from tests.support.typed_lambda import LambdaTypedAs
 from tests.support.webauth_arrangement import (
     ADMIN_ROLE,
 )
@@ -487,19 +488,34 @@ def test_a_token_for_the_resource_is_refused_on_a_person_path_except_on_a_marked
     assert (marked.status_code, marked.json()["id"]) == (200, OPERATOR_SUBJECT)
 
 
+_authorizing = LambdaTypedAs[Callable[[ProtectedResource], tuple[str, ...]]]()
+
+
 @pytest.mark.parametrize(
     "authorization",
     [
-        pytest.param(lambda resource: bearing(an_interactive_agent_token(resource)), id="admitted"),
         pytest.param(
-            lambda resource: bearing(an_interactive_agent_token(resource, scope=ABSENT)), id="scope"
+            _authorizing(lambda resource: bearing(an_interactive_agent_token(resource))),
+            id="admitted",
         ),
-        pytest.param(lambda resource: bearing(a_resource_token(resource, groups=[])), id="group"),
         pytest.param(
-            lambda resource: bearing(an_interactive_agent_token(resource, iss="x")), id="invalid"
+            _authorizing(
+                lambda resource: bearing(an_interactive_agent_token(resource, scope=ABSENT))
+            ),
+            id="scope",
         ),
-        pytest.param(lambda resource: (*bearing("a"), *bearing("b")), id="refused-credential"),
-        pytest.param(lambda resource: (), id="no-credential"),
+        pytest.param(
+            _authorizing(lambda resource: bearing(a_resource_token(resource, groups=[]))),
+            id="group",
+        ),
+        pytest.param(
+            _authorizing(lambda resource: bearing(an_interactive_agent_token(resource, iss="x"))),
+            id="invalid",
+        ),
+        pytest.param(
+            _authorizing(lambda resource: (*bearing("a"), *bearing("b"))), id="refused-credential"
+        ),
+        pytest.param(_authorizing(lambda resource: ()), id="no-credential"),
     ],
 )
 def test_a_marked_route_answers_carry_no_no_store(

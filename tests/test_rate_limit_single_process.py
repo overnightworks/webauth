@@ -206,8 +206,9 @@ def _a_three_budget_policy() -> RateLimitPolicy:
         ),
     ]
 )
-def a_backend(request) -> RateLimitBackend:
-    return request.param()
+def a_backend(request: pytest.FixtureRequest) -> RateLimitBackend:
+    build_backend: Callable[[], RateLimitBackend] = request.param
+    return build_backend()
 
 
 class TestMiddlewareOverEachBackend:

@@ -260,7 +260,7 @@ def _delete_for_user_returns_how_many_ended(adapter: StoreAdapter) -> None:
     ended = adapter.sessions.delete_for_user(subject)
 
     _require(
-        isinstance(ended, int) and not isinstance(ended, bool) and ended == len(sessions),
+        _is_the_count(ended, len(sessions)),
         "delete_for_user did not return how many sessions ended",
     )
     _require(_stored_ids(adapter, sessions) == [], "delete_for_user left a session")
@@ -268,6 +268,10 @@ def _delete_for_user_returns_how_many_ended(adapter: StoreAdapter) -> None:
         adapter.sessions.delete_for_user(other_subject) == 0,
         "delete_for_user did not return 0 for an account without sessions",
     )
+
+
+def _is_the_count(answer: object, expected: int) -> bool:
+    return isinstance(answer, int) and not isinstance(answer, bool) and answer == expected
 
 
 def _delete_for_user_keeps_the_account(adapter: StoreAdapter) -> None:
@@ -328,7 +332,7 @@ def _summaries_for_user_answer_oldest_first_without_id_or_token(adapter: StoreAd
     _require_summaries_stay_with_their_account(adapter, subject, other_subject)
 
 
-def _require_no_secret_in(summaries: tuple[SessionSummary, ...], secrets: set[str]) -> None:
+def _require_no_secret_in(summaries: tuple[object, ...], secrets: set[str]) -> None:
     _require(
         all(
             isinstance(summary, SessionSummary)

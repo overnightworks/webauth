@@ -89,7 +89,7 @@ class _WindowedEvents:
     """The timestamps recorded for one key, and the span they are measured over."""
 
     window_seconds: int
-    timestamps: list[float] = field(default_factory=list)
+    timestamps: list[float] = field(default_factory=list[float])
 
 
 class SingleProcessRateLimitBackend:

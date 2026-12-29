@@ -36,6 +36,7 @@ from tests.support.oidc_relying_party import (
     TOKEN_AT_BOTH_ENDS,
     a_relying_party_for,
 )
+from tests.support.typed_lambda import LambdaTypedAs
 from webauth.oidc import (
     IdpErrorCode,
     OidcRefusal,
@@ -303,15 +304,19 @@ def test_the_workload_grant_refuses_scopes_outside_the_scope_token_grammar_and_p
     assert issuer.requests == []
 
 
+_GrantCall = Callable[[Callable[..., object]], object]
+_calling_the_grant = LambdaTypedAs[_GrantCall]()
+
+
 @pytest.mark.parametrize(
     "call",
     [
-        pytest.param(lambda grant: grant(), id="without-scopes"),
-        pytest.param(lambda grant: grant(("svc",)), id="scopes-positional"),
+        pytest.param(_calling_the_grant(lambda grant: grant()), id="without-scopes"),
+        pytest.param(_calling_the_grant(lambda grant: grant(("svc",))), id="scopes-positional"),
     ],
 )
 def test_the_workload_grant_takes_scopes_only_by_keyword_and_posts_nothing(
-    call: Callable[[Callable[..., object]], object],
+    call: _GrantCall,
 ) -> None:
     issuer = a_fake_issuer()
     grant = _granted_by(issuer).workload_access_token
@@ -509,7 +514,7 @@ def _concurrent_workload_calls(
             return error
 
     waiting = threading.Semaphore(0)
-    wait_for_result = Future.result
+    wait_for_result = Future[object].result
 
     def signal_then_wait(self: Future[object], timeout: float | None = None) -> object:
         # A call that holds the grant's future and waits on it has joined the grant;
@@ -535,18 +540,23 @@ def _concurrent_workload_calls(
         ]
 
 
+_configuring = LambdaTypedAs[Callable[[FakeIssuer], object]]()
+
+
 @pytest.mark.parametrize(
     ("configure_issuer", "kept"),
     [
         pytest.param(
-            lambda issuer: setattr(issuer, "service_accounts_enabled", False), False, id="refusal"
+            _configuring(lambda issuer: setattr(issuer, "service_accounts_enabled", False)),
+            False,
+            id="refusal",
         ),
         pytest.param(
-            lambda issuer: issuer.workload_answer_members.update(expires_in=ABSENT),
+            _configuring(lambda issuer: issuer.workload_answer_members.update(expires_in=ABSENT)),
             False,
             id="no-lifetime",
         ),
-        pytest.param(lambda _issuer: None, True, id="token-with-a-lifetime"),
+        pytest.param(_configuring(lambda _issuer: None), True, id="token-with-a-lifetime"),
     ],
 )
 def test_concurrent_workload_calls_for_one_key_post_once_and_share_the_answer(

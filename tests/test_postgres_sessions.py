@@ -4,7 +4,7 @@ transaction around it commits or rolls back."""
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass, replace
@@ -130,7 +130,7 @@ def allow_one_session_per_account_at_commit(host: PostgresHost) -> None:
 @contextmanager
 def a_sign_in_reported_after_its_commit(
     transaction: HostSignInTransaction,
-) -> Iterator[SignInStores]:
+) -> Generator[SignInStores]:
     """The entry of a host whose sink writes elsewhere: a `DeferredAudit` of its own goes to the
     extra, and the host's sink gets the events once the transaction has ended."""
     committed = DeferredAudit()

@@ -22,7 +22,7 @@ from webauth.middleware._refusal import RefusalMiddleware
 from webauth.middleware._route_path import route_path
 from webauth.middleware.bearer_gate import BearerGate
 from webauth.oidc import OidcRefusal, OidcRefusalReason, VerifiedAccessToken
-from webauth.oidc._relying_party import names_another_audience, token_exchange
+from webauth.oidc._relying_party import RelyingPartySteps, names_another_audience
 from webauth.ports import BearerCaller
 
 if TYPE_CHECKING:
@@ -189,7 +189,7 @@ class BearerGateMiddleware(RefusalMiddleware[BearerGate]):
             request,
             person,
             resource_method=request.method,
-            token_exchange=partial(token_exchange, self._relying_party),
+            token_exchange=RelyingPartySteps(self._relying_party).token_exchange,
         )
         set_sub(request.scope, person.id)
         return None
@@ -257,7 +257,7 @@ def install_resource_metadata(app: FastAPI, resource: ProtectedResource, *, issu
     Install it ahead of any catch-all route. ``WebAuth.install`` lists ``resource.public_rule`` in
     the session gate's public rules so a client without a session reads it.
     """
-    document = {
+    document: dict[str, object] = {
         "resource": resource.url,
         "authorization_servers": [issuer],
         "scopes_supported": [resource.scope],

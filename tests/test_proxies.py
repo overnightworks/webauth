@@ -346,7 +346,7 @@ def _client_ip_app(*, with_writer: bool = True) -> FastAPI:
     app = FastAPI()
 
     @app.get("/client-ip")
-    def client_ip(request: Request) -> dict:
+    def client_ip(request: Request) -> dict[str, str | None]:
         return {"ip": proxies.client_address(request)}
 
     if with_writer:
@@ -442,7 +442,7 @@ def _scheme_app() -> FastAPI:
     app = FastAPI()
 
     @app.get("/is-https")
-    def is_https(request: Request) -> dict:
+    def is_https(request: Request) -> dict[str, bool]:
         return {"https": proxies.request_is_https(request)}
 
     add_the_client_address_writer(app)

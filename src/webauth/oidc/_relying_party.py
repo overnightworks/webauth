@@ -92,12 +92,10 @@ __all__ = [
     "OidcIdentity",
     "OidcRelyingParty",
     "RefreshedGroups",
+    "RelyingPartySteps",
     "VerifiedLogout",
     "callback_state",
-    "end_session_form",
     "names_another_audience",
-    "refreshed_groups",
-    "token_exchange",
 ]
 
 _MAX_AUTHORIZATION_CODE_CHARS = 2048
@@ -150,7 +148,51 @@ class VerifiedLogout:
     subject: str
 
 
-class OidcRelyingParty:
+class _IssuerClient:
+    """One client at one issuer: its configuration, its grants, the issuer's key set, and the
+    judgement of an ID token. `OidcRelyingParty` and `RelyingPartySteps` are its two faces."""
+
+    def __init__(
+        self,
+        config: OidcClientConfig,
+        *,
+        grants: TokenGrants,
+        key_set_cache: KeySetCache,
+        wall_clock: WallClock,
+    ) -> None:
+        self._config = config
+        self._grants = grants
+        self._key_set_cache = key_set_cache
+        self._wall_clock = wall_clock
+        self._jwt_verifier = self._verifier_for(config.client_id)
+
+    def _verifier_for(self, audience: str) -> JwtVerifier:
+        return JwtVerifier(
+            issuer=self._config.issuer,
+            audiences=[audience],
+            key_set_cache=self._key_set_cache,
+            leeway_seconds=self._config.leeway_seconds,
+            wall_clock=self._wall_clock,
+        )
+
+    def _verified_id_token(self, id_token: str) -> VerifiedClaims:
+        outcome = self._jwt_verifier.verify(id_token)
+        if isinstance(outcome, Rejected):
+            raise RefusalError(
+                OidcRefusal(OidcRefusalReason.ID_TOKEN_REJECTED, token_rejection=outcome.reason)
+            )
+        return outcome
+
+    def _is_authorized_party(self, id_token: VerifiedClaims) -> bool:
+        """OpenID Connect Core 3.1.3.7: a token for several audiences must
+        name this client as its `azp`, and any `azp` it names must be this
+        client. The verifier already holds the client among the audiences."""
+        if "azp" in id_token.claims:
+            return id_token.claims["azp"] == self._config.client_id
+        return len(id_token.audiences) == 1
+
+
+class OidcRelyingParty(_IssuerClient):
     """Logs people in at one issuer for one client."""
 
     def __init__(
@@ -162,29 +204,21 @@ class OidcRelyingParty:
         wall_clock: WallClock,
         monotonic_clock: MonotonicClock,
     ) -> None:
-        self._config = config
-        self._wall_clock = wall_clock
-        self._grants = TokenGrants(
+        super().__init__(
             config,
-            post_token_request=post_token_request,
+            grants=TokenGrants(
+                config,
+                post_token_request=post_token_request,
+                wall_clock=wall_clock,
+                monotonic_clock=monotonic_clock,
+            ),
+            key_set_cache=KeySetCache(
+                jwks_url=config.jwks_url,
+                fetch_key_set=fetch_key_set,
+                monotonic_clock=monotonic_clock,
+                refresh_wait_seconds=KEY_SET_REFRESH_WAIT_SECONDS,
+            ),
             wall_clock=wall_clock,
-            monotonic_clock=monotonic_clock,
-        )
-        self._key_set_cache = KeySetCache(
-            jwks_url=config.jwks_url,
-            fetch_key_set=fetch_key_set,
-            monotonic_clock=monotonic_clock,
-            refresh_wait_seconds=KEY_SET_REFRESH_WAIT_SECONDS,
-        )
-        self._jwt_verifier = self._verifier_for(config.client_id)
-
-    def _verifier_for(self, audience: str) -> JwtVerifier:
-        return JwtVerifier(
-            issuer=self._config.issuer,
-            audiences=[audience],
-            key_set_cache=self._key_set_cache,
-            leeway_seconds=self._config.leeway_seconds,
-            wall_clock=self._wall_clock,
         )
 
     @property
@@ -275,23 +309,6 @@ class OidcRelyingParty:
         `error` is carried as `idp_error`: `invalid_grant` for a refresh token it
         no longer accepts."""
         return self._grants.renew_access(refresh_token)
-
-    def _refreshed_id_token_groups(
-        self, document: Mapping[str, object], subject: str, started_at: int
-    ) -> tuple[str, ...]:
-        id_token = self._verified_id_token(raw_id_token_of(document))
-        if "nonce" in id_token.claims:
-            raise RefusalError(OidcRefusal(OidcRefusalReason.NONCE_MISMATCH))
-        if not self._is_authorized_party(id_token):
-            raise RefusalError(OidcRefusal(OidcRefusalReason.AUTHORIZED_PARTY_MISMATCH))
-        if id_token.subject != subject:
-            raise RefusalError(OidcRefusal(OidcRefusalReason.SUBJECT_MISMATCH))
-        if id_token.issued_at + self._config.leeway_seconds < started_at:
-            raise RefusalError(OidcRefusal(OidcRefusalReason.STALE_ID_TOKEN))
-        groups = group_paths(id_token.claims)
-        if groups is None:
-            raise RefusalError(OidcRefusal(OidcRefusalReason.INVALID_IDENTITY_CLAIM))
-        return groups
 
     def workload_access_token(self, *, scopes: tuple[str, ...]) -> SecretStr | OidcRefusal:
         """The client's own access token, from a `client_credentials` grant for
@@ -401,62 +418,72 @@ class OidcRelyingParty:
             and _is_backchannel_logout_events(token.claims.get("events"))
         )
 
-    def _verified_id_token(self, id_token: str) -> VerifiedClaims:
-        outcome = self._jwt_verifier.verify(id_token)
-        if isinstance(outcome, Rejected):
-            raise RefusalError(
-                OidcRefusal(OidcRefusalReason.ID_TOKEN_REJECTED, token_rejection=outcome.reason)
-            )
-        return outcome
 
-    def _is_authorized_party(self, id_token: VerifiedClaims) -> bool:
-        """OpenID Connect Core 3.1.3.7: a token for several audiences must
-        name this client as its `azp`, and any `azp` it names must be this
-        client. The verifier already holds the client among the audiences."""
-        if "azp" in id_token.claims:
-            return id_token.claims["azp"] == self._config.client_id
-        return len(id_token.audiences) == 1
+class RelyingPartySteps(_IssuerClient):
+    """What the library's own steps ask of a host's relying party and a host is not offered.
 
+    It holds that relying party's own grants and key set, so both use one key-set cache."""
 
-def end_session_form(
-    relying_party: OidcRelyingParty, *, id_token_hint: SecretStr | None
-) -> EndSessionForm:
-    return EndSessionForm(
-        end_session_endpoint=relying_party._config.end_session_endpoint,
-        client_id=relying_party._config.client_id,
-        post_logout_redirect_uri=relying_party._config.post_logout_redirect_uri,
-        id_token_hint=id_token_hint,
-    )
+    def __init__(self, relying_party: OidcRelyingParty) -> None:
+        super().__init__(
+            relying_party._config,
+            grants=relying_party._grants,
+            key_set_cache=relying_party._key_set_cache,
+            wall_clock=relying_party._wall_clock,
+        )
 
+    def end_session_form(self, *, id_token_hint: SecretStr | None) -> EndSessionForm:
+        return EndSessionForm(
+            end_session_endpoint=self._config.end_session_endpoint,
+            client_id=self._config.client_id,
+            post_logout_redirect_uri=self._config.post_logout_redirect_uri,
+            id_token_hint=id_token_hint,
+        )
 
-def refreshed_groups(
-    relying_party: OidcRelyingParty, refresh_token: SecretStr, *, subject: str
-) -> RefreshedGroups | OidcRefusal:
-    """The groups of the ID token a refresh grant answers, and its rotated refresh token.
+    def refreshed_groups(
+        self, refresh_token: SecretStr, *, subject: str
+    ) -> RefreshedGroups | OidcRefusal:
+        """The groups of the ID token a refresh grant answers, and its rotated refresh token.
 
-    Only the issuer's refusal of the grant itself is an `OidcRefusal` here; an ID token
-    that does not hold is carried in `groups`, so the caller still stores the rotation.
-    The new ID token must carry `subject`, no `nonce` key at all (section 12.2 says it
-    SHOULD NOT, section 2 requires a present one to be verified, and nothing is kept to
-    verify it against), and an `iat` within the leeway of the grant's start
-    (OpenID Connect Core 1.0)."""
-    started_at = int(relying_party._wall_clock())
-    try:
-        document = relying_party._grants.refresh_answer(refresh_token.get_secret_value())
-        rotated = issued_refresh_token(document)
-    except RefusalError as refusal:
-        return refusal.refusal
-    try:
-        groups = relying_party._refreshed_id_token_groups(document, subject, started_at)
-    except RefusalError as refusal:
-        groups = refusal.refusal
-    return RefreshedGroups(rotated, groups)
+        Only the issuer's refusal of the grant itself is an `OidcRefusal` here; an ID token
+        that does not hold is carried in `groups`, so the caller still stores the rotation.
+        The new ID token must carry `subject`, no `nonce` key at all (section 12.2 says it
+        SHOULD NOT, section 2 requires a present one to be verified, and nothing is kept to
+        verify it against), and an `iat` within the leeway of the grant's start
+        (OpenID Connect Core 1.0)."""
+        started_at = int(self._wall_clock())
+        try:
+            document = self._grants.refresh_answer(refresh_token.get_secret_value())
+            rotated = issued_refresh_token(document)
+        except RefusalError as refusal:
+            return refusal.refusal
+        try:
+            groups = self._refreshed_id_token_groups(document, subject, started_at)
+        except RefusalError as refusal:
+            groups = refusal.refusal
+        return RefreshedGroups(rotated, groups)
 
+    def _refreshed_id_token_groups(
+        self, document: Mapping[str, object], subject: str, started_at: int
+    ) -> tuple[str, ...]:
+        id_token = self._verified_id_token(raw_id_token_of(document))
+        if "nonce" in id_token.claims:
+            raise RefusalError(OidcRefusal(OidcRefusalReason.NONCE_MISMATCH))
+        if not self._is_authorized_party(id_token):
+            raise RefusalError(OidcRefusal(OidcRefusalReason.AUTHORIZED_PARTY_MISMATCH))
+        if id_token.subject != subject:
+            raise RefusalError(OidcRefusal(OidcRefusalReason.SUBJECT_MISMATCH))
+        if id_token.issued_at + self._config.leeway_seconds < started_at:
+            raise RefusalError(OidcRefusal(OidcRefusalReason.STALE_ID_TOKEN))
+        groups = group_paths(id_token.claims)
+        if groups is None:
+            raise RefusalError(OidcRefusal(OidcRefusalReason.INVALID_IDENTITY_CLAIM))
+        return groups
 
-def token_exchange(
-    relying_party: OidcRelyingParty, subject_token: str, scopes: tuple[str, ...]
-) -> ExchangedAccess | OidcRefusal:
-    return relying_party._grants.token_exchange(subject_token, scopes)
+    def token_exchange(
+        self, subject_token: str, scopes: tuple[str, ...]
+    ) -> ExchangedAccess | OidcRefusal:
+        return self._grants.token_exchange(subject_token, scopes)
 
 
 def callback_state(callback_query: str) -> str | OidcRefusal:

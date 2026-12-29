@@ -223,7 +223,7 @@ class FakeIssuer:
 
     def logout_token(self, subject: str, *, claims: Mapping[str, object] | None = None) -> str:
         issued_at = int(self._clock())
-        protocol_claims = {
+        protocol_claims: dict[str, object] = {
             "iss": self._issuer,
             "aud": self._client_id,
             "sub": subject,
@@ -250,7 +250,8 @@ class FakeIssuer:
                 return self._workload()
             case "urn:ietf:params:oauth:grant-type:token-exchange":
                 return self._token_exchange(request)
-        return _refusal("unsupported_grant_type", _UNSUPPORTED_GRANT_TYPE)
+            case _:
+                return _refusal("unsupported_grant_type", _UNSUPPORTED_GRANT_TYPE)
 
     def _client_refusal(self, request: TokenRequest) -> TokenEndpointAnswer | None:
         if self._client_secret is None:

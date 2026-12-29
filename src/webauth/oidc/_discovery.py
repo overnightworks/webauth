@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from pydantic import SecretStr
+from pydantic import JsonValue, SecretStr
 
 from webauth import WebAuthError
 from webauth._setting_error import WebAuthSettingError
@@ -94,21 +94,21 @@ def discover_oidc_client_config(
         raise OidcDiscoveryError(f"the metadata document's {member} {refusal.rule}") from None
 
 
-def _string_member(metadata: dict[str, object], member: str) -> str:
+def _string_member(metadata: dict[str, JsonValue], member: str) -> str:
     value = metadata.get(member)
     if not isinstance(value, str):
         raise OidcDiscoveryError(f"the metadata document's {member} is missing or not a string")
     return value
 
 
-def _iss_parameter_supported(metadata: dict[str, object]) -> bool:
+def _iss_parameter_supported(metadata: dict[str, JsonValue]) -> bool:
     supported = metadata.get(_ISS_SUPPORT_MEMBER, False)
     if not isinstance(supported, bool):
         raise OidcDiscoveryError(f"the metadata document's {_ISS_SUPPORT_MEMBER} is not a boolean")
     return supported
 
 
-def _require_pkce_method(metadata: dict[str, object]) -> None:
+def _require_pkce_method(metadata: dict[str, JsonValue]) -> None:
     member = "code_challenge_methods_supported"
     if member not in metadata:
         return
