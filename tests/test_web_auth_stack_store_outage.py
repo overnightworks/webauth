@@ -61,7 +61,7 @@ from webauth.web_auth import WebAuth, WebAuthStores
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
-    from httpx import Response as HttpxResponse
+    from httpx2 import Response as Httpx2Response
     from starlette.types import ASGIApp, Receive, Scope, Send
 
     from webauth.ports import SessionRenewalStore, SessionTransaction, SignInTransaction
@@ -176,7 +176,7 @@ def the_optional_gate() -> SessionGate:
     )
 
 
-def a_gated_path(failure: Exception, *, raising: bool) -> tuple[HostWorld, HttpxResponse]:
+def a_gated_path(failure: Exception, *, raising: bool) -> tuple[HostWorld, Httpx2Response]:
     world = a_signed_in_world()
     host = the_host_driven(a_host(world, gate=the_gate()), raising=raising)
     world.sessions.load_failure = failure
@@ -187,7 +187,7 @@ def a_gated_path(failure: Exception, *, raising: bool) -> tuple[HostWorld, Httpx
 
 def an_optional_session_path(
     failure: Exception, *, raising: bool
-) -> tuple[HostWorld, HttpxResponse]:
+) -> tuple[HostWorld, Httpx2Response]:
     world = a_signed_in_world()
     host = the_host_driven(a_host(world, gate=the_optional_gate()), raising=raising)
     world.sessions.load_failure = failure
@@ -198,7 +198,7 @@ def an_optional_session_path(
 
 def current_user_in_a_host_route(
     failure: Exception, *, raising: bool
-) -> tuple[HostWorld, HttpxResponse]:
+) -> tuple[HostWorld, Httpx2Response]:
     world = a_signed_in_world()
     host = the_host_driven(a_host(world), raising=raising)
     world.sessions.load_failure = failure
@@ -207,7 +207,7 @@ def current_user_in_a_host_route(
     )
 
 
-def a_bearer_person_path(failure: Exception, *, raising: bool) -> tuple[HostWorld, HttpxResponse]:
+def a_bearer_person_path(failure: Exception, *, raising: bool) -> tuple[HostWorld, Httpx2Response]:
     world = a_signed_in_world()
     host = the_host_driven(a_host(world, gate=the_gate()), raising=raising)
     world.sign_in.entry_failure = failure
@@ -217,7 +217,7 @@ def a_bearer_person_path(failure: Exception, *, raising: bool) -> tuple[HostWorl
     )
 
 
-def a_sign_in_callback(failure: Exception, *, raising: bool) -> tuple[HostWorld, HttpxResponse]:
+def a_sign_in_callback(failure: Exception, *, raising: bool) -> tuple[HostWorld, Httpx2Response]:
     world = a_host_world(A_MEMBER)
     host = the_host_driven(a_host(world), raising=raising)
     started = host.client.get(START_PATH, headers=forwarded_by_the_proxy())
@@ -226,7 +226,7 @@ def a_sign_in_callback(failure: Exception, *, raising: bool) -> tuple[HostWorld,
     return world, host.client.get(f"{CALLBACK_PATH}?{query}", headers=forwarded_by_the_proxy())
 
 
-def a_logout(failure: Exception, *, raising: bool) -> tuple[HostWorld, HttpxResponse]:
+def a_logout(failure: Exception, *, raising: bool) -> tuple[HostWorld, Httpx2Response]:
     world = a_signed_in_world()
     host = the_host_driven(a_host(world), raising=raising)
     world.sign_in.entry_failure = failure
@@ -234,7 +234,7 @@ def a_logout(failure: Exception, *, raising: bool) -> tuple[HostWorld, HttpxResp
     return world, host.client.post(LOGOUT_PATH, headers=headers)
 
 
-def a_back_channel_logout(failure: Exception, *, raising: bool) -> tuple[HostWorld, HttpxResponse]:
+def a_back_channel_logout(failure: Exception, *, raising: bool) -> tuple[HostWorld, Httpx2Response]:
     world = a_signed_in_world()
     host = the_host_driven(a_host(world), raising=raising)
     world.sign_in.entry_failure = failure
@@ -257,7 +257,7 @@ ENTRIES = [
 
 @pytest.mark.parametrize(("entry", "outage_status", "_bug_status"), ENTRIES)
 def test_stack_16_a_store_outage_answers_503_with_retry_after_and_no_trace_of_the_failure(
-    entry: Callable[..., tuple[HostWorld, HttpxResponse]],
+    entry: Callable[..., tuple[HostWorld, Httpx2Response]],
     outage_status: int,
     _bug_status: int,
     caplog: pytest.LogCaptureFixture,
@@ -279,7 +279,7 @@ def test_stack_16_a_store_outage_answers_503_with_retry_after_and_no_trace_of_th
 
 @pytest.mark.parametrize(("entry", "_outage_status", "bug_status"), ENTRIES)
 def test_stack_21_a_store_bug_stays_a_loud_failure(
-    entry: Callable[..., tuple[HostWorld, HttpxResponse]],
+    entry: Callable[..., tuple[HostWorld, Httpx2Response]],
     _outage_status: int,
     bug_status: int,
 ) -> None:
@@ -560,7 +560,7 @@ def test_log_08_each_handle_keeps_its_own_outage(caplog: pytest.LogCaptureFixtur
     ids=["bearer-person-path", "sign-in-callback", "logout", "back-channel-logout"],
 )
 def test_log_08_an_outage_at_the_entry_of_a_transaction_opens_one(
-    entry: Callable[..., tuple[HostWorld, HttpxResponse]], caplog: pytest.LogCaptureFixture
+    entry: Callable[..., tuple[HostWorld, Httpx2Response]], caplog: pytest.LogCaptureFixture
 ) -> None:
     """LOG-08."""
     caplog.set_level(logging.INFO)
@@ -646,7 +646,7 @@ def test_stack_18_a_host_inside_entry_that_cannot_reach_its_store_answers_503() 
 
 @pytest.mark.parametrize(("entry", "_outage_status", "_bug_status"), ENTRIES)
 def test_stack_21_a_store_bug_reaches_the_server_with_its_traceback(
-    entry: Callable[..., tuple[HostWorld, HttpxResponse]],
+    entry: Callable[..., tuple[HostWorld, Httpx2Response]],
     _outage_status: int,
     _bug_status: int,
 ) -> None:

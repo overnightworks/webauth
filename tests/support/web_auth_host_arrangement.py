@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from fastapi import Depends, FastAPI, Request, Response, WebSocket
 from fastapi.testclient import TestClient
-from httpx import Response as HttpxResponse
+from httpx2 import Response as Httpx2Response
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import PlainTextResponse
 from starlette.routing import Host, Route, Router
@@ -346,7 +346,7 @@ class ComposedHost:
     app: FastAPI
     client: TestClient
 
-    def sign_in(self, headers: dict[str, str] | None = None) -> HttpxResponse:
+    def sign_in(self, headers: dict[str, str] | None = None) -> Httpx2Response:
         """Sign in at the issuer after a start; the callback's answer."""
         started = self.client.get(START_PATH, headers=headers)
         query = self.world.sign_in_at_issuer(started.headers["location"])

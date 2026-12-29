@@ -17,7 +17,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any
 
-import httpx
+import httpx2
 from stack import StackError
 
 COMPOSE_FILE = Path(__file__).with_name("suite-compose.yaml")
@@ -161,7 +161,7 @@ class HeldSuite:
     def _answers(self) -> bool:
         try:
             return self.api.answers_plan_listing()
-        except httpx.HTTPError:
+        except httpx2.HTTPError:
             return False
 
 
@@ -236,8 +236,8 @@ class SuiteApi:
         expected: int | None = None,
         timeout: float = API_TIMEOUT_SECONDS,
         **options: Any,
-    ) -> httpx.Response:
-        answer = httpx.request(
+    ) -> httpx2.Response:
+        answer = httpx2.request(
             method, f"{self.base_url}{path}", timeout=timeout, headers=BEHIND_TLS_FRONT, **options
         )
         if expected is not None and answer.status_code != expected:

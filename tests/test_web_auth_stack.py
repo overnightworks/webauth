@@ -9,11 +9,11 @@ from contextvars import ContextVar
 from dataclasses import dataclass, replace
 
 import anyio
-import httpx
+import httpx2
 import pytest
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
-from httpx import Response
+from httpx2 import Response
 from starlette.background import BackgroundTask
 from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -472,9 +472,9 @@ class TestASlowRateLimiterDoesNotStallTheEventLoop:
     async def test_two_concurrent_requests_are_checked_side_by_side(self) -> None:
         app = a_fresh_app()
         install_full_stack(app, rate_limits=BarrierRateLimitBackend())
-        transport = httpx.ASGITransport(app=app)
+        transport = httpx2.ASGITransport(app=app)
 
-        async with httpx.AsyncClient(transport=transport, base_url=HTTPS_TEST_SERVER) as client:
+        async with httpx2.AsyncClient(transport=transport, base_url=HTTPS_TEST_SERVER) as client:
             responses = await asyncio.gather(client.get(API_PATH), client.get(API_PATH))
 
         assert [response.status_code for response in responses] == [200, 200]

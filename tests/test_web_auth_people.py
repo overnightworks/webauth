@@ -80,7 +80,7 @@ from webauth.testing import ABSENT
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from httpx import Response
+    from httpx2 import Response
 
     from tests.support.web_auth_host_arrangement import Composition, HostWorld
 

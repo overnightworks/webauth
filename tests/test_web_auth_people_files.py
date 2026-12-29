@@ -13,7 +13,7 @@ from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Any
 
 import anyio
-import httpx
+import httpx2
 import pytest
 from starlette.requests import ClientDisconnect
 
@@ -65,7 +65,7 @@ def _an_error_with_a_cause() -> OSError:
 
 def _an_export_scope(host: PeopleHost, *, spec_version: str) -> Scope:
     headers = [
-        (b"host", httpx.URL(HTTPS_TEST_SERVER).host.encode()),
+        (b"host", httpx2.URL(HTTPS_TEST_SERVER).host.encode()),
         (b"authorization", f"Bearer {an_admin_token(host.world)}".encode()),
     ]
     return an_http_scope(

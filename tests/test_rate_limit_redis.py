@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 
 import fakeredis
 import fakeredis.commands_mixins.server_mixin as fakeredis_server
-import httpx
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
@@ -197,10 +197,10 @@ class TestLimiterOutageLogging:
         return [record for record in lines if record.levelno == level]
 
     @staticmethod
-    def get_concurrently(client: TestClient, count: int) -> list[httpx.Response]:
-        async def drive() -> list[httpx.Response]:
-            transport = httpx.ASGITransport(app=client.app)
-            async with httpx.AsyncClient(transport=transport, base_url=HTTPS_TEST_SERVER) as http:
+    def get_concurrently(client: TestClient, count: int) -> list[httpx2.Response]:
+        async def drive() -> list[httpx2.Response]:
+            transport = httpx2.ASGITransport(app=client.app)
+            async with httpx2.AsyncClient(transport=transport, base_url=HTTPS_TEST_SERVER) as http:
                 requests = (http.get(RATE_LIMITED_PATH) for _ in range(count))
                 return list(await asyncio.gather(*requests))
 
