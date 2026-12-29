@@ -381,10 +381,8 @@ def _named_key_id(token: str) -> str | None:
         raise _VerificationRefusal(RejectionReason.MALFORMED_TOKEN) from error
     if header.get("alg") != _ALGORITHM:
         raise _VerificationRefusal(RejectionReason.UNSUPPORTED_ALGORITHM)
-    if "kid" not in header:
-        return None
-    key_id = header["kid"]
-    if not _is_key_id(key_id):
+    key_id = header.get("kid")
+    if key_id is not None and not _is_key_id(key_id):
         raise _VerificationRefusal(RejectionReason.INVALID_KEY_ID)
     return key_id
 
