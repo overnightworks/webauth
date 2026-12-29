@@ -108,9 +108,58 @@ jobs:
       - name: Tests
         run: .venv/bin/pytest -n auto
 
+  keycloak:
+    name: keycloak
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Read the platform pin
+        id: platform-pin
+        run: echo "sha=$(cat tests/e2e/oidc/platform_sha.txt)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: overnightworks/platform
+          ref: ${{ steps.platform-pin.outputs.sha }}
+          path: platform-checkout
+          persist-credentials: false
+
+      # GitHub now and then answers a release asset with other bytes, which the checksum check
+      # refuses; another attempt fetches the asset again, as platform's own install action does.
+      - name: Install the platform's pinned tools
+        working-directory: platform-checkout
+        run: |
+          set -eu
+          for attempt in 1 2 3; do
+            if scripts/bootstrap_pc.sh --only tools; then
+              exit 0
+            fi
+            echo "::warning::Attempt $attempt of 3 to install the pinned tools failed"
+          done
+          exit 1
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          enable-cache: true
+          cache-suffix: keycloak
+
+      - name: Install dependencies
+        run: uv sync --locked --group dev --group e2e
+
+      - name: Tests against the platform's Keycloak and realm
+        run: |
+          # pytest-workers: one held Keycloak serves every test, and each worker would hold its own
+          uv run --locked --group dev --group e2e pytest tests/e2e/oidc/test_account_theme.py --platform "$GITHUB_WORKSPACE/platform-checkout"
+
   quality:
     name: quality
-    needs: [checks, lowest-direct]
+    needs: [checks, lowest-direct, keycloak]
     if: always()
     permissions:
       contents: read
