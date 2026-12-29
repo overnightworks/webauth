@@ -198,6 +198,7 @@ from harness import (
     leftovers,
     refuse_used_scratch,
     runtime_directory,
+    show_progress_on_stdout,
     start_host,
     stop_host,
     stop_on_first_signal,
@@ -606,6 +607,7 @@ def main() -> int:
     parser.add_argument("--platform", type=Path, required=True)
     parser.add_argument("--scratch", type=Path, required=True)
     arguments = parser.parse_args()
+    show_progress_on_stdout()
     return prove(arguments.platform.resolve(), arguments.scratch.resolve())
 
 
