@@ -1,8 +1,0 @@
-claim_id = "cc2c4c79e286453e83e73efc8f318ae4"
-agent = "Claude 45dd73d6-60d6-4d3e-8de3-d53324a88571"
-role = "builder"
-base = "4073098037cb143d02a030d7781bd23a32ffa734"
-branch = "claude/issue-1309-strict-host-tests"
-scope = ["pyproject.toml", "tests"]
-opened_commit = "8e2b48596d17e7422089b61c373ebe4b1cf2990c"
-whole_reason = "Twenty-nine modules with a few findings each, most of them answered in the arrangement they share."
