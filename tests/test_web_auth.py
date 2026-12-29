@@ -274,14 +274,22 @@ def test_the_handle_gives_a_host_route_the_config_and_admission_it_was_built_wit
     assert auth.admission is oidc.groups
 
 
+def _the_hosts_logout_page_text(_request: Request) -> LogoutPageText:
+    return LogoutPageText(language="de", button_label="Abmelden")
+
+
+def _german(_request: Request) -> str:
+    return "de"
+
+
 def test_compose_07_the_pages_are_the_hosts(capsys: pytest.CaptureFixture[str]) -> None:
     """COMPOSE-07"""
     world = a_host_world()
     base = an_oidc_sign_in(world)
     pages = replace(
         base.pages,
-        logout_page_text=lambda _request: LogoutPageText(language="de", button_label="Abmelden"),
-        ui_language=lambda _request: "de",
+        logout_page_text=_the_hosts_logout_page_text,
+        ui_language=_german,
     )
     host = a_composed_host(world, a_composition(world, oidc=replace(base, pages=pages)))
 
@@ -512,6 +520,20 @@ def _oidc_with(world: HostWorld, **changes: object) -> Composition:
     return a_composition(world, oidc=an_oidc_sign_in(world, **changes))
 
 
+def _with_the_session_cap(world: HostWorld, value: int | None) -> Composition:
+    return _settings_with(world, max_sessions=value)
+
+
+def _with_logout_switched_off_whatever_the_value(
+    world: HostWorld, _value: int | None
+) -> Composition:
+    return _with_logout_switched_off(world)
+
+
+def _with_the_logout_page_text(world: HostWorld, value: int | None) -> Composition:
+    return _oidc_with(world, pages=replace(an_oidc_sign_in(world).pages, logout_page_text=value))
+
+
 @pytest.mark.parametrize(
     ("field", "peer", "rule", "composition_of", "value"),
     [
@@ -519,7 +541,7 @@ def _oidc_with(world: HostWorld, **changes: object) -> Composition:
             "settings.max_sessions",
             None,
             None,
-            lambda world, value: _settings_with(world, max_sessions=value),
+            _with_the_session_cap,
             -777,
             id="a-session-cap-below-one",
         ),
@@ -527,7 +549,7 @@ def _oidc_with(world: HostWorld, **changes: object) -> Composition:
             "oidc.pages.logout_page_text",
             "oidc.sign_in_paths.logout",
             "must be given exactly when",
-            lambda world, value: _with_logout_switched_off(world),
+            _with_logout_switched_off_whatever_the_value,
             None,
             id="a-logout-page-text-with-logout-switched-off",
         ),
@@ -535,9 +557,7 @@ def _oidc_with(world: HostWorld, **changes: object) -> Composition:
             "oidc.pages.logout_page_text",
             "oidc.sign_in_paths.logout",
             "must be given exactly when",
-            lambda world, value: _oidc_with(
-                world, pages=replace(an_oidc_sign_in(world).pages, logout_page_text=value)
-            ),
+            _with_the_logout_page_text,
             None,
             id="a-logout-switched-on-without-a-logout-page-text",
         ),
@@ -547,8 +567,8 @@ def test_compose_12_an_early_value_is_refused_at_build_naming_the_field_never_th
     field: str,
     peer: str | None,
     rule: str | None,
-    composition_of: Callable[[HostWorld, object], Composition],
-    value: object,
+    composition_of: Callable[[HostWorld, int | None], Composition],
+    value: int | None,
 ) -> None:
     """COMPOSE-12, COMPOSE-23, COMPOSE-25, COMPOSE-28: a rule over two values names the other as
     `peer` and holds the relation alone."""

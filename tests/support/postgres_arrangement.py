@@ -349,8 +349,8 @@ def a_stored_session(
     now: datetime | None = None,
     expires_at: datetime | None = None,
     session_id: str | None = None,
-    refresh_token: str | None = "refresh-secret",  # noqa: S107
-    id_token: str | None = "identity-secret",  # noqa: S107
+    refresh_token: str | None = "refresh-secret",
+    id_token: str | None = "identity-secret",
     account_language: str | None = "de",
     account_theme: AccountTheme | None = AccountTheme.DARK,
 ) -> str:

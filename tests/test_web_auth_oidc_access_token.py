@@ -200,7 +200,7 @@ def test_authorized_parties_keep_the_client_ids_they_were_given_when_the_list_la
     "client_ids",
     [
         pytest.param("hal", id="a-string"),
-        pytest.param(frozenset(), id="empty"),
+        pytest.param(frozenset[str](), id="empty"),
         pytest.param(frozenset({""}), id="an-empty-client-id"),
     ],
 )

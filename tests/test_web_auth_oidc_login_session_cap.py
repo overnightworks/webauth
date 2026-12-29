@@ -34,7 +34,7 @@ def test_a_removed_persons_open_session_works_to_its_cap_and_the_next_sign_in_is
         *range(half_idle, SESSION_ABSOLUTE_MAX_AGE_SECONDS, half_idle),
         SESSION_ABSOLUTE_MAX_AGE_SECONDS - 1,
     )
-    statuses = []
+    statuses: list[int] = []
 
     for age in ages:
         clock.now = FIXED_INSTANT.timestamp() + age

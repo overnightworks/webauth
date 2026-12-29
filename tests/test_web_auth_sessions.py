@@ -248,9 +248,13 @@ def test_ownproof_06_the_sign_out_returns_the_id_the_cookie_names_when_no_row_st
     assert is_cleared(response, SESSION_COOKIE_NAME)
 
 
+def _no_cookie(_world: HostWorld) -> None:
+    return None
+
+
 @pytest.mark.parametrize(
     "cookie_of",
-    [pytest.param(lambda _world: None, id="no-cookie"), *COOKIES_THAT_NAME_NO_SESSION],
+    [pytest.param(_no_cookie, id="no-cookie"), *COOKIES_THAT_NAME_NO_SESSION],
 )
 def test_ownproof_06_the_sign_out_of_a_cookie_that_names_no_session_returns_none_and_enters_none(
     cookie_of: Callable[[HostWorld], str | None],

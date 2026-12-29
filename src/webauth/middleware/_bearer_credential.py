@@ -23,7 +23,7 @@ __all__: list[str] = []
 _AUTH_SCHEME: Final = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+")
 _ONE_CREDENTIAL: Final = re.compile(r" +([^ \t,]+)")
 _BEARER_SCHEME: Final = "bearer"
-_ACCESS_TOKEN_QUERY_PARAMETER: Final = "access_token"  # noqa: S105 - query parameter name not a credential
+_ACCESS_TOKEN_QUERY_PARAMETER: Final = "access_token"
 
 
 class BearerRefusal(Enum):

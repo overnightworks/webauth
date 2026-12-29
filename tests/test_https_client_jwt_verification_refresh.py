@@ -39,8 +39,7 @@ from webauth.service_callers import CallerRefusal
 
 pytestmark = pytest.mark.integration
 
-# Canary whose recognisable text is the point
-_URL_SECRET = "s3cr3t-in-the-url"  # noqa: S105
+_URL_SECRET = "s3cr3t-in-the-url"
 _SECRET_BEARING_JWKS_URL = f"https://login.example.org/certs/{_URL_SECRET}?signature={_URL_SECRET}"
 
 

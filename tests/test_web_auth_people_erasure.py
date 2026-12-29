@@ -457,6 +457,18 @@ def test_people_11_a_census_that_fails_in_a_dry_run_changes_nothing(
     assert _sessions_of_the_person(host) == 2
 
 
+def _still_rendering(holdings: HoldingsInMemory) -> None:
+    holdings.busy = (KindCount("render", 1),)
+
+
+def _leaving_songs_behind(holdings: HoldingsInMemory) -> None:
+    holdings.outcome = ErasureIncomplete(SONGS, ())
+
+
+def _failing_to_erase(holdings: HoldingsInMemory) -> None:
+    holdings.failures["erase"] = RuntimeError("boom")
+
+
 @pytest.mark.parametrize(
     ("query", "prepare", "fields"),
     [
@@ -466,19 +478,19 @@ def test_people_11_a_census_that_fails_in_a_dry_run_changes_nothing(
         pytest.param("", None, {"dry_run": False, "outcome": "ok", "sessions": 2}, id="erased"),
         pytest.param(
             "",
-            lambda holdings: setattr(holdings, "busy", (KindCount("render", 1),)),
+            _still_rendering,
             {"dry_run": False, "outcome": "refused"},
             id="busy",
         ),
         pytest.param(
             "",
-            lambda holdings: setattr(holdings, "outcome", ErasureIncomplete(SONGS, ())),
+            _leaving_songs_behind,
             {"dry_run": False, "outcome": "failed"},
             id="incomplete",
         ),
         pytest.param(
             "",
-            lambda holdings: holdings.failures.update(erase=RuntimeError("boom")),
+            _failing_to_erase,
             {"dry_run": False, "outcome": "failed", "error_type": "RuntimeError"},
             id="raised",
         ),

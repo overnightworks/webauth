@@ -259,30 +259,50 @@ def test_shell_05_the_shell_answers_where_the_host_routes_it_in_the_deciders_lan
     assert f'<html lang="{tag}" data-theme="dark">' in response.text
 
 
+def _the_shell_page(shell: PageShell) -> Callable[[Request], Response]:
+    return shell.page
+
+
+def _the_forbidden_shell_page(shell: PageShell) -> Callable[[Request], Response]:
+    return shell.page_with_status(HTTPStatus.FORBIDDEN)
+
+
+def _the_signed_out_page(shell: PageShell) -> Callable[[Request], Response]:
+    return shell.load_sign_in_pages(the_sign_in_addresses()).signed_out
+
+
+def _the_no_access_page(shell: PageShell) -> Callable[[Request], Response]:
+    return shell.load_sign_in_pages(the_sign_in_addresses()).no_access
+
+
+def _the_framed_page(shell: PageShell) -> Callable[[Request], Response]:
+    return shell.load_framed_sign_in_page(FRAMED_ADDRESS).page
+
+
 @pytest.mark.parametrize(
     ("member", "asked", "status"),
     [
-        pytest.param(lambda shell: shell.page, 404, 200, id="shell-page"),
+        pytest.param(_the_shell_page, 404, 200, id="shell-page"),
         pytest.param(
-            lambda shell: shell.page_with_status(HTTPStatus.FORBIDDEN),
+            _the_forbidden_shell_page,
             200,
             403,
             id="shell-page-with-status",
         ),
         pytest.param(
-            lambda shell: shell.load_sign_in_pages(the_sign_in_addresses()).signed_out,
+            _the_signed_out_page,
             404,
             200,
             id="signed-out-page",
         ),
         pytest.param(
-            lambda shell: shell.load_sign_in_pages(the_sign_in_addresses()).no_access,
+            _the_no_access_page,
             404,
             200,
             id="no-access-page",
         ),
         pytest.param(
-            lambda shell: shell.load_framed_sign_in_page(FRAMED_ADDRESS).page,
+            _the_framed_page,
             404,
             200,
             id="framed-page",

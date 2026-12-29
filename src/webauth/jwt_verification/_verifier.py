@@ -61,12 +61,11 @@ __all__ = [
 
 
 class RejectionReason(StrEnum):
-    # A refusal reason, not a credential
-    TOKEN_TOO_LONG = "token-too-long"  # noqa: S105 - refusal reason not a credential
-    MALFORMED_TOKEN = "malformed-token"  # noqa: S105 - refusal reason not a credential
+    TOKEN_TOO_LONG = "token-too-long"
+    MALFORMED_TOKEN = "malformed-token"
     UNSUPPORTED_ALGORITHM = "unsupported-algorithm"
     INVALID_KEY_ID = "invalid-key-id"
-    INVALID_TOKEN_TYPE = "invalid-token-type"  # noqa: S105 - refusal reason not a credential
+    INVALID_TOKEN_TYPE = "invalid-token-type"
     UNKNOWN_KEY_ID = "unknown-key-id"
     KEY_SET_UNAVAILABLE = "key-set-unavailable"
     INVALID_SIGNATURE = "invalid-signature"
@@ -115,8 +114,7 @@ class _RefreshFailure(StrEnum):
     NOT_JSON = "not-json"
     KEY_COUNT_OUT_OF_RANGE = "key-count-out-of-range"
     KEY_NOT_AN_OBJECT = "key-not-an-object"
-    # A refusal reason, not a credential
-    SECRET_KEY_PUBLISHED = "secret-key-published"  # noqa: S105 - refusal reason not a credential
+    SECRET_KEY_PUBLISHED = "secret-key-published"
     DUPLICATE_KEY_ID = "duplicate-key-id"
     NO_RS256_SIGNING_JWK = "no-rs256-signing-key"
     MALFORMED_KEY = "malformed-key"

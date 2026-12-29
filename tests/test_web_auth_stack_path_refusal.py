@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 
@@ -52,9 +52,9 @@ class Arrangement:
     signed_in: dict[str, str]
     headers_policy: SecurityHeadersPolicy
     routes: dict[str, str]
-    route_runs: list[str] = field(default_factory=list)
-    host_middleware_runs: list[str] = field(default_factory=list)
-    lifespan_events: list[str] = field(default_factory=list)
+    route_runs: list[str] = field(default_factory=list[str])
+    host_middleware_runs: list[str] = field(default_factory=list[str])
+    lifespan_events: list[str] = field(default_factory=list[str])
 
     def client(self, *, root_path: str = "") -> TestClient:
         return TestClient(
@@ -80,7 +80,7 @@ def some_routes(sign_in_paths: SignInPaths) -> dict[str, str]:
 
 def an_app_recording_its_lifespan(lifespan_events: list[str]) -> FastAPI:
     @asynccontextmanager
-    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
         lifespan_events.append("startup")
         yield
         lifespan_events.append("shutdown")

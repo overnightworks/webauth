@@ -130,8 +130,7 @@ def start_host(run: RunRecord, runtime: Path, settings: HostSettings, ca_certifi
     settings.write(settings_file)
     log_path = runtime / f"host-{settings.port}.log"
     log_file = log_path.open("wb")
-    # Fixed command list
-    process = subprocess.Popen(  # noqa: S603
+    process = subprocess.Popen(
         [
             sys.executable,
             str(Path(__file__).with_name("host_app.py")),
@@ -299,10 +298,8 @@ def stop_host(process: subprocess.Popen[bytes]) -> None:
 
 
 def containers_left(name_filter: str) -> list[str]:
-    # Fixed command list
-    return subprocess.run(  # noqa: S603
-        # The operator's own PATH by design
-        ["docker", "ps", "-a", "--filter", f"name={name_filter}", "--format", "{{.Names}}"],  # noqa: S607
+    return subprocess.run(
+        ["docker", "ps", "-a", "--filter", f"name={name_filter}", "--format", "{{.Names}}"],
         check=True,
         capture_output=True,
         text=True,

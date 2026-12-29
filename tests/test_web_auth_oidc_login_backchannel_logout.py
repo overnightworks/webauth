@@ -242,16 +242,23 @@ def test_an_accepted_logout_enters_the_transaction_once_and_calls_no_issuer_endp
     assert len(host.issuer.requests) == exchanges_before
 
 
+def _a_token_signed_by_another_issuer(host: OidcHost) -> str:
+    forger = a_fake_issuer(issuer=BOUND_ISSUER, client_id=CLIENT_ID, clock=host.wall_clock)
+    return forger.logout_token(SUBJECT)
+
+
+def _not_a_token(_host: OidcHost) -> str:
+    return "not-a-token"
+
+
 @pytest.mark.parametrize(
     "logout_token",
     [
         pytest.param(
-            lambda host: a_fake_issuer(
-                issuer=BOUND_ISSUER, client_id=CLIENT_ID, clock=host.wall_clock
-            ).logout_token(SUBJECT),
+            _a_token_signed_by_another_issuer,
             id="forged-signature",
         ),
-        pytest.param(lambda _host: "not-a-token", id="malformed"),
+        pytest.param(_not_a_token, id="malformed"),
     ],
 )
 def test_a_logout_token_that_does_not_hold_is_refused_before_the_transaction_and_ends_nothing(

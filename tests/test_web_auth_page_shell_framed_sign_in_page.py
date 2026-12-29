@@ -41,6 +41,7 @@ from tests.support.page_build_arrangement import (
     removing,
     the_sign_in_addresses,
     write_in,
+    writing,
 )
 from tests.support.setting_refusal import assert_refused_naming
 from tests.support.web_auth_config_arrangement import (
@@ -79,17 +80,17 @@ FRAMED_REFUSALS = [
         removing(EN_FRAMED_FILE), f"{EN_FRAMED_FILE}: cannot be read", id="missing-for-one-tag"
     ),
     pytest.param(
-        lambda build: write_in(build, DE_FRAMED_FILE, b"\xff"),
+        writing(DE_FRAMED_FILE, b"\xff"),
         f"{DE_FRAMED_FILE}: is not UTF-8",
         id="not-utf-8",
     ),
     pytest.param(
-        lambda build: write_in(build, DE_FRAMED_FILE, "<html>"),
+        writing(DE_FRAMED_FILE, "<html>"),
         f"{DE_FRAMED_FILE}: needs one <html>",
         id="no-lang",
     ),
     pytest.param(
-        lambda build: write_in(build, DE_FRAMED_FILE, '<html lang="de" data-theme="light">'),
+        writing(DE_FRAMED_FILE, '<html lang="de" data-theme="light">'),
         f"{DE_FRAMED_FILE}: <html> already holds data-theme",
         id="data-theme-on-html",
     ),
