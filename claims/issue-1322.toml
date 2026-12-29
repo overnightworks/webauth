@@ -1,0 +1,8 @@
+claim_id = "e065e5d0105b409487179962d62d4271"
+agent = "Claude 45dd73d6-60d6-4d3e-8de3-d53324a88571"
+role = "builder"
+base = "fb5a2a3378c6d12c8ce3b11aa9a4c5dd19159fcd"
+branch = "claude/issue-1322-type-on-verified-header"
+scope = ["docs/host-contract.md", "src/webauth/jwt_verification/_verifier.py", "tests"]
+opened_commit = "18fa5cb48a933e58c4d7fa4d57dcd9006b22fdc3"
+whole_reason = "The order of the checks, the one answer it changes and the sentence that says so are one change; tests is named because the marked-route test's module is the builder's choice."
