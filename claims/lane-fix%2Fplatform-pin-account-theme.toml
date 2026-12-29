@@ -1,0 +1,7 @@
+claim_id = "6c5ecdcbbb994544ba333e9089562203"
+agent = "Claude 45dd73d6-60d6-4d3e-8de3-d53324a88571"
+role = "builder"
+base = "cfb0d3abeb90c374d5de0ef3204b89ef572009f0"
+branch = "fix/platform-pin-account-theme"
+scope = ["tests/e2e/oidc/platform_sha.txt"]
+opened_commit = "fb82a4d1050c550d47822116d035f89d40ee87df"
