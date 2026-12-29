@@ -22,6 +22,8 @@ from webauth.ports import AgentFacts
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from pydantic import JsonValue
+
     from webauth.admission import GroupPath
     from webauth.policies import AuthorizedParties
 
@@ -53,7 +55,7 @@ def names_another_audience(refusal: OidcRefusal) -> bool:
     return refusal.token_rejection is RejectionReason.INVALID_AUDIENCE
 
 
-def group_paths(claims: Mapping[str, object]) -> tuple[str, ...] | None:
+def group_paths(claims: Mapping[str, JsonValue]) -> tuple[str, ...] | None:
     groups = string_list_claim(claims, "groups")
     return None if groups is None else tuple(groups)
 
