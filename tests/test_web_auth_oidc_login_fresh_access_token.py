@@ -17,6 +17,7 @@ import pytest
 from pydantic import SecretStr
 
 from tests.support.account_arrangement import FakeUser
+from tests.support.current_groups_arrangement import SHAPES
 from tests.support.oidc_arrangement import (
     ISSUED_REFRESH_TOKEN,
     FakeClock,
@@ -65,14 +66,6 @@ if TYPE_CHECKING:
 pytestmark = pytest.mark.integration
 
 _SESSION_ID = "session-under-test"
-
-_SHAPES = pytest.mark.parametrize(
-    "provider_of",
-    [
-        pytest.param(lambda sessions: sessions.in_transaction, id="transaction"),
-        pytest.param(lambda sessions: lambda: nullcontext(sessions), id="nullcontext"),
-    ],
-)
 
 
 @dataclass
@@ -177,7 +170,7 @@ class TestTheTwoTransactions:
             "commit",
         ]
 
-    @_SHAPES
+    @SHAPES
     @_REFRESH_ANSWERS
     def test_a_session_deleted_during_the_grant_ends_whatever_token_the_issuer_returned(
         self,
@@ -196,7 +189,7 @@ class TestTheTwoTransactions:
         assert outcome == SESSION_ENDED
         assert arrangement.sessions.list_active() == []
 
-    @_SHAPES
+    @SHAPES
     @_REFRESH_ANSWERS
     def test_a_session_past_its_expiry_after_the_grant_ends_and_keeps_its_row(
         self,
@@ -227,7 +220,7 @@ class TestTheTwoTransactions:
         assert outcome == SESSION_ENDED
         assert arrangement.sessions.list_active() == []
 
-    @_SHAPES
+    @SHAPES
     def test_overlapping_calls_that_complete_in_reverse_order_leave_the_last_written_token(
         self,
         provider_of: Callable[[SessionRecordsInMemory], SessionTransaction],
@@ -259,7 +252,7 @@ class TestTheTwoTransactions:
         assert isinstance(arrangement.fresh_access_token(provider), SecretStr)
         assert arrangement.issuer.requests[-1].form["refresh_token"] == stored
 
-    @_SHAPES
+    @SHAPES
     def test_a_call_whose_grant_echoes_the_token_it_sent_does_not_write_it_over_a_newer_one(
         self,
         provider_of: Callable[[SessionRecordsInMemory], SessionTransaction],
@@ -283,7 +276,7 @@ class TestTheTwoTransactions:
 
 
 class TestAGrantedToken:
-    @_SHAPES
+    @SHAPES
     def test_a_live_session_yields_the_grants_token_and_stores_the_rotated_refresh_token(
         self,
         provider_of: Callable[[SessionRecordsInMemory], SessionTransaction],
@@ -304,7 +297,7 @@ class TestAGrantedToken:
         assert stored in arrangement.issuer.refresh_tokens
         assert arrangement.instants == before
 
-    @_SHAPES
+    @SHAPES
     def test_two_calls_in_a_row_yield_two_tokens_and_the_second_sends_the_rotated_one(
         self,
         provider_of: Callable[[SessionRecordsInMemory], SessionTransaction],
@@ -329,7 +322,7 @@ class TestAGrantedToken:
             pytest.param({"refresh_token": ABSENT}, id="omitted"),
         ],
     )
-    @_SHAPES
+    @SHAPES
     def test_an_unchanged_or_omitted_refresh_token_writes_nothing(
         self,
         provider_of: Callable[[SessionRecordsInMemory], SessionTransaction],
@@ -384,7 +377,7 @@ _ISSUER_FAILURES = [
 
 
 class TestRefusals:
-    @_SHAPES
+    @SHAPES
     def test_a_refresh_token_the_issuer_ended_means_sign_in_again_and_nothing_is_written(
         self,
         provider_of: Callable[[SessionRecordsInMemory], SessionTransaction],
@@ -406,7 +399,7 @@ class TestRefusals:
         admitted = admit_session(_SESSION_ID, sessions=sessions, config=arrangement.config)
         assert isinstance(admitted, AuthenticatedUser)
 
-    @_SHAPES
+    @SHAPES
     def test_a_session_without_a_refresh_token_means_sign_in_again_without_asking_the_issuer(
         self,
         provider_of: Callable[[SessionRecordsInMemory], SessionTransaction],
@@ -419,7 +412,7 @@ class TestRefusals:
         assert outcome == SIGN_IN_AGAIN
         assert arrangement.issuer.requests == []
 
-    @_SHAPES
+    @SHAPES
     @pytest.mark.parametrize(("answer", "reason"), _ISSUER_FAILURES)
     def test_an_issuer_that_does_not_answer_usefully_is_unavailable_and_nothing_is_written(
         self,
@@ -440,7 +433,7 @@ class TestRefusals:
         assert arrangement.stored_refresh_token == ISSUED_REFRESH_TOKEN
         assert arrangement.instants == before
 
-    @_SHAPES
+    @SHAPES
     @pytest.mark.parametrize(
         ("session_id", "age", "idle_for"),
         [
@@ -475,7 +468,7 @@ class TestRefusals:
 
 
 class TestAFailingStore:
-    @_SHAPES
+    @SHAPES
     @pytest.mark.parametrize("fails_in_transaction", [1, 2])
     def test_a_load_that_raises_reaches_the_caller_from_either_transaction(
         self,
@@ -498,7 +491,7 @@ class TestAFailingStore:
         with pytest.raises(ConnectionError):
             arrangement.fresh_access_token(provider)
 
-    @_SHAPES
+    @SHAPES
     def test_a_replace_that_raises_reaches_the_caller(
         self,
         provider_of: Callable[[SessionRecordsInMemory], SessionTransaction],

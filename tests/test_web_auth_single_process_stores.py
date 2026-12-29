@@ -121,6 +121,18 @@ def held_ids(stores: SingleProcessStores, ids: list[str]) -> list[str]:
     return [session_id for session_id in ids if stores.sessions.load(session_id) is not None]
 
 
+def read_an_account(stores: SingleProcessStores) -> None:
+    stores.accounts.get(SUBJECT_ONE)
+
+
+def load_an_unknown_session(stores: SingleProcessStores) -> None:
+    stores.sessions.load("unknown")
+
+
+def remove_an_account(stores: SingleProcessStores) -> None:
+    stores.accounts.remove(SUBJECT_ONE)
+
+
 class TestTheBundle:
     def test_the_bundle_shares_one_set_of_tables(self, stores: SingleProcessStores) -> None:
         """MEMSTORE-01: accounts, sessions and the transaction work over one set of tables."""
@@ -505,10 +517,10 @@ class TestSignInTransaction:
         "second_call",
         [
             enter_and_leave,
-            lambda stores: stores.accounts.get(SUBJECT_ONE),
-            lambda stores: stores.sessions.load("unknown"),
-            lambda stores: open_session(stores),
-            lambda stores: stores.accounts.remove(SUBJECT_ONE),
+            read_an_account,
+            load_an_unknown_session,
+            open_session,
+            remove_an_account,
         ],
         ids=["entry", "accounts.get", "sessions.load", "sessions.create", "accounts.remove"],
     )

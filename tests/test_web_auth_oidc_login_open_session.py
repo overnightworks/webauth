@@ -150,15 +150,35 @@ def test_a_new_session_has_a_fresh_id() -> None:
     )
 
 
+def _the_first_signed(store: OpeningHost, ids: list[str]) -> list[str]:
+    return [store.signed(ids[0])]
+
+
+def _the_second_signed(store: OpeningHost, ids: list[str]) -> list[str]:
+    return [store.signed(ids[1])]
+
+
+def _the_first_forged(_store: OpeningHost, ids: list[str]) -> list[str]:
+    return [f"{ids[0]}.{'0' * 64}"]
+
+
+def _the_first_unsigned(_store: OpeningHost, ids: list[str]) -> list[str]:
+    return [ids[0]]
+
+
+def _the_first_signed_twice(store: OpeningHost, ids: list[str]) -> list[str]:
+    return [store.signed(ids[0]), store.signed(ids[0])]
+
+
 @pytest.mark.parametrize(
     ("cookie_values_of", "ended"),
     [
-        pytest.param(lambda store, ids: [store.signed(ids[0])], [0], id="verified-same-account"),
-        pytest.param(lambda store, ids: [store.signed(ids[1])], [1], id="verified-other-account"),
-        pytest.param(lambda _store, ids: [f"{ids[0]}.{'0' * 64}"], [], id="forged"),
-        pytest.param(lambda _store, ids: [ids[0]], [], id="unsigned"),
+        pytest.param(_the_first_signed, [0], id="verified-same-account"),
+        pytest.param(_the_second_signed, [1], id="verified-other-account"),
+        pytest.param(_the_first_forged, [], id="forged"),
+        pytest.param(_the_first_unsigned, [], id="unsigned"),
         pytest.param(
-            lambda store, ids: [store.signed(ids[0]), store.signed(ids[0])],
+            _the_first_signed_twice,
             [],
             id="duplicated",
         ),

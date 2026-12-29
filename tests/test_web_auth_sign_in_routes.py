@@ -59,6 +59,7 @@ from tests.support.oidc_login_host import (
     raise_store_down_in_refusal_hook,
     set_cookies,
     with_an_unissued_code,
+    without_a_state,
 )
 from tests.support.session_store_arrangement import SessionRecordsInMemory
 from tests.support.signature_contract import assert_required_keyword
@@ -192,7 +193,7 @@ def test_each_sign_in_mints_a_distinct_session_id_of_256_bits_in_urlsafe_base64(
     """SIGNIN-71: the callback mints the id of every new session: 43 URL-safe characters."""
     host = an_oidc_host()
 
-    ids = []
+    ids: list[str] = []
     for _ in range(2):
         host.callback(host.sign_in_at_issuer())
         ids.append(host.sessions.stored_record.id)
@@ -243,10 +244,6 @@ def test_a_refusal_shows_no_access_for_a_person_outside_the_app_and_login_failed
     )
 
     assert SignInRefusal(cause).page is expected
-
-
-def _without_a_state(query: str) -> str:
-    return query.replace("state=", "other=")
 
 
 @pytest.mark.parametrize(
@@ -347,7 +344,7 @@ class BlockFault:
 
     fail: Callable[[OidcHost, pytest.MonkeyPatch], None]
     stored_users: tuple[FakeUser, ...]
-    per_call_residue: object
+    per_call_residue: tuple[list[tuple[str, str]], list[str], list[AccountEventKind]]
 
 
 _BYSTANDER_SESSION_ID = "bystander-session"
@@ -545,12 +542,12 @@ def test_two_concurrent_callbacks_exchange_outside_the_transaction_and_keep_the_
     host.issuer.before_exchange = lambda _request: barrier.wait()
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        responses = list(
-            pool.map(
-                lambda attempt: host.callback(attempt[0], cookie=attempt[1]),
-                zip((first, second), cookies, strict=True),
-            )
-        )
+
+        def exchange(attempt: tuple[str, str]) -> Httpx2Response:
+            query, cookie = attempt
+            return host.callback(query, cookie=cookie)
+
+        responses = list(pool.map(exchange, zip((first, second), cookies, strict=True)))
 
     assert [response.status_code for response in responses] == [303, 303]
     assert host.transaction.entries == 2
@@ -622,7 +619,7 @@ def _sign_in_routes_of(app: FastAPI) -> list[str]:
             (str(LOGIN_GROUP),), ADMISSION, with_an_unissued_code, id="a code the issuer refuses"
         ),
         pytest.param(
-            (str(LOGIN_GROUP),), ADMISSION, _without_a_state, id="a callback without a state"
+            (str(LOGIN_GROUP),), ADMISSION, without_a_state, id="a callback without a state"
         ),
     ],
 )

@@ -113,6 +113,16 @@ strict = [
     "tests/fixtures",
     "tests/middleware",
     "tests/support",
+    "tests/test_web_auth.py",
+    "tests/test_web_auth_a*.py",
+    "tests/test_web_auth_c*.py",
+    "tests/test_web_auth_d*.py",
+    "tests/test_web_auth_f*.py",
+    "tests/test_web_auth_h*.py",
+    "tests/test_web_auth_o*.py",
+    "tests/test_web_auth_p*.py",
+    "tests/test_web_auth_s*.py",
+    "tests/test_web_auth_w*.py",
     "tests/workflows",
 ]
 

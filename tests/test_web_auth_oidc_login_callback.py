@@ -17,6 +17,7 @@ from dataclasses import dataclass, replace
 from datetime import timedelta
 
 import pytest
+from httpx2 import Response as Httpx2Response
 
 from tests.support.account_arrangement import FakeUser
 from tests.support.admission_arrangement import (
@@ -52,6 +53,7 @@ from tests.support.oidc_login_host import (
     stored_id_tokens,
     stored_refresh_tokens,
     with_an_unissued_code,
+    without_a_state,
 )
 from tests.support.oidc_relying_party import OUTSIDE_THE_REFRESH_TOKEN_GRAMMAR
 from tests.support.person_paths_arrangement import DisabledUser
@@ -84,7 +86,7 @@ MAX_PENDING_LOGINS = 5
     ("cookie_secure", "prefix", "secure_attribute"),
     [
         pytest.param(True, "__Host-oidc_pending_", {"secure"}, id="secure"),
-        pytest.param(False, "oidc_pending_", set(), id="insecure-development"),
+        pytest.param(False, "oidc_pending_", set[str](), id="insecure-development"),
     ],
 )
 def test_a_start_sets_one_lax_http_only_pending_cookie_and_answers_the_issuer_url(
@@ -602,6 +604,14 @@ def _forged(host: OidcHost, query: str, issued_at: int, *, secret: bytes | None 
     return f"{host.pending_cookie_name(query)}={value}"
 
 
+def _issued_before_the_lifetime(host: OidcHost, query: str) -> str:
+    return _forged(host, query, NOW - PENDING_LOGIN_MAX_AGE_SECONDS - 1)
+
+
+def _dated_in_the_future(host: OidcHost, query: str) -> str:
+    return _forged(host, query, NOW + 1)
+
+
 @pytest.mark.parametrize(
     ("pending_cookie", "refusal"),
     [
@@ -623,12 +633,12 @@ def _forged(host: OidcHost, query: str, issued_at: int, *, secret: bytes | None 
             id="another login's genuine cookie under this state's name",
         ),
         pytest.param(
-            lambda host, query: _forged(host, query, NOW - PENDING_LOGIN_MAX_AGE_SECONDS - 1),
+            _issued_before_the_lifetime,
             "pending-login-expired",
             id="signed but issued before the lifetime",
         ),
         pytest.param(
-            lambda host, query: _forged(host, query, NOW + 1),
+            _dated_in_the_future,
             "pending-login-expired",
             id="signed but dated in the future",
         ),
@@ -651,24 +661,34 @@ def test_an_invalid_pending_cookie_is_refused_before_any_token_request_and_clear
     assert host.accounts.list() == []
 
 
+def _naming_its_state_twice(query: str) -> str:
+    return f"{query}&{query.partition('&')[0]}"
+
+
+def _naming_an_empty_state(query: str) -> str:
+    return query.replace("state=", "state=&other=", 1)
+
+
+def _naming_an_undecodable_state(query: str) -> str:
+    return query.replace("state=", "state=%ff", 1)
+
+
 @pytest.mark.parametrize(
     ("returned_query", "refusal"),
     [
+        pytest.param(without_a_state, "state-mismatch", id="without a state"),
         pytest.param(
-            lambda query: query.replace("state=", "other="), "state-mismatch", id="without a state"
-        ),
-        pytest.param(
-            lambda query: f"{query}&{query.partition('&')[0]}",
+            _naming_its_state_twice,
             "malformed-callback",
             id="naming its state twice",
         ),
         pytest.param(
-            lambda query: query.replace("state=", "state=&other=", 1),
+            _naming_an_empty_state,
             "state-mismatch",
             id="naming an empty state",
         ),
         pytest.param(
-            lambda query: query.replace("state=", "state=%ff", 1),
+            _naming_an_undecodable_state,
             "malformed-callback",
             id="naming an undecodable state",
         ),
@@ -714,7 +734,11 @@ def test_a_concurrent_replay_of_one_callback_signs_in_exactly_once() -> None:
     host.issuer.before_exchange = lambda _request: barrier.wait()
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        responses = list(pool.map(lambda _: host.callback(query, cookie=cookie), range(2)))
+
+        def replay(_attempt: int) -> Httpx2Response:
+            return host.callback(query, cookie=cookie)
+
+        responses = list(pool.map(replay, range(2)))
 
     assert sorted(response.status_code for response in responses) == [303, 403]
     [refused] = [response for response in responses if response.status_code == 403]
@@ -742,7 +766,7 @@ def test_two_tabs_both_sign_in_and_the_later_session_replaces_the_earlier(
 
 def test_starts_beyond_the_cap_evict_the_oldest_pending_cookie_and_keep_the_session() -> None:
     host = after_signing_in(an_oidc_host())
-    queries = []
+    queries: list[str] = []
     for _ in range(MAX_PENDING_LOGINS + 1):
         queries.append(host.sign_in_at_issuer())
         host.wall_clock.now += 1

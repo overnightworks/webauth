@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import anyio
 import pytest
 from pydantic import SecretStr
@@ -18,16 +20,21 @@ from tests.support.current_groups_arrangement import (
 from tests.support.oidc_arrangement import ISSUED_REFRESH_TOKEN, GrantHeldUntilReleased
 from webauth.oidc_login import AccessTokenRefusal
 
+if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
 pytestmark = pytest.mark.integration
 
 DEADLINE_SECONDS = 10
 
 
-async def _groups_of_the_session(arrangement: Arrangement) -> object:
+async def _groups_of_the_session(arrangement: Arrangement) -> frozenset[str] | AccessTokenRefusal:
     return await arrangement.session_groups().of_session(SESSION_ID)
 
 
-async def _groups_of_the_connection(arrangement: Arrangement) -> object:
+async def _groups_of_the_connection(
+    arrangement: Arrangement,
+) -> frozenset[str] | AccessTokenRefusal:
     return await arrangement.session_groups().of_connection(arrangement.connection_of_the_session())
 
 
@@ -41,7 +48,9 @@ READERS = pytest.mark.parametrize(
 
 
 @READERS
-def test_a_members_session_answers_its_groups_as_a_frozenset(read) -> None:
+def test_a_members_session_answers_its_groups_as_a_frozenset(
+    read: Callable[[Arrangement], Awaitable[frozenset[str] | AccessTokenRefusal]],
+) -> None:
     """GROUPS-28: the groups of a session, or of the session a connection carries."""
     arrangement = an_arrangement()
 

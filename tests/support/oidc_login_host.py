@@ -555,6 +555,11 @@ def _add_the_signed_in_routes(app: FastAPI) -> None:
     add_username_route(app, "/me")
 
 
+def without_a_state(query: str) -> str:
+    """The callback ``query`` with its state under another name."""
+    return query.replace("state=", "other=")
+
+
 def with_an_unissued_code(query: str) -> str:
     """A callback query carrying a code the issuer never issued."""
     return query.replace("code=", "code=not-issued-")

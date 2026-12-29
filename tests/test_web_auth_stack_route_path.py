@@ -8,6 +8,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from starlette.applications import Starlette
+from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Mount, Route
 from starlette.types import Receive, Scope, Send
@@ -174,7 +175,9 @@ class TestAPathNextToTheRootPathIsNotStripped:
 
     @staticmethod
     def an_app_serving_next_to_the_root_path(
-        **stack_policies: object,
+        *,
+        security_headers: SecurityHeadersPolicy | None = None,
+        csrf_origin: CsrfPolicy | None = None,
     ) -> tuple[TestClient, list[str]]:
         route_runs: list[str] = []
         app = FastAPI()
@@ -188,7 +191,8 @@ class TestAPathNextToTheRootPathIsNotStripped:
             app,
             config=a_web_auth_config(),
             sessions=SessionRecordsInMemory().in_transaction,
-            **{"security_headers": a_no_store_policy(PathRules()), **stack_policies},
+            security_headers=security_headers or a_no_store_policy(PathRules()),
+            csrf_origin=csrf_origin,
         )
 
         client = TestClient(app, base_url=HTTPS_TEST_SERVER, cookies={}, root_path="/app")
@@ -257,12 +261,15 @@ class TestACacheControlRuleOfTheParentSelectsThroughAMount:
         async def raising_app(scope: Scope, receive: Receive, send: Send) -> None:
             raise RouteFailure(asked_for)
 
+        def answering(_request: Request) -> JSONResponse:
+            return JSONResponse({"ok": True})
+
         def failing() -> None:
             raise RouteFailure(asked_for)
 
         sub = Starlette(
             routes=[
-                Route("/x/y", lambda request: JSONResponse({"ok": True})),
+                Route("/x/y", answering),
                 Route("/x/boom", failing),
                 Mount("/x/raw", app=raising_app),
             ]

@@ -38,6 +38,7 @@ from tests.support.page_build_arrangement import (
     removing,
     the_sign_in_addresses,
     write_in,
+    writing,
 )
 from tests.support.setting_refusal import assert_refused_naming
 from tests.support.web_auth_config_arrangement import (
@@ -78,17 +79,17 @@ SIGN_IN_REFUSALS = [
         id="no-page-in-a-language",
     ),
     pytest.param(
-        lambda build: write_in(build, "de/login-failed.html", b"\xff"),
+        writing("de/login-failed.html", b"\xff"),
         "de/login-failed.html: is not UTF-8",
         id="not-utf-8",
     ),
     pytest.param(
-        lambda build: write_in(build, "en/login.html", "<html>"),
+        writing("en/login.html", "<html>"),
         "en/login.html: needs one <html>",
         id="no-lang",
     ),
     pytest.param(
-        lambda build: write_in(build, "en/login.html", '<html lang="en" data-theme="dark">'),
+        writing("en/login.html", '<html lang="en" data-theme="dark">'),
         "en/login.html: <html> already holds data-theme",
         id="data-theme-on-html",
     ),
@@ -164,7 +165,7 @@ SIGN_IN_REFUSALS = [
         removing(STYLESHEET_FILE), "/_app/immutable/assets/login.css", id="stylesheet-missing"
     ),
     pytest.param(
-        lambda build: write_in(build, STYLESHEET_FILE, b"\xff"),
+        writing(STYLESHEET_FILE, b"\xff"),
         "login.css: is not UTF-8",
         id="stylesheet-not-utf-8",
     ),

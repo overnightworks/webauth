@@ -428,11 +428,19 @@ def test_people_01_an_earlier_catch_all_route_does_not_shadow_the_export() -> No
     assert response.headers["content-type"] == "application/zip"
 
 
+def _exporting_the_person(host: PeopleHost) -> Response:
+    return host.exporting(PERSON.id)
+
+
+def _erasing_the_person(host: PeopleHost) -> Response:
+    return host.erasing(PERSON.id)
+
+
 @pytest.mark.parametrize(
     "answer",
     [
-        pytest.param(lambda host: host.exporting(PERSON.id), id="export"),
-        pytest.param(lambda host: host.erasing(PERSON.id), id="erasure"),
+        pytest.param(_exporting_the_person, id="export"),
+        pytest.param(_erasing_the_person, id="erasure"),
     ],
 )
 def test_people_14_a_host_cache_rule_for_the_people_paths_does_not_replace_no_store(
