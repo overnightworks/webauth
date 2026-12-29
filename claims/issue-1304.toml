@@ -1,0 +1,8 @@
+claim_id = "cb3ffa02f15d44759ede798f6c189cac"
+agent = "Claude 45dd73d6-60d6-4d3e-8de3-d53324a88571"
+role = "builder"
+base = "cfb0d3abeb90c374d5de0ef3204b89ef572009f0"
+branch = "claude/issue-1304-strict-test-folders"
+scope = ["pyproject.toml", "tests"]
+opened_commit = "c32a4c4f724b32e69a8066828d450c90b3c4e23d"
+whole_reason = "The folders share one arrangement whose types reach every test; typed apart, each lane would retype the other's helpers."
