@@ -315,7 +315,6 @@ def _exchange(
     `TIMED_OUT` whatever error urllib3 made of it."""
     _require_positive_bounds(timeout_seconds, deadline_seconds)
     deadline = _Deadline.after(deadline_seconds)
-    timeout = urllib3.Timeout(connect=timeout_seconds, read=timeout_seconds)
     # Only an error leaves the timer's block without a return; a transport error sets `failure`.
     failure = ExchangeFailure.BROKEN_OFF
     try:
@@ -323,12 +322,7 @@ def _exchange(
             if failure_is_handled:
                 step.handled()
             try:
-                with (
-                    _urllib3_unlogged(),
-                    urllib3.PoolManager(
-                        timeout=timeout, retries=False, ssl_context=_tls_context_under(deadline)
-                    ) as pool,
-                ):
+                with _unlogged_pool_under(deadline, timeout_seconds) as pool:
                     response = pool.request(
                         method,
                         url,
@@ -403,10 +397,19 @@ def _tls_context_under(deadline: _Deadline) -> ssl.SSLContext:
 
 
 @contextlib.contextmanager
-def _urllib3_unlogged() -> Iterator[None]:
+def _unlogged_pool_under(
+    deadline: _Deadline, timeout_seconds: float
+) -> Iterator[urllib3.PoolManager]:
+    """A pool that retries nothing and bounds its TLS steps by `deadline`; urllib3 logs
+    nothing while the block is open."""
     exchanging = _exchanging.set(True)
     try:
-        yield
+        with urllib3.PoolManager(
+            timeout=urllib3.Timeout(connect=timeout_seconds, read=timeout_seconds),
+            retries=False,
+            ssl_context=_tls_context_under(deadline),
+        ) as pool:
+            yield pool
     finally:
         _exchanging.reset(exchanging)
 
