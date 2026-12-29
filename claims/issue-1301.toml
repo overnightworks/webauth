@@ -1,0 +1,8 @@
+claim_id = "4ff5580c66494a8a91a53a2ad4234c71"
+agent = "Claude 45dd73d6-60d6-4d3e-8de3-d53324a88571"
+role = "builder"
+base = "69dba5db457b5d434ee0162645580a9d43d2afe9"
+branch = "claude/issue-1301-strict-production"
+scope = [".importlinter", "pyproject.toml", "src/webauth/_export_json.py", "src/webauth/_validation.py", "src/webauth/https_client/_client.py", "src/webauth/jwt_verification/_verifier.py", "src/webauth/middleware/_bearer_gate.py", "src/webauth/middleware/_stack.py", "src/webauth/oidc/_access_tokens.py", "src/webauth/oidc/_client_config.py", "src/webauth/oidc/_discovery.py", "src/webauth/oidc/_relying_party.py", "src/webauth/oidc_login/_steps.py", "src/webauth/postgres.py", "src/webauth/rate_limit.py", "src/webauth/service_callers.py", "src/webauth/testing/_issuer.py", "src/webauth/testing/_single_process_stores.py", "src/webauth/testing/store_contract.py"]
+opened_commit = "3693e230003e472e8b2d442d83a4891cc239aec7"
+whole_reason = "The 43 findings have to be gone together before the folder can stand in the strict list; most files change by an annotation."
