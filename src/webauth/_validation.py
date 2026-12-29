@@ -24,11 +24,13 @@ def _is_tuple(value: object) -> TypeIs[tuple[object, ...]]:
     return isinstance(value, tuple)
 
 
+def _holds_only_scope_tokens(items: tuple[object, ...]) -> bool:
+    return all(isinstance(item, str) and _SCOPE_TOKEN.fullmatch(item) for item in items)
+
+
 def is_scope_token_tuple(scopes: object) -> TypeGuard[tuple[str, ...]]:
     """Whether ``scopes`` is a tuple whose every item is one RFC 6749 scope token."""
-    return _is_tuple(scopes) and all(
-        isinstance(scope, str) and _SCOPE_TOKEN.fullmatch(scope) for scope in scopes
-    )
+    return _is_tuple(scopes) and _holds_only_scope_tokens(scopes)
 
 
 # RFC 9110 section 5.6.2 token characters, with upper-case letters only: the
