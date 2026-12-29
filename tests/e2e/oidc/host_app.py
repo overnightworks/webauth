@@ -115,8 +115,8 @@ CALLBACK_PATH = SIGN_IN_PATHS.callback
 LOGOUT_PATH = SIGN_IN_PATHS.logout_path
 BACKCHANNEL_LOGOUT_PATH = SIGN_IN_PATHS.backchannel_logout_path
 LOGOUT_PAGE_TEXT = LogoutPageText(language="en", button_label="Log out")
-ACCESS_TOKEN_PATH = "/access-token"  # noqa: S105  # a route, not a credential
-WORKLOAD_TOKEN_PATH = "/workload-token"  # noqa: S105  # a route, not a credential
+ACCESS_TOKEN_PATH = "/access-token"
+WORKLOAD_TOKEN_PATH = "/workload-token"
 CURRENT_GROUPS_PATH = "/current-groups"
 BACKCHANNEL_LOGOUT_MAX_BODY_BYTES = 32 * 1024
 DEFAULT_MAX_BODY_BYTES = 1024

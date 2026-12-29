@@ -64,7 +64,7 @@ def _denied_with(error: str) -> Callable[[OidcHost, str], str]:
 
 
 def _the_id_token_garbled(host: OidcHost, query: str) -> str:
-    host.issuer.code_answer_members["id_token"] = "not-a-jwt"  # noqa: S105
+    host.issuer.code_answer_members["id_token"] = "not-a-jwt"
     return query
 
 

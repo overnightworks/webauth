@@ -121,9 +121,9 @@ class PersonCaller:
 class CallerRefusalReason(StrEnum):
     """The refusals. `person_caller` checks them in the order of `docs/host-contract.md`."""
 
-    MISSING_TOKEN = "missing-token"  # noqa: S105 - refusal reason not a credential
+    MISSING_TOKEN = "missing-token"
     KEY_SET_UNAVAILABLE = "key-set-unavailable"
-    TOKEN_REJECTED = "token-rejected"  # noqa: S105 - refusal reason not a credential
+    TOKEN_REJECTED = "token-rejected"
     INVALID_SUBJECT = "invalid-subject"
     MALFORMED_GROUPS = "malformed-groups"
     NOT_A_WORKLOAD = "not-a-workload"

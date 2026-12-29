@@ -395,7 +395,7 @@ def test_a_provider_metadata_origin_the_system_does_not_trust_is_refused_without
 ) -> None:
     """DISCOVERY-07, DISCOVERY-18."""
     monkeypatch.delenv("SSL_CERT_FILE")
-    secret = "s3cr3t-in-the-query"  # noqa: S105
+    secret = "s3cr3t-in-the-query"
 
     with pytest.raises(ProviderMetadataFetchError) as refused:
         fetch_provider_metadata_over_https(f"{token_server.base_url}/doc?signature={secret}")

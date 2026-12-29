@@ -44,7 +44,7 @@ CODE = "authorization-code-from-the-callback"
 SUBJECT = ISSUED_SUBJECT
 SESSION_ID = "4c2a9f0e-session"
 # The grammar's two ends: a space and a tilde.
-TOKEN_AT_BOTH_ENDS = " ~"  # noqa: S105
+TOKEN_AT_BOTH_ENDS = " ~"
 OUTSIDE_THE_REFRESH_TOKEN_GRAMMAR = {
     "empty": "",
     "a-number": 42,

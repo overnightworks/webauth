@@ -42,10 +42,8 @@ def require_pinned_clean_platform(platform: Path) -> None:
 
 
 def docker(*arguments: str) -> str:
-    # Fixed command list
-    return subprocess.run(  # noqa: S603
-        # The operator's own PATH by design
-        ["docker", *arguments],  # noqa: S607
+    return subprocess.run(
+        ["docker", *arguments],
         check=True,
         capture_output=True,
         text=True,
@@ -54,10 +52,8 @@ def docker(*arguments: str) -> str:
 
 
 def _git(checkout: Path, *arguments: str) -> str:
-    # Fixed command list
-    return subprocess.run(  # noqa: S603
-        # The operator's own PATH by design
-        ["git", "-C", str(checkout), *arguments],  # noqa: S607
+    return subprocess.run(
+        ["git", "-C", str(checkout), *arguments],
         check=True,
         capture_output=True,
         text=True,
@@ -122,10 +118,8 @@ class HeldStack:
     _drainer: threading.Thread | None = None
 
     def __enter__(self) -> HeldStack:
-        # Fixed command list
-        self._process = subprocess.Popen(  # noqa: S603
-            # The operator's own PATH by design
-            [  # noqa: S607
+        self._process = subprocess.Popen(
+            [
                 "mise",
                 "exec",
                 "-C",

@@ -372,8 +372,8 @@ def a_stored_session_of(
             now=started,
             expires_at=started + timedelta(hours=8),
             session_id=f"session-{started_minutes_ago}-{refresh_token}-{id_token}",
-            refresh_token="refresh-secret" if refresh_token else None,  # noqa: S106
-            id_token="identity-secret" if id_token else None,  # noqa: S106
+            refresh_token="refresh-secret" if refresh_token else None,
+            id_token="identity-secret" if id_token else None,
             account_language=language,
             account_theme=theme,
         )
