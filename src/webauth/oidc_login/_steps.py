@@ -26,6 +26,7 @@ from webauth.oidc._relying_party import RelyingPartySteps
 from webauth.ports import (
     AccountEvent,
     AccountEventKind,
+    AccountThemeWriteOutcome,
 )
 from webauth.sessions._opener import NewSession, end_session_with
 
@@ -39,8 +40,11 @@ if TYPE_CHECKING:
     from webauth.config import WebAuthConfig
     from webauth.oidc import OidcIdentity, OidcRelyingParty
     from webauth.ports import (
+        AccountTheme,
+        AccountThemeWriter,
         SessionGrantTransaction,
         SessionRecordStore,
+        SessionTransaction,
         SignInStores,
         SignInTransaction,
     )
@@ -340,6 +344,83 @@ def _refusal_of_grant(refusal: OidcRefusal) -> AccessTokenRefusal:
     ):
         return _SIGN_IN_AGAIN
     return AccessTokenRefusal(AccessTokenRefusalReason.ISSUER_UNAVAILABLE, refusal)
+
+
+class AccountThemeOutcome(StrEnum):
+    """How setting a person's theme from their session ended. No member claims an unchanged
+    account where the write may have arrived."""
+
+    STORED = "stored"
+    """The account and the session's row hold the choice."""
+    SESSION_ENDED = "session-ended"
+    """The session is gone or outside its lifetime. The account is unchanged, unless the row
+    went between the write and its rewrite: then it holds the choice."""
+    SIGN_IN_AGAIN = "sign-in-again"
+    """As ``AccessTokenRefusalReason.SIGN_IN_AGAIN``; nothing changed."""
+    ISSUER_UNAVAILABLE = "issuer-unavailable"
+    """The grant, the exchange or the writer failed in a way a repeat may get past; neither the
+    account nor the row changed."""
+    ISSUER_REFUSED = "issuer-refused"
+    """The issuer refuses this write; neither the account nor the row changed."""
+    NOT_CONFIRMED = "not-confirmed"
+    """The account may have changed and the row did not; a repeat makes both agree."""
+
+
+_OUTCOME_OF_REFUSED_ACCESS: Final = {
+    AccessTokenRefusalReason.SESSION_ENDED: AccountThemeOutcome.SESSION_ENDED,
+    AccessTokenRefusalReason.SIGN_IN_AGAIN: AccountThemeOutcome.SIGN_IN_AGAIN,
+    AccessTokenRefusalReason.ISSUER_UNAVAILABLE: AccountThemeOutcome.ISSUER_UNAVAILABLE,
+}
+_OUTCOME_OF_UNSTORED_WRITE: Final = {
+    AccountThemeWriteOutcome.ISSUER_UNAVAILABLE: AccountThemeOutcome.ISSUER_UNAVAILABLE,
+    AccountThemeWriteOutcome.ISSUER_REFUSED: AccountThemeOutcome.ISSUER_REFUSED,
+    AccountThemeWriteOutcome.NOT_CONFIRMED: AccountThemeOutcome.NOT_CONFIRMED,
+}
+# The exchange errors that say the client may not have the scope; any other may pass.
+_REFUSING_EXCHANGE_ERRORS: Final = frozenset(
+    {IdpErrorCode.INVALID_SCOPE, IdpErrorCode.ACCESS_DENIED}
+)
+
+
+def set_account_theme(
+    relying_party: OidcRelyingParty,
+    writer: AccountThemeWriter,
+    session_id: str,
+    *,
+    account_theme: AccountTheme | None,
+    session_transaction: SessionTransaction,
+    config: WebAuthConfig,
+) -> AccountThemeOutcome:
+    """Set the theme of the person ``session_id`` signs in, ``None`` removing the choice, on
+    their account through ``writer`` and then on that session's row alone.
+
+    The writer gets an access token exchanged for its one scope from the one a refresh grant of
+    the session answers, as ``fresh_access_token`` answers it, so the rotated refresh token is
+    stored before anything is written and whatever the write answers. No transaction is open
+    during a call to the issuer. A store that raises raises through, at the row write too, where
+    the account already holds the choice and a repeat completes the row.
+
+    Call it from a worker thread, outside any open transaction, for a session alone: a bearer
+    caller has none.
+    """
+    access_token = fresh_access_token(
+        relying_party, session_id, session_transaction=session_transaction, config=config
+    )
+    if isinstance(access_token, AccessTokenRefusal):
+        return _OUTCOME_OF_REFUSED_ACCESS[access_token.reason]
+    exchanged = RelyingPartySteps(relying_party).token_exchange(
+        access_token.get_secret_value(), (writer.scope,)
+    )
+    if isinstance(exchanged, OidcRefusal):
+        if exchanged.idp_error in _REFUSING_EXCHANGE_ERRORS:
+            return AccountThemeOutcome.ISSUER_REFUSED
+        return AccountThemeOutcome.ISSUER_UNAVAILABLE
+    written = writer.write(exchanged.access_token, account_theme=account_theme)
+    if written is not AccountThemeWriteOutcome.STORED:
+        return _OUTCOME_OF_UNSTORED_WRITE[written]
+    with session_transaction() as sessions:
+        rewritten = sessions.replace_account_theme(session_id, account_theme=account_theme) is True
+    return AccountThemeOutcome.STORED if rewritten else AccountThemeOutcome.SESSION_ENDED
 
 
 class BackchannelLogoutResult(Enum):

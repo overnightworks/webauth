@@ -6,6 +6,7 @@ from collections.abc import Callable
 
 import pytest
 from logline.testing import captured, configured
+from pydantic import SecretStr
 
 from tests.support.loopback_arrangement import LoopbackHttpsServer
 from tests.support.token_request_canaries import a_canary_token_request
@@ -17,6 +18,11 @@ from tests.support.trace_context import (
     inside_a_trace,
 )
 from webauth.https_client import fetch_key_set_over_https
+from webauth.https_client._client import (
+    HttpsExchangeError,
+    get_account_over_https,
+    post_account_over_https,
+)
 from webauth.issuer_exchange import ExchangeFailure, KeySetFetchError
 from webauth.oidc import TokenEndpointError
 from webauth.oidc_transport import post_token_request_over_https
@@ -32,9 +38,31 @@ def _posting_a_token_request(server: LoopbackHttpsServer) -> object:
     return post_token_request_over_https(a_canary_token_request(f"{server.base_url}/token"))
 
 
+def _reading_the_account(server: LoopbackHttpsServer) -> object:
+    return get_account_over_https(
+        f"{server.base_url}/account",
+        bearer=SecretStr("person-access-token"),
+        max_body_bytes=64 * 1024,
+        timeout_seconds=1,
+        deadline_seconds=2,
+    )
+
+
+def _writing_the_account(server: LoopbackHttpsServer) -> object:
+    return post_account_over_https(
+        f"{server.base_url}/account",
+        {},
+        bearer=SecretStr("person-access-token"),
+        timeout_seconds=1,
+        deadline_seconds=2,
+    )
+
+
 _ISSUER_CALLS = [
     pytest.param(_fetching_the_key_set, id="key-set-fetch"),
     pytest.param(_posting_a_token_request, id="token-post"),
+    pytest.param(_reading_the_account, id="account-read"),
+    pytest.param(_writing_the_account, id="account-write"),
 ]
 
 
@@ -96,7 +124,7 @@ def test_a_propagator_that_raises_an_os_error_fails_the_call_like_a_transport_er
     """LOG-05, DISCOVERY-19: an `OSError` the propagator raises breaks the exchange off, and its
     line is `failed` with that reason."""
     with captured("webauth-test") as stream, a_raising_global_propagator(OSError), inside_a_trace():
-        with pytest.raises((KeySetFetchError, TokenEndpointError)) as refused:
+        with pytest.raises((KeySetFetchError, TokenEndpointError, HttpsExchangeError)) as refused:
             call(token_server)
 
     [ended] = [line for line in stream.all() if str(line["event"]).endswith(".ended")]

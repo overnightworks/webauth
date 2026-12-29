@@ -88,7 +88,7 @@ testpaths = ["tests"]
 addopts = "--import-mode=importlib --durations=0 --durations-min=1"
 pythonpath = ["."]
 markers = [
-    "integration: the module reaches an adapter (a database, redis, an HTTP client, a rate-limit backend or the OIDC transport)",
+    "integration: the module reaches an adapter (a database, redis, an HTTP client, a rate-limit backend, the OIDC transport or the Keycloak account adapter)",
 ]
 
 [tool.coverage.run]

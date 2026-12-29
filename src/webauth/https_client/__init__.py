@@ -1,5 +1,5 @@
-"""Outbound HTTPS to an issuer: the key-set and provider-metadata fetches and the
-token-endpoint form POST.
+"""Outbound HTTPS to an issuer: the key-set and provider-metadata fetches, the
+token-endpoint form POST, and the read and write of a person's account.
 
 This module is the one owner of urllib3, and every request it sends holds the
 same bounded posture: HTTPS only, under the system's trusted certificates
@@ -14,6 +14,9 @@ to bound, run outside it, and the time they take comes off the handshake's and
 the answer's share. The trace context a request carries is logline's: once the host calls
 `logline.configure`, every outgoing `http.client` request, which urllib3 sends through, carries it.
 
+The account's read and write carry the person's access token, exchanged for that one use,
+in their `Authorization` header.
+
 No error this module raises carries any part of the URL, the request or
 urllib3's error, and none chains urllib3's error, since its message may quote
 the whole URL: a URL may hold a secret in its credentials, path or query, and
@@ -26,6 +29,8 @@ fill with what it was sent.
 `webauth.jwt_verification` and `fetch_provider_metadata_over_https` the production
 `ProviderMetadataFetch` of `webauth.oidc`; the private `post_form_over_https` is the transport
 under the production `TokenRequestPost`, which `webauth.oidc_transport` fits to that port.
+The private `get_account_over_https` and `post_account_over_https` are the transport under
+`webauth.keycloak`.
 """
 
 from __future__ import annotations

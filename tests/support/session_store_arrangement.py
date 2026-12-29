@@ -206,8 +206,8 @@ class SessionGrantsInMemory:
 
 class SessionsRecordingTheirTransaction(SessionRecordsInMemory):
     """A store that records, with the thread each ran on, the factory call (``open``),
-    ``load``, ``touch``, ``replace``, ``summaries``, ``delete_for_user``, a clean exit (``commit``)
-    and an exit by exception (``rollback``)."""
+    ``load``, ``touch``, ``replace``, ``replace_theme``, ``summaries``, ``delete_for_user``, a
+    clean exit (``commit``) and an exit by exception (``rollback``)."""
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -251,6 +251,10 @@ class SessionsRecordingTheirTransaction(SessionRecordsInMemory):
         self.events.append(("replace", get_ident()))
         return super().replace_refresh_token(session_id, refresh_token=refresh_token)
 
+    def replace_account_theme(self, session_id: str, *, account_theme: AccountTheme | None) -> bool:
+        self.events.append(("replace_theme", get_ident()))
+        return super().replace_account_theme(session_id, account_theme=account_theme)
+
     def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
         self.events.append(("summaries", get_ident()))
         return super().summaries_for_user(user_id)
@@ -258,6 +262,47 @@ class SessionsRecordingTheirTransaction(SessionRecordsInMemory):
     def delete_for_user(self, user_id: str) -> int:
         self.events.append(("delete_for_user", get_ident()))
         return super().delete_for_user(user_id)
+
+
+class SessionsFailingToReplaceThemeOnce(SessionRecordsInMemory):
+    """A store whose first ``replace_account_theme`` raises, as a store that was down does."""
+
+    def __init__(self, record: FakeSessionRecord) -> None:
+        super().__init__(record)
+        self._down = True
+
+    def replace_account_theme(self, session_id: str, *, account_theme: AccountTheme | None) -> bool:
+        if self._down:
+            self._down = False
+            raise ConnectionError("session store down")
+        return super().replace_account_theme(session_id, account_theme=account_theme)
+
+
+class SessionsFailingAtEntry:
+    """A ``SessionTransaction`` provider over ``sessions`` whose ``entry``-th transaction, counted
+    from 1, raises ``ConnectionError``: when its block is entered, or, with ``at_exit``, when it is
+    left, so that nothing of the block is committed. Every other one is the store's own."""
+
+    def __init__(self, sessions: SessionRecordsInMemory, *, entry: int, at_exit: bool) -> None:
+        self._sessions = sessions
+        self._failing_entry = entry
+        self._at_exit = at_exit
+        self._entries = 0
+
+    def __call__(self) -> AbstractContextManager[SessionRecordStore]:
+        self._entries += 1
+        if self._entries != self._failing_entry:
+            return self._sessions.in_transaction()
+        return self._failing_transaction()
+
+    @contextmanager
+    def _failing_transaction(self) -> Generator[SessionRecordStore]:
+        failure = ConnectionError("session store down")
+        if not self._at_exit:
+            raise failure
+        with self._sessions.in_transaction() as store:
+            yield store
+            raise failure
 
 
 class SessionsEndedBetweenLoadAndTouch(SessionRecordsInMemory):
