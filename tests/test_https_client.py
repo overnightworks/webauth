@@ -662,7 +662,8 @@ _recording_connect_events = False
 def _record_connect_event(event: str, args: tuple[object, ...]) -> None:
     if _recording_connect_events and event == "http.client.connect":
         _, host, port = args
-        assert isinstance(host, str) and isinstance(port, int)
+        assert isinstance(host, str)
+        assert isinstance(port, int)
         _connect_events.append((host, port))
 
 
